@@ -20,14 +20,14 @@ Este documento define la arquitectura física estandarizada, las políticas de g
 
 ### 2.1. Arquitectura de Archivos Estandarizada
 El archivo SQL de seed ha sido reubicado y consolidado en la ruta canónica del proyecto:
-📁 [`backend/src/database/seeds/seed-el-salvador-departments-districts.sql`](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/src/database/seeds/seed-el-salvador-departments-districts.sql)
+📁 [`backend/src/database/seeds/seed-el-salvador-departments-districts.sql`](../src/database/seeds/seed-el-salvador-departments-districts.sql)
 
 ### 2.2. Comandos CLI Integrados en `package.json`
 
 | Comando | Script Subyacente | Propósito | Entornos Habilitados |
 | :--- | :--- | :--- | :--- |
-| `pnpm run seed:geo` | [`scripts/seed-geo.ts`](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/scripts/seed-geo.ts) | Ejecuta la carga masiva transaccional e idempotente de los 14 departamentos y 262 distritos. | Desarrollo, QA, Staging (Producción requiere flag) |
-| `pnpm run seed:geo:validate` | [`scripts/validate-geo-seed.ts`](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/scripts/validate-geo-seed.ts) | Ejecuta la suite de 6 pruebas automatizadas de integridad, conteos y unicidad post-carga (código de salida `0` o `1`). | CI/CD, QA, Auditoría, Staging, Producción |
+| `pnpm run seed:geo` | [`scripts/seed-geo.ts`](../scripts/seed-geo.ts) | Ejecuta la carga masiva transaccional e idempotente de los 14 departamentos y 262 distritos. | Desarrollo, QA, Staging (Producción requiere flag) |
+| `pnpm run seed:geo:validate` | [`scripts/validate-geo-seed.ts`](../scripts/validate-geo-seed.ts) | Ejecuta la suite de 6 pruebas automatizadas de integridad, conteos y unicidad post-carga (código de salida `0` o `1`). | CI/CD, QA, Auditoría, Staging, Producción |
 | `pnpm run db:setup` | `migration:run && seed && seed:geo` | Pipeline completo de inicialización para ambientes limpios de desarrollo. | Desarrollo, Staging |
 
 ---

@@ -84,14 +84,14 @@ A continuación se audita el cumplimiento punto por punto de los **cinco criteri
 ### 4.2. Criterio 2: Convergencia Total entre Base Nueva y Base Migrada
 * **Estado:** **🟢 CUMPLIDO AL 100%**.
 * **Evidencia Técnica:**
-  - Demostrado mediante la prueba automatizada [`audit-schema-convergence.ts`](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/scripts/audit-schema-convergence.ts) y documentado en [Schema_Convergence_Report_Fresh_vs_Migrated.md](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/documents/Schema_Convergence_Report_Fresh_vs_Migrated.md).
+  - Demostrado mediante la prueba automatizada [`audit-schema-convergence.ts`](../scripts/audit-schema-convergence.ts) y documentado en [Schema_Convergence_Report_Fresh_vs_Migrated.md](Schema_Convergence_Report_Fresh_vs_Migrated.md).
   - Paridad matemática exacta en 11 dimensiones del motor: 49/49 tablas, 453/453 columnas, 51/51 PKs, 60/60 FKs, 20/20 UQs, 329/329 Checks, 167/167 índices, 53/53 Enums, 5/5 secuencias y 4/4 migraciones TypeORM idénticas en identificadores y marcas de tiempo.
-  - Cero discrepancias DDL entre los volcados [`schema_fresh.sql`](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/documents/schema-dumps/schema_fresh.sql) y [`schema_migrated.sql`](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/documents/schema-dumps/schema_migrated.sql).
+  - Cero discrepancias DDL entre los volcados [`schema_fresh.sql`](schema-dumps/schema_fresh.sql) y [`schema_migrated.sql`](schema-dumps/schema_migrated.sql).
 
 ### 4.3. Criterio 3: Compatibilidad 100% de Entidades TypeORM con el Esquema Físico
 * **Estado:** **🟢 CUMPLIDO AL 100%**.
 * **Evidencia Técnica:**
-  - Documentado en [Parity_and_Physical_Integrity_Audit.md](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/documents/Parity_and_Physical_Integrity_Audit.md).
+  - Documentado en [Parity_and_Physical_Integrity_Audit.md](Parity_and_Physical_Integrity_Audit.md).
   - 100% de las 36 entidades TypeScript del backend mapean sin excepciones a las tablas físicas de PostgreSQL.
   - Cero discrepancias no justificadas de tipos o nulabilidad.
   - Las 11 columnas heredadas en camelCase con comillas dobles están completamente auditadas y resueltas por el metadata builder de TypeORM.
@@ -100,7 +100,7 @@ A continuación se audita el cumplimiento punto por punto de los **cinco criteri
 ### 4.4. Criterio 4: Ausencia de Regresiones Críticas de Rendimiento en Consultas Evaluadas
 * **Estado:** **🟢 CUMPLIDO AL 100%**.
 * **Evidencia Técnica:**
-  - Documentado en [Performance_EXPLAIN_and_TypeORM_Optimization.md](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/documents/Performance_EXPLAIN_and_TypeORM_Optimization.md).
+  - Documentado en [Performance_EXPLAIN_and_TypeORM_Optimization.md](Performance_EXPLAIN_and_TypeORM_Optimization.md).
   - Telemetría en tiempo real mediante `EXPLAIN (ANALYZE, BUFFERS)` demostró que las consultas core operan bajo **Index Scan puro** con latencias mínimas:
     * Listado de Órdenes por Estado: **0.025 ms** (2 buffers) - Cero `quicksort` en memoria RAM.
     * Catálogo Público Activo de Productos: **0.012 ms** (1 buffer) - 1 solo bloque de disco leído.

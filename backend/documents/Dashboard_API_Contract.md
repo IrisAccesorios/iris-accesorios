@@ -10,7 +10,7 @@
 
 ## 1. Delimitación y Catálogo de Endpoints RESTful
 
-Todos los endpoints analíticos se exponen bajo el prefijo global del sistema [`api/v1`](file:///c:/Users/Nilderson/Desktop/PROYECTO/enterprise-digital-transform/backend/src/main.ts#L24) y requieren autenticación Bearer JWT con permiso administrativo `orders:read` o `dashboard:read`.
+Todos los endpoints analíticos se exponen bajo el prefijo global del sistema [`api/v1`](../src/main.ts#L24) y requieren autenticación Bearer JWT con permiso administrativo `orders:read` o `dashboard:read`.
 
 ```
 GET /api/v1/dashboard/
@@ -55,7 +55,7 @@ Los endpoints analíticos consumen la clase base `DashboardQueryDto` con validac
 
 ## 2. Estructura JSON Unificada (*Payload Shape* en `camelCase`)
 
-Siguiendo el estándar definido por [`ResponseInterceptor`](file:///c:/Users/Nilderson/Desktop/PROYECTO/enterprise-digital-transform/backend/src/common/interceptors/response.interceptor.ts), todas las respuestas exitosas devuelven `{ success: true, statusCode: 200, data: { ... } }`.
+Siguiendo el estándar definido por [`ResponseInterceptor`](../src/common/interceptors/response.interceptor.ts), todas las respuestas exitosas devuelven `{ success: true, statusCode: 200, data: { ... } }`.
 
 A continuación se detalla la forma completa del objeto `data` retornado por `GET /api/v1/dashboard/overview`:
 
@@ -304,5 +304,5 @@ export class DashboardQueryDto {
 ## 5. Dictamen del API Architect
 
 > **CERTIFICACIÓN DE CONTRATO:**  
-> Este contrato cumple estrictamente con las convenciones RESTful corporativas, la envolvente estándar [`ResponseInterceptor`](file:///c:/Users/Nilderson/Desktop/PROYECTO/enterprise-digital-transform/backend/src/common/interceptors/response.interceptor.ts), la nomenclatura homogénea en `camelCase` y el tipado fuerte en NestJS.  
+> Este contrato cumple estrictamente con las convenciones RESTful corporativas, la envolvente estándar [`ResponseInterceptor`](../src/common/interceptors/response.interceptor.ts), la nomenclatura homogénea en `camelCase` y el tipado fuerte en NestJS.  
 > Los equipos de desarrollo de frontend (`erp-admin`) y backend pueden iniciar la integración sobre esta especificación inmutable.

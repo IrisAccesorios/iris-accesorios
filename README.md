@@ -47,7 +47,7 @@ Este proyecto corresponde al desarrollo de una plataforma empresarial compuesta 
 #  Arquitectura
 
 ```
-enterprise-digital-transform/
+iris-accesorios/
 │
 ├── erp-pmv/
 │   
@@ -196,17 +196,17 @@ En esta instalaci?n, usa la ruta con `proyecto` en min?sculas para coincidir con
 Ejecuta cada aplicaci?n en una terminal distinta:
 
 ```powershell
-Set-Location -LiteralPath 'C:\Users\Hancock\proyecto\enterprise-digital-transform\backend'
+Set-Location -LiteralPath 'C:\proyectos\iris-accesorios\backend'
 pnpm.cmd exec nest start --watch
 ```
 
 ```powershell
-Set-Location -LiteralPath 'C:\Users\Hancock\proyecto\enterprise-digital-transform\erp-admin'
+Set-Location -LiteralPath 'C:\proyectos\iris-accesorios\erp-admin'
 pnpm.cmd dev
 ```
 
 ```powershell
-Set-Location -LiteralPath 'C:\Users\Hancock\proyecto\enterprise-digital-transform\front-end'
+Set-Location -LiteralPath 'C:\proyectos\iris-accesorios\front-end'
 pnpm.cmd dev
 ```
 

@@ -2,9 +2,9 @@
 
 **Código de Prueba:** `QA-RES-SEED-01`  
 **Referencia de Calidad:** ISO/IEC 25010 (Fiabilidad, Idempotencia y Recuperabilidad)  
-**Artefacto Probado:** [`backend/src/database/seed-el-salvador-departments-districts.sql`](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/src/database/seed-el-salvador-departments-districts.sql)  
+**Artefacto Probado:** [`backend/src/database/seed-el-salvador-departments-districts.sql`](../src/database/seed-el-salvador-departments-districts.sql)  
 **Motor de Base de Datos:** PostgreSQL 16 (`ecommerce_db`)  
-**Harness de Prueba:** [`backend/scripts/run-seed-qa-resilience.ts`](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/scripts/run-seed-qa-resilience.ts)  
+**Harness de Prueba:** [`backend/scripts/run-seed-qa-resilience.ts`](../scripts/run-seed-qa-resilience.ts)  
 **Fecha:** Octubre 2026  
 **Responsable:** Lead QA & Database Resilience Engineer  
 
@@ -137,4 +137,4 @@ Para simular una anomalía severa durante la migración o despliegue continuo (C
 
 ## 5. Dictamen Final de QA
 
-El script [`backend/src/database/seed-el-salvador-departments-districts.sql`](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/src/database/seed-el-salvador-departments-districts.sql) ha sido formalmente **APROBADO** para su incorporación a pipelines de integración continua, despliegues de staging y entornos de producción.
+El script [`backend/src/database/seed-el-salvador-departments-districts.sql`](../src/database/seed-el-salvador-departments-districts.sql) ha sido formalmente **APROBADO** para su incorporación a pipelines de integración continua, despliegues de staging y entornos de producción.

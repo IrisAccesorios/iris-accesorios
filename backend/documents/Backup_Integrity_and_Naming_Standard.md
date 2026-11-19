@@ -4,7 +4,7 @@
 **Versión:** `1.0.0`  
 **Clasificación:** Confidencial / Auditoría Técnica Obligatoria  
 **Área Responsable:** Data Integrity, Auditoría de Infraestructura & DevSecOps  
-**Documento Relacionado:** [`SEC-DBA-BKP-POLICY-001`](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/documents/PostgreSQL_Backup_Strategy_Policy.md)  
+**Documento Relacionado:** [`SEC-DBA-BKP-POLICY-001`](PostgreSQL_Backup_Strategy_Policy.md)  
 **Última Actualización:** 2026-10-05  
 
 ---

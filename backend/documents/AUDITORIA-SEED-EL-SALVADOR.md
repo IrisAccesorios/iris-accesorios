@@ -2,8 +2,8 @@
 
 **Código de Auditoría:** `AUD-SEED-SV-GEO-001`  
 **Referencia Técnica:** BE-DB-06 / BE-DB-07  
-**Archivo Auditado:** [`backend/src/database/seed-el-salvador-departments-districts.sql`](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/src/database/seed-el-salvador-departments-districts.sql)  
-**Entidades Evaluadas:** [`Department`](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/src/module/branches/entities/department.entity.ts), [`District`](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/src/module/branches/entities/district.entity.ts)  
+**Archivo Auditado:** [`backend/src/database/seed-el-salvador-departments-districts.sql`](../src/database/seed-el-salvador-departments-districts.sql)  
+**Entidades Evaluadas:** [`Department`](../src/module/branches/entities/department.entity.ts), [`District`](../src/module/branches/entities/district.entity.ts)  
 **Base de Datos:** PostgreSQL (`ecommerce_db`)  
 **Fecha:** Octubre 2026  
 **Especialidad:** DBA Backend Senior & Data Integrity Specialist  
@@ -142,7 +142,7 @@ await runner.rollbackTransaction();
 
 1. **Ubicación Canónica del Archivo:**  
    El script ha quedado establecido y sincronizado en:  
-   [`backend/src/database/seed-el-salvador-departments-districts.sql`](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/src/database/seed-el-salvador-departments-districts.sql)
+   [`backend/src/database/seed-el-salvador-departments-districts.sql`](../src/database/seed-el-salvador-departments-districts.sql)
 2. **Corrección de Sintaxis de Columnas:**  
    Se sustituyeron las referencias `"isActive"` por `is_active` en las líneas 7, 25 y 319 para alineación estricta con el esquema físico normalizado de PostgreSQL.
 3. **Aprobación de Despliegue:**  

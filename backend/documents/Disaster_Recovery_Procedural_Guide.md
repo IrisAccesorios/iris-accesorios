@@ -62,7 +62,7 @@ flowchart TD
 
 ## 3. Simulación Paso a Paso de Recuperación ante Migración Fallida
 
-Se ejecutó un simulacro real de desastre en el entorno de pruebas [`backend/scripts/simulate-dr-drill.ps1`](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/scripts/simulate-dr-drill.ps1) sobre la base `ecom_dr_drill_db`:
+Se ejecutó un simulacro real de desastre en el entorno de pruebas [`backend/scripts/simulate-dr-drill.ps1`](../scripts/simulate-dr-drill.ps1) sobre la base `ecom_dr_drill_db`:
 
 ### Paso 1: Estado Previo Estable
 La base de datos fue inicializada en su estado canónico estable `v1.0.0` (49 tablas, 14 departamentos, 262 distritos, 4 migraciones TypeORM aplicadas).
@@ -103,7 +103,7 @@ El equipo de Release Management declaró alerta Sev-1 y activó la restauración
      --verbose \
      --clean \
      --if-exists \
-     "C:\Users\Nilderson\Desktop\proyect\enterprise-digital-transform\backups\ecom_dev_full_v1.0.0_20261005_195841.dump"
+     "C:\proyectos\iris-accesorios\backups\ecom_dev_full_v1.0.0_20261005_195841.dump"
    ```
 
 ---

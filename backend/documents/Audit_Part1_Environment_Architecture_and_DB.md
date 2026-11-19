@@ -167,9 +167,9 @@ La bandera `synchronize` controla si TypeORM tiene permiso para modificar autom�
 
 | Archivo de Configuración | Estado de `synchronize` | Nivel de Riesgo | Evaluación |
 | :--- | :---: | :---: | :--- |
-| [src/app.module.ts](file:///c:/Users/Nilderson/Desktop/PROYECTO/enterprise-digital-transform/backend/src/app.module.ts#L43) | `synchronize: false` | Nulo | **Aprobado**. Hardcoded explícito en la configuración de la app. |
-| [src/database/data-source.ts](file:///c:/Users/Nilderson/Desktop/PROYECTO/enterprise-digital-transform/backend/src/database/data-source.ts#L16) | `synchronize: false` | Nulo | **Aprobado**. Hardcoded explícito en el DataSource del CLI TypeORM. |
-| [typeorm.config.ts](file:///c:/Users/Nilderson/Desktop/PROYECTO/enterprise-digital-transform/backend/typeorm.config.ts) | Omitido (`default: false`)| Bajo | **Aprobado**. TypeORM por defecto no sincroniza a menos que se defina `true`. Se sugiere añadir `synchronize: false` explícito por redundancia. |
+| [src/app.module.ts](../src/app.module.ts#L43) | `synchronize: false` | Nulo | **Aprobado**. Hardcoded explícito en la configuración de la app. |
+| [src/database/data-source.ts](../src/database/data-source.ts#L16) | `synchronize: false` | Nulo | **Aprobado**. Hardcoded explícito en el DataSource del CLI TypeORM. |
+| [typeorm.config.ts](../typeorm.config.ts) | Omitido (`default: false`)| Bajo | **Aprobado**. TypeORM por defecto no sincroniza a menos que se defina `true`. Se sugiere añadir `synchronize: false` explícito por redundancia. |
 
 > **Conclusión de Auditoría:** No existe riesgo de alteración accidental o destructiva del esquema por auto-sincronización en ningún ambiente.
 
@@ -270,8 +270,8 @@ Se auditó minuciosamente la cadena de tratamiento temporal: desde la configurac
 #### Análisis de Impacto Operativo en el Negocio
 
 1. **Inconsistencia de Tipos entre Módulos:**
-   - En [`BaseEntity`](file:///c:/Users/Nilderson/Desktop/PROYECTO/enterprise-digital-transform/backend/src/common/entities/base.entity.ts#L30): Los campos `createdAt`, `updatedAt` y `deletedAt` están declarados como `timestamptz`.
-   - En [`order.entity.ts`](file:///c:/Users/Nilderson/Desktop/PROYECTO/enterprise-digital-transform/backend/src/module/orders/entities/order.entity.ts#L184) y [`payment.entity.ts`](file:///c:/Users/Nilderson/Desktop/PROYECTO/enterprise-digital-transform/backend/src/module/payments/entities/payment.entity.ts#L125): `@CreateDateColumn({ name: 'created_at' })` no especifica tipo, heredando la definición de la migración `1787600000000-AddOrdersPaymentsAndReservations.ts`, la cual creó `"created_at" TIMESTAMP` (**sin zona horaria**).
+   - En [`BaseEntity`](../src/common/entities/base.entity.ts#L30): Los campos `createdAt`, `updatedAt` y `deletedAt` están declarados como `timestamptz`.
+   - En [`order.entity.ts`](../src/module/orders/entities/order.entity.ts#L184) y [`payment.entity.ts`](../src/module/payments/entities/payment.entity.ts#L125): `@CreateDateColumn({ name: 'created_at' })` no especifica tipo, heredando la definición de la migración `1787600000000-AddOrdersPaymentsAndReservations.ts`, la cual creó `"created_at" TIMESTAMP` (**sin zona horaria**).
    - En la misma tabla `orders`, campos específicos como `payment_deadline` y `customer_metrics_counted_at` sí fueron creados como `TIMESTAMP WITH TIME ZONE`.
 2. **Riesgo en Operaciones de Negocio (El Salvador / Centroamérica - UTC-6):**
    - Si el servidor backend o la base de datos corre en un servidor configurado en UTC y la tienda opera en El Salvador (UTC-6), una orden generada a las 20:30 del 12 de Octubre (hora local) será registrada como 02:30 del 13 de Octubre si se procesa en UTC.

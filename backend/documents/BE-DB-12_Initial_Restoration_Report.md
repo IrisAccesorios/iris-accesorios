@@ -25,7 +25,7 @@ Previo a cualquier interacción con el motor de base de datos, se aplicó el con
 
 | Parámetro | Valor de Control | Estado |
 | :--- | :--- | :---: |
-| **Ruta del Artefacto** | `enterprise-digital-transform/backups/ecom_dev_full_v1.0.0_20261005_195841.dump` | Válido |
+| **Ruta del Artefacto** | `iris-accesorios/backups/ecom_dev_full_v1.0.0_20261005_195841.dump` | Válido |
 | **Tamaño Físico en Disco**| `157,275 bytes` (`153.59 KB`) | No Nulo |
 | **Hash SHA-256 Registrado** | `cca8380bb07237667c3c4c612d3686d868e17aec40a617cbbc79fc3274afb8b9` | Origen |
 | **Hash SHA-256 Calculado**  | `cca8380bb07237667c3c4c612d3686d868e17aec40a617cbbc79fc3274afb8b9` | Runtime |
@@ -68,7 +68,7 @@ pg_restore \
   --verbose \
   --clean \
   --if-exists \
-  "C:\Users\Nilderson\Desktop\proyect\enterprise-digital-transform\backups\ecom_dev_full_v1.0.0_20261005_195841.dump"
+  "C:\proyectos\iris-accesorios\backups\ecom_dev_full_v1.0.0_20261005_195841.dump"
 ```
 
 > [!NOTE]

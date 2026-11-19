@@ -326,7 +326,7 @@ export default function CuentaPage() {
                     </span>
                   </div>
                   <p className="text-xs text-stone-500 sm:text-sm">
-                    Cliente registrado en Woden
+                    Cliente registrado en Iris Accesorios
                   </p>
                 </div>
               </div>

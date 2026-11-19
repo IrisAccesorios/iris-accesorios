@@ -43,7 +43,7 @@ export function AboutUsPreview({
       <header className="border-b border-[#F0F0F2] bg-white">
         <div className="mx-auto flex h-24 w-full max-w-[1280px] items-center gap-8 px-6 lg:gap-14">
           <p className="shrink-0 font-serif text-[34px] leading-none text-[#292929]">
-            Woden
+            Iris Accesorios
           </p>
 
           <div className="hidden shrink-0 items-center gap-8 text-lg font-semibold md:flex">

@@ -14,12 +14,12 @@
 
 | Entregable | Ubicación en el Repositorio | Estado de Pruebas |
 | :--- | :--- | :---: |
-| **Endpoint RESTful & OpenAPI 3.0** | [`dashboard.controller.ts`](file:///c:/Users/Nilderson/Desktop/PROYECTO/enterprise-digital-transform/backend/src/module/dashboard/dashboard.controller.ts#L250-L300) | ✅ 100% |
-| **DTOs de Salida de Alta Precisión** | [`dashboard-response.dto.ts`](file:///c:/Users/Nilderson/Desktop/PROYECTO/enterprise-digital-transform/backend/src/module/dashboard/dto/dashboard-response.dto.ts#L212-L245) | ✅ 100% |
-| **Repositorio Especializado SQL Nativo** | [`sales-over-time.repository.ts`](file:///c:/Users/Nilderson/Desktop/PROYECTO/enterprise-digital-transform/backend/src/module/dashboard/repositories/sales-over-time.repository.ts) | ✅ 100% |
-| **Servicio de Densificación Zero-Filling** | [`series-densification.util.ts`](file:///c:/Users/Nilderson/Desktop/PROYECTO/enterprise-digital-transform/backend/src/module/dashboard/utils/series-densification.util.ts) | ✅ 100% |
-| **Módulo de Validación Cruzada Contable** | [`series-cross-validation.util.ts`](file:///c:/Users/Nilderson/Desktop/PROYECTO/enterprise-digital-transform/backend/src/module/dashboard/utils/series-cross-validation.util.ts) | ✅ 100% |
-| **Suite de Borde y Rendimiento** | [`sales-over-time.spec.ts`](file:///c:/Users/Nilderson/Desktop/PROYECTO/enterprise-digital-transform/backend/src/module/dashboard/sales-over-time.spec.ts) | ✅ 100% |
+| **Endpoint RESTful & OpenAPI 3.0** | [`dashboard.controller.ts`](../src/module/dashboard/dashboard.controller.ts#L250-L300) | ✅ 100% |
+| **DTOs de Salida de Alta Precisión** | [`dashboard-response.dto.ts`](../src/module/dashboard/dto/dashboard-response.dto.ts#L212-L245) | ✅ 100% |
+| **Repositorio Especializado SQL Nativo** | [`sales-over-time.repository.ts`](../src/module/dashboard/repositories/sales-over-time.repository.ts) | ✅ 100% |
+| **Servicio de Densificación Zero-Filling** | [`series-densification.util.ts`](../src/module/dashboard/utils/series-densification.util.ts) | ✅ 100% |
+| **Módulo de Validación Cruzada Contable** | [`series-cross-validation.util.ts`](../src/module/dashboard/utils/series-cross-validation.util.ts) | ✅ 100% |
+| **Suite de Borde y Rendimiento** | [`sales-over-time.spec.ts`](../src/module/dashboard/sales-over-time.spec.ts) | ✅ 100% |
 
 ---
 

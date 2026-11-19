@@ -35,12 +35,12 @@ const SECTION_DETAILS = [
   {
     id: "history",
     title: "Nuestra historia",
-    description: "Cómo empezó Woden y qué lo hace distinto.",
+    description: "Cómo empezó Iris Accesorios y qué lo hace distinto.",
   },
   {
     id: "mission",
     title: "Misión",
-    description: "Qué hace Woden hoy por sus clientes.",
+    description: "Qué hace Iris Accesorios hoy por sus clientes.",
   },
   {
     id: "vision",

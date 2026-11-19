@@ -29,7 +29,7 @@ Ambos archivos fueron depositados en la ubicación asignada fuera de los directo
 | **Convención Aplicada** | `[proyecto]_[ambiente]_[tipo]_[version]_[timestamp].dump` | `[proyecto]_[ambiente]_[tipo]_[version]_[timestamp].dump` |
 | **Tipo de Volcado** | `full` (Esquema + Datos) | `schema` (Solo Estructura / DDL) |
 | **Versión de Esquema** | `v1.0.0` (Baselinada en `schema_version`) | `v1.0.0` (Baselinada en `schema_version`) |
-| **Ruta Física en Disco** | `enterprise-digital-transform/backups/` | `enterprise-digital-transform/backups/` |
+| **Ruta Física en Disco** | `iris-accesorios/backups/` | `iris-accesorios/backups/` |
 | **Tamaño en Bytes** | `157,275 bytes` | `136,961 bytes` |
 | **Tamaño Legible** | `153.59 KB` | `133.75 KB` |
 | **Firma SHA-256** | `cca8380bb07237667c3c4c612d3686d868e17aec40a617cbbc79fc3274afb8b9` | `4ae07c3f9b4fa5852e9ce03066ab402d58cebedcbbd4cd606a93871cb25d4073` |

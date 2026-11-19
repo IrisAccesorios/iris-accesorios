@@ -24,7 +24,7 @@ El presente informe técnico certifica la **convergencia estructural absoluta (1
 
 ## 2. Metodología de Auditoría y Ambientes de Comparación
 
-Para garantizar una prueba de gobernanza fidedigna y reproducible, se implementó el pipeline automatizado en [`backend/scripts/audit-schema-convergence.ts`](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/scripts/audit-schema-convergence.ts), el cual ejecuta el siguiente flujo:
+Para garantizar una prueba de gobernanza fidedigna y reproducible, se implementó el pipeline automatizado en [`backend/scripts/audit-schema-convergence.ts`](../scripts/audit-schema-convergence.ts), el cual ejecuta el siguiente flujo:
 
 ```
 [1. DROP/CREATE DATABASE ecommerce_fresh_db]
@@ -53,7 +53,7 @@ Para garantizar una prueba de gobernanza fidedigna y reproducible, se implement�
 | **Mecanismo de Evolución** | Ejecución secuencial de `DataSource.runMigrations()` | Migraciones aplicadas paso a paso |
 | **Instancia Motor** | PostgreSQL 18.3 x64 (localhost:5432) | PostgreSQL 18.3 x64 (localhost:5432) |
 | **Usuario / Conexión** | `postgres` / Autenticado | `postgres` / Autenticado |
-| **Artefacto DDL Extraído** | [`schema_fresh.sql`](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/documents/schema-dumps/schema_fresh.sql) | [`schema_migrated.sql`](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/documents/schema-dumps/schema_migrated.sql) |
+| **Artefacto DDL Extraído** | [`schema_fresh.sql`](schema-dumps/schema_fresh.sql) | [`schema_migrated.sql`](schema-dumps/schema_migrated.sql) |
 
 ---
 

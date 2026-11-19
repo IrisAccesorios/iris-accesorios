@@ -5,7 +5,7 @@
 **Fecha de Certificación:** Octubre 2026  
 **Motor de Base de Datos:** PostgreSQL 18.3 x64 (localhost:5432)  
 **ORM / Runner:** TypeORM 0.3.29 / TypeScript / Node.js v24.12.0  
-**Artefactos de Prueba:** [run-integrity-concurrency-qa.ts](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/scripts/run-integrity-concurrency-qa.ts) | [integrity-concurrency-evidence.json](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/documents/integrity-concurrency-evidence.json)
+**Artefactos de Prueba:** [run-integrity-concurrency-qa.ts](../scripts/run-integrity-concurrency-qa.ts) | [integrity-concurrency-evidence.json](integrity-concurrency-evidence.json)
 
 ---
 
@@ -55,7 +55,7 @@ Garantizar que si una base de datos en producción contiene datos inconsistentes
    ```
 
 #### Evidencia del Fallo Controlado y Rollback
-La migración [AlignSchemaAndRelations1790900000000](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/src/database/migrations/1790900000000-AlignSchemaAndRelations.ts) cuenta con un bloque PL/pgSQL de pre-inspección referencial que detectó el registro huérfano antes de proceder:
+La migración [AlignSchemaAndRelations1790900000000](../src/database/migrations/1790900000000-AlignSchemaAndRelations.ts) cuenta con un bloque PL/pgSQL de pre-inspección referencial que detectó el registro huérfano antes de proceder:
 
 ```text
 query: START TRANSACTION
@@ -212,7 +212,7 @@ ORDER BY tbl.relname, cls.relname;
 ### Escenario 15: Transformación de Datos y Cero Pérdida de Precisión (Zero Precision Loss)
 
 #### Propósito del Test
-Comprobar que las alteraciones de tipos de columnas ejecutadas en [AlignSchemaAndRelations1790900000000](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/src/database/migrations/1790900000000-AlignSchemaAndRelations.ts) (conversión de montos de pedido a `numeric(12,2)`, sanitización de `status`/`type` y conversión de timestamps a `TIMESTAMP WITH TIME ZONE`) preserven el 100% de la precisión numérica y la integridad de los datos.
+Comprobar que las alteraciones de tipos de columnas ejecutadas en [AlignSchemaAndRelations1790900000000](../src/database/migrations/1790900000000-AlignSchemaAndRelations.ts) (conversión de montos de pedido a `numeric(12,2)`, sanitización de `status`/`type` y conversión de timestamps a `TIMESTAMP WITH TIME ZONE`) preserven el 100% de la precisión numérica y la integridad de los datos.
 
 #### Procedimiento de Ejecución
 1. En `db_test_scen_15`, se ejecutó únicamente `InitialSchema1790873923138`.

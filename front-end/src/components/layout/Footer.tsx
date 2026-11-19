@@ -291,7 +291,7 @@ export default function Footer() {
       </div>
 
       <div className="mx-auto max-w-[1280px] border-t border-brand-info-footer-border px-6 py-4 text-center text-xs text-brand-info-footer-muted">
-        © 2026 Woden. Todos los derechos reservados.
+        © 2026 Iris Accesorios. Todos los derechos reservados.
       </div>
     </footer>
   );

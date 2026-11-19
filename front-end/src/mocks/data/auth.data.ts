@@ -5,20 +5,20 @@ import type {
 import type { Customer } from "@/types/auth/customer.types";
 
 export const mockLoginCredentials = {
-  email: "cliente@woden.com",
+  email: "cliente@example.com",
   password: "Segura#2026Ab",
 } satisfies Pick<LoginRequest, "email" | "password">;
 
 export const mockCustomer: Customer = {
   id: "11111111-1111-4111-8111-111111111111",
-  fullName: "Cliente Woden",
+  fullName: "Cliente Iris Accesorios",
   dui: "12345678-9",
   email: mockLoginCredentials.email,
   phone: "70000000",
 };
 
 export const mockDuplicateRegistration = {
-  email: "registrado@woden.com",
+  email: "registrado@example.com",
   dui: "87654321-0",
 } as const;
 

@@ -89,7 +89,7 @@ Se identificaron índices duplicados que penalizan las escrituras (INSERT, UPDAT
 ## 3. Análisis de Consultas Backend y Filtros por Módulo
 
 ### 3.1. Módulo de Pedidos (`orders`)
-* **Código Inspeccionado:** [`orders.service.ts`](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/src/module/orders/orders.service.ts), [`customer-orders.service.ts`](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/src/module/orders/services/customer-orders.service.ts).
+* **Código Inspeccionado:** [`orders.service.ts`](../src/module/orders/orders.service.ts), [`customer-orders.service.ts`](../src/module/orders/services/customer-orders.service.ts).
 * **Patrones WHERE recurrentes:**
   * `order.status = :status`
   * `order.customerId = :customerId AND order.customerId IS NOT NULL`
@@ -105,7 +105,7 @@ Se identificaron índices duplicados que penalizan las escrituras (INSERT, UPDAT
 ---
 
 ### 3.2. Módulo de Productos (`products`)
-* **Código Inspeccionado:** [`products.service.ts`](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/src/module/products/products.service.ts).
+* **Código Inspeccionado:** [`products.service.ts`](../src/module/products/products.service.ts).
 * **Patrones WHERE recurrentes:**
   * `p.deleted_at IS NULL`
   * `p.status != 'DISCONTINUED'` (o `p.status = :status`)
@@ -121,7 +121,7 @@ Se identificaron índices duplicados que penalizan las escrituras (INSERT, UPDAT
 ---
 
 ### 3.3. Módulo de Inventario (`inventory`)
-* **Código Inspeccionado:** [`inventory.repository.ts`](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/src/module/inventory/repositories/inventory.repository.ts), [`inventory.service.ts`](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/src/module/inventory/inventory.service.ts).
+* **Código Inspeccionado:** [`inventory.repository.ts`](../src/module/inventory/repositories/inventory.repository.ts), [`inventory.service.ts`](../src/module/inventory/inventory.service.ts).
 * **Patrones WHERE y Subconsultas:**
   * `inventory.deletedAt IS NULL`
   * 3 subconsultas correlacionadas en cada fila paginada:
@@ -130,14 +130,14 @@ Se identificaron índices duplicados que penalizan las escrituras (INSERT, UPDAT
     * `SELECT COALESCE(SUM(d.stock * d.unit_cost), 0) FROM inventory_details d WHERE d.inventory_id = inventory.id`
 * **Deficiencias Detectadas:**
   1. Las 3 subconsultas se ejecutan **3 veces por cada fila devuelta** en `getRawAndEntities()`.
-  2. En `findLowStock` de [`inventory-detail.repository.ts`](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/src/module/inventory/repositories/inventory-detail.repository.ts#L24):
+  2. En `findLowStock` de [`inventory-detail.repository.ts`](../src/module/inventory/repositories/inventory-detail.repository.ts#L24):
      `where('detail.stock <= detail.minStock')`
      Al comparar dos columnas de la misma tupla (`stock <= minStock`), un índice B-Tree normal sobre `stock` es inútil para el optimizador de PostgreSQL. Requiere un índice sobre expresión o reestructuración lógica.
 
 ---
 
 ### 3.4. Módulo de Clientes (`customers`)
-* **Código Inspeccionado:** [`customers.service.ts`](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/src/module/customers/customers.service.ts).
+* **Código Inspeccionado:** [`customers.service.ts`](../src/module/customers/customers.service.ts).
 * **Patrones WHERE recurrentes:**
   * `customer.deletedAt IS NULL AND customer.isActive = :isActive`
   * `customer.lastOrderAt >= :from AND customer.lastOrderAt <= :to`
@@ -158,10 +158,10 @@ Se identificaron índices duplicados que penalizan las escrituras (INSERT, UPDAT
 
 | ID | Módulo y Archivo | Código Ineficiente Detectado | Diagnóstico Técnico | Solución de Ingeniería Requerida (Refactor ORM) |
 | :---: | :--- | :--- | :--- | :--- |
-| **N1-01** | **Checkout de Pedidos**<br>[`orders.service.ts:935-985`](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/src/module/orders/orders.service.ts#L935-L985) | `for (const itemDto of itemsToProcess) {`<br>&nbsp;&nbsp;`await tx.findOne(ProductVariantConfig, ...)`<br>&nbsp;&nbsp;`await tx.createQueryBuilder(Inventory)...setLock('pessimistic_write')`<br>&nbsp;&nbsp;`await tx.createQueryBuilder(InventoryDetail)...setLock('pessimistic_write')`<br>`}` | **Triple N+1 en bucle transaccional.** Para una orden de 10 ítems, ejecuta 30 consultas bloqueantes consecutivas manteniendo abiertas transacciones y locks pesimistas. | **Batching con `IN (...)`:**<br>1. Extraer todos los `variantIds` del DTO.<br>2. Cargar todas las variantes en una sola consulta: `tx.find(ProductVariantConfig, { where: { id: In(variantIds) } })`.<br>3. Adquirir locks pesimistas en lote en una sola sentencia SQL con `WHERE id IN (:...ids) ORDER BY id` (el ordenamiento previene deadlocks concurrentes). |
-| **N1-02** | **Mapeo de Ítems de Pedido**<br>[`orders.service.ts:391-400`](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/src/module/orders/orders.service.ts#L391-L400) | `for (const itemDto of items) {`<br>&nbsp;&nbsp;`const product = await this.productRepository.findOne({ where: { id: itemDto.productId } });`<br>`}` | **N+1 en inserción/mapeo.** Consulta la base de datos una vez por cada ítem para obtener el snapshot de precio. | **Carga Masiva Previa:**<br>Ejecutar antes del bucle: `const products = await this.productRepository.findBy({ id: In(items.map(i => i.productId)) });` y mapear en memoria mediante un `Map<string, Product>()`. |
-| **N1-03** | **Soft Delete de Compras**<br>[`purchases.service.ts:632-665`](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/src/module/purchases/purchases.service.ts#L632-L665) | `for (const item of purchase.items) {`<br>&nbsp;&nbsp;`await this.dataSource.query('SELECT stock FROM inventory_details WHERE id = $1', [item.inventoryDetailId]);`<br>`}` | **Doble N+1 en bucle.** Primero consulta el stock ítem por ítem, y luego vuelve a consultar con `FOR UPDATE` ítem por ítem. | Cargar todos los detalles de inventario con una sola consulta SQL usando `WHERE id = ANY($1) FOR UPDATE`. |
-| **N1-04** | **Recepción de Stock de Compras**<br>[`inventory.service.ts:579-612`](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/src/module/inventory/inventory.service.ts#L579-L612) | `for (const item of items) {`<br>&nbsp;&nbsp;`let inventory = await manager.findOne(Inventory, ...);`<br>&nbsp;&nbsp;`await manager.save(Inventory, inventory);`<br>&nbsp;&nbsp;`await manager.save(InventoryMovement, movement);`<br>`}` | **Múltiples Round-trips en transacción.** Cada iteración del bucle hace findOne y dos saves individuales. | Cargar inventarios por producto mediante `In(productIds)` y realizar `manager.save(inventories)` masivo en un solo batch. |
+| **N1-01** | **Checkout de Pedidos**<br>[`orders.service.ts:935-985`](../src/module/orders/orders.service.ts#L935-L985) | `for (const itemDto of itemsToProcess) {`<br>&nbsp;&nbsp;`await tx.findOne(ProductVariantConfig, ...)`<br>&nbsp;&nbsp;`await tx.createQueryBuilder(Inventory)...setLock('pessimistic_write')`<br>&nbsp;&nbsp;`await tx.createQueryBuilder(InventoryDetail)...setLock('pessimistic_write')`<br>`}` | **Triple N+1 en bucle transaccional.** Para una orden de 10 ítems, ejecuta 30 consultas bloqueantes consecutivas manteniendo abiertas transacciones y locks pesimistas. | **Batching con `IN (...)`:**<br>1. Extraer todos los `variantIds` del DTO.<br>2. Cargar todas las variantes en una sola consulta: `tx.find(ProductVariantConfig, { where: { id: In(variantIds) } })`.<br>3. Adquirir locks pesimistas en lote en una sola sentencia SQL con `WHERE id IN (:...ids) ORDER BY id` (el ordenamiento previene deadlocks concurrentes). |
+| **N1-02** | **Mapeo de Ítems de Pedido**<br>[`orders.service.ts:391-400`](../src/module/orders/orders.service.ts#L391-L400) | `for (const itemDto of items) {`<br>&nbsp;&nbsp;`const product = await this.productRepository.findOne({ where: { id: itemDto.productId } });`<br>`}` | **N+1 en inserción/mapeo.** Consulta la base de datos una vez por cada ítem para obtener el snapshot de precio. | **Carga Masiva Previa:**<br>Ejecutar antes del bucle: `const products = await this.productRepository.findBy({ id: In(items.map(i => i.productId)) });` y mapear en memoria mediante un `Map<string, Product>()`. |
+| **N1-03** | **Soft Delete de Compras**<br>[`purchases.service.ts:632-665`](../src/module/purchases/purchases.service.ts#L632-L665) | `for (const item of purchase.items) {`<br>&nbsp;&nbsp;`await this.dataSource.query('SELECT stock FROM inventory_details WHERE id = $1', [item.inventoryDetailId]);`<br>`}` | **Doble N+1 en bucle.** Primero consulta el stock ítem por ítem, y luego vuelve a consultar con `FOR UPDATE` ítem por ítem. | Cargar todos los detalles de inventario con una sola consulta SQL usando `WHERE id = ANY($1) FOR UPDATE`. |
+| **N1-04** | **Recepción de Stock de Compras**<br>[`inventory.service.ts:579-612`](../src/module/inventory/inventory.service.ts#L579-L612) | `for (const item of items) {`<br>&nbsp;&nbsp;`let inventory = await manager.findOne(Inventory, ...);`<br>&nbsp;&nbsp;`await manager.save(Inventory, inventory);`<br>&nbsp;&nbsp;`await manager.save(InventoryMovement, movement);`<br>`}` | **Múltiples Round-trips en transacción.** Cada iteración del bucle hace findOne y dos saves individuales. | Cargar inventarios por producto mediante `In(productIds)` y realizar `manager.save(inventories)` masivo en un solo batch. |
 
 ---
 
@@ -217,7 +217,7 @@ DROP INDEX IF EXISTS public."REL_f11f9f675827128cf1d7418bc5";
 ## 5. Migración Canónica de Optimización Ejecutada
 
 Se implementó y ejecutó de manera exitosa la migración TypeORM:  
-[`backend/src/database/migrations/1790960000000-OptimizeIndexesAndForeignKeys.ts`](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/src/database/migrations/1790960000000-OptimizeIndexesAndForeignKeys.ts)
+[`backend/src/database/migrations/1790960000000-OptimizeIndexesAndForeignKeys.ts`](../src/database/migrations/1790960000000-OptimizeIndexesAndForeignKeys.ts)
 
 * **Timestamp:** `1790960000000`
 * **Transaccionalidad:** Atómica (`START TRANSACTION` / `COMMIT`).

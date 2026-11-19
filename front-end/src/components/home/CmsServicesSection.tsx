@@ -86,7 +86,7 @@ export default function CmsServicesSection() {
             imageAlt:
               service.image!.alt ||
               service.title ||
-              "Servicio de Woden",
+              "Servicio de Iris Accesorios",
           }));
 
         setServices(validServices);

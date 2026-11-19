@@ -37,14 +37,14 @@ El backend cuenta con una infraestructura de autenticación desacoplada en dos r
 ```
 
 1. **Autenticación Administrativa ERP:**
-   - Protegida por [`JwtAuthGuard`](file:///c:/Users/Nilderson/Desktop/PROYECTO/enterprise-digital-transform/backend/src/common/guards/jwt-auth.guard.ts) mediante tokens de acceso de corta duración (15 min) y rotación de refresh tokens (7 días) almacenados en cookies HttpOnly seguras con invalidación por `token_version`.
+   - Protegida por [`JwtAuthGuard`](../src/common/guards/jwt-auth.guard.ts) mediante tokens de acceso de corta duración (15 min) y rotación de refresh tokens (7 días) almacenados en cookies HttpOnly seguras con invalidación por `token_version`.
    - Manejo de fuerza bruta con bloqueo temporal (`failed_login_attempts`, `locked_until`).
-   - Política de cambio forzado de credenciales temporales mediante [`MustChangePasswordGuard`](file:///c:/Users/Nilderson/Desktop/PROYECTO/enterprise-digital-transform/backend/src/module/auth/guards/must-change-password.guard.ts).
+   - Política de cambio forzado de credenciales temporales mediante [`MustChangePasswordGuard`](../src/module/auth/guards/must-change-password.guard.ts).
 2. **Autorización Granular (RBAC):**
-   - [`RolesGuard`](file:///c:/Users/Nilderson/Desktop/PROYECTO/enterprise-digital-transform/backend/src/common/guards/roles.guard.ts): Evalúa decorador `@Roles('ADMIN', 'EMPLEADO', 'VENDEDOR')`.
-   - [`PermissionsGuard`](file:///c:/Users/Nilderson/Desktop/PROYECTO/enterprise-digital-transform/backend/src/common/guards/permissions.guard.ts): Evalúa decorador `@RequirePermissions('orders:read', 'inventory:adjust', etc.)`. Valida que el usuario posea el permiso explícito en su rol activo.
+   - [`RolesGuard`](../src/common/guards/roles.guard.ts): Evalúa decorador `@Roles('ADMIN', 'EMPLEADO', 'VENDEDOR')`.
+   - [`PermissionsGuard`](../src/common/guards/permissions.guard.ts): Evalúa decorador `@RequirePermissions('orders:read', 'inventory:adjust', etc.)`. Valida que el usuario posea el permiso explícito en su rol activo.
 3. **Autenticación de Clientes Ecommerce:**
-   - [`CustomerJwtAuthGuard`](file:///c:/Users/Nilderson/Desktop/PROYECTO/enterprise-digital-transform/backend/src/module/customers/guards/customer-jwt-auth.guard.ts) y [`OptionalCustomerJwtAuthGuard`](file:///c:/Users/Nilderson/Desktop/PROYECTO/enterprise-digital-transform/backend/src/module/customers/guards/optional-customer-jwt-auth.guard.ts): Aísla el acceso del comprador a sus propios pedidos y libreta de direcciones.
+   - [`CustomerJwtAuthGuard`](../src/module/customers/guards/customer-jwt-auth.guard.ts) y [`OptionalCustomerJwtAuthGuard`](../src/module/customers/guards/optional-customer-jwt-auth.guard.ts): Aísla el acceso del comprador a sus propios pedidos y libreta de direcciones.
 
 ---
 
@@ -54,7 +54,7 @@ Se evaluó la existencia de políticas de acceso y filtros automáticos por sucu
 
 | Componente Evaluado | Estado Detectado | Evidencia en Código | Veredicto de Seguridad |
 | :--- | :---: | :--- | :--- |
-| **Vínculo Usuario - Sucursal** | **Inexistente** | La entidad [`User`](file:///c:/Users/Nilderson/Desktop/PROYECTO/enterprise-digital-transform/backend/src/module/users/entities/user.entity.ts) **no posee `branch_id`** ni relación con `Branch`. | **Crítico:** Los usuarios no están anclados a una sede operativa. |
+| **Vínculo Usuario - Sucursal** | **Inexistente** | La entidad [`User`](../src/module/users/entities/user.entity.ts) **no posee `branch_id`** ni relación con `Branch`. | **Crítico:** Los usuarios no están anclados a una sede operativa. |
 | **Guards de Scope de Sucursal** | **Inexistente** | No existen guards (ej. `BranchScopeGuard`) ni decoradores (ej. `@RequireBranchScope()`). | **Ausente**. |
 | **Filtros en QueryBuilder** | **Inexistente** | En `OrdersService`, `InventoryService`, `PurchasesService`, las consultas `SELECT` traen registros a nivel global sin cláusulas `WHERE branch_id = :userBranchId`. | **Falla de Multi-Tenancy:** Cualquier empleado ve datos de todo el país. |
 | **Interceptores de Scope** | **Inexistente** | No hay interceptores que inyecten el contexto de sucursal en el payload o en la sesión de base de datos. | **Ausente**. |
@@ -78,51 +78,51 @@ Se evaluó la existencia de políticas de acceso y filtros automáticos por sucu
 * **Salida de Terminal:**
 
 ```text
-> ecommerce@0.0.1 lint C:\Users\Nilderson\Desktop\PROYECTO\enterprise-digital-transform\backend
+> ecommerce@0.0.1 lint C:\proyectos\iris-accesorios\backend
 > eslint "{src,apps,libs,test}/**/*.ts" --fix
 
-C:\Users\Nilderson\Desktop\PROYECTO\enterprise-digital-transform\backend\src\module\permissions\permissions.service.spec.ts
+C:\proyectos\iris-accesorios\backend\src\module\permissions\permissions.service.spec.ts
   9:7  error  'repository' is assigned a value but never used  @typescript-eslint/no-unused-vars
 
-C:\Users\Nilderson\Desktop\PROYECTO\enterprise-digital-transform\backend\src\module\products\dto\public-product-response.dto.ts
+C:\proyectos\iris-accesorios\backend\src\module\products\dto\public-product-response.dto.ts
   506:5  error  'inStock' is assigned a value but never used  @typescript-eslint/no-unused-vars
 
-C:\Users\Nilderson\Desktop\PROYECTO\enterprise-digital-transform\backend\src\module\purchases\dto\create-purchase.dto.ts
+C:\proyectos\iris-accesorios\backend\src\module\purchases\dto\create-purchase.dto.ts
   6:3  error  'IsArray' is defined but never used         @typescript-eslint/no-unused-vars
   7:3  error  'ArrayMinSize' is defined but never used    @typescript-eslint/no-unused-vars
   8:3  error  'ValidateNested' is defined but never used  @typescript-eslint/no-unused-vars
 
-C:\Users\Nilderson\Desktop\PROYECTO\enterprise-digital-transform\backend\src\module\purchases\dto\create-restock-purchase.dto.ts
+C:\proyectos\iris-accesorios\backend\src\module\purchases\dto\create-restock-purchase.dto.ts
   9:3  error  'ArrayMinSize' is defined but never used  @typescript-eslint/no-unused-vars
 
-C:\Users\Nilderson\Desktop\PROYECTO\enterprise-digital-transform\backend\src\module\purchases\dto\update-purchase.dto.ts
+C:\proyectos\iris-accesorios\backend\src\module\purchases\dto\update-purchase.dto.ts
   5:3  error  'IsArray' is defined but never used         @typescript-eslint/no-unused-vars
   6:3  error  'ArrayMinSize' is defined but never used    @typescript-eslint/no-unused-vars
   7:3  error  'ValidateNested' is defined but never used  @typescript-eslint/no-unused-vars
 
-C:\Users\Nilderson\Desktop\PROYECTO\enterprise-digital-transform\backend\src\module\purchases\purchases.service.spec.ts
+C:\proyectos\iris-accesorios\backend\src\module\purchases\purchases.service.spec.ts
     6:3   error    'BadRequestException' is defined but never used          @typescript-eslint/no-unused-vars
     7:3   error    'UnprocessableEntityException' is defined but never used @typescript-eslint/no-unused-vars
    12:10  error    'PurchaseStatus' is defined but never used               @typescript-eslint/no-unused-vars
    84:61  error    'params' is defined but never used                       @typescript-eslint/no-unused-vars
 
-C:\Users\Nilderson\Desktop\PROYECTO\enterprise-digital-transform\backend\src\module\roles\roles.service.spec.ts
+C:\proyectos\iris-accesorios\backend\src\module\roles\roles.service.spec.ts
   16:7  error  'roleRepository' is assigned a value but never used  @typescript-eslint/no-unused-vars
 
-C:\Users\Nilderson\Desktop\PROYECTO\enterprise-digital-transform\backend\src\module\seeders\seed.ts
+C:\proyectos\iris-accesorios\backend\src\module\seeders\seed.ts
   1:10  error  'DataSource' is defined but never used  @typescript-eslint/no-unused-vars
 
-C:\Users\Nilderson\Desktop\PROYECTO\enterprise-digital-transform\backend\src\module\users\entities\user.entity.ts
+C:\proyectos\iris-accesorios\backend\src\module\users\entities\user.entity.ts
   10:3  error  'OneToOne' is defined but never used  @typescript-eslint/no-unused-vars
 
-C:\Users\Nilderson\Desktop\PROYECTO\enterprise-digital-transform\backend\src\module\users\users.service.spec.ts
+C:\proyectos\iris-accesorios\backend\src\module\users\users.service.spec.ts
   13:7  error  'userRepository' is assigned a value but never used  @typescript-eslint/no-unused-vars
   14:7  error  'roleRepository' is assigned a value but never used  @typescript-eslint/no-unused-vars
 
-C:\Users\Nilderson\Desktop\PROYECTO\enterprise-digital-transform\backend\src\module\users\users.service.ts
+C:\proyectos\iris-accesorios\backend\src\module\users\users.service.ts
   161:27  error  '_' is assigned a value but never used  @typescript-eslint/no-unused-vars
 
-C:\Users\Nilderson\Desktop\PROYECTO\enterprise-digital-transform\backend\test\customer-profile-session.e2e-spec.ts
+C:\proyectos\iris-accesorios\backend\test\customer-profile-session.e2e-spec.ts
    18:7   error    'customersService' is assigned a value but never used                @typescript-eslint/no-unused-vars
   116:38  warning  Unsafe argument of type `any` assigned to a parameter of type `App`  @typescript-eslint/no-unsafe-argument
   147:38  warning  Unsafe argument of type `any` assigned to a parameter of type `App`  @typescript-eslint/no-unsafe-argument
@@ -282,8 +282,8 @@ Ran all test suites.
 ### 3.2 Tabla de Fallos Críticos a Resolver
 
 1. **Desincronización de Mocks en Pruebas Unitarias:**
-   - En [`auth.controller.spec.ts`](file:///c:/Users/Nilderson/Desktop/PROYECTO/enterprise-digital-transform/backend/src/module/auth/controllers/auth.controller.spec.ts) y [`auth.service.spec.ts`](file:///c:/Users/Nilderson/Desktop/PROYECTO/enterprise-digital-transform/backend/src/module/auth/services/auth.service.spec.ts): Actualizar los objetos de prueba de `User` para incluir `failedLoginAttempts`, `lockedUntil`, `tokenVersion`, `totalOrders`, `totalSpent`.
-   - En [`cart.service.spec.ts`](file:///c:/Users/Nilderson/Desktop/PROYECTO/enterprise-digital-transform/backend/src/module/cart/cart.service.spec.ts): Añadir `unitPrice` a los mocks de `CartItem` y `isActive`, `favorites` al mock de `Product`.
+   - En [`auth.controller.spec.ts`](../src/module/auth/controllers/auth.controller.spec.ts) y [`auth.service.spec.ts`](../src/module/auth/services/auth.service.spec.ts): Actualizar los objetos de prueba de `User` para incluir `failedLoginAttempts`, `lockedUntil`, `tokenVersion`, `totalOrders`, `totalSpent`.
+   - En [`cart.service.spec.ts`](../src/module/cart/cart.service.spec.ts): Añadir `unitPrice` a los mocks de `CartItem` y `isActive`, `favorites` al mock de `Product`.
 2. **Higiene de Código (ESLint):**
    - Limpiar importaciones huérfanas en los DTOs de compras (`CreatePurchaseDto`, `UpdatePurchaseDto`) y en `seed.ts`.
 3. **Control de Multi-Tenancy / Sucursales:**

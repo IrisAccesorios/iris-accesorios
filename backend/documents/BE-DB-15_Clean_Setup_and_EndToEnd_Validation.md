@@ -9,11 +9,11 @@
 
 ## 1. Resumen Ejecutivo y Dictamen de Arquitectura
 
-El presente informe documenta la ejecución del **Clean Slate Test** (Prueba de Reconstrucción Integral desde Cero) sobre el motor relacional PostgreSQL, siguiendo rigurosamente los Procedimientos Operacionales Estándar del proyecto ([`SOP-DATABASE-BASELINE-OPERATIONS.md`](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/documents/SOP-DATABASE-BASELINE-OPERATIONS.md) y [`SOP-SEED-GEO-OPERATIONS.md`](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/documents/SOP-SEED-GEO-OPERATIONS.md)).
+El presente informe documenta la ejecución del **Clean Slate Test** (Prueba de Reconstrucción Integral desde Cero) sobre el motor relacional PostgreSQL, siguiendo rigurosamente los Procedimientos Operacionales Estándar del proyecto ([`SOP-DATABASE-BASELINE-OPERATIONS.md`](SOP-DATABASE-BASELINE-OPERATIONS.md) y [`SOP-SEED-GEO-OPERATIONS.md`](SOP-SEED-GEO-OPERATIONS.md)).
 
 ### Conclusiones Principales:
 1. **Reproducibilidad Absoluta (100%):** La suite completa de migraciones se aplicó sobre un catálogo totalmente vacío en ~2.8 segundos sin errores ni dependencias circulares.
-2. **Flag `synchronize: false` Estrictamente Auditado:** Confirmado inmutable en [`backend/src/database/data-source.ts`](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/src/database/data-source.ts#L17) y en el runtime del contenedor de NestJS.
+2. **Flag `synchronize: false` Estrictamente Auditado:** Confirmado inmutable en [`backend/src/database/data-source.ts`](../src/database/data-source.ts#L17) y en el runtime del contenedor de NestJS.
 3. **Integridad del Seed Territorial:** El dataset maestro (`seed-el-salvador-departments-districts.sql`) cargó exactamente **14 departamentos**, **262 distritos** y **0 registros huérfanos**, superando las 6/6 reglas de validación automatizada.
 4. **Línea Base y Versionado Certificado:** Registro exitoso de la versión canónica `v1.0.0` en `schema_version` con huella criptográfica SHA-256 inmutable (`4de78bd503eaeb331138e7775155e07d0b01fa31f98a3ff4d48289f7a806422b`).
 5. **Convergencia Estructural Fresh vs. Migrada (100% Paridad DDL):** La comparación matemática de catálogo (`schema diff`) entre la base reconstruida desde cero y la base histórica migrada paso a paso arrojó **cero discrepancias** en tablas, columnas, PKs, FKs, UQs, Checks, Índices, Enums y Secuencias.
@@ -30,7 +30,7 @@ DROP DATABASE IF EXISTS ecommerce_db;
 CREATE DATABASE ecommerce_db WITH OWNER = postgres ENCODING = 'UTF8';
 ```
 
-**Auditoría de Configuración TypeORM ([`src/database/data-source.ts`](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/src/database/data-source.ts#L8-L19)):**
+**Auditoría de Configuración TypeORM ([`src/database/data-source.ts`](../src/database/data-source.ts#L8-L19)):**
 ```typescript
 export const dataSourceOptions: DataSourceOptions = {
   type: 'postgres',
@@ -54,7 +54,7 @@ Ejecución directa de la suite completa de 4 migraciones sobre la base limpia:
 
 ```text
 $ pnpm typeorm migration:run
-> ecommerce@0.0.1 typeorm C:\Users\Nilderson\Desktop\proyect\enterprise-digital-transform\backend
+> ecommerce@0.0.1 typeorm C:\proyectos\iris-accesorios\backend
 > ts-node -r tsconfig-paths/register ./node_modules/typeorm/cli.js -d src/database/data-source.ts "migration:run"
 
 ◇ injected env (0) from .env
@@ -130,7 +130,7 @@ $ pnpm typeorm migration:show
 
 ### 3.1. Ejecución del Seed Geográfico (`pnpm run seed:geo`)
 
-Se ejecutó el script de seed idempotente [`scripts/seed-geo.ts`](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/scripts/seed-geo.ts) cargando el archivo canónico [`src/database/seeds/seed-el-salvador-departments-districts.sql`](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/src/database/seeds/seed-el-salvador-departments-districts.sql):
+Se ejecutó el script de seed idempotente [`scripts/seed-geo.ts`](../scripts/seed-geo.ts) cargando el archivo canónico [`src/database/seeds/seed-el-salvador-departments-districts.sql`](../src/database/seeds/seed-el-salvador-departments-districts.sql):
 
 ```text
 ================================================================
@@ -261,7 +261,7 @@ SELECT id, timestamp, name FROM migrations ORDER BY id;
 
 ### 4.1. Análisis Comparativo DDL (*Schema Diff*): Base A (Fresh) vs Base B (Migrada)
 
-La auditoría de convergencia ejecutada mediante [`scripts/audit-schema-convergence.ts`](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/scripts/audit-schema-convergence.ts) comparó la base generada desde cero (`ecommerce_fresh_db`) contra la base migrada evolutivamente (`ecommerce_db`):
+La auditoría de convergencia ejecutada mediante [`scripts/audit-schema-convergence.ts`](../scripts/audit-schema-convergence.ts) comparó la base generada desde cero (`ecommerce_fresh_db`) contra la base migrada evolutivamente (`ecommerce_db`):
 
 ```text
 ================================================================

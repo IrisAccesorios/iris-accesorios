@@ -13,7 +13,7 @@ El presente informe documenta el diagnóstico de rendimiento, el diseño de migr
 
 ### Certificación de Reglas de Oro de Base de Datos:
 1. **Prohibición de `synchronize: true`:**  
-   Se certifica que `synchronize: false` se encuentra estricta e inmutablemente configurado en [data-source.ts](file:///c:/Users/Nilderson/Desktop/PROYECTO/enterprise-digital-transform/backend/src/database/data-source.ts) y en `app.module.ts`. Toda mutación al catálogo se gobierna exclusivamente a través de migraciones versionadas y auditables.
+   Se certifica que `synchronize: false` se encuentra estricta e inmutablemente configurado en [data-source.ts](../src/database/data-source.ts) y en `app.module.ts`. Toda mutación al catálogo se gobierna exclusivamente a través de migraciones versionadas y auditables.
 2. **Prohibición de Retrocompletar Costos Históricos o Asignar Canales Arbitrarios:**  
    Bajo las directrices de NIIF 15, ADR-008 y auditoría contable:
    - Las nuevas columnas aditivas `unit_cost_snapshot` en `order_items` y `channel` en `orders` se introducen con valor por defecto `NULL`.
@@ -43,7 +43,7 @@ Antes de la optimización, se inspeccionó el catálogo del sistema (`pg_indexes
 Se implementaron dos migraciones modulares bajo el principio de responsabilidad única:
 
 ### Migración 1: Esquemas Aditivos para Snapshots, Canales y Sucursales
-**Archivo:** [1788600000000-AddDashboardCostSnapshotsAndChannels.ts](file:///c:/Users/Nilderson/Desktop/PROYECTO/enterprise-digital-transform/backend/src/database/migrations/1788600000000-AddDashboardCostSnapshotsAndChannels.ts)
+**Archivo:** [1788600000000-AddDashboardCostSnapshotsAndChannels.ts](../src/database/migrations/1788600000000-AddDashboardCostSnapshotsAndChannels.ts)
 
 ```typescript
 import { MigrationInterface, QueryRunner } from 'typeorm';
@@ -128,7 +128,7 @@ export class AddDashboardCostSnapshotsAndChannels1788600000000
 ---
 
 ### Migración 2: Estrategia de Índices Compuestos de Alto Rendimiento
-**Archivo:** [1788600000001-AddDashboardPerformanceCompositeIndexes.ts](file:///c:/Users/Nilderson/Desktop/PROYECTO/enterprise-digital-transform/backend/src/database/migrations/1788600000001-AddDashboardPerformanceCompositeIndexes.ts)
+**Archivo:** [1788600000001-AddDashboardPerformanceCompositeIndexes.ts](../src/database/migrations/1788600000001-AddDashboardPerformanceCompositeIndexes.ts)
 
 ```typescript
 import { MigrationInterface, QueryRunner } from 'typeorm';

@@ -41,7 +41,7 @@ function ConfirmationContent() {
         </h1>
 
         <p className="mt-3 max-w-[640px] text-sm leading-6 text-brand-text-muted sm:text-base">
-          Gracias por confiar en Woden. Hemos recibido tu pedido y pronto recibirás un correo con todos los detalles.
+          Gracias por confiar en Iris Accesorios. Hemos recibido tu pedido y pronto recibirás un correo con todos los detalles.
         </p>
 
         <section aria-label="Resumen de confirmación" className="mt-8 grid w-full overflow-hidden rounded-lg bg-brand-surface-muted text-left sm:grid-cols-2">

@@ -75,7 +75,7 @@ export class ComparisonInfoDto {
 
 ### 2.2 Generación Dinámica de Etiquetas (Sin Hardcodes)
 
-Para evitar etiquetas estáticas o engañosas (como rotular "vs mes pasado" cuando el usuario seleccionó una semana o un rango personalizado), la utilidad [`buildDynamicComparisonLabel`](file:///c:/Users/Nilderson/Desktop/PROYECTO/enterprise-digital-transform/backend/src/module/dashboard/utils/trend-calculator.util.ts) infiere dinámicamente las cadenas:
+Para evitar etiquetas estáticas o engañosas (como rotular "vs mes pasado" cuando el usuario seleccionó una semana o un rango personalizado), la utilidad [`buildDynamicComparisonLabel`](../src/module/dashboard/utils/trend-calculator.util.ts) infiere dinámicamente las cadenas:
 
 | Período Solicitado | Modalidad | Formato de `label` Generado | Formato de `shortLabel` | Ejemplo de Salida |
 | :--- | :--- | :--- | :--- | :--- |
@@ -105,7 +105,7 @@ Math.round(1.005 * 100) / 100 === 1; // ERROR: Debería redondear a 1.01
 
 ### 3.2 Implementación con `Decimal.js` y Redondeo Comercial
 
-Se establece la configuración global en [`metric-calculator.util.ts`](file:///c:/Users/Nilderson/Desktop/PROYECTO/enterprise-digital-transform/backend/src/module/dashboard/utils/metric-calculator.util.ts):
+Se establece la configuración global en [`metric-calculator.util.ts`](../src/module/dashboard/utils/metric-calculator.util.ts):
 
 ```typescript
 Decimal.set({
@@ -159,7 +159,7 @@ $$\Delta\% = \frac{V_{\text{curr}} - V_{\text{prev}}}{|V_{\text{prev}}|} = \frac
 
 ## 6. Verificación y Cobertura QA (Jest)
 
-La suite de pruebas automatizadas en [`metric-calculator.spec.spec.ts`](file:///c:/Users/Nilderson/Desktop/PROYECTO/enterprise-digital-transform/backend/src/module/dashboard/utils/metric-calculator.spec.spec.ts) ejecuta sistemáticamente los 6 casos de borde requeridos:
+La suite de pruebas automatizadas en [`metric-calculator.spec.spec.ts`](../src/module/dashboard/utils/metric-calculator.spec.spec.ts) ejecuta sistemáticamente los 6 casos de borde requeridos:
 
 ```bash
 # Ejecución oficial con pnpm
@@ -179,4 +179,4 @@ Resultados obtenidos:
 ## 7. Aprobación y Dictamen Arquitectónico
 
 > **DICTAMEN OFICIAL:**  
-> Las implementaciones de [`metric-calculator.util.ts`](file:///c:/Users/Nilderson/Desktop/PROYECTO/enterprise-digital-transform/backend/src/module/dashboard/utils/metric-calculator.util.ts), [`trend-calculator.util.ts`](file:///c:/Users/Nilderson/Desktop/PROYECTO/enterprise-digital-transform/backend/src/module/dashboard/utils/trend-calculator.util.ts) y [`comparison-period.service.ts`](file:///c:/Users/Nilderson/Desktop/PROYECTO/enterprise-digital-transform/backend/src/module/dashboard/services/comparison-period.service.ts) satisfacen íntegramente las normas internacionales de auditoría financiera, garantizando cero excepciones de división por cero y compatibilidad total con el frontend administrativo.
+> Las implementaciones de [`metric-calculator.util.ts`](../src/module/dashboard/utils/metric-calculator.util.ts), [`trend-calculator.util.ts`](../src/module/dashboard/utils/trend-calculator.util.ts) y [`comparison-period.service.ts`](../src/module/dashboard/services/comparison-period.service.ts) satisfacen íntegramente las normas internacionales de auditoría financiera, garantizando cero excepciones de división por cero y compatibilidad total con el frontend administrativo.

@@ -5,7 +5,7 @@
 **Clasificación:** Mandatorio / Quality Gate de Despliegue  
 **Área Responsable:** Release Management, DevOps & Infrastructure QA  
 **Tareas Vinculadas:** `BE-DB-06` (Migraciones Destructivas), `BE-DB-12` (Restauración Controlada)  
-**Documentos Base:** [`SEC-DBA-BKP-POLICY-001`](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/documents/PostgreSQL_Backup_Strategy_Policy.md), [`SEC-AUDIT-BKP-INTEGRITY-002`](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/documents/Backup_Integrity_and_Naming_Standard.md), [`BE-DB-06_Pre_Migration_Backup_Log.md`](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/documents/BE-DB-06_Pre_Migration_Backup_Log.md)  
+**Documentos Base:** [`SEC-DBA-BKP-POLICY-001`](PostgreSQL_Backup_Strategy_Policy.md), [`SEC-AUDIT-BKP-INTEGRITY-002`](Backup_Integrity_and_Naming_Standard.md), [`BE-DB-06_Pre_Migration_Backup_Log.md`](BE-DB-06_Pre_Migration_Backup_Log.md)  
 **Última Actualización:** 2026-10-05  
 
 ---

@@ -62,7 +62,7 @@ Durante el ciclo de ejecución de la suite de 20 escenarios, se identificaron y 
 
 ### Defecto DEF-01: Infracción de Restricción `CHK_orders_customer_reference` en Pruebas de Transformación
 - **Escenario de Detección:** Escenario 15 (Verificación de Cero Pérdida de Precisión).
-- **Causa Raíz:** Al insertar una orden de prueba previa a la migración 2, la orden omitía tanto `customer_id` como `guest_customer_id`. Cuando la migración [AlignSchemaAndRelations1790900000000](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/src/database/migrations/1790900000000-AlignSchemaAndRelations.ts) intentó añadir la restricción:
+- **Causa Raíz:** Al insertar una orden de prueba previa a la migración 2, la orden omitía tanto `customer_id` como `guest_customer_id`. Cuando la migración [AlignSchemaAndRelations1790900000000](../src/database/migrations/1790900000000-AlignSchemaAndRelations.ts) intentó añadir la restricción:
   ```sql
   CONSTRAINT "CHK_orders_customer_reference" CHECK ("customer_id" IS NOT NULL OR "guest_customer_id" IS NOT NULL)
   ```
@@ -78,7 +78,7 @@ Durante el ciclo de ejecución de la suite de 20 escenarios, se identificaron y 
 
 ### Defecto DEF-03: Sanitización de Estados y Conversión Temporal en `supplier_purchases`
 - **Escenario de Detección:** Escenario 15 (Transformación de Tipos).
-- **Causa Raíz:** La migración [AlignSchemaAndRelations1790900000000](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/src/database/migrations/1790900000000-AlignSchemaAndRelations.ts) incluye reglas de sanitización de datos legados: preserva `status = 'PENDIENTE'` pero normaliza `type` inválido a `'DIRECT'`. Asimismo, la conversión de `TIMESTAMP` a `TIMESTAMP WITH TIME ZONE` adapta la fecha a UTC.
+- **Causa Raíz:** La migración [AlignSchemaAndRelations1790900000000](../src/database/migrations/1790900000000-AlignSchemaAndRelations.ts) incluye reglas de sanitización de datos legados: preserva `status = 'PENDIENTE'` pero normaliza `type` inválido a `'DIRECT'`. Asimismo, la conversión de `TIMESTAMP` a `TIMESTAMP WITH TIME ZONE` adapta la fecha a UTC.
 - **Parche / Corrección Aplicada:** Se calibraron las aserciones de auditoría para validar que la sanitización opere según las reglas de negocio y que la fecha represente un instante temporal UTC válido sin truncamiento.
 - **Reejecución:** Aprobado al 100%.
 
@@ -101,9 +101,9 @@ A continuación, se audita el cumplimiento riguroso de los cinco criterios de ac
 ### Criterio A: Evidencia de Ejecución de los 20 Escenarios
 - **Estado:** **🟢 CUMPLIDO AL 100%**
 - **Sustento:** Cada uno de los 20 escenarios cuenta con registro de ejecución en tiempo real, salida estándar/error, tiempo de respuesta en milisegundos y aserciones de base de datos documentadas en:
-  - [Migration_Nominal_and_Idempotency_Tests.md](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/documents/Migration_Nominal_and_Idempotency_Tests.md) (Escenarios 1-6, 8-9)
-  - [Integrity_Constraints_and_Concurrency_Report.md](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/documents/Integrity_Constraints_and_Concurrency_Report.md) (Escenarios 12-17)
-  - [Fault_Injection_and_Rollback_Validation.md](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/documents/Fault_Injection_and_Rollback_Validation.md) (Escenarios 7, 10-11, 18-20)
+  - [Migration_Nominal_and_Idempotency_Tests.md](Migration_Nominal_and_Idempotency_Tests.md) (Escenarios 1-6, 8-9)
+  - [Integrity_Constraints_and_Concurrency_Report.md](Integrity_Constraints_and_Concurrency_Report.md) (Escenarios 12-17)
+  - [Fault_Injection_and_Rollback_Validation.md](Fault_Injection_and_Rollback_Validation.md) (Escenarios 7, 10-11, 18-20)
   - Artefactos JSON de evidencia estructurada en la carpeta `backend/documents/`.
 
 ### Criterio B: Migración Exitosa de Base Nueva desde Cero

@@ -133,7 +133,7 @@ Para el widget analítico de clientes se aprueba la siguiente lógica de segment
 ### 3.3 Tratamiento de Registros con Borrado Lógico (Soft Delete: `deleted_at`)
 
 * **Inmutabilidad de Ventas Pasadas:**
-  - Las entidades [`Product`](file:///c:/Users/Nilderson/Desktop/PROYECTO/enterprise-digital-transform/backend/src/module/products/entities/product.entity.ts) y [`Customer`](file:///c:/Users/Nilderson/Desktop/PROYECTO/enterprise-digital-transform/backend/src/module/customers/entities/customer.entity.ts) poseen columna `deleted_at timestamptz`.
+  - Las entidades [`Product`](../src/module/products/entities/product.entity.ts) y [`Customer`](../src/module/customers/entities/customer.entity.ts) poseen columna `deleted_at timestamptz`.
   - Si un administrador elimina lógicamente un producto o se desactiva un cliente, **las órdenes y los items vendidos en el pasado NO se modifican, NO se filtran y NO se descuentan del Dashboard**.
   - Las consultas analíticas deben incluir expresamente las ventas de productos archivados utilizando `withDeleted()` en TypeORM:
     ```typescript
@@ -159,7 +159,7 @@ Para el widget analítico de clientes se aprueba la siguiente lógica de segment
 
 ### 3.5 Comportamiento ante Costos Históricos Faltantes (Margen Bruto)
 
-Dado que [`order_items`](file:///c:/Users/Nilderson/Desktop/PROYECTO/enterprise-digital-transform/backend/src/module/orders/entities/order-item.entity.ts) cuenta con `salePriceSnapshot` pero carece de `unit_cost_snapshot`:
+Dado que [`order_items`](../src/module/orders/entities/order-item.entity.ts) cuenta con `salePriceSnapshot` pero carece de `unit_cost_snapshot`:
 
 * **Regla Contable Estricta:**
   - **Prohibido asumir Costo = 0:** Asumir que el costo fue `$0.00` produciría un margen falso del 100%, constituyendo una falta grave de auditoría financiera.

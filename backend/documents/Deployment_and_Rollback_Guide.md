@@ -49,8 +49,8 @@ Se han diseñado dos migraciones estrictamente aditivas que no bloquean escritur
 
 | Orden | Archivo de Migración | Timestamp | Propósito | Impacto en Tablas |
 | :---: | :--- | :---: | :--- | :--- |
-| **01** | [`1788600000000-AddDashboardCostSnapshotsAndChannels.ts`](file:///c:/Users/Nilderson/Desktop/PROYECTO/enterprise-digital-transform/backend/src/database/migrations/1788600000000-AddDashboardCostSnapshotsAndChannels.ts) | `1788600000000` | Agrega columnas aditivas para snapshots de costo inmutable, tipo de ítem y canal de venta. | `order_items` (`unit_cost_snapshot`, `kind`), `orders` (`channel`), `inventory_details` (`branch_id`). |
-| **02** | [`1788600000001-AddDashboardPerformanceCompositeIndexes.ts`](file:///c:/Users/Nilderson/Desktop/PROYECTO/enterprise-digital-transform/backend/src/database/migrations/1788600000001-AddDashboardPerformanceCompositeIndexes.ts) | `1788600000001` | Crea índices compuestos optimizados para agregaciones analíticas y semáforos de stock. | `payments`, `orders`, `inventory_details`, `order_items`. |
+| **01** | [`1788600000000-AddDashboardCostSnapshotsAndChannels.ts`](../src/database/migrations/1788600000000-AddDashboardCostSnapshotsAndChannels.ts) | `1788600000000` | Agrega columnas aditivas para snapshots de costo inmutable, tipo de ítem y canal de venta. | `order_items` (`unit_cost_snapshot`, `kind`), `orders` (`channel`), `inventory_details` (`branch_id`). |
+| **02** | [`1788600000001-AddDashboardPerformanceCompositeIndexes.ts`](../src/database/migrations/1788600000001-AddDashboardPerformanceCompositeIndexes.ts) | `1788600000001` | Crea índices compuestos optimizados para agregaciones analíticas y semáforos de stock. | `payments`, `orders`, `inventory_details`, `order_items`. |
 
 ---
 

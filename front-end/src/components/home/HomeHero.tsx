@@ -241,7 +241,7 @@ export default function HomeHero({
               src={imageSrc}
               alt={
                 imageFailed
-                  ? "Imagen alternativa de Woden"
+                  ? "Imagen alternativa de Iris Accesorios"
                   : activeBanner.imageAlt
               }
               fill

@@ -28,14 +28,14 @@ Aplica a todos los desarrolladores de backend, administradores de bases de datos
 
 ### 2.2. Inventario y Auditoría de Calidad del Historial de Migraciones
 
-La auditoría formal de los archivos presentes en [`src/database/migrations/`](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/src/database/migrations) certifica el 100% de cumplimiento técnico:
+La auditoría formal de los archivos presentes en [`src/database/migrations/`](../src/database/migrations) certifica el 100% de cumplimiento técnico:
 
 | Archivo de Migración | Clase TypeScript | Timestamp Unix | Coherencia `up()` | Coherencia `down()` | Propósito Técnico y Gobernanza |
 | :--- | :--- | :---: | :---: | :---: | :--- |
-| [`1790873923138-InitialSchema.ts`](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/src/database/migrations/1790873923138-InitialSchema.ts) | `InitialSchema1790873923138` | `1790873923138` | Completo (49 tablas) | Drop inverso ordenado | Creación de la estructura fundacional del dominio e-commerce y backoffice. |
-| [`1790900000000-AlignSchemaAndRelations.ts`](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/src/database/migrations/1790900000000-AlignSchemaAndRelations.ts) | `AlignSchemaAndRelations1790900000000` | `1790900000000` | Defensivo e idempotente | Reversión de defaults | Normalización de relaciones, constraints y alineación de tipos con TypeORM. |
-| [`1790950000000-CreateOrAlignSchemaVersion.ts`](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/src/database/migrations/1790950000000-CreateOrAlignSchemaVersion.ts) | `CreateOrAlignSchemaVersion1790950000000` | `1790950000000` | Idempotente con trigger | Drop de triggers e índices | Creación de la tabla `schema_version`, índices de unicidad y trigger FSM. |
-| [`1790960000000-OptimizeIndexesAndForeignKeys.ts`](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/src/database/migrations/1790960000000-OptimizeIndexesAndForeignKeys.ts) | `OptimizeIndexesAndForeignKeys1790960000000` | `1790960000000` | Depuración y creación | Recreación de índices | Depuración de 7 redundancias, cobertura de FKs críticas y `ANALYZE`. |
+| [`1790873923138-InitialSchema.ts`](../src/database/migrations/1790873923138-InitialSchema.ts) | `InitialSchema1790873923138` | `1790873923138` | Completo (49 tablas) | Drop inverso ordenado | Creación de la estructura fundacional del dominio e-commerce y backoffice. |
+| [`1790900000000-AlignSchemaAndRelations.ts`](../src/database/migrations/1790900000000-AlignSchemaAndRelations.ts) | `AlignSchemaAndRelations1790900000000` | `1790900000000` | Defensivo e idempotente | Reversión de defaults | Normalización de relaciones, constraints y alineación de tipos con TypeORM. |
+| [`1790950000000-CreateOrAlignSchemaVersion.ts`](../src/database/migrations/1790950000000-CreateOrAlignSchemaVersion.ts) | `CreateOrAlignSchemaVersion1790950000000` | `1790950000000` | Idempotente con trigger | Drop de triggers e índices | Creación de la tabla `schema_version`, índices de unicidad y trigger FSM. |
+| [`1790960000000-OptimizeIndexesAndForeignKeys.ts`](../src/database/migrations/1790960000000-OptimizeIndexesAndForeignKeys.ts) | `OptimizeIndexesAndForeignKeys1790960000000` | `1790960000000` | Depuración y creación | Recreación de índices | Depuración de 7 redundancias, cobertura de FKs críticas y `ANALYZE`. |
 
 ---
 
@@ -112,7 +112,7 @@ Existe una separación arquitectónica estricta entre tres capas del sistema que
 | Dimensión | Tabla `migrations` (TypeORM) | Tabla `schema_version` (Línea Base / Gobernanza) |
 | :--- | :--- | :--- |
 | **Rol Técnico** | Registro transaccional de ejecución de scripts DDL. | Certificación formal del estado lógico y funcional de la base de datos. |
-| **Propietario** | TypeORM CLI / Driver PostgreSQL. | Sistema de Gobernanza de Arquitectura ([`scripts/db-baseline.ts`](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/scripts/db-baseline.ts)). |
+| **Propietario** | TypeORM CLI / Driver PostgreSQL. | Sistema de Gobernanza de Arquitectura ([`scripts/db-baseline.ts`](../scripts/db-baseline.ts)). |
 | **Estructura** | `id`, `timestamp` (bigint), `name` (varchar). | `id`, `version`, `status`, `checksum` (SHA-256), `applied_at`, `is_current`, `executed_by`, `diagnostics`. |
 | **Frecuencia** | Una fila por cada archivo de migración `.ts`. | Una fila por cada hito de versión de software (ej. `v1.0.0`, `v1.1.0`). |
 | **Semántica** | *¿Qué archivos de migración ya corrieron en este ambiente?* | *¿En qué estado de release arquitectónico se encuentra la base y cuál es su firma criptográfica?* |
@@ -125,9 +125,9 @@ Existe una separación arquitectónica estricta entre tres capas del sistema que
 > **Las migraciones de TypeORM deben contener EXCLUSIVAMENTE operaciones de DDL (`CREATE`, `ALTER`, `DROP`). Ninguna migración de TypeORM debe insertar datos maestros de negocio.**
 
 1. **Ubicación Canónica de Seeds:**
-   Todos los datos maestros geográficos, de catálogos y de configuración se alojan exclusivamente en [`src/database/seeds/`](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/src/database/seeds) y se gestionan mediante herramientas dedicadas:
-   - Runner: `pnpm run seed:geo` ([`scripts/seed-geo.ts`](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/scripts/seed-geo.ts))
-   - Validador: `pnpm run seed:geo:validate` ([`scripts/validate-geo-seed.ts`](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/scripts/validate-geo-seed.ts))
+   Todos los datos maestros geográficos, de catálogos y de configuración se alojan exclusivamente en [`src/database/seeds/`](../src/database/seeds) y se gestionan mediante herramientas dedicadas:
+   - Runner: `pnpm run seed:geo` ([`scripts/seed-geo.ts`](../scripts/seed-geo.ts))
+   - Validador: `pnpm run seed:geo:validate` ([`scripts/validate-geo-seed.ts`](../scripts/validate-geo-seed.ts))
 2. **Idempotencia Obligatoria:**
    Todo script de seed debe ser estrictamente idempotente utilizando `ON CONFLICT (id) DO UPDATE` o `ON CONFLICT DO NOTHING`.
 3. **Cero Dependencia de ORM:**
@@ -172,7 +172,7 @@ Para evitar pérdidas de datos en ambientes compartidos y saber exactamente cóm
 | **Naturaleza del Fallo** | Error de sintaxis en DDL, nombre de columna incorrecto o índice mal definido antes de compartir la rama. | Falla de migración con pérdida de datos, timeout de lock (`ExclusiveLock`), o inconsistencia post-despliegue. |
 | **Impacto en Datos** | Seguro sólo si la tabla está vacía o el `down()` no hace `DROP TABLE` / `DROP COLUMN`. | Recupera la base completa al punto de snapshot inmediatamente anterior a la intervención. |
 | **Riesgo Residual** | Alto riesgo de pérdida si el `down()` elimina tablas pobladas. | Cero pérdida si se ejecutó el backup preventivo (`BE-DB-06`). |
-| **Procedimiento SOP** | Ejecución directa en terminal: `pnpm migration:revert`. | Seguir [`Disaster_Recovery_Procedural_Guide.md`](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/documents/Disaster_Recovery_Procedural_Guide.md). |
+| **Procedimiento SOP** | Ejecución directa en terminal: `pnpm migration:revert`. | Seguir [`Disaster_Recovery_Procedural_Guide.md`](Disaster_Recovery_Procedural_Guide.md). |
 
 ### 5.2. Protocolo para Ambientes Compartidos (Producción / QA)
 

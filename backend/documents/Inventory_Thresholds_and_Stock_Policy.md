@@ -154,7 +154,7 @@ WHERE inv.deleted_at IS NULL;
 
 ### 4.2 Vía Operativa: Umbrales Dinámicos por SKU (TDD / Procurement)
 
-El documento TDD y el utilitario [`stock.helper.ts`](file:///c:/Users/Nilderson/Desktop/PROYECTO/enterprise-digital-transform/backend/src/module/inventory/helpers/stock.helper.ts) definen una regla dinámica proporcional al campo `min_stock` configurado por artículo:
+El documento TDD y el utilitario [`stock.helper.ts`](../src/module/inventory/helpers/stock.helper.ts) definen una regla dinámica proporcional al campo `min_stock` configurado por artículo:
 
 * `StockStatus.BAJO`: $\text{stock} \le \text{minStock}$
 * `StockStatus.MEDIO`: $\text{minStock} < \text{stock} \le (\text{minStock} \times 2)$

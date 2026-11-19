@@ -340,9 +340,8 @@ export default function ProductCard({
       );
 
   const brand =
-    product.brand ??
-    backendProduct.inventory?.brand ??
-    "Woden";
+    product.brand?.trim() ||
+    backendProduct.inventory?.brand?.trim();
 
   const isAvailable =
     product.availability
@@ -766,7 +765,8 @@ export default function ProductCard({
           }
         >
           <div className="min-w-0 flex-1">
-            <p
+            {brand && (
+              <p
               className={
                 isCompactVariant
                   ? "hidden"
@@ -775,6 +775,7 @@ export default function ProductCard({
             >
               {brand}
             </p>
+            )}
 
             <h3
               className={

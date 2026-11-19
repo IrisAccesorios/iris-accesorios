@@ -65,7 +65,7 @@ Se verificó el proceso de arranque completo del contenedor de inyección de dep
 
 ### 3.1. Salvaguarda Arquitectural: `synchronize: false`
 
-Se auditó que en [`src/database/data-source.ts`](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/src/database/data-source.ts) y [`src/app.module.ts`](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/src/app.module.ts) la sincronización automática esté **desactivada permanentemente**:
+Se auditó que en [`src/database/data-source.ts`](../src/database/data-source.ts) y [`src/app.module.ts`](../src/app.module.ts) la sincronización automática esté **desactivada permanentemente**:
 
 ```typescript
 // extracto de src/app.module.ts

@@ -18,7 +18,7 @@ Garantiza que ninguna base de datos sea marcada arbitrariamente bajo una versió
 
 ## 2. Instrucciones de Uso de la Herramienta CLI
 
-La herramienta CLI reside en [`scripts/db-baseline.ts`](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/scripts/db-baseline.ts) y puede ejecutarse directamente mediante `pnpm` o `npx ts-node`.
+La herramienta CLI reside en [`scripts/db-baseline.ts`](../scripts/db-baseline.ts) y puede ejecutarse directamente mediante `pnpm` o `npx ts-node`.
 
 ### 2.1. Opciones y Modos de Ejecución
 

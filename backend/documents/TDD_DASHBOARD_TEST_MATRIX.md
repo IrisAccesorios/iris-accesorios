@@ -26,7 +26,7 @@
 
 ## 2. Fixtures Complejos en Base de Datos de Prueba
 
-Los datos fueron estructurados en [`dashboard-e2e.fixtures.ts`](file:///c:/Users/Nilderson/Desktop/PROYECTO/enterprise-digital-transform/backend/test/fixtures/dashboard-e2e.fixtures.ts) siguiendo los 5 escenarios financieros solicitados:
+Los datos fueron estructurados en [`dashboard-e2e.fixtures.ts`](../test/fixtures/dashboard-e2e.fixtures.ts) siguiendo los 5 escenarios financieros solicitados:
 
 1. **Split Payments y Reversos Posteriores:**
    - Orden `ORD-SPLIT-001` con 2 capturas parciales aprobadas (`$600.00` y `$600.00`) bajo transacción `TXN-SPLIT-001`. Representa exactamente **1 venta única** por `$1,200.00`.

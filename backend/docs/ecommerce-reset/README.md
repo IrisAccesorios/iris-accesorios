@@ -1,4 +1,4 @@
-# Woden · Recuperación de contraseña (SOLO e-commerce)
+# Iris Accesorios · Recuperación de contraseña (SOLO e-commerce)
 
 ## Alcance exacto
 
@@ -39,7 +39,7 @@ Para envío real con Resend, si la cuenta lo permite con remitente y destinatari
 ECOMMERCE_RESET_MAIL_MODE=resend
 OTP_HMAC_SECRET=<secreto_nuevo_y_diferente_a_JWT>
 RESEND_API_KEY=<clave_privada_de_tu_cuenta>
-MAIL_FROM=Woden <onboarding@resend.dev>
+MAIL_FROM=Iris Accesorios <onboarding@resend.dev>
 RESET_MAIL_TIMEOUT_MS=7000
 ```
 

@@ -75,7 +75,7 @@ export default function CmsHomeHero() {
               id: banner.id,
               imageSrc,
               mobileImageSrc: banner.mobileImageUrl || undefined,
-              imageAlt: banner.image?.alt || "Banner promocional de Woden",
+              imageAlt: banner.image?.alt || "Banner promocional de Iris Accesorios",
               href: banner.link ?? undefined,
             }];
           });

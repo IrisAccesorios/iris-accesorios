@@ -110,7 +110,7 @@ Si al menos una línea física o servicio sin política carece de `unitCostSnaps
 
 ## 5. Resumen de Pruebas Unitarias Automatizadas (Jest)
 
-La suite de validación [summary-cards-and-margin.spec.spec.ts](file:///c:/Users/Nilderson/Desktop/PROYECTO/enterprise-digital-transform/backend/src/module/dashboard/summary-cards-and-margin.spec.spec.ts) audita el 100% de los casos límite:
+La suite de validación [summary-cards-and-margin.spec.spec.ts](../src/module/dashboard/summary-cards-and-margin.spec.spec.ts) audita el 100% de los casos límite:
 1. **Ticket Promedio con `salesCount = 0`**: Verifica `currentValue: null` y `reason: 'NO_COMPLETED_SALES'`.
 2. **Snapshot Inmutable vs Catálogo Actual**: Demuestra que los cambios posteriores en catálogo no alteran el margen de ventas históricas.
 3. **Cobertura Parcial de Costos**: Valida `coverageRatio` y `reason: 'HISTORICAL_COST_UNAVAILABLE'`.

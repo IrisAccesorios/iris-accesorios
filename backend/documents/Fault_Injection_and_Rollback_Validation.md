@@ -5,7 +5,7 @@
 **Fecha de Certificación:** Octubre 2026  
 **Motor de Base de Datos:** PostgreSQL 18.3 x64 (localhost:5432)  
 **ORM / Runner:** TypeORM 0.3.29 / TypeScript / Node.js v24.12.0  
-**Artefactos de Prueba:** [run-resilience-fault-injection-qa.ts](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/scripts/run-resilience-fault-injection-qa.ts) | [fault-injection-resilience-evidence.json](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/documents/fault-injection-resilience-evidence.json)
+**Artefactos de Prueba:** [run-resilience-fault-injection-qa.ts](../scripts/run-resilience-fault-injection-qa.ts) | [fault-injection-resilience-evidence.json](fault-injection-resilience-evidence.json)
 
 ---
 
@@ -252,7 +252,7 @@ SELECT COUNT(*)::int AS total_districts FROM districts;
 ### Escenario 11: Simulación de Pérdida Total de Ambiente y Recuperación desde Backup BE-DB-11
 
 #### Propósito del Test
-Comprobar que ante la pérdida total de un servidor o corrupción irreversible de la base de datos (desastre operacional), el artefacto de contingencia [ecommerce_db_BE-DB-11_20261002_212220.dump](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/backups/ecommerce_db_BE-DB-11_20261002_212220.dump) (145 KB) permita reconstruir íntegramente el ambiente de negocio.
+Comprobar que ante la pérdida total de un servidor o corrupción irreversible de la base de datos (desastre operacional), el artefacto de contingencia [ecommerce_db_BE-DB-11_20261002_212220.dump](../backups/ecommerce_db_BE-DB-11_20261002_212220.dump) (145 KB) permita reconstruir íntegramente el ambiente de negocio.
 
 #### Procedimiento de Ejecución
 1. Destrucción total y provisión de la base de datos aislada `db_test_scen_11`.
@@ -323,4 +323,4 @@ flowchart TD
    - Si una migración falla en producción, el pipeline debe abortar de inmediato. Gracias al `ROLLBACK` atómico demostrado en el Escenario 18, la base de datos permanece intacta en la versión anterior.
    - **No reintentar a ciegas:** Investigar el log de error en el catálogo antes de cualquier acción correctiva.
 3. **Simulacros Periódicos de DRP (Disaster Recovery):**
-   - Ejecutar el script automatizado [run-resilience-fault-injection-qa.ts](file:///c:/Users/Nilderson/Desktop/proyect/enterprise-digital-transform/backend/scripts/run-resilience-fault-injection-qa.ts) de forma recurrente en ambientes de *Staging* para certificar que ningún cambio de código degrade la capacidad de rollback del sistema.
+   - Ejecutar el script automatizado [run-resilience-fault-injection-qa.ts](../scripts/run-resilience-fault-injection-qa.ts) de forma recurrente en ambientes de *Staging* para certificar que ningún cambio de código degrade la capacidad de rollback del sistema.

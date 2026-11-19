@@ -89,7 +89,7 @@ Para cumplir con el principio de inmutabilidad en DDD transaccional, el backend 
 
 ### 2.1 Inspección de la Entidad `Payment`
 
-La entidad [`Payment`](file:///c:/Users/Nilderson/Desktop/PROYECTO/enterprise-digital-transform/backend/src/module/payments/entities/payment.entity.ts) presenta las siguientes características y restricciones:
+La entidad [`Payment`](../src/module/payments/entities/payment.entity.ts) presenta las siguientes características y restricciones:
 
 * **Relación 1 a 1 Estricta con la Venta:**
   ```typescript
@@ -114,7 +114,7 @@ La entidad [`Payment`](file:///c:/Users/Nilderson/Desktop/PROYECTO/enterprise-di
 | **Transición `PaymentStatus.REFUNDED`** | Presente | Existe la función `PaymentsService.markAsRefunded` que valida que el estado previo sea `APPROVED` y estampa `refundedAt = new Date()`. |
 | **Invocación del Reembolso** | **Huérfano** | `markAsRefunded` **no es invocada por ningún controlador de la API ni por `OrdersService`**. Solo existe en pruebas unitarias. |
 | **Reversión Contable/Bancaria** | **Ausente** | No existe integración de webhook o API de pasarela (Stripe, Wompi, Pagadito, etc.) para reversar fondos automáticamente a la tarjeta del tarjetahabiente. |
-| **Reverso de Stock al Devolver** | **Bloqueado** | En [`OrdersService.releaseOrderReservations`](file:///c:/Users/Nilderson/Desktop/PROYECTO/enterprise-digital-transform/backend/src/module/orders/orders.service.ts#L2220), si la reserva ya fue consumida (`CONSUMED`), el sistema **lanza `BadRequestException` impidiendo la cancelación** y no reingresa la mercancía al inventario. |
+| **Reverso de Stock al Devolver** | **Bloqueado** | En [`OrdersService.releaseOrderReservations`](../src/module/orders/orders.service.ts#L2220), si la reserva ya fue consumida (`CONSUMED`), el sistema **lanza `BadRequestException` impidiendo la cancelación** y no reingresa la mercancía al inventario. |
 | **Entidad de Devolución (`Return` / `Refund`)** | **Inexistente** | No existe entidad ni tabla en base de datos para registrar motivos de devolución, estado del producto devuelto (dañado/reingresable) ni firmas de recepción. |
 
 ---
@@ -124,7 +124,7 @@ La entidad [`Payment`](file:///c:/Users/Nilderson/Desktop/PROYECTO/enterprise-di
 * **Documentos Tributarios Electrónicos (DTE):**
   - **100% AUSENTE en el Backend:** No existen tablas, entidades, enums ni servicios para la generación, firmado electrónico o transmisión de DTEs (Factura Electrónica, Comprobante de Crédito Fiscal - CCF, Nota de Crédito Electrónica - NCE, Nota de Débito o Comprobante de Retención) hacia el Ministerio de Hacienda de El Salvador.
 * **Discriminación de Impuestos (IVA 13%):**
-  - Las entidades [`Order`](file:///c:/Users/Nilderson/Desktop/PROYECTO/enterprise-digital-transform/backend/src/module/orders/entities/order.entity.ts) y [`OrderItem`](file:///c:/Users/Nilderson/Desktop/PROYECTO/enterprise-digital-transform/backend/src/module/orders/entities/order-item.entity.ts) **NO poseen columnas de impuestos** (`iva`, `tax_rate`, `tax_amount`, `subtotal_neto`). Todos los totales se calculan asumiendo montos brutos globales (`subtotal - discount_total + delivery_cost = total_amount`), lo que imposibilita la emisión de un Crédito Fiscal desglosado sin refactorizar el esquema.
+  - Las entidades [`Order`](../src/module/orders/entities/order.entity.ts) y [`OrderItem`](../src/module/orders/entities/order-item.entity.ts) **NO poseen columnas de impuestos** (`iva`, `tax_rate`, `tax_amount`, `subtotal_neto`). Todos los totales se calculan asumiendo montos brutos globales (`subtotal - discount_total + delivery_cost = total_amount`), lo que imposibilita la emisión de un Crédito Fiscal desglosado sin refactorizar el esquema.
 * **Notas de Crédito:**
   - Sin soporte de notas de crédito comerciales ni fiscales para anular ventas facturadas.
 
@@ -178,14 +178,14 @@ erDiagram
 ### 4.1 Fichas Técnicas de Entidades Core
 
 #### A. Agregado Catálogo e Inventario: `Product`, `Inventory`, `InventoryDetail`
-* **[`Product`](file:///c:/Users/Nilderson/Desktop/PROYECTO/enterprise-digital-transform/backend/src/module/products/entities/product.entity.ts):**
+* **[`Product`](../src/module/products/entities/product.entity.ts):**
   - **PK:** `id` (`uuid`).
   - **Campos Clave:** `commercial_name`, `sale_price` (`numeric(10,2)`), `discount` (`numeric(5,2)`), `status` (`DRAFT`, `PUBLISHED`, `ARCHIVED`), `is_published` (`boolean`), `discount_starts_at`, `discount_ends_at`.
   - **FKs:** 
     - `inventory_id` -> `inventories(id)` (`UNIQUE`, `1:1`, `ON DELETE SET NULL`).
     - `created_by`, `updated_by` -> `users(id)` (`ON DELETE SET NULL`).
   - **Soft Delete:** Habilitado (`deleted_at timestamptz`).
-* **[`Inventory`](file:///c:/Users/Nilderson/Desktop/PROYECTO/enterprise-digital-transform/backend/src/module/inventory/entities/inventory.entity.ts):**
+* **[`Inventory`](../src/module/inventory/entities/inventory.entity.ts):**
   - **PK:** `id` (`uuid`).
   - **Campos Clave:** `product_name`, `brand`, `stock` (`numeric(12,4)`), `reserved` (`numeric(12,4)`), `status`.
   - **FKs:** 
@@ -194,7 +194,7 @@ erDiagram
     - `category_id` -> `categories(id)` (`ON DELETE SET NULL`).
     - `purchase_id` -> `supplier_purchases(id)` (`ON DELETE SET NULL`).
   - **Observación Crítica:** **NO posee `branch_id`**. El inventario es un almacén central único global.
-* **[`InventoryDetail`](file:///c:/Users/Nilderson/Desktop/PROYECTO/enterprise-digital-transform/backend/src/module/inventory/entities/inventory-detail.entity.ts):**
+* **[`InventoryDetail`](../src/module/inventory/entities/inventory-detail.entity.ts):**
   - **PK:** `id` (`uuid`).
   - **Campos Clave:** `sku` (`varchar(100)`, `UNIQUE`), `size`, `color` (`hex format`), `stock` (`integer`), `unit_cost` (`numeric(10,2)`), `min_stock` (`integer`).
   - **FKs:** 
@@ -202,7 +202,7 @@ erDiagram
     - `purchase_item_id` -> `supplier_purchase_items(id)` (`SET NULL`).
 
 #### B. Agregado Geografía y Sucursales: `Branch`
-* **[`Branch`](file:///c:/Users/Nilderson/Desktop/PROYECTO/enterprise-digital-transform/backend/src/module/branches/entities/branch.entity.ts):**
+* **[`Branch`](../src/module/branches/entities/branch.entity.ts):**
   - **PK:** `id` (`uuid`).
   - **Campos Clave:** `code` (`varchar(50)`, `UNIQUE`), `name`, `address`, `phone`, `is_active`, `allows_pickup`.
   - **FKs:**
@@ -211,7 +211,7 @@ erDiagram
   - **Uso en Negocio:** Funciona como punto geográfico y centro de retiro de pedidos ecommerce (`PICKUP`). No cuenta con registros de existencias locales asignadas.
 
 #### C. Agregado Cliente: `Customer`
-* **[`Customer`](file:///c:/Users/Nilderson/Desktop/PROYECTO/enterprise-digital-transform/backend/src/module/customers/entities/customer.entity.ts):**
+* **[`Customer`](../src/module/customers/entities/customer.entity.ts):**
   - **PK:** `id` (`uuid`).
   - **Campos Clave:** `full_name`, `dui` (`varchar(20)`, `UNIQUE`, formato salvadoreño validado), `email` (`UNIQUE`), `phone` (prefijo `+503`), `total_spent` (`numeric(10,2)`), `total_orders`, `last_order_at`.
   - **Relaciones:** 
@@ -222,7 +222,7 @@ erDiagram
   - **Soft Delete:** Habilitado (`deleted_at timestamptz`).
 
 #### D. Agregado Ventas y Pagos: `Order`, `OrderItem`, `Payment`
-* **[`Order`](file:///c:/Users/Nilderson/Desktop/PROYECTO/enterprise-digital-transform/backend/src/module/orders/entities/order.entity.ts):**
+* **[`Order`](../src/module/orders/entities/order.entity.ts):**
   - **PK:** `id` (`uuid`).
   - **Campos Clave:** `orderNumber` (`varchar(8)`, `UNIQUE`), `subtotal`, `discount_total`, `delivery_cost`, `total_amount`, `status`, `delivery_method`, `payment_deadline`.
   - **FKs:**
@@ -230,10 +230,10 @@ erDiagram
     - `guest_customer_id` -> `guest_customers(id)` (`SET NULL`).
     - `deliveryId` -> `order_deliveries(id)` (`SET NULL`).
   - **Soft Delete:** **NO TIENE** (`Order` no extiende de `BaseEntity`, borrado histórico directo impedido por integridad).
-* **[`OrderItem`](file:///c:/Users/Nilderson/Desktop/PROYECTO/enterprise-digital-transform/backend/src/module/orders/entities/order-item.entity.ts):**
+* **[`OrderItem`](../src/module/orders/entities/order-item.entity.ts):**
   - **PK:** `id` (`uuid`).
   - **FKs:** `order_id` -> `orders(id)` (`CASCADE`), `product_id` -> `products(id)`.
-* **[`Payment`](file:///c:/Users/Nilderson/Desktop/PROYECTO/enterprise-digital-transform/backend/src/module/payments/entities/payment.entity.ts):**
+* **[`Payment`](../src/module/payments/entities/payment.entity.ts):**
   - **PK:** `id` (`uuid`).
   - **Campos Clave:** `payment_method`, `status`, `amount`, `currency`, `transaction_id`, `card_last_four`, `approved_at`, `refunded_at`.
   - **FK:** `order_id` -> `orders(id)` (`1:1`, `RESTRICT`, `UNIQUE`).

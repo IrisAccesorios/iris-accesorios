@@ -14,7 +14,7 @@
 
 | Parámetro | Registro Oficial |
 | :--- | :--- |
-| **Repositorio** | `xXSalvadorAndradeXx/enterprise-digital-transform` |
+| **Repositorio** | `xXSalvadorAndradeXx/iris-accesorios` |
 | **Rama Auditada (Branch)** | `feature/dash` |
 | **Commit SHA Auditado** | `58ac81c73cd23fed5eff9cdf91f2f20bb91aaab6` (short: `58ac81c7`) |
 | **Mensaje de Commit** | `merge: integrar cambios de test a main` |
