@@ -1,4 +1,4 @@
-import { API_ORIGIN } from "@/config/api";
+import { resolveCmsImageUrl } from "@/lib/cms-image";
 import { publicApiRequest } from "@/lib/public-api-client";
 import type {
   PublicAboutUsContent,
@@ -66,17 +66,7 @@ export async function getPublicLogo(
     return null;
   }
 
-  let publicUrl: string | null = null;
-
-  if (content.publicUrl?.trim()) {
-    try {
-      publicUrl = new URL(content.publicUrl, `${API_ORIGIN}/`).toString();
-    } catch {
-      publicUrl = null;
-    }
-  }
-
-  return { ...content, publicUrl };
+  return { ...content, publicUrl: resolveCmsImageUrl(content.publicUrl) };
 }
 
 export async function getPublicHeroBanners(
@@ -94,7 +84,14 @@ export async function getPublicHeroBanners(
     return null;
   }
 
-  return sortByPosition(banners);
+  return sortByPosition(banners).map((banner) => ({
+    ...banner,
+    desktopImageUrl: resolveCmsImageUrl(banner.desktopImageUrl) ?? undefined,
+    mobileImageUrl: resolveCmsImageUrl(banner.mobileImageUrl) ?? undefined,
+    image: banner.image
+      ? { ...banner.image, publicUrl: resolveCmsImageUrl(banner.image.publicUrl) ?? "" }
+      : null,
+  }));
 }
 
 export async function getPublicServices(
@@ -110,7 +107,12 @@ export async function getPublicServices(
     return null;
   }
 
-  return sortByPosition(services);
+  return sortByPosition(services).map((service) => ({
+    ...service,
+    image: service.image
+      ? { ...service.image, publicUrl: resolveCmsImageUrl(service.image.publicUrl) ?? "" }
+      : null,
+  }));
 }
 
 export async function getPublicFooter(
@@ -125,10 +127,21 @@ export async function getPublicFooter(
 export async function getPublicAboutUs(
   signal?: AbortSignal,
 ): Promise<PublicAboutUsContent | null> {
-  return getPublicContent<PublicAboutUsContent>(
+  const content = await getPublicContent<PublicAboutUsContent>(
     PUBLIC_CONTENT_ENDPOINTS.aboutUs,
     signal,
   );
+  if (!content) return null;
+
+  return {
+    ...content,
+    blocks: content.blocks.map((block) => ({
+      ...block,
+      image: block.image
+        ? { ...block.image, publicUrl: resolveCmsImageUrl(block.image.publicUrl) ?? "" }
+        : null,
+    })),
+  };
 }
 
 export async function getPublicTerms(

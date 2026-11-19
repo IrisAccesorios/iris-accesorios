@@ -1,4 +1,5 @@
 import { publicApiRequest } from "@/lib/public-api-client";
+import { resolveCmsImageUrl } from "@/lib/cms-image";
 import type {
   HomeShowcaseEnvelope,
   HomeShowcaseProduct,
@@ -34,7 +35,10 @@ async function getHomeShowcase(
       },
     );
 
-  return response?.data ?? [];
+  return (response?.data ?? []).map((product) => ({
+    ...product,
+    mainImageUrl: resolveCmsImageUrl(product.mainImageUrl),
+  }));
 }
 
 export function getHomeBestSellers(

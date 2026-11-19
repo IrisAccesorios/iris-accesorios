@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useState } from "react";
+import { resolveCmsImageUrl, shouldDisableCmsImageOptimization } from "@/lib/cms-image";
 
 type ProductDetailImageProps = {
   src: string;
@@ -15,7 +16,7 @@ export default function ProductDetailImage({
   priority = false,
 }: ProductDetailImageProps) {
   const [failedImageUrl, setFailedImageUrl] = useState("");
-  const imageUrl = src.trim();
+  const imageUrl = resolveCmsImageUrl(src) ?? "";
   const shouldShowImage = imageUrl.length > 0 && failedImageUrl !== imageUrl;
 
   if (!shouldShowImage) {
@@ -35,6 +36,7 @@ export default function ProductDetailImage({
       fill
       priority={priority}
       sizes="(max-width: 1024px) 100vw, 50vw"
+      unoptimized={shouldDisableCmsImageOptimization(imageUrl)}
       className="object-cover"
       onError={() => setFailedImageUrl(imageUrl)}
     />
