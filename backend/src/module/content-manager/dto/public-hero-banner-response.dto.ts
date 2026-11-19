@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { ContentHeroBanner } from '../entities/content-hero-banner.entity';
+import { UrlUtil } from '../../../common/utils/url.util';
 
 export class PublicHeroBannerMediaDto {
   @ApiProperty({
@@ -73,12 +74,12 @@ export class PublicHeroBannerResponseDto {
     dto.id = banner.id;
     dto.link = banner.link ?? null;
     dto.position = banner.position;
-    dto.desktopImageUrl = banner.imageAsset?.publicUrl ?? '';
-    dto.mobileImageUrl = banner.mobileImageAsset?.publicUrl || dto.desktopImageUrl;
+    dto.desktopImageUrl = UrlUtil.resolveImageUrl(banner.imageAsset?.publicUrl) ?? '';
+    dto.mobileImageUrl = UrlUtil.resolveImageUrl(banner.mobileImageAsset?.publicUrl) || dto.desktopImageUrl;
 
     if (banner.imageAsset) {
       dto.image = {
-        publicUrl: banner.imageAsset.publicUrl,
+        publicUrl: dto.desktopImageUrl,
         widthPx: banner.imageAsset.widthPx ?? null,
         heightPx: banner.imageAsset.heightPx ?? null,
         alt: banner.imageAsset.originalName || 'Hero banner',

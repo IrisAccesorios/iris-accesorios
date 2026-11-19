@@ -2,6 +2,7 @@ import { ApiProperty } from '@nestjs/swagger';
 import { AboutUsBlockType } from '../enums/about-us.enum';
 import { ContentAboutUsBlock } from '../entities/content-about-us-block.entity';
 import { ContentMediaAsset } from '../entities/content-media-asset.entity';
+import { UrlUtil } from '../../../common/utils/url.util';
 
 export class PublicAboutUsMediaDto {
   @ApiProperty({
@@ -42,7 +43,7 @@ export class PublicAboutUsMediaDto {
     if (!asset) return null;
     return {
       id: asset.id,
-      publicUrl: asset.publicUrl,
+      publicUrl: UrlUtil.resolveImageUrl(asset.publicUrl) ?? '',
       widthPx: asset.widthPx ?? null,
       heightPx: asset.heightPx ?? null,
       alt: asset.originalName,

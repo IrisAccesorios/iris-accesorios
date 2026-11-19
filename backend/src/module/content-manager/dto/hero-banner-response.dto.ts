@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { ContentHeroBanner } from '../entities/content-hero-banner.entity';
+import { UrlUtil } from '../../../common/utils/url.util';
 
 export class HeroBannerMediaDto {
   @ApiProperty({
@@ -115,8 +116,8 @@ export class HeroBannerResponseDto {
     dto.id = banner.id;
     dto.imageAssetId = banner.imageAssetId;
     dto.mobileImageAssetId = banner.mobileImageAssetId ?? null;
-    dto.desktopImageUrl = banner.imageAsset?.publicUrl ?? '';
-    dto.mobileImageUrl = banner.mobileImageAsset?.publicUrl || dto.desktopImageUrl;
+    dto.desktopImageUrl = UrlUtil.resolveImageUrl(banner.imageAsset?.publicUrl) ?? '';
+    dto.mobileImageUrl = UrlUtil.resolveImageUrl(banner.mobileImageAsset?.publicUrl) || dto.desktopImageUrl;
     dto.link = banner.link ?? null;
     dto.position = banner.position;
     dto.isActive = banner.isActive;
@@ -130,7 +131,7 @@ export class HeroBannerResponseDto {
     if (banner.imageAsset) {
       dto.image = {
         id: banner.imageAsset.id,
-        publicUrl: banner.imageAsset.publicUrl,
+        publicUrl: dto.desktopImageUrl,
         widthPx: banner.imageAsset.widthPx ?? null,
         heightPx: banner.imageAsset.heightPx ?? null,
         originalName: banner.imageAsset.originalName,
@@ -143,7 +144,7 @@ export class HeroBannerResponseDto {
     dto.mobileImage = banner.mobileImageAsset
       ? {
           id: banner.mobileImageAsset.id,
-          publicUrl: banner.mobileImageAsset.publicUrl,
+          publicUrl: dto.mobileImageUrl,
           widthPx: banner.mobileImageAsset.widthPx ?? null,
           heightPx: banner.mobileImageAsset.heightPx ?? null,
           originalName: banner.mobileImageAsset.originalName,

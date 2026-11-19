@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { ContentService } from '../entities/content-service.entity';
+import { UrlUtil } from '../../../common/utils/url.util';
 
 export class PublicContentServiceMediaDto {
   @ApiProperty({
@@ -78,7 +79,7 @@ export class PublicContentServiceResponseDto {
 
     if (service.imageAsset) {
       dto.image = {
-        publicUrl: service.imageAsset.publicUrl,
+        publicUrl: UrlUtil.resolveImageUrl(service.imageAsset.publicUrl) ?? '',
         widthPx: service.imageAsset.widthPx ?? null,
         heightPx: service.imageAsset.heightPx ?? null,
         alt: service.title || service.imageAsset.originalName || 'Servicio',

@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { ContentLogoConfig } from '../entities/content-logo-config.entity';
+import { UrlUtil } from '../../../common/utils/url.util';
 
 export class ContentLogoMediaDto {
   @ApiProperty({
@@ -103,7 +104,7 @@ export class ContentLogoAdminResponseDto {
     if (logo.imageAsset) {
       dto.image = {
         id: logo.imageAsset.id,
-        publicUrl: logo.imageAsset.publicUrl,
+        publicUrl: UrlUtil.resolveImageUrl(logo.imageAsset.publicUrl) ?? '',
         widthPx: logo.imageAsset.widthPx ?? null,
         heightPx: logo.imageAsset.heightPx ?? null,
         originalName: logo.imageAsset.originalName,
@@ -165,7 +166,7 @@ export class ContentLogoPublicResponseDto {
     dto.placement = logo.placement || 'store_header';
     dto.configured = true;
     dto.fallbackFrom = null;
-    dto.publicUrl = asset?.publicUrl ?? '';
+    dto.publicUrl = UrlUtil.resolveImageUrl(asset?.publicUrl) ?? '';
     dto.widthPx = asset?.widthPx ?? null;
     dto.heightPx = asset?.heightPx ?? null;
     dto.mimeType = asset?.mimeType ?? '';

@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { UrlUtil } from '../../../common/utils/url.util';
 import { Product } from '../entities/product.entity';
 import { ProductStatus } from '../enums/product-status.enum';
 import { InventoryAvailabilityService } from '../../inventory/services/inventory-availability.service';
@@ -228,7 +229,7 @@ export class ProductResponseDto {
 
     dto.images = (product.images || []).map((img) => ({
       id: img.id,
-      imageUrl: img.imageUrl,
+      imageUrl: UrlUtil.resolveImageUrl(img.imageUrl) ?? '',
       sortOrder: img.sortOrder,
       createdAt: img.createdAt,
     }));
