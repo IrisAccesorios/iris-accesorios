@@ -78,6 +78,7 @@ export async function getPublicHeroBanners(
     >(
       PUBLIC_CONTENT_ENDPOINTS.heroBanners,
       signal,
+      true, // Evitar mostrar contenido anterior tras guardar en ERP.
     );
 
   if (!banners) {
@@ -101,6 +102,7 @@ export async function getPublicServices(
     await getPublicContent<PublicService[]>(
       PUBLIC_CONTENT_ENDPOINTS.services,
       signal,
+      true, // Evitar mostrar contenido anterior tras guardar en ERP.
     );
 
   if (!services) {
@@ -130,6 +132,7 @@ export async function getPublicAboutUs(
   const content = await getPublicContent<PublicAboutUsContent>(
     PUBLIC_CONTENT_ENDPOINTS.aboutUs,
     signal,
+    true, // Evitar mostrar contenido anterior tras guardar en ERP.
   );
   if (!content) return null;
 

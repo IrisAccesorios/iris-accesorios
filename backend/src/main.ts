@@ -30,13 +30,25 @@ async function bootstrap() {
   // Prefijo global de la API
   app.setGlobalPrefix(apiPrefix);
 
-  // Configuración de CORS
+  // Normalizar los orígenes permitidos: Origin del navegador NO incluye la barra final.
+  // Conservar ambos sitios de Render aunque CORS_ORIGINS solo incluya uno de ellos.
+  const configuredOrigins = configService.get<string>('CORS_ORIGINS')?.split(',') ?? [];
+  const allowedOrigins = [...new Set([
+    'https://iris-accesorios-2.onrender.com', // ecommerce
+    'https://iris-accesorios-1.onrender.com', // ERP
+    ...configuredOrigins,
+  ].map((origin) => origin.trim().replace(/\/+$/, '')).filter((origin) => {
+    try {
+      const parsed = new URL(origin);
+      return (parsed.protocol === 'https:' || parsed.protocol === 'http:') &&
+        parsed.origin === origin;
+    } catch {
+      return false;
+    }
+  }))];
+
   app.enableCors({
-    origin: (configService.get<string>('CORS_ORIGINS')?.split(',')
-      .map((origin) => origin.trim().replace(/\/+$/, '')).filter(Boolean)) || [
-      'https://iris-accesorios-2.onrender.com',
-      'https://iris-accesorios-1.onrender.com',
-    ],
+    origin: allowedOrigins,
     credentials: true,
     allowedHeaders: [
       'Content-Type',

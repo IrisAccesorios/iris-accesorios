@@ -13,6 +13,16 @@ export class UrlUtil {
       (renderHostname ? `https://${renderHostname}` : '') ||
       process.env.HOST?.trim() ||
       'http://localhost:3000';
+    // /uploads se sirve desde la raíz del backend, nunca desde /api/v1.
+    // Acepta configuraciones APP_BASE_URL con /api/v1 sin generar URLs rotas.
+    try {
+      const parsed = new URL(raw);
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+        return parsed.origin;
+      }
+    } catch {
+      // Mantener compatibilidad con valores HOST sin formato de URL.
+    }
     return raw.replace(/\/+$/, '');
   }
 
