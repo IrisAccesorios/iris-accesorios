@@ -1,0 +1,116 @@
+import { AuthorizationService } from './authorization.service';
+import { ALL_CANONICAL_PERMISSIONS } from '../../permissions/constants/module-catalog.constant';
+import { ModuleCode } from '../../users/enums/module-code.enum';
+
+describe('AuthorizationService (BE-EQP02-06)', () => {
+  let service: AuthorizationService;
+
+  beforeEach(() => {
+    service = new AuthorizationService();
+  });
+
+  describe('isPrivilegedAdmin', () => {
+    it('reconoce ADMIN y SUPERADMIN en cualquier formato de objeto o string', () => {
+      expect(service.isPrivilegedAdmin(['ADMIN'])).toBe(true);
+      expect(service.isPrivilegedAdmin(['superadmin'])).toBe(true);
+      expect(service.isPrivilegedAdmin([{ name: 'ADMIN' }])).toBe(true);
+      expect(service.isPrivilegedAdmin([{ name: 'SUPERADMIN' }])).toBe(true);
+    });
+
+    it('retorna false para roles ordinarios (EMPLEADO, VENDEDOR) o nulos', () => {
+      expect(service.isPrivilegedAdmin(['EMPLEADO'])).toBe(false);
+      expect(service.isPrivilegedAdmin(['VENDEDOR'])).toBe(false);
+      expect(service.isPrivilegedAdmin([{ name: 'EMPLEADO' }])).toBe(false);
+      expect(service.isPrivilegedAdmin(null)).toBe(false);
+      expect(service.isPrivilegedAdmin([])).toBe(false);
+    });
+  });
+
+  describe('resolvePermissions y Cero Herencia', () => {
+    it('concede acceso total canónico a cuentas con rol ADMIN o SUPERADMIN', () => {
+      const perms = service.resolvePermissions(['ADMIN'], []);
+      expect(perms.size).toBe(ALL_CANONICAL_PERMISSIONS.length);
+      expect(perms.has('dashboard:read')).toBe(true);
+      expect(perms.has('users:read')).toBe(true);
+    });
+
+    it('asigna cero permisos a roles ordinarios sin registros en user_module_permissions', () => {
+      const permsEmpleado = service.resolvePermissions(['EMPLEADO'], []);
+      expect(permsEmpleado.size).toBe(0);
+
+      const permsVendedor = service.resolvePermissions(['VENDEDOR'], []);
+      expect(permsVendedor.size).toBe(0);
+    });
+
+    it('resuelve estrictamente los permisos atómicos de los módulos asignados', () => {
+      const perms = service.resolvePermissions(['EMPLEADO'], [
+        'dashboard',
+        'suppliers',
+      ]);
+
+      expect(perms.has('dashboard:read')).toBe(true);
+      expect(perms.has('suppliers:read')).toBe(true);
+      expect(perms.has('suppliers:create')).toBe(true);
+      expect(perms.has('providers:read')).toBe(true);
+
+      expect(perms.has('pos:read')).toBe(false);
+      expect(perms.has('inventory:adjust')).toBe(false);
+      expect(perms.has('orders:update')).toBe(false);
+    });
+
+    it('mantiene y recupera permisos de cache por version de sesion', () => {
+      const set1 = service.resolvePermissions(
+        ['EMPLEADO'],
+        ['dashboard'],
+        'user-uuid-1',
+        1,
+      );
+      const set2 = service.resolvePermissions(
+        ['EMPLEADO'],
+        ['dashboard'],
+        'user-uuid-1',
+        1,
+      );
+      expect(set1).toBe(set2);
+
+      const set3 = service.resolvePermissions(
+        ['EMPLEADO'],
+        ['orders'],
+        'user-uuid-1',
+        2,
+      );
+      expect(set3).not.toBe(set1);
+      expect(set3.has('orders:read')).toBe(true);
+      expect(set3.has('dashboard:read')).toBe(false);
+    });
+  });
+
+  describe('hasAllPermissions y hasAllModules', () => {
+    it('exige coincidencia exacta canonica de permisos y rechaza coincidencias parciales', () => {
+      const user = {
+        userId: 'u1',
+        roles: ['EMPLEADO'],
+        modulePermissions: ['dashboard'],
+        tokenVersion: 1,
+      };
+
+      expect(service.hasAllPermissions(user, ['dashboard:read'])).toBe(true);
+      // Prohibicion de startsWith o parciales
+      expect(service.hasAllPermissions(user, ['dashboard'])).toBe(false);
+      expect(service.hasAllPermissions(user, ['dashboard:'])).toBe(false);
+      expect(service.hasAllPermissions(user, ['dashboard_read'])).toBe(false);
+    });
+
+    it('valida el acceso a modulos canónicos', () => {
+      const user = {
+        userId: 'u1',
+        roles: ['EMPLEADO'],
+        modulePermissions: ['pos', 'sales'],
+      };
+
+      expect(service.hasAllModules(user, [ModuleCode.POS])).toBe(true);
+      expect(service.hasAllModules(user, ['sales'])).toBe(true);
+      expect(service.hasAllModules(user, ['dashboard'])).toBe(false);
+    });
+  });
+});

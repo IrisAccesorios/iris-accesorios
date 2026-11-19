@@ -1,0 +1,4 @@
+export const focusClass = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary";
+export const fieldClass = `block w-full min-w-0 resize-none overflow-hidden rounded-sm border-0 bg-transparent px-1 py-0.5 text-[#606060] outline-none placeholder:text-[#888888] hover:bg-gray-50 ${focusClass}`;
+export const iconButton = `inline-flex size-8 shrink-0 items-center justify-center rounded text-[#727272] transition hover:bg-brand-secondary hover:text-brand-primary disabled:cursor-not-allowed disabled:opacity-30 ${focusClass}`;
+export const toolbarButton = `inline-flex min-h-8 items-center justify-center gap-1 rounded px-2 text-xs font-medium text-[#626262] transition hover:bg-brand-secondary hover:text-brand-primary disabled:cursor-not-allowed disabled:opacity-40 ${focusClass}`;

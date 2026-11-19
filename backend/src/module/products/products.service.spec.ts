@@ -1,0 +1,973 @@
+import { Test, TestingModule } from '@nestjs/testing';
+import { getRepositoryToken } from '@nestjs/typeorm';
+import {
+  NotFoundException,
+  ConflictException,
+  UnprocessableEntityException,
+  BadRequestException,
+} from '@nestjs/common';
+import { DataSource } from 'typeorm';
+import { ProductsService } from './products.service';
+import { NeonStorageService } from '../storage/neon-storage.service';
+import { Product } from './entities/product.entity';
+import { Inventory } from '../inventory/entities/inventory.entity';
+import { InventoryDetail } from '../inventory/entities/inventory-detail.entity';
+import { InventoryStatus } from '../inventory/enums/inventory-status.enum';
+import { ProductStatus } from './enums/product-status.enum';
+import { CreateProductDto } from './dto/create-product.dto';
+import { UpdateProductDto } from './dto/update-product.dto';
+import { UpdateProductStatusDto } from './dto/update-product-status.dto';
+import { ProductFilterDto, SortOrder } from './dto/product-filter.dto';
+import {
+  PublicProductResponseDto,
+  PublicProductDetailResponseDto,
+} from './dto/public-product-response.dto';
+
+describe('ProductsService', () => {
+  let service: ProductsService;
+  let productRepositoryMock: any;
+  let dataSourceMock: any;
+  let queryRunnerMock: any;
+  const neonStorageMock = {
+    upload: jest.fn().mockImplementation(async (_buffer: Buffer, key: string) =>
+      `http://localhost:3000/uploads/${key}`),
+  };
+
+  const mockInventory: Inventory = Object.assign(new Inventory(), {
+    id: 'inv-uuid-1',
+    productName: 'Audífonos Bluetooth',
+    brand: 'Sony',
+    gender: null,
+    mainImageUrl: null,
+    status: InventoryStatus.ACTIVE,
+    stock: 100,
+    reserved: 0,
+    supplier: null,
+    supplierId: 'supplier-uuid-1',
+    category: null,
+    categoryId: 1,
+    purchase: null,
+    purchaseId: null,
+    details: [],
+    product: null,
+    productId: null,
+    createdBy: null,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+    deletedAt: null,
+  });
+
+  const mockInventoryDetail: InventoryDetail = Object.assign(
+    new InventoryDetail(),
+    {
+      id: 'inv-detail-uuid-1',
+      sku: 'SKU-AUD-RED',
+      size: 'M',
+      color: '#FF0000',
+      stock: 50,
+      unitCost: 10,
+      minStock: 5,
+      inventory: mockInventory,
+      inventoryId: 'inv-uuid-1',
+      purchaseItem: null,
+      purchaseItemId: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    },
+  );
+
+  const mockProduct: Product = Object.assign(new Product(), {
+    id: 'prod-uuid-1',
+    inventoryId: 'inv-uuid-1',
+    inventory: mockInventory,
+    commercialName: 'Audífonos Sony Pro',
+    description: 'Audífonos inalámbricos con cancelación de ruido',
+    salePrice: 200.0,
+    discount: 10,
+    discountStartsAt: null,
+    discountEndsAt: new Date(Date.now() + 86400000), // Válido por 1 día
+    status: ProductStatus.ACTIVE,
+    isPublished: true,
+    publishedAt: new Date(),
+    favorites: [],
+    createdById: 'user-uuid-1',
+    updatedById: 'user-uuid-1',
+    createdBy: null,
+    updatedBy: null,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+    deletedAt: null,
+    images: [],
+    tags: [
+      {
+        id: 'tag-1',
+        productId: 'prod-uuid-1',
+        tag: 'audio',
+        createdAt: new Date(),
+        product: null as any,
+      },
+    ],
+    variantConfigs: [
+      {
+        id: 'var-cfg-1',
+        productId: 'prod-uuid-1',
+        inventoryDetailId: 'inv-detail-uuid-1',
+        minStock: 5,
+        product: null as any,
+        inventoryDetail: mockInventoryDetail,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      },
+    ],
+  });
+
+  const createQueryBuilderMock: any = {
+    where: jest.fn().mockReturnThis(),
+    andWhere: jest.fn().mockReturnThis(),
+    withDeleted: jest.fn().mockReturnThis(),
+    getOne: jest.fn().mockResolvedValue(mockProduct),
+    getManyAndCount: jest.fn().mockResolvedValue([[mockProduct], 1]),
+    orderBy: jest.fn().mockReturnThis(),
+    take: jest.fn().mockReturnThis(),
+    skip: jest.fn().mockReturnThis(),
+    leftJoinAndSelect: jest.fn().mockReturnThis(),
+  };
+
+  const managerQueryBuilderMock: any = {
+    where: jest.fn().mockReturnThis(),
+    andWhere: jest.fn().mockReturnThis(),
+    getOne: jest.fn().mockResolvedValue(null),
+  };
+
+  beforeEach(async () => {
+    productRepositoryMock = {
+      findOne: jest.fn(),
+      update: jest.fn().mockResolvedValue({ affected: 1 }),
+      createQueryBuilder: jest.fn().mockReturnValue(createQueryBuilderMock),
+      create: jest.fn(),
+      save: jest.fn(),
+      merge: jest.fn(),
+      softRemove: jest.fn(),
+    };
+
+    queryRunnerMock = {
+      connect: jest.fn().mockResolvedValue(undefined),
+      startTransaction: jest.fn().mockResolvedValue(undefined),
+      commitTransaction: jest.fn().mockResolvedValue(undefined),
+      rollbackTransaction: jest.fn().mockResolvedValue(undefined),
+      release: jest.fn().mockResolvedValue(undefined),
+      manager: {
+        findOne: jest.fn(),
+        createQueryBuilder: jest.fn().mockReturnValue(managerQueryBuilderMock),
+        create: jest.fn().mockImplementation((entityClass, dto) => ({
+          id: 'prod-uuid-1',
+          ...dto,
+        })),
+        save: jest.fn().mockImplementation((entityClass, entity) => {
+          if (Array.isArray(entity)) return entity;
+          return { id: 'prod-uuid-1', ...entity };
+        }),
+        update: jest.fn().mockResolvedValue({ affected: 1 }),
+        delete: jest.fn().mockResolvedValue({ affected: 1 }),
+      },
+    };
+
+    dataSourceMock = {
+      createQueryRunner: jest.fn().mockReturnValue(queryRunnerMock),
+      getRepository: jest.fn().mockReturnValue({
+        findOne: jest.fn().mockResolvedValue(mockInventory),
+      }),
+    };
+
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        ProductsService,
+        { provide: NeonStorageService, useValue: neonStorageMock },
+        {
+          provide: getRepositoryToken(Product),
+          useValue: productRepositoryMock,
+        },
+        {
+          provide: DataSource,
+          useValue: dataSourceMock,
+        },
+      ],
+    }).compile();
+
+    service = module.get<ProductsService>(ProductsService);
+    jest.spyOn((service as any).logger, 'error').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    jest.clearAllMocks();
+  });
+
+  describe('uploadProductImage (Carga de Imágenes)', () => {
+    it('debe guardar la imagen y retornar la estructura esperada con statusCode 201', async () => {
+      const mockFile = {
+        fieldname: 'file',
+        originalname: 'test-product.png',
+        encoding: '7bit',
+        mimetype: 'image/png',
+        buffer: Buffer.from('fake-image-content'),
+        size: 1024,
+      } as Express.Multer.File;
+
+      const response = await service.uploadProductImage(mockFile);
+      expect(neonStorageMock.upload).toHaveBeenCalledWith(
+        mockFile.buffer, expect.stringMatching(/^products\/.*\.png$/), 'image/png',
+      );
+
+      expect(response.statusCode).toBe(201);
+      expect(response.data.sizeBytes).toBe(1024);
+      expect(response.data.fileName).toMatch(/\.png$/);
+      expect(response.data.imageUrl).toContain(
+        'http://localhost:3000/uploads/products/',
+      );
+    });
+
+    it('debe lanzar BadRequestException si no se envía ningún archivo', async () => {
+      await expect(service.uploadProductImage(undefined)).rejects.toThrow(
+        BadRequestException,
+      );
+    });
+  });
+
+  describe('calcEffectivePrice (Cálculo y Expiración de Descuento)', () => {
+    it('debe calcular el precio efectivo correctamente cuando el descuento está activo y no expirado', () => {
+      const futureDate = new Date();
+      futureDate.setDate(futureDate.getDate() + 5);
+
+      const effectivePrice = (service as any).calcEffectivePrice(
+        100,
+        15,
+        null,
+        futureDate,
+      );
+      expect(effectivePrice).toBe(85.0);
+    });
+
+    it('debe ignorar el descuento y registrar Logger.warn cuando el descuento está expirado', () => {
+      const pastDate = new Date('2020-01-01T00:00:00Z');
+      const warnSpy = jest.spyOn((service as any).logger, 'warn');
+
+      const effectivePrice = (service as any).calcEffectivePrice(
+        100,
+        15,
+        null,
+        pastDate,
+      );
+
+      expect(effectivePrice).toBe(100.0);
+      expect(warnSpy).toHaveBeenCalledWith(
+        expect.stringContaining('expiró el'),
+      );
+    });
+
+    it('debe retornar salePrice directamente si discount === 0', () => {
+      const effectivePrice = (service as any).calcEffectivePrice(100, 0);
+      expect(effectivePrice).toBe(100.0);
+    });
+
+    it('debe retornar salePrice hasta que inicie un descuento futuro', () => {
+      const startsAt = new Date(Date.now() + 86400000);
+      const endsAt = new Date(Date.now() + 172800000);
+
+      const effectivePrice = (service as any).calcEffectivePrice(
+        100,
+        15,
+        startsAt,
+        endsAt,
+      );
+
+      expect(effectivePrice).toBe(100.0);
+    });
+  });
+
+  describe('create', () => {
+    const validDto: CreateProductDto = {
+      inventoryId: 'inv-uuid-1',
+      commercialName: 'Audífonos Sony Pro',
+      description: 'Cancelación de ruido',
+      salePrice: 199.99,
+      imageUrls: ['https://img.com/1.jpg'],
+      tags: ['audio', 'sony', 'audio'],
+      variantConfigs: [
+        {
+          inventoryDetailId: 'inv-detail-uuid-1',
+          minStock: 10,
+        },
+      ],
+    };
+
+    it('debe crear un producto exitosamente dentro de la transacción y deduplicar etiquetas', async () => {
+      queryRunnerMock.manager.findOne
+        .mockResolvedValueOnce(mockInventory)
+        .mockResolvedValueOnce(mockInventoryDetail);
+      managerQueryBuilderMock.getOne.mockResolvedValue(null);
+      createQueryBuilderMock.getOne.mockResolvedValue(mockProduct);
+
+      productRepositoryMock.findOne.mockResolvedValue(mockProduct);
+
+      const result = await service.create(validDto, { id: 'user-uuid-1' });
+
+      expect(queryRunnerMock.connect).toHaveBeenCalled();
+      expect(queryRunnerMock.startTransaction).toHaveBeenCalled();
+      expect(queryRunnerMock.manager.save).toHaveBeenCalled();
+      expect(queryRunnerMock.commitTransaction).toHaveBeenCalled();
+      expect(queryRunnerMock.release).toHaveBeenCalled();
+      expect(result.id).toBe(mockProduct.id);
+    });
+
+    it('debe lanzar NotFoundException si el inventario especificado no existe', async () => {
+      queryRunnerMock.manager.findOne.mockResolvedValueOnce(null);
+
+      await expect(service.create(validDto)).rejects.toThrow(NotFoundException);
+      expect(queryRunnerMock.rollbackTransaction).toHaveBeenCalled();
+      expect(queryRunnerMock.release).toHaveBeenCalled();
+    });
+
+    it('debe lanzar ConflictException si el inventario está OUT_OF_STOCK con mensaje explícito', async () => {
+      const outOfStockInventory = {
+        ...mockInventory,
+        status: InventoryStatus.OUT_OF_STOCK,
+      };
+      queryRunnerMock.manager.findOne.mockResolvedValueOnce(
+        outOfStockInventory,
+      );
+
+      await expect(service.create(validDto)).rejects.toThrow(
+        new ConflictException(
+          'El inventario seleccionado no tiene stock disponible',
+        ),
+      );
+      expect(queryRunnerMock.rollbackTransaction).toHaveBeenCalled();
+    });
+
+    it('debe lanzar ConflictException si el inventario ya está asociado a otro producto activo', async () => {
+      queryRunnerMock.manager.findOne.mockResolvedValueOnce(mockInventory);
+      managerQueryBuilderMock.getOne.mockResolvedValue({ id: 'otro-prod-id' });
+
+      await expect(service.create(validDto)).rejects.toThrow(
+        new ConflictException(
+          'El inventario seleccionado ya se encuentra asociado a un producto activo',
+        ),
+      );
+      expect(queryRunnerMock.rollbackTransaction).toHaveBeenCalled();
+    });
+
+    it('debe lanzar UnprocessableEntityException si hay descuento sin fecha de fin', async () => {
+      const dtoDiscountNoDate: CreateProductDto = {
+        ...validDto,
+        discount: 15,
+        discountEndsAt: undefined,
+      };
+
+      await expect(service.create(dtoDiscountNoDate)).rejects.toThrow(
+        UnprocessableEntityException,
+      );
+    });
+
+    it('debe lanzar UnprocessableEntityException si la fecha de fin de descuento es menor a la actual', async () => {
+      const dtoPastDiscount: CreateProductDto = {
+        ...validDto,
+        discount: 15,
+        discountEndsAt: '2020-01-01T00:00:00Z',
+      };
+
+      await expect(service.create(dtoPastDiscount)).rejects.toThrow(
+        UnprocessableEntityException,
+      );
+    });
+
+    it('debe rechazar una fecha de inicio igual o posterior a la fecha de fin', async () => {
+      const startsAt = new Date(Date.now() + 172800000).toISOString();
+      const endsAt = new Date(Date.now() + 86400000).toISOString();
+      const dtoInvalidPeriod: CreateProductDto = {
+        ...validDto,
+        discount: 15,
+        discountStartsAt: startsAt,
+        discountEndsAt: endsAt,
+      };
+
+      await expect(service.create(dtoInvalidPeriod)).rejects.toThrow(
+        UnprocessableEntityException,
+      );
+    });
+
+    it('debe lanzar UnprocessableEntityException si se envían más de 10 imágenes', async () => {
+      const dto11Images: CreateProductDto = {
+        ...validDto,
+        imageUrls: Array(11).fill('https://img.com/foto.jpg'),
+      };
+
+      await expect(service.create(dto11Images)).rejects.toThrow(
+        UnprocessableEntityException,
+      );
+    });
+
+    it('debe lanzar UnprocessableEntityException si se envían más de 20 etiquetas únicas', async () => {
+      const dto21Tags: CreateProductDto = {
+        ...validDto,
+        tags: Array.from({ length: 21 }, (_, i) => `tag${i}`),
+      };
+
+      await expect(service.create(dto21Tags)).rejects.toThrow(
+        UnprocessableEntityException,
+      );
+    });
+
+    it('debe lanzar UnprocessableEntityException si la variante no pertenece al inventario seleccionado', async () => {
+      queryRunnerMock.manager.findOne
+        .mockResolvedValueOnce(mockInventory)
+        .mockResolvedValueOnce(null);
+      managerQueryBuilderMock.getOne.mockResolvedValue(null);
+
+      await expect(service.create(validDto)).rejects.toThrow(
+        UnprocessableEntityException,
+      );
+      expect(queryRunnerMock.rollbackTransaction).toHaveBeenCalled();
+    });
+
+    it('debe registrar advertencia con Logger.warn si salePrice === 0', async () => {
+      const dtoZeroPrice: CreateProductDto = {
+        ...validDto,
+        salePrice: 0,
+      };
+
+      queryRunnerMock.manager.findOne
+        .mockResolvedValueOnce(mockInventory)
+        .mockResolvedValueOnce(mockInventoryDetail);
+      managerQueryBuilderMock.getOne.mockResolvedValue(null);
+      createQueryBuilderMock.getOne.mockResolvedValue(mockProduct);
+      productRepositoryMock.findOne.mockResolvedValue(mockProduct);
+
+      const warnSpy = jest.spyOn((service as any).logger, 'warn');
+
+      await service.create(dtoZeroPrice);
+
+      expect(warnSpy).toHaveBeenCalledWith(
+        expect.stringContaining('precio de venta igual a cero'),
+      );
+    });
+
+    it('debe ejecutar rollbackTransaction y release cuando ocurre un error durante la transacción', async () => {
+      queryRunnerMock.manager.findOne
+        .mockResolvedValueOnce(mockInventory)
+        .mockResolvedValueOnce(mockInventoryDetail);
+      managerQueryBuilderMock.getOne.mockResolvedValue(null);
+      queryRunnerMock.manager.save.mockRejectedValueOnce(
+        new Error('DB Error en inserción'),
+      );
+
+      await expect(
+        service.create(validDto, { id: 'user-uuid-1' }),
+      ).rejects.toThrow('DB Error en inserción');
+
+      expect(queryRunnerMock.rollbackTransaction).toHaveBeenCalled();
+      expect(queryRunnerMock.commitTransaction).not.toHaveBeenCalled();
+      expect(queryRunnerMock.release).toHaveBeenCalled();
+    });
+  });
+
+  describe('update', () => {
+    it('debe actualizar un producto exitosamente dentro de la transacción', async () => {
+      const activeProduct = { ...mockProduct, status: ProductStatus.ACTIVE };
+      createQueryBuilderMock.getOne.mockResolvedValue(activeProduct);
+
+      const updateDto: UpdateProductDto = {
+        commercialName: 'Audífonos Sony Pro Max V2',
+        salePrice: 249.99,
+        imageUrls: ['https://img.com/v2.jpg'],
+        tags: ['audio', 'sony-v2'],
+        variantConfigs: [
+          {
+            inventoryDetailId: 'inv-detail-uuid-1',
+            minStock: 8,
+          },
+        ],
+      };
+
+      const result = await service.update('prod-uuid-1', updateDto, {
+        id: 'user-uuid-1',
+      });
+
+      expect(queryRunnerMock.connect).toHaveBeenCalled();
+      expect(queryRunnerMock.startTransaction).toHaveBeenCalled();
+      expect(queryRunnerMock.manager.update).toHaveBeenCalledWith(
+        Product,
+        { id: 'prod-uuid-1' },
+        expect.objectContaining({
+          commercialName: 'Audífonos Sony Pro Max V2',
+        }),
+      );
+      expect(queryRunnerMock.manager.delete).toHaveBeenCalledTimes(3);
+      expect(queryRunnerMock.commitTransaction).toHaveBeenCalled();
+      expect(queryRunnerMock.release).toHaveBeenCalled();
+      expect(result.id).toBe(mockProduct.id);
+    });
+
+    it('debe lanzar UnprocessableEntityException si se incluye inventoryId en el DTO de actualización', async () => {
+      const updateDtoWithInventory: UpdateProductDto = {
+        inventoryId: 'nuevo-inv-uuid',
+      };
+
+      await expect(
+        service.update('prod-uuid-1', updateDtoWithInventory),
+      ).rejects.toThrow(UnprocessableEntityException);
+    });
+
+    it('debe lanzar ConflictException si el producto tiene status === DISCONTINUED', async () => {
+      const discontinuedProduct = {
+        ...mockProduct,
+        status: ProductStatus.DISCONTINUED,
+      };
+      createQueryBuilderMock.getOne.mockResolvedValue(discontinuedProduct);
+
+      const updateDto: UpdateProductDto = {
+        commercialName: 'Nuevo Nombre',
+      };
+
+      await expect(service.update('prod-uuid-1', updateDto)).rejects.toThrow(
+        ConflictException,
+      );
+    });
+  });
+
+  describe('findOne (Detalle Completo con QueryBuilder y stockStatus)', () => {
+    it('debe obtener el detalle completo del producto por id incluyendo variantes con stockStatus y effectivePrice', async () => {
+      createQueryBuilderMock.getOne.mockResolvedValue(mockProduct);
+
+      const response = await service.findOne('prod-uuid-1');
+
+      expect(createQueryBuilderMock.where).toHaveBeenCalledWith('p.id = :id', {
+        id: 'prod-uuid-1',
+      });
+      expect(createQueryBuilderMock.andWhere).toHaveBeenCalledWith(
+        'p.deleted_at IS NULL',
+      );
+      expect(response.id).toBe('prod-uuid-1');
+      expect(response.effectivePrice).toBe(180.0);
+      expect(response.variantConfigs[0].sku).toBe('SKU-AUD-RED');
+      expect(response.variantConfigs[0].stockStatus).toBe('IN_STOCK');
+    });
+
+    it('debe lanzar NotFoundException si el producto no existe o está eliminado lógicamente', async () => {
+      createQueryBuilderMock.getOne.mockResolvedValue(null);
+
+      await expect(service.findOne('id-inexistente')).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+  });
+
+  describe('findAll (Catálogo con Filtros y Paginación)', () => {
+    it('debe obtener la lista de productos paginada excluyendo DISCONTINUED por defecto y calcular effectivePrice', async () => {
+      createQueryBuilderMock.getManyAndCount.mockResolvedValue([
+        [mockProduct],
+        1,
+      ]);
+      const filterDto: ProductFilterDto = { page: 1, limit: 10 };
+      const response = await service.findAll(filterDto);
+
+      expect(createQueryBuilderMock.andWhere).toHaveBeenCalledWith(
+        'p.deleted_at IS NULL',
+      );
+      expect(createQueryBuilderMock.andWhere).toHaveBeenCalledWith(
+        'p.status != :discontinued',
+        { discontinued: ProductStatus.DISCONTINUED },
+      );
+      expect(response.data).toHaveLength(1);
+      expect(response.data[0].effectivePrice).toBe(180.0);
+      expect(response.meta).toEqual({
+        total: 1,
+        page: 1,
+        limit: 10,
+        totalPages: 1,
+      });
+    });
+
+    it('debe aplicar filtros de búsqueda, proveedor, categoría, etiqueta y rango de precios', async () => {
+      createQueryBuilderMock.getManyAndCount.mockResolvedValue([
+        [mockProduct],
+        1,
+      ]);
+      const filterDto: ProductFilterDto = {
+        search: 'Sony',
+        supplierId: 'supplier-uuid-1',
+        categoryId: 1,
+        tag: 'audio',
+        minPrice: 100,
+        maxPrice: 300,
+        sortBy: 'salePrice',
+        order: SortOrder.ASC,
+      };
+
+      await service.findAll(filterDto);
+
+      expect(createQueryBuilderMock.andWhere).toHaveBeenCalledWith(
+        '(p.commercial_name ILIKE :q OR p.description ILIKE :q)',
+        { q: '%Sony%' },
+      );
+      expect(createQueryBuilderMock.andWhere).toHaveBeenCalledWith(
+        'inventory.supplier_id = :supplierId',
+        { supplierId: 'supplier-uuid-1' },
+      );
+      expect(createQueryBuilderMock.andWhere).toHaveBeenCalledWith(
+        'inventory.category_id = :categoryId',
+        { categoryId: 1 },
+      );
+      expect(createQueryBuilderMock.andWhere).toHaveBeenCalledWith(
+        'product_tags.tag = :tag',
+        { tag: 'audio' },
+      );
+      expect(createQueryBuilderMock.andWhere).toHaveBeenCalledWith(
+        'p.sale_price BETWEEN :minPrice AND :maxPrice',
+        { minPrice: 100, maxPrice: 300 },
+      );
+      expect(createQueryBuilderMock.orderBy).toHaveBeenCalledWith(
+        'p.salePrice',
+        'ASC',
+      );
+    });
+
+    it('debe permitir explícitamente consultar productos DISCONTINUED cuando status = DISCONTINUED', async () => {
+      createQueryBuilderMock.getManyAndCount.mockResolvedValue([
+        [mockProduct],
+        1,
+      ]);
+      const filterDto: ProductFilterDto = {
+        status: ProductStatus.DISCONTINUED,
+      };
+
+      await service.findAll(filterDto);
+
+      expect(createQueryBuilderMock.andWhere).toHaveBeenCalledWith(
+        'p.status = :status',
+        { status: ProductStatus.DISCONTINUED },
+      );
+    });
+  });
+
+  describe('updateStatus', () => {
+    it('debe permitir la transición DRAFT -> ACTIVE si el inventario tiene stock', async () => {
+      const draftProduct = { ...mockProduct, status: ProductStatus.DRAFT };
+      createQueryBuilderMock.getOne.mockResolvedValue(draftProduct);
+
+      const updateStatusDto: UpdateProductStatusDto = {
+        status: ProductStatus.ACTIVE,
+      };
+
+      const result = await service.updateStatus('prod-uuid-1', updateStatusDto);
+
+      expect(productRepositoryMock.update).toHaveBeenCalledWith(
+        { id: 'prod-uuid-1' },
+        expect.objectContaining({ status: ProductStatus.ACTIVE }),
+      );
+      expect(result.id).toBe(mockProduct.id);
+    });
+
+    it('debe permitir la transición ACTIVE -> PAUSED', async () => {
+      const activeProduct = { ...mockProduct, status: ProductStatus.ACTIVE };
+      createQueryBuilderMock.getOne.mockResolvedValue(activeProduct);
+
+      const updateStatusDto: UpdateProductStatusDto = {
+        status: ProductStatus.PAUSED,
+      };
+
+      const result = await service.updateStatus('prod-uuid-1', updateStatusDto);
+
+      expect(productRepositoryMock.update).toHaveBeenCalledWith(
+        { id: 'prod-uuid-1' },
+        expect.objectContaining({ status: ProductStatus.PAUSED }),
+      );
+      expect(result.id).toBe(mockProduct.id);
+    });
+
+    it('debe permitir la transición ACTIVE -> DISCONTINUED y establecer deleted_at', async () => {
+      const activeProduct = { ...mockProduct, status: ProductStatus.ACTIVE };
+      createQueryBuilderMock.getOne.mockResolvedValue(activeProduct);
+
+      const updateStatusDto: UpdateProductStatusDto = {
+        status: ProductStatus.DISCONTINUED,
+      };
+
+      const result = await service.updateStatus('prod-uuid-1', updateStatusDto);
+
+      expect(productRepositoryMock.update).toHaveBeenCalledWith(
+        { id: 'prod-uuid-1' },
+        expect.objectContaining({
+          status: ProductStatus.DISCONTINUED,
+          inventoryId: null,
+          deletedAt: expect.any(Date),
+        }),
+      );
+      expect(result.id).toBe(mockProduct.id);
+    });
+
+    it('debe permitir la transición PAUSED -> ACTIVE si el inventario tiene stock', async () => {
+      const pausedProduct = { ...mockProduct, status: ProductStatus.PAUSED };
+      createQueryBuilderMock.getOne.mockResolvedValue(pausedProduct);
+
+      const updateStatusDto: UpdateProductStatusDto = {
+        status: ProductStatus.ACTIVE,
+      };
+
+      const result = await service.updateStatus('prod-uuid-1', updateStatusDto);
+
+      expect(productRepositoryMock.update).toHaveBeenCalledWith(
+        { id: 'prod-uuid-1' },
+        expect.objectContaining({ status: ProductStatus.ACTIVE }),
+      );
+      expect(result.id).toBe(mockProduct.id);
+    });
+
+    it('debe permitir la transición PAUSED -> DISCONTINUED y establecer deleted_at', async () => {
+      const pausedProduct = { ...mockProduct, status: ProductStatus.PAUSED };
+      createQueryBuilderMock.getOne.mockResolvedValue(pausedProduct);
+
+      const updateStatusDto: UpdateProductStatusDto = {
+        status: ProductStatus.DISCONTINUED,
+      };
+
+      const result = await service.updateStatus('prod-uuid-1', updateStatusDto);
+
+      expect(productRepositoryMock.update).toHaveBeenCalledWith(
+        { id: 'prod-uuid-1' },
+        expect.objectContaining({
+          status: ProductStatus.DISCONTINUED,
+          inventoryId: null,
+          deletedAt: expect.any(Date),
+        }),
+      );
+      expect(result.id).toBe(mockProduct.id);
+    });
+
+    it('debe lanzar ConflictException al activar DRAFT si el inventario está OUT_OF_STOCK y conservar el estado anterior', async () => {
+      const draftProduct = { ...mockProduct, status: ProductStatus.DRAFT };
+      createQueryBuilderMock.getOne.mockResolvedValue(draftProduct);
+
+      dataSourceMock.getRepository().findOne.mockResolvedValueOnce({
+        ...mockInventory,
+        status: InventoryStatus.OUT_OF_STOCK,
+      });
+
+      const updateStatusDto: UpdateProductStatusDto = {
+        status: ProductStatus.ACTIVE,
+      };
+
+      await expect(
+        service.updateStatus('prod-uuid-1', updateStatusDto),
+      ).rejects.toThrow(
+        new ConflictException(
+          'El inventario seleccionado no tiene stock disponible',
+        ),
+      );
+      expect(productRepositoryMock.update).not.toHaveBeenCalled();
+    });
+
+    it('debe lanzar ConflictException al activar PAUSED si el inventario está OUT_OF_STOCK y conservar el estado anterior', async () => {
+      const pausedProduct = { ...mockProduct, status: ProductStatus.PAUSED };
+      createQueryBuilderMock.getOne.mockResolvedValue(pausedProduct);
+
+      dataSourceMock.getRepository().findOne.mockResolvedValueOnce({
+        ...mockInventory,
+        status: InventoryStatus.OUT_OF_STOCK,
+      });
+
+      const updateStatusDto: UpdateProductStatusDto = {
+        status: ProductStatus.ACTIVE,
+      };
+
+      await expect(
+        service.updateStatus('prod-uuid-1', updateStatusDto),
+      ).rejects.toThrow(
+        new ConflictException(
+          'El inventario seleccionado no tiene stock disponible',
+        ),
+      );
+      expect(productRepositoryMock.update).not.toHaveBeenCalled();
+    });
+
+    it('debe lanzar ConflictException al intentar la transición inválida DISCONTINUED -> ACTIVE', async () => {
+      const discontinuedProduct = {
+        ...mockProduct,
+        status: ProductStatus.DISCONTINUED,
+      };
+      createQueryBuilderMock.getOne.mockResolvedValue(discontinuedProduct);
+
+      const updateStatusDto: UpdateProductStatusDto = {
+        status: ProductStatus.ACTIVE,
+      };
+
+      await expect(
+        service.updateStatus('prod-uuid-1', updateStatusDto),
+      ).rejects.toThrow(
+        new ConflictException(
+          'La transición DISCONTINUED → ACTIVE no está permitida',
+        ),
+      );
+
+      expect(productRepositoryMock.update).not.toHaveBeenCalled();
+    });
+
+    it('debe lanzar ConflictException al intentar la transición inválida DISCONTINUED -> PAUSED', async () => {
+      const discontinuedProduct = {
+        ...mockProduct,
+        status: ProductStatus.DISCONTINUED,
+      };
+      createQueryBuilderMock.getOne.mockResolvedValue(discontinuedProduct);
+
+      const updateStatusDto: UpdateProductStatusDto = {
+        status: ProductStatus.PAUSED,
+      };
+
+      await expect(
+        service.updateStatus('prod-uuid-1', updateStatusDto),
+      ).rejects.toThrow(
+        new ConflictException(
+          'La transición DISCONTINUED → PAUSED no está permitida',
+        ),
+      );
+      expect(productRepositoryMock.update).not.toHaveBeenCalled();
+    });
+
+    it('debe lanzar ConflictException al intentar la transición inválida DRAFT -> PAUSED', async () => {
+      const draftProduct = { ...mockProduct, status: ProductStatus.DRAFT };
+      createQueryBuilderMock.getOne.mockResolvedValue(draftProduct);
+
+      const updateStatusDto: UpdateProductStatusDto = {
+        status: ProductStatus.PAUSED,
+      };
+
+      await expect(
+        service.updateStatus('prod-uuid-1', updateStatusDto),
+      ).rejects.toThrow(
+        new ConflictException('La transición DRAFT → PAUSED no está permitida'),
+      );
+      expect(productRepositoryMock.update).not.toHaveBeenCalled();
+    });
+
+    it('debe lanzar NotFoundException si el id no corresponde a ningún producto y no ejecutar UPDATE', async () => {
+      createQueryBuilderMock.getOne.mockResolvedValue(null);
+
+      const updateStatusDto: UpdateProductStatusDto = {
+        status: ProductStatus.ACTIVE,
+      };
+
+      await expect(
+        service.updateStatus('id-inexistente', updateStatusDto),
+      ).rejects.toThrow(NotFoundException);
+
+      expect(productRepositoryMock.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('remove (Soft Delete Idempotente)', () => {
+    it('debe descontinuar y aplicar Soft Delete a un producto activo por primera vez', async () => {
+      productRepositoryMock.findOne.mockResolvedValue(mockProduct);
+
+      await service.remove('prod-uuid-1', { id: 'user-uuid-1' });
+
+      expect(productRepositoryMock.update).toHaveBeenCalledWith(
+        { id: 'prod-uuid-1' },
+        expect.objectContaining({
+          status: ProductStatus.DISCONTINUED,
+          deletedAt: expect.any(Date),
+        }),
+      );
+    });
+
+    it('debe ser idempotente y no re-ejecutar UPDATE si el producto ya fue eliminado previamente', async () => {
+      const deletedProduct = {
+        ...mockProduct,
+        status: ProductStatus.DISCONTINUED,
+        deletedAt: new Date(),
+      };
+      productRepositoryMock.findOne.mockResolvedValue(deletedProduct);
+
+      await service.remove('prod-uuid-1');
+
+      expect(productRepositoryMock.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('Fallback de variantes en DTOs públicos cuando variantConfigs está vacío', () => {
+    it('debe construir variantes desde inventory.details si variantConfigs está vacío en PublicProductResponseDto', () => {
+      const productWithoutConfigs: Product = Object.assign(new Product(), {
+        ...mockProduct,
+        variantConfigs: [],
+        inventory: Object.assign(new Inventory(), {
+          ...mockInventory,
+          details: [
+            {
+              id: 'inv-detail-uuid-1',
+              sku: 'SKU-FALLBACK',
+              size: 'XL',
+              color: '#000000',
+              stock: 10,
+              unitCost: 10,
+              minStock: 5,
+              inventory: null as any,
+              inventoryId: 'inv-uuid-1',
+              purchaseItem: null,
+              purchaseItemId: null,
+              createdAt: new Date(),
+              updatedAt: new Date(),
+            },
+          ],
+        }),
+      });
+
+      const dto = PublicProductResponseDto.fromEntity(
+        productWithoutConfigs,
+        200.0,
+        true,
+      );
+      expect(dto.variants).toHaveLength(1);
+      expect(dto.variants[0].sku).toBe('SKU-FALLBACK');
+      expect(dto.variants[0].size).toBe('XL');
+      expect(dto.variants[0].stock).toBe(10);
+      expect(dto.availableSizes).toContain('XL');
+    });
+
+    it('debe construir variantes desde inventory.details si variantConfigs está vacío en PublicProductDetailResponseDto', () => {
+      const productWithoutConfigs: Product = Object.assign(new Product(), {
+        ...mockProduct,
+        variantConfigs: [],
+        inventory: Object.assign(new Inventory(), {
+          ...mockInventory,
+          details: [
+            {
+              id: 'inv-detail-uuid-1',
+              sku: 'SKU-FALLBACK-DETAIL',
+              size: 'L',
+              color: '#FFFFFF',
+              stock: 15,
+              unitCost: 10,
+              minStock: 5,
+              inventory: null as any,
+              inventoryId: 'inv-uuid-1',
+              purchaseItem: null,
+              purchaseItemId: null,
+              createdAt: new Date(),
+              updatedAt: new Date(),
+            },
+          ],
+        }),
+      });
+
+      const dto = PublicProductDetailResponseDto.fromEntity(
+        productWithoutConfigs,
+        200.0,
+        true,
+      );
+      expect(dto.variants).toHaveLength(1);
+      expect(dto.variants[0].id).toBe('inv-detail-uuid-1');
+      expect(dto.variants[0].sku).toBe('SKU-FALLBACK-DETAIL');
+      expect(dto.variants[0].size).toBe('L');
+      expect(dto.variants[0].stock).toBe(15);
+      expect(dto.variants[0].available).toBe(true);
+    });
+  });
+});

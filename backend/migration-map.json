@@ -1,0 +1,181 @@
+{
+  "scope": "fresh_clean_install_only",
+  "generated_from": "migrations(2).rar",
+  "migration_count": 29,
+  "migrations": [
+    {
+      "original_filename": "1790873923138-InitialSchema.ts",
+      "corrected_filename": "1790873923138-InitialSchema.ts",
+      "original_class": "InitialSchema1790873923138",
+      "corrected_class": "InitialSchema1790873923138"
+    },
+    {
+      "original_filename": "1760000000000-AddUniqueNormalizedCategoryName.ts",
+      "corrected_filename": "1790874000000-AddUniqueNormalizedCategoryName.ts",
+      "original_class": "AddUniqueNormalizedCategoryName1760000000000",
+      "corrected_class": "AddUniqueNormalizedCategoryName1790874000000"
+    },
+    {
+      "original_filename": "1788250000000-AddRecipientPhoneReferenceToEcommerceCustomerAddresses.ts",
+      "corrected_filename": "1790874000001-AddRecipientPhoneReferenceToEcommerceCustomerAddresses.ts",
+      "original_class": "AddRecipientPhoneReferenceToEcommerceCustomerAddresses1788250000000",
+      "corrected_class": "AddRecipientPhoneReferenceToEcommerceCustomerAddresses1790874000001"
+    },
+    {
+      "original_filename": "1788260000000-AddUniqueDefaultAddressPerCustomerIndex.ts",
+      "corrected_filename": "1790874000002-AddUniqueDefaultAddressPerCustomerIndex.ts",
+      "original_class": "AddUniqueDefaultAddressPerCustomerIndex1788260000000",
+      "corrected_class": "AddUniqueDefaultAddressPerCustomerIndex1790874000002"
+    },
+    {
+      "original_filename": "1788300000000-AddOrdersCustomerCreatedAtAndOrderItemsIndexes.ts",
+      "corrected_filename": "1790874000003-AddOrdersCustomerCreatedAtAndOrderItemsIndexes.ts",
+      "original_class": "AddOrdersCustomerCreatedAtAndOrderItemsIndexes1788300000000",
+      "corrected_class": "AddOrdersCustomerCreatedAtAndOrderItemsIndexes1790874000003"
+    },
+    {
+      "original_filename": "1788400000000-CreateCustomerNotificationsTable.ts",
+      "corrected_filename": "1790874000004-CreateCustomerNotificationsTable.ts",
+      "original_class": "CreateCustomerNotificationsTable1788400000000",
+      "corrected_class": "CreateCustomerNotificationsTable1790874000004"
+    },
+    {
+      "original_filename": "1788500000000-SyncInventoryAndPurchasesSchema.ts",
+      "corrected_filename": "1790874000005-SyncInventoryAndPurchasesSchema.ts",
+      "original_class": "SyncInventoryAndPurchasesSchema1788500000000",
+      "corrected_class": "SyncInventoryAndPurchasesSchema1790874000005"
+    },
+    {
+      "original_filename": "1788500000001-FixLegacyCartCustomerForeignKey.ts",
+      "corrected_filename": "1790874000006-FixLegacyCartCustomerForeignKey.ts",
+      "original_class": "FixLegacyCartCustomerForeignKey1788500000001",
+      "corrected_class": "FixLegacyCartCustomerForeignKey1790874000006"
+    },
+    {
+      "original_filename": "1788500000002-AllowInventoryMovementsWithoutProduct.ts",
+      "corrected_filename": "1790874000007-AllowInventoryMovementsWithoutProduct.ts",
+      "original_class": "AllowInventoryMovementsWithoutProduct1788500000002",
+      "corrected_class": "AllowInventoryMovementsWithoutProduct1790874000007"
+    },
+    {
+      "original_filename": "1788500000003-FixInventoryProductReferenceType.ts",
+      "corrected_filename": "1790874000008-FixInventoryProductReferenceType.ts",
+      "original_class": "FixInventoryProductReferenceType1788500000003",
+      "corrected_class": "FixInventoryProductReferenceType1790874000008"
+    },
+    {
+      "original_filename": "1788500000004-SyncCheckoutIdempotencySchema.ts",
+      "corrected_filename": "1790874000009-SyncCheckoutIdempotencySchema.ts",
+      "original_class": "SyncCheckoutIdempotencySchema1788500000004",
+      "corrected_class": "SyncCheckoutIdempotencySchema1790874000009"
+    },
+    {
+      "original_filename": "1788500000005-SyncInventoryReservationStatus.ts",
+      "corrected_filename": "1790874000010-SyncInventoryReservationStatus.ts",
+      "original_class": "SyncInventoryReservationStatus1788500000005",
+      "corrected_class": "SyncInventoryReservationStatus1790874000010"
+    },
+    {
+      "original_filename": "1788600000000-AddDashboardCostSnapshotsAndChannels.ts",
+      "corrected_filename": "1790874000011-AddDashboardCostSnapshotsAndChannels.ts",
+      "original_class": "AddDashboardCostSnapshotsAndChannels1788600000000",
+      "corrected_class": "AddDashboardCostSnapshotsAndChannels1790874000011"
+    },
+    {
+      "original_filename": "1788600000001-AddDashboardPerformanceCompositeIndexes.ts",
+      "corrected_filename": "1790874000012-AddDashboardPerformanceCompositeIndexes.ts",
+      "original_class": "AddDashboardPerformanceCompositeIndexes1788600000001",
+      "corrected_class": "AddDashboardPerformanceCompositeIndexes1790874000012"
+    },
+    {
+      "original_filename": "1788700000000-CreatePosServicesTable.ts",
+      "corrected_filename": "1790874000013-CreatePosServicesTable.ts",
+      "original_class": "CreatePosServicesTable1788700000000",
+      "corrected_class": "CreatePosServicesTable1790874000013"
+    },
+    {
+      "original_filename": "1788800000000-CreatePosSalesAndDetailsTables.ts",
+      "corrected_filename": "1790874000014-CreatePosSalesAndDetailsTables.ts",
+      "original_class": "CreatePosSalesAndDetailsTables1788800000000",
+      "corrected_class": "CreatePosSalesAndDetailsTables1790874000014"
+    },
+    {
+      "original_filename": "1788850000000-RemovePriceFromPosServices.ts",
+      "corrected_filename": "1790874000015-RemovePriceFromPosServices.ts",
+      "original_class": "RemovePriceFromPosServices1788850000000",
+      "corrected_class": "RemovePriceFromPosServices1790874000015"
+    },
+    {
+      "original_filename": "1790900000000-AlignSchemaAndRelations.ts",
+      "corrected_filename": "1790900000000-AlignSchemaAndRelations.ts",
+      "original_class": "AlignSchemaAndRelations1790900000000",
+      "corrected_class": "AlignSchemaAndRelations1790900000000"
+    },
+    {
+      "original_filename": "1790950000000-CreateOrAlignSchemaVersion.ts",
+      "corrected_filename": "1790950000000-CreateOrAlignSchemaVersion.ts",
+      "original_class": "CreateOrAlignSchemaVersion1790950000000",
+      "corrected_class": "CreateOrAlignSchemaVersion1790950000000"
+    },
+    {
+      "original_filename": "1790960000000-OptimizeIndexesAndForeignKeys.ts",
+      "corrected_filename": "1790960000000-OptimizeIndexesAndForeignKeys.ts",
+      "original_class": "OptimizeIndexesAndForeignKeys1790960000000",
+      "corrected_class": "OptimizeIndexesAndForeignKeys1790960000000"
+    },
+    {
+      "original_filename": "1791000000000-AddPosHistoricalCostSnapshot.ts",
+      "corrected_filename": "1791000000000-AddPosHistoricalCostSnapshot.ts",
+      "original_class": "AddPosHistoricalCostSnapshot1791000000000",
+      "corrected_class": "AddPosHistoricalCostSnapshot1791000000000"
+    },
+    {
+      "original_filename": "20261004233000-AddProductPauseReason.ts",
+      "corrected_filename": "1791156600000-AddProductPauseReason.ts",
+      "original_class": "AddProductPauseReason20261004233000",
+      "corrected_class": "AddProductPauseReason1791156600000"
+    },
+    {
+      "original_filename": "20261027120000-IsolateInventoryReservationsByVariant.ts",
+      "corrected_filename": "1793102400000-IsolateInventoryReservationsByVariant.ts",
+      "original_class": "IsolateInventoryReservationsByVariant20261027120000",
+      "corrected_class": "IsolateInventoryReservationsByVariant1793102400000"
+    },
+    {
+      "original_filename": "(nueva migración)",
+      "corrected_filename": "1793105999000-AddAmbiguousHistoricalReservationStatus.ts",
+      "original_class": "(nueva)",
+      "corrected_class": "AddAmbiguousHistoricalReservationStatus1793105999000"
+    },
+    {
+      "original_filename": "20261027130000-EnforceProductVariantInReservations.ts",
+      "corrected_filename": "1793106000001-EnforceProductVariantInReservations.ts",
+      "original_class": "EnforceProductVariantInReservations20261027130000",
+      "corrected_class": "EnforceProductVariantInReservations1793106000001"
+    },
+    {
+      "original_filename": "20261027140000-EstablishImmutableInventoryMovementLedger.ts",
+      "corrected_filename": "1793109600000-EstablishImmutableInventoryMovementLedger.ts",
+      "original_class": "EstablishImmutableInventoryMovementLedger20261027140000",
+      "corrected_class": "EstablishImmutableInventoryMovementLedger1793109600000"
+    },
+    {
+      "original_filename": "20261102120000-AddCustomerFavoritesScaleIndexes.ts",
+      "corrected_filename": "1793620800000-AddCustomerFavoritesScaleIndexes.ts",
+      "original_class": "AddCustomerFavoritesScaleIndexes20261102120000",
+      "corrected_class": "AddCustomerFavoritesScaleIndexes1793620800000"
+    },
+    {
+      "original_filename": "20261102130000-EnforceUniqueCustomerFavoriteProduct.ts",
+      "corrected_filename": "1793624400000-EnforceUniqueCustomerFavoriteProduct.ts",
+      "original_class": "EnforceUniqueCustomerFavoriteProduct20261102130000",
+      "corrected_class": "EnforceUniqueCustomerFavoriteProduct1793624400000"
+    },
+    {
+      "original_filename": "20261102140000-CleanupOrphanCustomerFavorites.ts",
+      "corrected_filename": "1793628000000-CleanupOrphanCustomerFavorites.ts",
+      "original_class": "CleanupOrphanCustomerFavorites20261102140000",
+      "corrected_class": "CleanupOrphanCustomerFavorites1793628000000"
+    }
+  ]
+}

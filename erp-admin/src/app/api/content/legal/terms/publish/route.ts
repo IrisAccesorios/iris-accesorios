@@ -1,0 +1,20 @@
+import {
+  fetchBackendWithAuth,
+  forwardBackendResponse,
+  getBackendUrl,
+  unauthorizedResponse,
+} from "@/lib/backend-proxy";
+import { getAuthToken } from "@/lib/session";
+
+export async function POST(): Promise<Response> {
+  if (!(await getAuthToken())) return unauthorizedResponse();
+  try {
+    const response = await fetchBackendWithAuth(
+      getBackendUrl("/admin/content/legal/terms/publish"),
+      { method: "POST" },
+    );
+    return forwardBackendResponse(response);
+  } catch {
+    return Response.json({ message: "No se pudo publicar Términos." }, { status: 503 });
+  }
+}

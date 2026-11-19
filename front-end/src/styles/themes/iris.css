@@ -1,0 +1,57 @@
+/*
+ * Tema raíz de iris.
+ */
+:root,
+[data-theme="iris"] {
+  color-scheme: light;
+
+  /* Identidad */
+  --theme-color-primary: #B80A18;          /* Botones Mayormente */
+  --theme-color-primary-hover: #f94b59d8; /* Botones Mayormente */
+  --theme-color-primary-soft: #F6F6F6; /* Menú de cuenta, usuario y acciones suaves */
+  --theme-color-primary-subtle: #d2d2d2;/* Agregar mas catidad */
+  --theme-color-on-primary: #F992C0; /* Menu cuenta de perfil de usuario */
+
+  --theme-color-action-secondary: #071e54;
+  --theme-color-action-secondary-hover: #eef3ff;
+
+  /* Grupo 1: encabezado y navegación */
+  --theme-color-navbar: #ffffff;
+  --theme-color-navbar-text: #B80A18;
+  --theme-color-navbar-border: #f6f7f8;
+  --theme-color-navbar-hover: #f99099e0;
+  --theme-color-navbar-accent-soft: #f1f1f2;
+
+
+  /* Grupo 3: barra informativa y pie de página */
+  --theme-color-info-footer: #F992C0;  /* Color principal para el pie de página y el baner informativo */
+  --theme-color-info-footer-text: #FFFFFF; /* texto para el pie de página e iconos */
+  --theme-color-info-footer-muted: #fcfcfcd7;
+  --theme-color-info-footer-border: #dfe3eb;
+
+  /* Superficies y texto */
+  --theme-color-background: #ffffff;
+  --theme-color-surface: #ffffff;
+  --theme-color-surface-muted: #fafafa;
+  --theme-color-text-oscuro: #0a0a0a;
+  --theme-color-text-claro: #ffffff;
+  --theme-color-text-muted: #57534e;
+  --theme-color-border: #e7e5e4;
+
+  /* Estados */
+  --theme-color-success: #059669;
+  --theme-color-success-soft: #ecfdf5;
+  --theme-color-danger: #F44336;
+  --theme-color-danger-soft: #fef2f2;
+  --theme-color-warning: #b45309;
+  --theme-color-warning-soft: #fffbeb;
+
+  /* Forma y profundidad */
+  --theme-radius-control: 0.5rem;
+  --theme-radius-card: 0.75rem;
+  --theme-radius-modal: 1rem;
+  --theme-shadow-card: 0 1px 3px rgb(0 0 0 / 0.08);
+  --theme-shadow-modal: 0 25px 50px -12px rgb(0 0 0 / 0.25);
+
+  --theme-font-sans: var(--font-inter), Arial, Helvetica, sans-serif;
+}

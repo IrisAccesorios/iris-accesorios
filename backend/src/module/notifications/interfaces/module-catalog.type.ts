@@ -1,0 +1,16 @@
+export type ErpModuleCatalog =
+  | 'AUTH'
+  | 'USERS'
+  | 'PRODUCTS'
+  | 'ORDERS'
+  | 'INVENTORY'
+  | 'PURCHASES'
+  | 'CUSTOMERS'
+  | 'SUPPLIERS'
+  | 'PAYMENTS'
+  | 'BRANCHES'
+  | 'LOCATIONS'
+  | 'CATEGORIES'
+  | 'ROLES'
+  | 'PERMISSIONS'
+  | 'NOTIFICATIONS';

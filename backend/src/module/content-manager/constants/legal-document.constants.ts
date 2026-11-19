@@ -1,0 +1,5 @@
+export const MAX_LEGAL_TITLE_LENGTH = 250;
+export const MAX_SECTION_HEADING_LENGTH = 250;
+export const MAX_BLOCK_TEXT_LENGTH = 5000;
+export const MAX_LIST_ITEMS_COUNT = 50;
+export const MAX_LIST_ITEM_TEXT_LENGTH = 1000;

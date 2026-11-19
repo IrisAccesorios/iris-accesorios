@@ -1,0 +1,172 @@
+import { Test, TestingModule } from '@nestjs/testing';
+import { EcommerceProductsController } from './ecommerce-products.controller';
+import { ProductsService } from './products.service';
+import {
+  PublicProductResponseDto,
+  PublicProductDetailResponseDto,
+} from './dto/public-product-response.dto';
+import {
+  PublicProductFilterDto,
+  PublicAvailability,
+  PublicGender,
+} from './dto/public-product-filter.dto';
+import { RelatedProductsQueryDto } from './dto/related-products-query.dto';
+
+describe('EcommerceProductsController', () => {
+  let controller: EcommerceProductsController;
+  let service: ProductsService;
+
+  const mockPublicProduct: PublicProductResponseDto = {
+    id: 'prod-uuid-1',
+    commercialName: 'Tenis Deportivos',
+    description: 'Tenis ligeros',
+    brand: 'Nike',
+    gender: 'MEN',
+    salePrice: '99.99',
+    effectivePrice: '89.99',
+    finalPrice: '89.99',
+    discount: { percentage: 10, isActive: true },
+    discountStartsAt: null,
+    discountEndsAt: null,
+    stockTotal: 10,
+    availability: 'IN_STOCK',
+    primaryImage: 'http://localhost:3000/uploads/products/img1.webp',
+    availableSizes: ['M'],
+    images: ['http://localhost:3000/uploads/products/img1.webp'],
+    tags: ['deporte'],
+    category: {
+      id: 1,
+      name: 'Calzado',
+      slug: 'calzado',
+      publishedProductsCount: 1,
+      description: null,
+    },
+    inStock: true,
+    isPublished: true,
+    publishedAt: '2026-08-15T12:00:00.000Z',
+    variants: [],
+  };
+
+  const mockPublicDetailProduct: PublicProductDetailResponseDto = {
+    id: 'prod-uuid-1',
+    commercialName: 'Tenis Deportivos',
+    description: 'Tenis ligeros',
+    brand: 'Nike',
+    gender: 'MEN',
+    salePrice: '99.99',
+    effectivePrice: '89.99',
+    discount: { percentage: 10, isActive: true },
+    stockTotal: 10,
+    availability: 'IN_STOCK',
+    images: [
+      {
+        url: 'http://localhost:3000/uploads/products/img1.webp',
+        isPrimary: true,
+      },
+    ],
+    variants: [
+      {
+        id: 'var-cfg-uuid-1',
+        sku: 'SKU-TENIS-NEGRO-42',
+        size: 'M',
+        color: 'Negro',
+        stock: 10,
+        available: true,
+      },
+    ],
+    tags: ['deporte'],
+    category: {
+      id: 1,
+      name: 'Calzado',
+      slug: 'calzado',
+      publishedProductsCount: 1,
+      description: null,
+    },
+  };
+
+  const mockPaginatedResponse = {
+    data: [mockPublicProduct],
+    meta: {
+      total: 1,
+      page: 1,
+      limit: 10,
+      totalPages: 1,
+      hasNextPage: false,
+      hasPreviousPage: false,
+    },
+  };
+
+  const mockProductsService = {
+    findEcommerceProducts: jest.fn().mockResolvedValue(mockPaginatedResponse),
+    findEcommerceProductById: jest
+      .fn()
+      .mockResolvedValue(mockPublicDetailProduct),
+    findRelatedProducts: jest.fn().mockResolvedValue([mockPublicProduct]),
+  };
+
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      controllers: [EcommerceProductsController],
+      providers: [
+        {
+          provide: ProductsService,
+          useValue: mockProductsService,
+        },
+      ],
+    }).compile();
+
+    controller = module.get<EcommerceProductsController>(
+      EcommerceProductsController,
+    );
+    service = module.get<ProductsService>(ProductsService);
+  });
+
+  it('should be defined', () => {
+    expect(controller).toBeDefined();
+  });
+
+  it('findAll should return paginated public products with default filters', async () => {
+    const filterDto: PublicProductFilterDto = { page: 1, limit: 10 };
+    const result = await controller.findAll(filterDto);
+    expect(result).toEqual(mockPaginatedResponse);
+    expect(service.findEcommerceProducts).toHaveBeenCalledWith(filterDto);
+  });
+
+  it('findAll should pass combined v1.2 filters to service', async () => {
+    const filterDto: PublicProductFilterDto = {
+      search: 'camisa',
+      categoryId: 3,
+      brand: 'Nike',
+      gender: PublicGender.MEN,
+      size: 'M',
+      minPrice: 20,
+      maxPrice: 80,
+      availability: PublicAvailability.IN_STOCK,
+      hasDiscount: true,
+      page: 1,
+      limit: 10,
+    };
+
+    const result = await controller.findAll(filterDto);
+    expect(result).toEqual(mockPaginatedResponse);
+    expect(service.findEcommerceProducts).toHaveBeenCalledWith(filterDto);
+  });
+
+  it('findOne should return single public detail product', async () => {
+    const result = await controller.findOne('prod-uuid-1');
+    expect(result).toEqual({ data: mockPublicDetailProduct });
+    expect(service.findEcommerceProductById).toHaveBeenCalledWith(
+      'prod-uuid-1',
+    );
+  });
+
+  it('findRelated should return array of related public product cards', async () => {
+    const queryDto: RelatedProductsQueryDto = { limit: 4 };
+    const result = await controller.findRelated('prod-uuid-1', queryDto);
+    expect(result).toEqual([mockPublicProduct]);
+    expect(service.findRelatedProducts).toHaveBeenCalledWith(
+      'prod-uuid-1',
+      queryDto,
+    );
+  });
+});

@@ -1,0 +1,115 @@
+@import "tailwindcss";
+@import "../styles/themes/iris.css";
+
+:root {
+  --background: var(--theme-color-background);
+  --foreground: var(--theme-color-text);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-brand-primary: var(--theme-color-primary);
+  --color-brand-primary-hover: var(--theme-color-primary-hover);
+  --color-brand-primary-soft: var(--theme-color-primary-soft);
+  --color-brand-primary-subtle: var(--theme-color-primary-subtle);
+  --color-brand-on-primary: var(--theme-color-on-primary);
+  --color-brand-action-secondary: var(--theme-color-action-secondary);
+  --color-brand-action-secondary-hover: var(--theme-color-action-secondary-hover);
+  --color-brand-navbar: var(--theme-color-navbar);
+  --color-brand-navbar-text: var(--theme-color-navbar-text);
+  --color-brand-navbar-border: var(--theme-color-navbar-border);
+  --color-brand-navbar-hover: var(--theme-color-navbar-hover);
+  --color-brand-navbar-accent-soft: var(--theme-color-navbar-accent-soft);
+  --color-brand-info-footer: var(--theme-color-info-footer);
+  --color-brand-info-footer-text: var(--theme-color-info-footer-text);
+  --color-brand-info-footer-muted: var(--theme-color-info-footer-muted);
+  --color-brand-info-footer-border: var(--theme-color-info-footer-border);
+  --color-brand-surface: var(--theme-color-surface);
+  --color-brand-surface-muted: var(--theme-color-surface-muted);
+  --color-brand-text-oscuro: var(--theme-color-text-oscuro);
+  --color-brand-text-claro: var(--theme-color-text-claro);
+  --color-brand-text-muted: var(--theme-color-text-muted);
+  --color-brand-border: var(--theme-color-border);
+  --color-brand-success: var(--theme-color-success);
+  --color-brand-success-soft: var(--theme-color-success-soft);
+  --color-brand-danger: var(--theme-color-danger);
+  --color-brand-danger-soft: var(--theme-color-danger-soft);
+  --color-brand-warning: var(--theme-color-warning);
+  --color-brand-warning-soft: var(--theme-color-warning-soft);
+
+  --font-sans: var(--font-inter), Arial, Helvetica, sans-serif;
+  --font-mono: var(--font-geist-mono);
+  --font-heading: var(--font-fredoka);
+}
+
+@layer base {
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-fredoka), Arial, sans-serif;
+  }
+  button, input, select, textarea {
+    font-family: inherit;
+  }
+}
+
+.store-section-title {
+  font-family: var(--font-fredoka), Arial, sans-serif;
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: -0.025em;
+}
+
+@media (min-width: 640px) {
+  .store-section-title { font-size: 30px; }
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-inter), Arial, Helvetica, sans-serif;
+}
+
+/* Clase utilitaria para usar Fredoka donde la necesites */
+.font-fredoka {
+  font-family: var(--font-fredoka), cursive, sans-serif !important;
+}
+
+button, a, select { outline-offset: 3px; }
+button:focus-visible, a:focus-visible, select:focus-visible {
+  outline: 2px solid var(--theme-color-primary);
+}
+
+input:focus-visible {
+  outline: none;
+}
+
+@keyframes benefits-carousel {
+  0%, 20% { transform: translateX(0); }
+  25%, 45% { transform: translateX(-100%); }
+  50%, 70% { transform: translateX(-200%); }
+  75%, 95% { transform: translateX(-300%); }
+  100% { transform: translateX(-400%); }
+}
+
+@media (max-width: 1023px) {
+  .benefits-carousel-track {
+    animation: benefits-carousel 20s ease-in-out infinite;
+  }
+
+}
+
+@media (max-width: 1023px) and (prefers-reduced-motion: reduce) {
+  .benefits-carousel-viewport {
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+  }
+
+  .benefits-carousel-track {
+    animation: none;
+  }
+
+  .benefits-carousel-track > [aria-hidden="true"] {
+    display: none;
+  }
+}
