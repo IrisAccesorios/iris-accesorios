@@ -34,8 +34,8 @@ async function bootstrap() {
   app.enableCors({
     origin: (configService.get<string>('CORS_ORIGINS')?.split(',')
       .map((origin) => origin.trim()).filter(Boolean)) || [
-      'https://enterprise-digital-transform-2.onrender.com',
-      'https://enterprise-digital-transform-1.onrender.com',
+      'https://iris-accesorios-2.onrender.com/',
+      'https://iris-accesorios-1.onrender.com/',
     ],
     credentials: true,
     allowedHeaders: [
