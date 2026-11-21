@@ -106,6 +106,7 @@ describe('Alta y Edición Administrativa de Integrantes (BE-EQP02-04)', () => {
       const dto = plainToInstance(CreateUserDto, {
         firstName: '  Carlos  ',
         lastName: '  López  ',
+        username: '  Carlos.Lopez  ',
         email: '  Carlos.Lopez@EMPRESA.LOCAL  ',
         phone: '  +503 7123-4567  ',
         roleIds: ['a2b16384-c113-49cd-b5d6-8c4d5865dec1'],
@@ -114,10 +115,33 @@ describe('Alta y Edición Administrativa de Integrantes (BE-EQP02-04)', () => {
 
       const errors = await validate(dto);
       expect(errors).toHaveLength(0);
+      expect(dto.username).toBe('carlos.lopez');
       expect(dto.email).toBe('carlos.lopez@empresa.local');
       expect(dto.firstName).toBe('Carlos');
       expect(dto.lastName).toBe('López');
       expect(dto.phone).toBe('+503 7123-4567');
+    });
+
+    it('rechaza username inválido con caracteres especiales no permitidos o longitud menor a 3', async () => {
+      const dtoShort = plainToInstance(CreateUserDto, {
+        firstName: 'Carlos',
+        lastName: 'López',
+        username: 'ab',
+        email: 'carlos@empresa.local',
+        roleIds: ['a2b16384-c113-49cd-b5d6-8c4d5865dec1'],
+      });
+      const errorsShort = await validate(dtoShort);
+      expect(errorsShort.some((e) => e.property === 'username')).toBe(true);
+
+      const dtoSpecial = plainToInstance(CreateUserDto, {
+        firstName: 'Carlos',
+        lastName: 'López',
+        username: 'carlos@invalid!',
+        email: 'carlos@empresa.local',
+        roleIds: ['a2b16384-c113-49cd-b5d6-8c4d5865dec1'],
+      });
+      const errorsSpecial = await validate(dtoSpecial);
+      expect(errorsSpecial.some((e) => e.property === 'username')).toBe(true);
     });
 
     it('rechaza module_code inválido fuera del catálogo canónico de 11 módulos', async () => {
@@ -331,6 +355,7 @@ describe('Alta y Edición Administrativa de Integrantes (BE-EQP02-04)', () => {
     it('UserResponseDto excluye estrictamente passwordHash, tokenVersion y campos sensibles', () => {
       const internalUser = {
         id: 'uuid-safe',
+        username: 'ana.rivas',
         firstName: 'Ana',
         lastName: 'Rivas',
         email: 'ana@tienda.local',
@@ -353,6 +378,7 @@ describe('Alta y Edición Administrativa de Integrantes (BE-EQP02-04)', () => {
       });
 
       expect(serialized.id).toBe('uuid-safe');
+      expect(serialized.username).toBe('ana.rivas');
       expect(serialized.phone).toBe('+503 7000-8888');
       expect(serialized.modulePermissions).toEqual(['dashboard', 'orders']);
       expect((serialized as any).passwordHash).toBeUndefined();

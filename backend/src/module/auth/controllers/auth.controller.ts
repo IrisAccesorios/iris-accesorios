@@ -66,9 +66,9 @@ export class AuthController {
   }
 
   @ApiOperation({
-    summary: 'Iniciar sesión de usuario con credenciales (LocalStrategy)',
+    summary: 'Iniciar sesión de usuario ERP con credenciales (LocalStrategy)',
     description:
-      'Valida credenciales utilizando LocalStrategy. Retorna 200 con tokens y el flag mustChangePassword. Retorna 401 si las credenciales son inválidas y 423 si la cuenta está bloqueada.',
+      'Valida credenciales utilizando LocalStrategy mediante nombre de usuario (o correo electrónico para compatibilidad). Retorna 200 con tokens y el flag mustChangePassword. Retorna 401 si las credenciales son inválidas y 423 si la cuenta está bloqueada.',
   })
   @ApiBody({ type: LoginDto })
   @ApiResponse({
@@ -86,6 +86,7 @@ export class AuthController {
               type: 'string',
               example: 'd3b07384-d113-4603-9d4f-40291410d5e6',
             },
+            username: { type: 'string', example: 'juan.perez' },
             nombre: { type: 'string', example: 'Juan Pérez' },
             email: { type: 'string', example: 'juan@example.com' },
             rol: { type: 'string', example: 'cliente' },
@@ -130,6 +131,7 @@ export class AuthController {
       refresh_token: refreshToken,
       user: {
         id: user.id,
+        username: user.username,
         nombre,
         email: user.email,
         rol,

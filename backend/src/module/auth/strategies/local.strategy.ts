@@ -15,23 +15,43 @@ export class LocalStrategy extends PassportStrategy(Strategy) {
     private readonly authService: AuthService,
   ) {
     super({
-      usernameField: 'email',
+      usernameField: 'username',
     });
   }
 
-  async validate(email: string, password: string, req?: any): Promise<any> {
-    if (typeof this.authService.checkLoginRateLimit === 'function' && email) {
-      const normalizedEmail = (email || '').trim().toLowerCase();
+  async validate(
+    usernameOrEmail: string,
+    password: string,
+    req?: any,
+  ): Promise<any> {
+    const rawIdentifier = (usernameOrEmail || '').trim();
+    const normalized = rawIdentifier.toLowerCase();
+
+    if (
+      typeof this.authService.checkLoginRateLimit === 'function' &&
+      rawIdentifier
+    ) {
       const ip = req?.ip || req?.headers?.['x-forwarded-for'] || 'local';
-      this.authService.checkLoginRateLimit(`${ip}:${normalizedEmail}`);
+      this.authService.checkLoginRateLimit(`${ip}:${normalized}`);
     }
 
-    const user = await this.userRepository
+    const queryBuilder = this.userRepository
       .createQueryBuilder('user')
       .leftJoinAndSelect('user.roles', 'roles')
-      .addSelect('user.password_hash')
-      .where('user.email = :email', { email })
-      .getOne();
+      .addSelect('user.password_hash');
+
+    if (normalized.includes('@')) {
+      queryBuilder.where('LOWER(user.email) = :identifier', {
+        identifier: normalized,
+      });
+    } else {
+      queryBuilder.where(
+        'LOWER(user.username) = :identifier OR LOWER(user.email) = :identifier',
+        { identifier: normalized },
+      );
+    }
+
+    const user = await queryBuilder.getOne();
 
     if (user) {
       this.authService.checkLockout(user);

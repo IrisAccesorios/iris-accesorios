@@ -16,6 +16,9 @@ export class UserResponseDto {
   id!: string;
 
   @Expose()
+  username!: string;
+
+  @Expose()
   firstName!: string;
 
   @Expose()

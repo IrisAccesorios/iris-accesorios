@@ -843,4 +843,80 @@ describe('UsersService', () => {
       });
     });
   });
+
+  describe('BE-FIX/ALL-05: Inicio de sesión ERP por nombre de usuario con transición de cuentas existentes', () => {
+    it('debe rechazar colisiones de username insensibles a mayúsculas (Fernando, fernando, FERNANDO)', async () => {
+      const existingUser = {
+        id: 'user-fernando-id',
+        username: 'fernando',
+        email: 'fernando@empresa.com',
+      };
+
+      mockUserRepository.findOne.mockImplementation(({ where }: any) => {
+        if (where?.username) {
+          return Promise.resolve(existingUser);
+        }
+        return Promise.resolve(null);
+      });
+
+      const variations = ['Fernando', 'fernando', 'FERNANDO'];
+
+      for (const variant of variations) {
+        await expect(
+          service.create({
+            firstName: 'Fernando',
+            lastName: 'Gómez',
+            username: variant,
+            email: `fernando.${variant.toLowerCase()}@empresa.com`,
+            roleIds: ['role-id'],
+          }),
+        ).rejects.toThrow(ConflictException);
+      }
+    });
+
+    it('debe manejar constraint de PostgreSQL (error 23505) ante condiciones de carrera en username', async () => {
+      mockUserRepository.findOne.mockResolvedValue(null);
+      mockRoleRepository.findBy.mockResolvedValue([{ id: 'role-id', name: 'CLIENTE' }]);
+
+      const pgUniqueError: any = new Error('duplicate key value violates unique constraint "UQ_users_lower_username"');
+      pgUniqueError.code = '23505';
+      pgUniqueError.constraint = 'UQ_users_lower_username';
+      pgUniqueError.detail = 'Key (lower(username))=(carlos) already exists.';
+
+      mockUserRepository.save.mockRejectedValueOnce(pgUniqueError);
+
+      await expect(
+        service.create({
+          firstName: 'Carlos',
+          lastName: 'Pérez',
+          username: 'carlos',
+          email: 'carlos.unique@empresa.com',
+          roleIds: ['role-id'],
+        }),
+      ).rejects.toThrow(ConflictException);
+    });
+
+    it('debe persistir el username normalizado en minúsculas en alta exitosa', async () => {
+      let savedUser: any = null;
+      mockUserRepository.findOne.mockResolvedValue(null);
+      mockRoleRepository.findBy.mockResolvedValue([{ id: 'role-id', name: 'CLIENTE' }]);
+      mockUserRepository.save.mockImplementationOnce((u) => {
+        savedUser = { id: 'new-id', ...u };
+        return Promise.resolve(savedUser);
+      });
+      mockMailService.sendUserInvitationEmail.mockResolvedValueOnce({ status: 'sent' });
+
+      const result = await service.create({
+        firstName: 'Mario',
+        lastName: 'Bros',
+        username: '  Mario.Bros  ',
+        email: 'mario.bros@empresa.com',
+        roleIds: ['role-id'],
+      });
+
+      expect(savedUser.username).toBe('mario.bros');
+      expect(result.user.username).toBe('mario.bros');
+      expect((result.user as any).passwordHash).toBeUndefined();
+    });
+  });
 });

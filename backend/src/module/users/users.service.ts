@@ -8,7 +8,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, In, DataSource } from 'typeorm';
+import { Repository, In, DataSource, ILike } from 'typeorm';
 import * as crypto from 'crypto';
 import * as bcrypt from 'bcrypt';
 import { User } from './entities/user.entity';
@@ -100,12 +100,22 @@ export class UsersService {
 
   async create(createUserDto: CreateUserDto, currentUser?: any) {
     const normalizedEmail = createUserDto.email.trim().toLowerCase();
+    const normalizedUsername = createUserDto.username
+      ? createUserDto.username.trim().toLowerCase()
+      : normalizedEmail.split('@')[0];
 
     const existingUser = await this.userRepository.findOne({
       where: { email: normalizedEmail },
     });
     if (existingUser) {
       throw new ConflictException('El correo electrónico ya está registrado');
+    }
+
+    const existingUsername = await this.userRepository.findOne({
+      where: { username: ILike(normalizedUsername) },
+    });
+    if (existingUsername) {
+      throw new ConflictException('El nombre de usuario ya está registrado');
     }
 
     const temporaryPassword = generateSecureTemporaryPassword(16);
@@ -117,11 +127,18 @@ export class UsersService {
         const roleRepo = manager.getRepository(Role);
         const umpRepo = manager.getRepository(UserModulePermission);
 
-        const doubleCheck = await userRepo.findOne({
+        const doubleCheckEmail = await userRepo.findOne({
           where: { email: normalizedEmail },
         });
-        if (doubleCheck) {
+        if (doubleCheckEmail) {
           throw new ConflictException('El correo electrónico ya está registrado');
+        }
+
+        const doubleCheckUsername = await userRepo.findOne({
+          where: { username: ILike(normalizedUsername) },
+        });
+        if (doubleCheckUsername) {
+          throw new ConflictException('El nombre de usuario ya está registrado');
         }
 
         const roles = await roleRepo.findBy({
@@ -146,6 +163,7 @@ export class UsersService {
           firstName: createUserDto.firstName.trim(),
           lastName: createUserDto.lastName.trim(),
           email: normalizedEmail,
+          username: normalizedUsername,
           phone: createUserDto.phone ? createUserDto.phone.trim() : null,
           passwordHash,
           isActive: true,
@@ -156,7 +174,33 @@ export class UsersService {
           roles,
         });
 
-        const saved = await userRepo.save(user);
+        let saved: User;
+        try {
+          saved = await userRepo.save(user);
+        } catch (dbError: any) {
+          if (dbError?.code === '23505') {
+            const detail = (
+              dbError.detail ||
+              dbError.message ||
+              dbError.constraint ||
+              ''
+            ).toLowerCase();
+            if (
+              detail.includes('username') ||
+              detail.includes('uq_users_lower_username')
+            ) {
+              throw new ConflictException(
+                'El nombre de usuario ya está registrado',
+              );
+            }
+            if (detail.includes('email')) {
+              throw new ConflictException(
+                'El correo electrónico ya está registrado',
+              );
+            }
+          }
+          throw dbError;
+        }
 
         const assignedModules: string[] = [];
         if (
