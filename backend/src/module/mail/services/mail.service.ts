@@ -15,7 +15,7 @@ export interface LegacyMailResult {
 export abstract class MailService {
   abstract sendUserInvitationEmail(
     to: string,
-    token: string,
+    tokenOrTemporaryPassword: string,
     fullName?: string,
     correlationId?: string,
   ): Promise<LegacyMailResult>;
