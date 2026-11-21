@@ -145,7 +145,6 @@ describe('EcommerceAuthController - Logout & Identity', () => {
 
       expect(service.rotateRefreshToken).toHaveBeenCalledWith(
         'valid_refresh_cookie_value',
-        true,
       );
       expect(service.findOne).toHaveBeenCalledWith('cust-123');
       expect(service.generateAccessToken).toHaveBeenCalledWith(
@@ -196,7 +195,6 @@ describe('EcommerceAuthController - Logout & Identity', () => {
 
       expect(service.rotateRefreshToken).toHaveBeenCalledWith(
         'body_refresh_token_value',
-        true,
       );
       expect(result.data.accessToken).toBe('access_token_body_fallback');
     });
@@ -402,6 +400,94 @@ describe('EcommerceAuthController - Logout & Identity', () => {
       );
       expect(result.success).toBe(true);
       expect(result.data.customer).not.toHaveProperty('rememberMe');
+    });
+  });
+
+  describe('BE-FIX/ALL-03: EcommerceAuthController - Refresh respetando rememberMe y credentialVersion', () => {
+    it('refresh para sesión rememberMe = false debe emitir cookie de sesión con cookieMaxAge undefined', async () => {
+      const mockReq = {
+        cookies: { [REFRESH_TOKEN_COOKIE_NAME]: 'token_session' },
+      } as any;
+      const mockRes = {} as any;
+
+      service.rotateRefreshToken.mockResolvedValue({
+        rawToken: 'new_token_session',
+        cookieMaxAge: undefined,
+        customerId: 'cust-uuid-1',
+        credentialVersion: 0,
+      });
+      service.findOne.mockResolvedValue({
+        id: 'cust-uuid-1',
+        isActive: true,
+        credentialVersion: 0,
+      });
+      service.generateAccessToken.mockResolvedValue('jwt_access');
+
+      const result = await controller.refresh(mockReq, mockRes);
+
+      expect(service.rotateRefreshToken).toHaveBeenCalledWith('token_session');
+      expect(service.setRefreshTokenCookie).toHaveBeenCalledWith(
+        mockRes,
+        'new_token_session',
+        undefined,
+      );
+      expect(result.success).toBe(true);
+    });
+
+    it('refresh para sesión rememberMe = true debe emitir cookie con maxAge decreciente de remainingSeconds', async () => {
+      const mockReq = {
+        cookies: { [REFRESH_TOKEN_COOKIE_NAME]: 'token_remember' },
+      } as any;
+      const mockRes = {} as any;
+
+      service.rotateRefreshToken.mockResolvedValue({
+        rawToken: 'new_token_remember',
+        cookieMaxAge: 43200, // 12h restantes
+        customerId: 'cust-uuid-1',
+        credentialVersion: 0,
+      });
+      service.findOne.mockResolvedValue({
+        id: 'cust-uuid-1',
+        isActive: true,
+        credentialVersion: 0,
+      });
+      service.generateAccessToken.mockResolvedValue('jwt_access');
+
+      const result = await controller.refresh(mockReq, mockRes);
+
+      expect(service.rotateRefreshToken).toHaveBeenCalledWith('token_remember');
+      expect(service.setRefreshTokenCookie).toHaveBeenCalledWith(
+        mockRes,
+        'new_token_remember',
+        43200,
+      );
+      expect(result.success).toBe(true);
+    });
+
+    it('refresh con mismatch de credentialVersion debe limpiar la cookie y lanzar ACCOUNT_DISABLED', async () => {
+      const mockReq = {
+        cookies: { [REFRESH_TOKEN_COOKIE_NAME]: 'token_old_version' },
+      } as any;
+      const mockRes = {} as any;
+
+      service.rotateRefreshToken.mockResolvedValue({
+        rawToken: 'new_token',
+        cookieMaxAge: 86400,
+        customerId: 'cust-uuid-1',
+        credentialVersion: 1, // La sesión fue creada con versión 1
+      });
+      service.findOne.mockResolvedValue({
+        id: 'cust-uuid-1',
+        isActive: true,
+        credentialVersion: 2, // La versión del cliente cambió a 2 (e.g. reseteo de contraseña)
+      });
+
+      await expect(controller.refresh(mockReq, mockRes)).rejects.toThrow(
+        expect.objectContaining({
+          response: expect.objectContaining({ code: 'ACCOUNT_DISABLED' }),
+        }),
+      );
+      expect(service.clearRefreshTokenCookie).toHaveBeenCalledWith(mockRes);
     });
   });
 });

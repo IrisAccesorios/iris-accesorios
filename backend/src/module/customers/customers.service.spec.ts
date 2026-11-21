@@ -13,6 +13,11 @@ import { LocationsService } from '../locations/locations.service';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { HashService } from '../auth/services/hash.service';
+import {
+  buildRefreshTokenCookieOptions,
+  hashToken,
+  REFRESH_TOKEN_COOKIE_PATH,
+} from './constants/ecommerce-auth.constant';
 
 describe('CustomersService - getMyProfile', () => {
   let service: CustomersService;
@@ -82,6 +87,7 @@ describe('CustomersService - getMyProfile', () => {
 
     jwtService = {
       signAsync: jest.fn().mockImplementation(async (payload) => `signed_jwt_${payload.jti || 'token'}`),
+      decode: jest.fn().mockReturnValue(null),
     };
 
     hashService = {
@@ -1260,7 +1266,7 @@ describe('CustomersService - getMyProfile', () => {
         };
 
         await expect(
-          service.rotateRefreshToken('some-revoked-token', rememberMePreference),
+          service.rotateRefreshToken('some-revoked-token'),
         ).rejects.toThrow(UnauthorizedException);
 
         const mockManagerInactive = {
@@ -1291,7 +1297,7 @@ describe('CustomersService - getMyProfile', () => {
         };
 
         await expect(
-          service.rotateRefreshToken('some-token-inactive-customer', rememberMePreference),
+          service.rotateRefreshToken('some-token-inactive-customer'),
         ).rejects.toThrow(UnauthorizedException);
 
         const mockManagerExpired = {
@@ -1322,9 +1328,376 @@ describe('CustomersService - getMyProfile', () => {
         };
 
         await expect(
-          service.rotateRefreshToken('some-expired-token', rememberMePreference),
+          service.rotateRefreshToken('some-expired-token'),
         ).rejects.toThrow(UnauthorizedException);
       }
+    });
+  });
+
+  describe('BE-FIX/ALL-03: Renovación de tokens y cookies respetando Recordarme', () => {
+    const baseTime = new Date('2026-08-26T12:00:00.000Z');
+
+    beforeEach(() => {
+      jest.useFakeTimers();
+      jest.setSystemTime(baseTime);
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('Login rememberMe: false -> refresh -> cookie sin Max-Age ni Expires', async () => {
+      const expiresAt = new Date(baseTime.getTime() + 86400 * 1000);
+      const session = {
+        id: 'session-false',
+        customerId: mockCustomer.id,
+        refreshTokenHash: hashToken('token_initial_false'),
+        rememberMe: false,
+        revokedAt: null,
+        expiresAt,
+        lastUsedAt: null,
+      };
+
+      const mockTx = {
+        getRepository: jest.fn().mockImplementation((entity: any) => {
+          if (entity === EcommerceAuthSession) {
+            return {
+              findOne: jest.fn().mockResolvedValue(session),
+              save: jest.fn().mockImplementation(async (s: any) => s),
+            };
+          }
+          if (entity === Customer) {
+            return {
+              findOne: jest.fn().mockResolvedValue({ ...mockCustomer, isActive: true }),
+            };
+          }
+          return {};
+        }),
+      };
+      sessionRepository.manager = {
+        transaction: jest.fn().mockImplementation(async (cb: any) => cb(mockTx)),
+      };
+
+      jest.advanceTimersByTime(2 * 3600 * 1000);
+
+      const rotated = await service.rotateRefreshToken('token_initial_false');
+
+      expect(rotated.cookieMaxAge).toBeUndefined();
+      expect(session.rememberMe).toBe(false);
+
+      const cookieOpts = buildRefreshTokenCookieOptions(rotated.cookieMaxAge, true);
+      expect(cookieOpts.maxAge).toBeUndefined();
+      expect(cookieOpts.expires).toBeUndefined();
+      expect(cookieOpts.httpOnly).toBe(true);
+      expect(cookieOpts.path).toBe(REFRESH_TOKEN_COOKIE_PATH);
+    });
+
+    it('Login rememberMe: true -> refresh -> Max-Age decreciente igual a remainingSeconds', async () => {
+      const expiresAt = new Date(baseTime.getTime() + 86400 * 1000);
+      const session = {
+        id: 'session-true',
+        customerId: mockCustomer.id,
+        refreshTokenHash: hashToken('token_initial_true'),
+        rememberMe: true,
+        revokedAt: null,
+        expiresAt,
+        lastUsedAt: null,
+      };
+
+      const mockTx = {
+        getRepository: jest.fn().mockImplementation((entity: any) => {
+          if (entity === EcommerceAuthSession) {
+            return {
+              findOne: jest.fn().mockResolvedValue(session),
+              save: jest.fn().mockImplementation(async (s: any) => s),
+            };
+          }
+          if (entity === Customer) {
+            return {
+              findOne: jest.fn().mockResolvedValue({ ...mockCustomer, isActive: true }),
+            };
+          }
+          return {};
+        }),
+      };
+      sessionRepository.manager = {
+        transaction: jest.fn().mockImplementation(async (cb: any) => cb(mockTx)),
+      };
+
+      // Avanzar 10 segundos
+      jest.advanceTimersByTime(10 * 1000);
+      const rotated1 = await service.rotateRefreshToken('token_initial_true');
+      expect(rotated1.cookieMaxAge).toBe(86400 - 10); // 86390s
+
+      const cookieOpts1 = buildRefreshTokenCookieOptions(rotated1.cookieMaxAge, true);
+      expect(cookieOpts1.maxAge).toBe(86390 * 1000);
+
+      // Avanzar 1 hora adicional (3610s en total desde baseTime)
+      jest.advanceTimersByTime(3600 * 1000);
+      const rotated2 = await service.rotateRefreshToken(rotated1.rawToken);
+      expect(rotated2.cookieMaxAge).toBe(86400 - 3610); // 82790s
+
+      const cookieOpts2 = buildRefreshTokenCookieOptions(rotated2.cookieMaxAge, true);
+      expect(cookieOpts2.maxAge).toBe(82790 * 1000);
+    });
+
+    it('Registro -> cookie de sesión -> refresh mantiene rememberMe: false', async () => {
+      const session = {
+        id: 'session-from-register',
+        customerId: mockCustomer.id,
+        refreshTokenHash: hashToken('registered_raw_token'),
+        rememberMe: false,
+        revokedAt: null,
+        expiresAt: new Date(baseTime.getTime() + 86400 * 1000),
+        lastUsedAt: null,
+      };
+
+      const mockTx = {
+        getRepository: jest.fn().mockImplementation((entity: any) => {
+          if (entity === EcommerceAuthSession) {
+            return {
+              findOne: jest.fn().mockResolvedValue(session),
+              save: jest.fn().mockImplementation(async (s: any) => s),
+            };
+          }
+          if (entity === Customer) {
+            return {
+              findOne: jest.fn().mockResolvedValue({ ...mockCustomer, isActive: true }),
+            };
+          }
+          return {};
+        }),
+      };
+      sessionRepository.manager = {
+        transaction: jest.fn().mockImplementation(async (cb: any) => cb(mockTx)),
+      };
+
+      jest.advanceTimersByTime(1800 * 1000); // 30 min después del registro
+
+      const rotated = await service.rotateRefreshToken('registered_raw_token');
+      expect(rotated.cookieMaxAge).toBeUndefined();
+      expect(session.rememberMe).toBe(false);
+
+      const cookieOpts = buildRefreshTokenCookieOptions(rotated.cookieMaxAge, false);
+      expect(cookieOpts.maxAge).toBeUndefined();
+      expect(cookieOpts.expires).toBeUndefined();
+    });
+
+    it('Dos sesiones paralelas con preferencias distintas rotando de forma alternada sin contaminar opciones de cookie', async () => {
+      const expiresAtA = new Date(baseTime.getTime() + 86400 * 1000);
+      const expiresAtB = new Date(baseTime.getTime() + 86400 * 1000);
+
+      const sessionA = {
+        id: 'session-A-remember',
+        customerId: mockCustomer.id,
+        refreshTokenHash: hashToken('token_session_A'),
+        rememberMe: true,
+        revokedAt: null,
+        expiresAt: expiresAtA,
+        lastUsedAt: null,
+      };
+
+      const sessionB = {
+        id: 'session-B-transient',
+        customerId: mockCustomer.id,
+        refreshTokenHash: hashToken('token_session_B'),
+        rememberMe: false,
+        revokedAt: null,
+        expiresAt: expiresAtB,
+        lastUsedAt: null,
+      };
+
+      const mockTx = {
+        getRepository: jest.fn().mockImplementation((entity: any) => {
+          if (entity === EcommerceAuthSession) {
+            return {
+              findOne: jest.fn().mockImplementation(async (query: any) => {
+                if (query.where?.refreshTokenHash === sessionA.refreshTokenHash) return sessionA;
+                if (query.where?.refreshTokenHash === sessionB.refreshTokenHash) return sessionB;
+                if (query.where?.id === sessionA.id) return sessionA;
+                if (query.where?.id === sessionB.id) return sessionB;
+                return null;
+              }),
+              save: jest.fn().mockImplementation(async (s: any) => s),
+            };
+          }
+          if (entity === Customer) {
+            return {
+              findOne: jest.fn().mockResolvedValue({ ...mockCustomer, isActive: true }),
+            };
+          }
+          return {};
+        }),
+      };
+      sessionRepository.manager = {
+        transaction: jest.fn().mockImplementation(async (cb: any) => cb(mockTx)),
+      };
+
+      // 1. Avanzar 1000s y rotar sesión A (rememberMe: true)
+      jest.advanceTimersByTime(1000 * 1000);
+      const rotA1 = await service.rotateRefreshToken('token_session_A');
+      expect(rotA1.cookieMaxAge).toBe(86400 - 1000);
+      expect(sessionA.rememberMe).toBe(true);
+
+      // 2. Avanzar 500s adicionales y rotar sesión B (rememberMe: false)
+      jest.advanceTimersByTime(500 * 1000);
+      const rotB1 = await service.rotateRefreshToken('token_session_B');
+      expect(rotB1.cookieMaxAge).toBeUndefined();
+      expect(sessionB.rememberMe).toBe(false);
+
+      // 3. Rotar sesión A nuevamente con el token recién rotado
+      jest.advanceTimersByTime(200 * 1000);
+      const rotA2 = await service.rotateRefreshToken(rotA1.rawToken);
+      expect(rotA2.cookieMaxAge).toBe(86400 - 1700);
+      expect(sessionA.rememberMe).toBe(true);
+
+      // 4. Rotar sesión B nuevamente con el token recién rotado
+      jest.advanceTimersByTime(300 * 1000);
+      const rotB2 = await service.rotateRefreshToken(rotB1.rawToken);
+      expect(rotB2.cookieMaxAge).toBeUndefined();
+      expect(sessionB.rememberMe).toBe(false);
+    });
+
+    it('Límite temporal justo antes, exactamente en y después de expiresAt', async () => {
+      const expiresAt = new Date(baseTime.getTime() + 86400 * 1000);
+
+      const session = {
+        id: 'session-limit',
+        customerId: mockCustomer.id,
+        refreshTokenHash: hashToken('token_limit'),
+        rememberMe: true,
+        revokedAt: null,
+        expiresAt,
+        lastUsedAt: null,
+      };
+
+      const mockTx = {
+        getRepository: jest.fn().mockImplementation((entity: any) => {
+          if (entity === EcommerceAuthSession) {
+            return {
+              findOne: jest.fn().mockResolvedValue(session),
+              save: jest.fn().mockImplementation(async (s: any) => s),
+            };
+          }
+          if (entity === Customer) {
+            return {
+              findOne: jest.fn().mockResolvedValue({ ...mockCustomer, isActive: true }),
+            };
+          }
+          return {};
+        }),
+      };
+      sessionRepository.manager = {
+        transaction: jest.fn().mockImplementation(async (cb: any) => cb(mockTx)),
+      };
+
+      // Justo antes (5 segundos antes de expiresAt): exitoso con remainingSeconds = 5
+      jest.setSystemTime(new Date(expiresAt.getTime() - 5000));
+      const justBefore = await service.rotateRefreshToken('token_limit');
+      expect(justBefore.cookieMaxAge).toBe(5);
+
+      // Exactamente en expiresAt: rechaza con SESSION_EXPIRED_OR_REVOKED
+      jest.setSystemTime(expiresAt);
+      await expect(service.rotateRefreshToken('token_limit')).rejects.toThrow(
+        expect.objectContaining({
+          response: expect.objectContaining({ code: 'SESSION_EXPIRED_OR_REVOKED' }),
+        }),
+      );
+
+      // Después de expiresAt: rechaza con SESSION_EXPIRED_OR_REVOKED
+      jest.setSystemTime(new Date(expiresAt.getTime() + 5000));
+      await expect(service.rotateRefreshToken('token_limit')).rejects.toThrow(
+        expect.objectContaining({
+          response: expect.objectContaining({ code: 'SESSION_EXPIRED_OR_REVOKED' }),
+        }),
+      );
+    });
+
+    it('Token faltante, revocado, expirado y cambio de credentialVersion', async () => {
+      // 1. Token no encontrado
+      const mockTxMissing = {
+        getRepository: jest.fn().mockImplementation((entity: any) => {
+          if (entity === EcommerceAuthSession) {
+            return { findOne: jest.fn().mockResolvedValue(null) };
+          }
+          return {};
+        }),
+      };
+      sessionRepository.manager = {
+        transaction: jest.fn().mockImplementation(async (cb: any) => cb(mockTxMissing)),
+      };
+      await expect(service.rotateRefreshToken('non_existent_token')).rejects.toThrow(
+        expect.objectContaining({
+          response: expect.objectContaining({ code: 'SESSION_EXPIRED_OR_REVOKED' }),
+        }),
+      );
+
+      // 2. Token revocado
+      const mockTxRevoked = {
+        getRepository: jest.fn().mockImplementation((entity: any) => {
+          if (entity === EcommerceAuthSession) {
+            return {
+              findOne: jest.fn().mockResolvedValue({
+                id: 'sess-revoked',
+                customerId: mockCustomer.id,
+                refreshTokenHash: hashToken('revoked_token'),
+                revokedAt: new Date(baseTime.getTime() - 1000),
+                expiresAt: new Date(baseTime.getTime() + 86400 * 1000),
+              }),
+            };
+          }
+          if (entity === Customer) {
+            return {
+              findOne: jest.fn().mockResolvedValue({ ...mockCustomer, isActive: true }),
+            };
+          }
+          return {};
+        }),
+      };
+      sessionRepository.manager = {
+        transaction: jest.fn().mockImplementation(async (cb: any) => cb(mockTxRevoked)),
+      };
+      await expect(service.rotateRefreshToken('revoked_token')).rejects.toThrow(
+        expect.objectContaining({
+          response: expect.objectContaining({ code: 'SESSION_EXPIRED_OR_REVOKED' }),
+        }),
+      );
+
+      // 3. Cambio de credentialVersion (token emitido con ver 1, cliente ahora tiene ver 2)
+      jwtService.decode = jest.fn().mockReturnValue({ ver: 1 });
+      const mockTxVerMismatch = {
+        getRepository: jest.fn().mockImplementation((entity: any) => {
+          if (entity === EcommerceAuthSession) {
+            return {
+              findOne: jest.fn().mockResolvedValue({
+                id: 'sess-ver',
+                customerId: mockCustomer.id,
+                refreshTokenHash: hashToken('ver_mismatch_token'),
+                revokedAt: null,
+                expiresAt: new Date(baseTime.getTime() + 86400 * 1000),
+              }),
+            };
+          }
+          if (entity === Customer) {
+            return {
+              findOne: jest.fn().mockResolvedValue({
+                ...mockCustomer,
+                isActive: true,
+                credentialVersion: 2,
+              }),
+            };
+          }
+          return {};
+        }),
+      };
+      sessionRepository.manager = {
+        transaction: jest.fn().mockImplementation(async (cb: any) => cb(mockTxVerMismatch)),
+      };
+      await expect(service.rotateRefreshToken('ver_mismatch_token')).rejects.toThrow(
+        expect.objectContaining({
+          response: expect.objectContaining({ code: 'SESSION_EXPIRED_OR_REVOKED' }),
+        }),
+      );
     });
   });
 

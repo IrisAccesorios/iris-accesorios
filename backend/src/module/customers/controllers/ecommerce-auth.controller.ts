@@ -439,7 +439,6 @@ export class EcommerceAuthController {
       const { rawToken, cookieMaxAge, customerId, credentialVersion } =
         await this.customersService.rotateRefreshToken(
           currentRefreshToken,
-          true,
         );
 
       const customer = await this.customersService.findOne(customerId);
