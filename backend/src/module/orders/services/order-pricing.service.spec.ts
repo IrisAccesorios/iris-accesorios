@@ -15,6 +15,7 @@ import { DeliveryType } from '../enums/delivery-type.enum';
 import { PaymentMethod } from '../../payments/enums/payment-method.enum';
 import { CheckoutSource } from '../enums/checkout-source.enum';
 import { ProductStatus } from '../../products/enums/product-status.enum';
+import { OrderErrorCode } from '../enums/order-error-code.enum';
 
 describe('OrderPricingService', () => {
   let service: OrderPricingService;
@@ -235,18 +236,63 @@ describe('OrderPricingService', () => {
       );
     });
 
-    it('debe rechazar telefono que no cumpla con estandar E.164', async () => {
-      const dto = {
-        ...validCheckoutDto,
-        contact: {
-          ...validCheckoutDto.contact,
-          phone: '0000',
-        },
-      };
+    it('debe rechazar telefono invalido con INVALID_CONTACT_PHONE y details.field contact.phone', async () => {
+      const invalidPhones = ['0000', '01234567', '+50471234567', '7123-4567', '7123456', '712345678'];
+      for (const phone of invalidPhones) {
+        const dto = {
+          ...validCheckoutDto,
+          contact: {
+            ...validCheckoutDto.contact,
+            phone,
+          },
+        };
 
-      await expect(service.checkoutPreview(dto)).rejects.toThrow(
-        BadRequestException,
-      );
+        try {
+          await service.checkoutPreview(dto);
+          fail(`Debería haber fallado para el teléfono: ${phone}`);
+        } catch (error: any) {
+          expect(error).toBeInstanceOf(BadRequestException);
+          const response = error.getResponse();
+          expect(response.code).toBe(OrderErrorCode.INVALID_CONTACT_PHONE);
+          expect(response.details).toEqual({ field: 'contact.phone' });
+        }
+      }
+    });
+
+    it('debe admitir teléfonos válidos (71234567, 7123 4567, +50371234567) sin persistir datos', async () => {
+      mockVariantConfigRepo.findOne.mockResolvedValue({
+        id: 'var-uuid-1',
+        productId: 'prod-uuid-1',
+        product: {
+          id: 'prod-uuid-1',
+          status: ProductStatus.ACTIVE,
+          isActive: true,
+          isPublished: true,
+          deletedAt: null,
+          commercialName: 'Producto 1',
+          salePrice: 25.0,
+          inventory: { stock: 100 },
+        },
+        inventoryDetail: {
+          id: 'inv-1',
+          stock: 100,
+        },
+      });
+
+      const validPhones = ['71234567', '7123 4567', '+50371234567'];
+      for (const phone of validPhones) {
+        const dto = {
+          ...validCheckoutDto,
+          contact: {
+            ...validCheckoutDto.contact,
+            phone,
+          },
+        };
+
+        const result = await service.checkoutPreview(dto);
+        expect(result.success).toBe(true);
+        expect(dto.contact.phone).toBe('+50371234567');
+      }
     });
 
     it('debe rechazar DUI con digito verificador invalido', async () => {

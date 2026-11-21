@@ -62,6 +62,7 @@ import { LegalAcceptanceService } from '../legal/services/legal-acceptance.servi
 import { FindAdminOrdersQueryDto } from './dto/find-admin-orders-query.dto';
 import { syncInventoryStockAndProduct } from '../inventory/helpers/sync-inventory-stock.helper';
 import { maskSensitiveText } from './utils/pii-masking.util';
+import { validateAndNormalizeContactPhone } from './utils/phone-validator.util';
 import { OrderPricingService } from './services/order-pricing.service';
 import { OrderInventoryCoordinatorService } from './services/order-inventory-coordinator.service';
 import { OrderStateTransitionService } from './services/order-state-transition.service';
@@ -718,13 +719,8 @@ export class OrdersService {
       );
     }
 
-    const phoneClean = contact.phone.trim().replace(/[^\d+]/g, '');
-    const phoneRegex = /^\+?[1-9]\d{1,14}$/;
-    if (!phoneRegex.test(phoneClean)) {
-      throw new BadRequestException(
-        'Formato de teléfono inválido (debe cumplir formato E.164)',
-      );
-    }
+    const phoneNormalized = validateAndNormalizeContactPhone(contact?.phone);
+    contact.phone = phoneNormalized;
 
     if (contact.dui) {
       const cleanDui = contact.dui.replace(/-/g, '').trim();
@@ -1129,7 +1125,7 @@ export class OrdersService {
             webCheckout: true,
             fullName: contact.fullName,
             email: emailNormal,
-            phone: phoneClean,
+            phone: phoneNormalized,
             dui: contact.dui || null,
             legalAcceptances: checkoutDto.legalAcceptances || [],
             ...(pickupSnapshot ? { pickupSnapshot } : {}),
@@ -1162,17 +1158,25 @@ export class OrdersService {
             guest = tx.create(GuestCustomer, {
               email: emailNormal,
               name: contact.fullName,
-              phone: phoneClean,
+              phone: phoneNormalized,
             });
-            guest = await tx.save(GuestCustomer, guest);
+            const saved = await tx.save(GuestCustomer, guest);
+            if (saved) {
+              guest = saved;
+            }
+          } else {
+            guest.phone = phoneNormalized;
+            if (contact.fullName) {
+              guest.name = contact.fullName;
+            }
           }
           order.guestCustomer = guest;
-          order.guestCustomerId = guest.id;
+          order.guestCustomerId = guest?.id || null;
         }
 
         order.customerEmail = emailNormal;
         order.customerName = contact.fullName;
-        order.customerPhone = phoneClean;
+        order.customerPhone = phoneNormalized;
 
         // D. Procesar, validar y recalcular precios, stock e inmutabilidad en tiempo real
         order.items = [];
@@ -2738,13 +2742,8 @@ export class OrdersService {
       );
     }
 
-    const phoneClean = contact.phone.trim().replace(/[^\d+]/g, '');
-    const phoneRegex = /^\+?[1-9]\d{1,14}$/;
-    if (!phoneRegex.test(phoneClean)) {
-      throw new BadRequestException(
-        'Formato de teléfono inválido (debe cumplir formato E.164)',
-      );
-    }
+    const phoneNormalized = validateAndNormalizeContactPhone(contact?.phone);
+    contact.phone = phoneNormalized;
 
     if (contact.dui) {
       const cleanDui = contact.dui.replace(/-/g, '').trim();

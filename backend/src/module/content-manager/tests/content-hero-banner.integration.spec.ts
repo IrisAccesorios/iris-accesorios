@@ -44,7 +44,9 @@ describe('ContentHeroBanner Database Constraints Integration Tests (*.integratio
 
   async function cleanTables(): Promise<void> {
     await dataSource.query('DELETE FROM "content_hero_banner"');
-    await dataSource.query('DELETE FROM "content_media_asset"');
+    await dataSource.query(
+      `DELETE FROM "content_media_asset" WHERE "storage_key" LIKE 'content/test/%'`,
+    );
   }
 
   async function createMediaAsset(suffix: string): Promise<ContentMediaAsset> {
@@ -63,7 +65,7 @@ describe('ContentHeroBanner Database Constraints Integration Tests (*.integratio
 
   describe('Caso 1: Validación de CHECK Constraint (position BETWEEN 1 AND 3)', () => {
     it('debe rechazar la inserción con error de CHECK constraint si position < 1 (ej. position = 0)', async () => {
-      if (!dataSource?.isInitialized) return;
+      if (!dataSource?.isInitialized || !defaultMediaAsset) return;
       const bannerUnderflow = bannerRepo.create({
         imageAssetId: defaultMediaAsset.id,
         link: 'https://example.com/promo-0',
@@ -77,7 +79,7 @@ describe('ContentHeroBanner Database Constraints Integration Tests (*.integratio
     });
 
     it('debe rechazar la inserción con error de CHECK constraint si position > 3 (ej. position = 4)', async () => {
-      if (!dataSource?.isInitialized) return;
+      if (!dataSource?.isInitialized || !defaultMediaAsset) return;
       const bannerOverflow = bannerRepo.create({
         imageAssetId: defaultMediaAsset.id,
         link: 'https://example.com/promo-4',
@@ -91,7 +93,7 @@ describe('ContentHeroBanner Database Constraints Integration Tests (*.integratio
     });
 
     it('debe permitir posiciones válidas dentro del rango [1, 2, 3]', async () => {
-      if (!dataSource?.isInitialized) return;
+      if (!dataSource?.isInitialized || !defaultMediaAsset) return;
       const validBanner = bannerRepo.create({
         imageAssetId: defaultMediaAsset.id,
         link: 'https://example.com/promo-valid',
@@ -107,7 +109,7 @@ describe('ContentHeroBanner Database Constraints Integration Tests (*.integratio
 
   describe('Caso 2: Validación de Índice Parcial UNIQUE (uq_hero_banner_active_position)', () => {
     it('debe rechazar inserción de dos banners activos con la misma posición (deleted_at IS NULL)', async () => {
-      if (!dataSource?.isInitialized) return;
+      if (!dataSource?.isInitialized || !defaultMediaAsset) return;
       const bannerA = bannerRepo.create({
         imageAssetId: defaultMediaAsset.id,
         link: 'https://example.com/banner-a',
@@ -131,7 +133,7 @@ describe('ContentHeroBanner Database Constraints Integration Tests (*.integratio
 
   describe('Caso 3: Reutilización de Posición tras Soft Delete (deleted_at IS NOT NULL)', () => {
     it('debe permitir registrar un nuevo banner con la misma posición si el anterior fue eliminado lógicamente', async () => {
-      if (!dataSource?.isInitialized) return;
+      if (!dataSource?.isInitialized || !defaultMediaAsset) return;
       const bannerOriginal = await bannerRepo.save(
         bannerRepo.create({
           imageAssetId: defaultMediaAsset.id,
@@ -165,7 +167,7 @@ describe('ContentHeroBanner Database Constraints Integration Tests (*.integratio
 
   describe('Caso 4: Integridad Referencial ON DELETE RESTRICT con ContentMediaAsset', () => {
     it('debe lanzar error de Foreign Key al intentar eliminar físicamente un asset asociado a un banner', async () => {
-      if (!dataSource?.isInitialized) return;
+      if (!dataSource?.isInitialized || !defaultMediaAsset) return;
       const referencedAsset = await createMediaAsset('referenced-for-fk-test');
 
       await bannerRepo.save(

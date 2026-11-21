@@ -97,6 +97,8 @@ describe('OrdersController', () => {
         'user-123',
         validIdempotencyKey,
         undefined,
+        undefined,
+        undefined,
       );
       expect(result).toEqual(mockOrder);
     });
