@@ -268,4 +268,140 @@ describe('EcommerceAuthController - Logout & Identity', () => {
       }
     });
   });
+
+  describe('BE-FIX/ALL-02: EcommerceAuthController - Login & Register rememberMe', () => {
+    const mockCustomer = {
+      id: 'cust-uuid-1',
+      fullName: 'Juan Perez',
+      email: 'juan@example.com',
+      phone: '+50371234567',
+      dui: '01234567-8',
+      credentialVersion: 1,
+    };
+
+    it('login con rememberMe = true debe emitir cookie persistente con maxAge de 24 horas (86400)', async () => {
+      service.validateCredentials.mockResolvedValue(mockCustomer);
+      service.generateAccessToken.mockResolvedValue('jwt_access_token');
+      service.issueRefreshToken.mockResolvedValue({
+        rawToken: 'refresh_token_long',
+        cookieMaxAge: 86400,
+      });
+
+      const mockReq = { ip: '127.0.0.1' } as any;
+      const mockRes = {} as any;
+
+      const result = await controller.login(
+        { email: 'juan@example.com', password: 'Password123!', rememberMe: true },
+        mockReq,
+        'Mozilla/5.0',
+        mockRes,
+      );
+
+      expect(service.issueRefreshToken).toHaveBeenCalledWith(
+        mockCustomer.id,
+        true,
+        'Mozilla/5.0',
+        expect.any(String),
+        1,
+      );
+      expect(service.setRefreshTokenCookie).toHaveBeenCalledWith(
+        mockRes,
+        'refresh_token_long',
+        86400,
+      );
+      expect(result.success).toBe(true);
+      expect(result.data.customer.id).toBe(mockCustomer.id);
+      expect(result.data.customer).not.toHaveProperty('rememberMe');
+    });
+
+    it('login con rememberMe = false debe emitir cookie de sesión con cookieMaxAge undefined', async () => {
+      service.validateCredentials.mockResolvedValue(mockCustomer);
+      service.generateAccessToken.mockResolvedValue('jwt_access_token');
+      service.issueRefreshToken.mockResolvedValue({
+        rawToken: 'refresh_token_session',
+        cookieMaxAge: undefined,
+      });
+
+      const mockReq = { ip: '127.0.0.1' } as any;
+      const mockRes = {} as any;
+
+      const result = await controller.login(
+        { email: 'juan@example.com', password: 'Password123!', rememberMe: false },
+        mockReq,
+        'Mozilla/5.0',
+        mockRes,
+      );
+
+      expect(service.issueRefreshToken).toHaveBeenCalledWith(
+        mockCustomer.id,
+        false,
+        'Mozilla/5.0',
+        expect.any(String),
+        1,
+      );
+      expect(service.setRefreshTokenCookie).toHaveBeenCalledWith(
+        mockRes,
+        'refresh_token_session',
+        undefined,
+      );
+      expect(result.success).toBe(true);
+      expect(result.data.customer).not.toHaveProperty('rememberMe');
+    });
+
+    it('si issueRefreshToken falla por error transaccional, no debe emitir cookie usable', async () => {
+      service.validateCredentials.mockResolvedValue(mockCustomer);
+      service.generateAccessToken.mockResolvedValue('jwt_access_token');
+      service.issueRefreshToken.mockRejectedValue(new Error('TX_FAILED'));
+
+      const mockReq = { ip: '127.0.0.1' } as any;
+      const mockRes = {} as any;
+
+      await expect(
+        controller.login(
+          { email: 'juan@example.com', password: 'Password123!', rememberMe: true },
+          mockReq,
+          'Mozilla/5.0',
+          mockRes,
+        ),
+      ).rejects.toThrow('TX_FAILED');
+
+      expect(service.setRefreshTokenCookie).not.toHaveBeenCalled();
+    });
+
+    it('register debe emitir cookie de sesión con rememberMe = false por defecto (cookieMaxAge undefined)', async () => {
+      service.register.mockResolvedValue({
+        customer: mockCustomer,
+        accessToken: 'access_jwt',
+        rawRefreshToken: 'refresh_jwt',
+        cookieMaxAge: undefined,
+      });
+
+      const mockReq = { ip: '127.0.0.1' } as any;
+      const mockRes = {} as any;
+
+      const result = await controller.register(
+        {
+          fullName: 'Juan Perez',
+          email: 'juan@example.com',
+          password: 'Password123!',
+          phone: '+50371234567',
+          departmentId: '06',
+          districtId: '0614',
+          addressLine1: 'Calle 1',
+          legalAcceptances: [],
+        } as any,
+        mockReq,
+        'Mozilla/5.0',
+        mockRes,
+      );
+
+      expect(service.setRefreshTokenCookie).toHaveBeenCalledWith(
+        mockRes,
+        'refresh_jwt',
+        undefined,
+      );
+      expect(result.success).toBe(true);
+      expect(result.data.customer).not.toHaveProperty('rememberMe');
+    });
+  });
 });

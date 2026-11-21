@@ -268,6 +268,7 @@ export class CustomersService {
           customerId: savedCustomer.id,
           refreshTokenHash: tokenHash,
           expiresAt,
+          rememberMe: false,
           revokedAt: null,
           lastUsedAt: null,
           userAgent: userAgent || null,
@@ -891,6 +892,7 @@ export class CustomersService {
       await manager.getRepository(EcommerceAuthSession).save(manager.getRepository(EcommerceAuthSession).create({
         customerId, refreshTokenHash: hashToken(rawToken),
         expiresAt: new Date(Date.now() + SESSION_ABSOLUTE_MAX_TTL_SECONDS * 1000),
+        rememberMe: Boolean(rememberMe),
         revokedAt: null, lastUsedAt: null, userAgent: userAgent || null, ipHash: ipHash || null,
       }));
       return { rawToken, cookieMaxAge: rememberMe ? COOKIE_TTL_LONG_SECONDS : COOKIE_TTL_SHORT };
@@ -979,8 +981,12 @@ export class CustomersService {
       session.refreshTokenHash = hashToken(rawToken);
       session.lastUsedAt = new Date();
       await manager.getRepository(EcommerceAuthSession).save(session);
+      const effectiveRememberMe =
+        session.rememberMe !== undefined && session.rememberMe !== null
+          ? session.rememberMe
+          : (rememberMe ?? true);
       return { rawToken, customerId: session.customerId, credentialVersion: customer.credentialVersion ?? 0,
-        cookieMaxAge: rememberMe ? Math.min(COOKIE_TTL_LONG_SECONDS, remainingSeconds) : COOKIE_TTL_SHORT };
+        cookieMaxAge: effectiveRememberMe ? Math.min(COOKIE_TTL_LONG_SECONDS, remainingSeconds) : COOKIE_TTL_SHORT };
     });
   }
 

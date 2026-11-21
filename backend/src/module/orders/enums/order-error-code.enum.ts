@@ -74,6 +74,7 @@ export const ORDER_ERROR_HTTP_STATUS_MAP: Record<OrderErrorCode, HttpStatus> = {
   [OrderErrorCode.INVALID_PAYMENT_COMBINATION]: HttpStatus.BAD_REQUEST,
   [OrderErrorCode.INVALID_DELIVERY_DATA]: HttpStatus.BAD_REQUEST,
   [OrderErrorCode.INVALID_DELIVERY_METHOD]: HttpStatus.BAD_REQUEST,
+  [OrderErrorCode.INVALID_CONTACT_PHONE]: HttpStatus.BAD_REQUEST,
   [OrderErrorCode.CUSTOMER_INACTIVE]: HttpStatus.BAD_REQUEST,
   [OrderErrorCode.CART_EMPTY]: HttpStatus.BAD_REQUEST,
   [OrderErrorCode.ORDER_NOT_PAID]: HttpStatus.BAD_REQUEST,
