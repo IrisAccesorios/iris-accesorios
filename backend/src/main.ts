@@ -32,20 +32,32 @@ async function bootstrap() {
 
   // Normalizar los orígenes permitidos: Origin del navegador NO incluye la barra final.
   // Conservar ambos sitios de Render aunque CORS_ORIGINS solo incluya uno de ellos.
-  const configuredOrigins = configService.get<string>('CORS_ORIGINS')?.split(',') ?? [];
-  const allowedOrigins = [...new Set([
-    'https://iris-accesorios-2.onrender.com', // ecommerce
-    'https://iris-accesorios-1.onrender.com', // ERP
-    ...configuredOrigins,
-  ].map((origin) => origin.trim().replace(/\/+$/, '')).filter((origin) => {
-    try {
-      const parsed = new URL(origin);
-      return (parsed.protocol === 'https:' || parsed.protocol === 'http:') &&
-        parsed.origin === origin;
-    } catch {
-      return false;
-    }
-  }))];
+  const rawOrigins = [
+    'https://iris-accesorios-2.onrender.com',
+    'https://iris-accesorios-1.onrender.com',
+    ...(configService.get<string>('CORS_ORIGINS') || process.env.CORS_ORIGINS || '')
+      .split(','),
+  ];
+
+  const allowedOrigins = [
+    ...new Set(
+      rawOrigins
+        .map((origin) => origin?.trim())
+        .filter((origin): origin is string => Boolean(origin) && origin !== '*')
+        .map((origin) => {
+          try {
+            const parsed = new URL(origin);
+            if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+              return parsed.origin;
+            }
+          } catch {
+            return null;
+          }
+          return null;
+        })
+        .filter((origin): origin is string => Boolean(origin)),
+    ),
+  ];
 
   app.enableCors({
     origin: allowedOrigins,

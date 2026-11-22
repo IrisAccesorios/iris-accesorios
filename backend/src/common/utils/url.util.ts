@@ -42,13 +42,12 @@ export class UrlUtil {
     if (value.startsWith('http://') || value.startsWith('https://')) {
       try {
         const parsed = new URL(value);
-        if (/^\/uploads\/(?:content|products|invoices)\//.test(parsed.pathname)) {
+        if (/^\/uploads\//.test(parsed.pathname)) {
           return `${UrlUtil.getBaseUrl()}${parsed.pathname}${parsed.search}`;
         }
       } catch {
         return value;
       }
-      // URLs de terceros y CDN no administrados por el backend se conservan.
       return value;
     }
 

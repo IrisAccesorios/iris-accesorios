@@ -361,5 +361,38 @@ describe('HeroBannerService (*.spec.ts)', () => {
       expect((publicBanner.image as any).checksumSha256).toBeUndefined();
       expect((publicBanner.image as any).storageDriver).toBeUndefined();
     });
+
+    it('debe reflejar inmediatamente cambios tras publicación o desactivación sin caché obsoleta', async () => {
+      const banner1 = createMockBanner('banner-1', 1, true);
+      const banner2 = createMockBanner('banner-2', 2, true);
+
+      repository.findActivePublic!
+        .mockResolvedValueOnce([banner1, banner2])
+        .mockResolvedValueOnce([banner1]);
+
+      const firstCall = await service.findPublicHeroBanners();
+      expect(firstCall).toHaveLength(2);
+
+      const secondCall = await service.findPublicHeroBanners();
+      expect(secondCall).toHaveLength(1);
+      expect(secondCall[0].id).toBe('banner-1');
+      expect(repository.findActivePublic).toHaveBeenCalledTimes(2);
+    });
+
+    it('debe incluir desktopImageUrl y hacer fallback en mobileImageUrl cuando mobileImageAsset es null', async () => {
+      const bannerWithoutMobile = createMockBanner('banner-no-mob', 1, true);
+      (bannerWithoutMobile as any).mobileImageAsset = null;
+      repository.findActivePublic!.mockResolvedValue([bannerWithoutMobile]);
+
+      const result = await service.findPublicHeroBanners();
+
+      expect(result).toHaveLength(1);
+      expect(result[0].desktopImageUrl).toBe(
+        bannerWithoutMobile.imageAsset.publicUrl,
+      );
+      expect(result[0].mobileImageUrl).toBe(
+        bannerWithoutMobile.imageAsset.publicUrl,
+      );
+    });
   });
 });

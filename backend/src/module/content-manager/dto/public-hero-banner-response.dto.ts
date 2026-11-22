@@ -74,8 +74,15 @@ export class PublicHeroBannerResponseDto {
     dto.id = banner.id;
     dto.link = banner.link ?? null;
     dto.position = banner.position;
-    dto.desktopImageUrl = UrlUtil.resolveImageUrl(banner.imageAsset?.publicUrl) ?? '';
-    dto.mobileImageUrl = UrlUtil.resolveImageUrl(banner.mobileImageAsset?.publicUrl) || dto.desktopImageUrl;
+
+    const desktopRaw =
+      banner.imageAsset?.publicUrl || (banner.imageAsset as any)?.url;
+    const mobileRaw =
+      banner.mobileImageAsset?.publicUrl || (banner.mobileImageAsset as any)?.url;
+
+    dto.desktopImageUrl = UrlUtil.resolveImageUrl(desktopRaw) ?? '';
+    dto.mobileImageUrl =
+      UrlUtil.resolveImageUrl(mobileRaw) || dto.desktopImageUrl;
 
     if (banner.imageAsset) {
       dto.image = {
