@@ -27,6 +27,7 @@ import { PermissionsGuard } from '../src/common/guards/permissions.guard';
 import { DashboardExceptionFilter } from '../src/module/dashboard/filters/dashboard-exception.filter';
 import { NoCacheInterceptor } from '../src/common/interceptors/no-cache.interceptor';
 import { User } from '../src/module/users/entities/user.entity';
+import { ModuleCode } from '../src/module/users/enums/module-code.enum';
 import {
   BRANCH_CENTRAL,
   BRANCH_ORIENTE,
@@ -94,6 +95,7 @@ describe('Dashboard Complete Automated TDD Suite (DASH-001 to DASH-020) (e2e)', 
       lockedUntil: null,
       tokenVersion: 1,
       branchId: BRANCH_CENTRAL.id,
+      modulePermissions: [{ moduleCode: ModuleCode.DASHBOARD } as any],
       roles: [
         {
           id: 'role-manager',

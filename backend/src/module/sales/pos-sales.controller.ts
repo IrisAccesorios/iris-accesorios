@@ -73,8 +73,13 @@ export class PosSalesController {
     @CurrentUser() user: any,
   ): Promise<SingleResponse<PosSaleResponseDto>> {
     const userId = user?.id ?? user?.userId ?? undefined;
-    const permissions: string[] =
-      user?.permissions ?? (user?.role === 'ADMIN' ? ['*'] : []);
+    const userRoles = user?.roles || (user?.rol ? [user.rol] : []);
+    const isAdmin = userRoles.some(
+      (r: any) => r === 'ADMIN' || r === 'SUPERADMIN' || r?.name === 'ADMIN' || r?.name === 'SUPERADMIN',
+    );
+    const permissions: string[] = isAdmin
+      ? Array.from(new Set([...(user?.permissions || []), '*']))
+      : (user?.permissions || []);
     const sale = await this.posSalesService.createSale(dto, userId, permissions);
     return { data: sale };
   }
@@ -136,8 +141,9 @@ export class PosSalesController {
     const isAdmin = userRoles.some(
       (r: any) => r === 'ADMIN' || r === 'SUPERADMIN' || r?.name === 'ADMIN' || r?.name === 'SUPERADMIN',
     );
-    const permissions: string[] =
-      user?.permissions?.length ? user.permissions : (isAdmin ? ['*'] : []);
+    const permissions: string[] = isAdmin
+      ? Array.from(new Set([...(user?.permissions || []), '*']))
+      : (user?.permissions || []);
     const checkoutResult = await this.posSalesService.processCheckout(
       dto,
       userId,

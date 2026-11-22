@@ -8,7 +8,7 @@ import { AllExceptionsFilter } from '../src/common/filters/all-exceptions.filter
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, DataSource } from 'typeorm';
 import { Customer } from '../src/module/customers/entities/customer.entity';
 import { CustomerNotification } from '../src/module/notifications/entities/customer-notification.entity';
 import { Order } from '../src/module/orders/entities/order.entity';
@@ -29,6 +29,7 @@ describe('BE-ADM-NOT-10: E2E Integration Admin Orders -> Customer Notifications'
   let userRepo: Repository<User>;
   let roleRepo: Repository<Role>;
   let permissionRepo: Repository<Permission>;
+  let dataSource: DataSource;
 
   let testCustomerToken: string;
   let testAdminToken: string;
@@ -68,6 +69,7 @@ describe('BE-ADM-NOT-10: E2E Integration Admin Orders -> Customer Notifications'
     permissionRepo = moduleFixture.get<Repository<Permission>>(
       getRepositoryToken(Permission),
     );
+    dataSource = moduleFixture.get<DataSource>(DataSource);
 
     const timestamp = Date.now();
 
@@ -120,22 +122,22 @@ describe('BE-ADM-NOT-10: E2E Integration Admin Orders -> Customer Notifications'
     }
 
     let adminRole = await roleRepo.findOne({
-      where: { name: 'admin_e2e_role' },
-      relations: ['permissions'],
+      where: { name: 'ADMIN' },
     });
 
     if (!adminRole) {
       adminRole = await roleRepo.save(
         roleRepo.create({
-          name: 'admin_e2e_role',
-          description: 'Rol Admin para E2E',
-          permissions: [permRead, permUpdate],
+          name: 'ADMIN',
+          description: 'Administrador del sistema',
+          isSystem: true,
         }),
       );
     }
 
     testAdminUser = await userRepo.save(
       userRepo.create({
+        username: `admin_e2e_${timestamp}`,
         firstName: 'Admin',
         lastName: 'E2E',
         email: `admin-e2e-${timestamp}@test.com`,
@@ -184,6 +186,10 @@ describe('BE-ADM-NOT-10: E2E Integration Admin Orders -> Customer Notifications'
       await customerRepo.delete({ id: testCustomer.id });
     }
     if (testAdminUser) {
+      await dataSource.query(
+        'DELETE FROM notifications WHERE user_id = $1',
+        [testAdminUser.id],
+      );
       await userRepo.delete({ id: testAdminUser.id });
     }
     await app.close();
