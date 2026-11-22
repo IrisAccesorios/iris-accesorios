@@ -12,6 +12,13 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Department } from '../src/module/branches/entities/department.entity';
 import { District } from '../src/module/branches/entities/district.entity';
+import { ContentLegalDocument } from '../src/module/content-manager/entities/content-legal-document.entity';
+import {
+  LegalDocumentType,
+  LegalDocumentStatus,
+} from '../src/module/content-manager/enums/legal-document.enum';
+import { LegalDocType } from '../src/module/legal/dto/legal-acceptance.dto';
+import { LegalAcceptanceService } from '../src/module/legal/services/legal-acceptance.service';
 
 describe('Customer Profile & Session Flow (e2e)', () => {
   let app: INestApplication;
@@ -83,6 +90,73 @@ describe('Customer Profile & Session Flow (e2e)', () => {
         }),
       );
     }
+
+    // Asegurar que existan documentos legales vigentes (TERMS y PRIVACY)
+    const legalDocRepo: Repository<ContentLegalDocument> = app.get(
+      getRepositoryToken(ContentLegalDocument),
+    );
+
+    let termsDoc = await legalDocRepo.findOne({
+      where: { type: LegalDocumentType.TERMS },
+    });
+    if (!termsDoc) {
+      await legalDocRepo.save(
+        legalDocRepo.create({
+          type: LegalDocumentType.TERMS,
+          draftContent: { title: 'Términos', sections: [] },
+          publishedContent: {
+            versionId: 'terms-v1',
+            title: 'Términos',
+            sections: [],
+          },
+          status: LegalDocumentStatus.PUBLISHED,
+          publishedAt: new Date(),
+        }),
+      );
+    } else if (
+      termsDoc.status !== LegalDocumentStatus.PUBLISHED ||
+      !termsDoc.publishedContent
+    ) {
+      termsDoc.status = LegalDocumentStatus.PUBLISHED;
+      termsDoc.publishedContent = {
+        versionId: 'terms-v1',
+        title: 'Términos',
+        sections: [],
+      };
+      termsDoc.publishedAt = new Date();
+      await legalDocRepo.save(termsDoc);
+    }
+
+    let privacyDoc = await legalDocRepo.findOne({
+      where: { type: LegalDocumentType.PRIVACY },
+    });
+    if (!privacyDoc) {
+      await legalDocRepo.save(
+        legalDocRepo.create({
+          type: LegalDocumentType.PRIVACY,
+          draftContent: { title: 'Privacidad', sections: [] },
+          publishedContent: {
+            versionId: 'privacy-v1',
+            title: 'Privacidad',
+            sections: [],
+          },
+          status: LegalDocumentStatus.PUBLISHED,
+          publishedAt: new Date(),
+        }),
+      );
+    } else if (
+      privacyDoc.status !== LegalDocumentStatus.PUBLISHED ||
+      !privacyDoc.publishedContent
+    ) {
+      privacyDoc.status = LegalDocumentStatus.PUBLISHED;
+      privacyDoc.publishedContent = {
+        versionId: 'privacy-v1',
+        title: 'Privacidad',
+        sections: [],
+      };
+      privacyDoc.publishedAt = new Date();
+      await legalDocRepo.save(privacyDoc);
+    }
   });
 
   afterAll(async () => {
@@ -101,6 +175,9 @@ describe('Customer Profile & Session Flow (e2e)', () => {
       expect(districts.length).toBeGreaterThan(0);
       const districtId = districts[0].id;
 
+      const legalAcceptanceService = app.get(LegalAcceptanceService);
+      const legalVersions = await legalAcceptanceService.getCurrentVersions();
+
       const registerDto = {
         fullName: 'Carlos E2E Gómez',
         email: testEmail,
@@ -111,6 +188,18 @@ describe('Customer Profile & Session Flow (e2e)', () => {
         districtId,
         city: 'San Salvador',
         address: 'Colonia Escalón, Calle El Mirador #123',
+        legalAcceptances: [
+          {
+            type: LegalDocType.TERMS,
+            versionId: legalVersions.TERMS.versionId,
+            accepted: true,
+          },
+          {
+            type: LegalDocType.PRIVACY,
+            versionId: legalVersions.PRIVACY.versionId,
+            accepted: true,
+          },
+        ],
       };
 
       const response = await request(app.getHttpServer())

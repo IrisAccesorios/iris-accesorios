@@ -106,6 +106,7 @@ describe('POS Module Integral Closure & Security (e2e)', () => {
     // Crear Usuario Cajero con Rol ADMIN
     cashierUser = await userRepo.save(
       userRepo.create({
+        username: `cajero_${timestamp}`,
         firstName: 'Cajero',
         lastName: 'E2E',
         email: `cajero_${timestamp}@e2e.pos`,
@@ -118,6 +119,7 @@ describe('POS Module Integral Closure & Security (e2e)', () => {
     // Crear Usuario sin Permisos
     unauthorizedUser = await userRepo.save(
       userRepo.create({
+        username: `sinperm_${timestamp}`,
         firstName: 'SinPermiso',
         lastName: 'E2E',
         email: `sinpermiso_${timestamp}@e2e.pos`,
@@ -218,9 +220,15 @@ describe('POS Module Integral Closure & Security (e2e)', () => {
       await customerRepo.delete({ id: testCustomer.id });
     }
     if (cashierUser) {
+      await dataSource.query('DELETE FROM notifications WHERE user_id = $1', [
+        cashierUser.id,
+      ]);
       await userRepo.delete({ id: cashierUser.id });
     }
     if (unauthorizedUser) {
+      await dataSource.query('DELETE FROM notifications WHERE user_id = $1', [
+        unauthorizedUser.id,
+      ]);
       await userRepo.delete({ id: unauthorizedUser.id });
     }
     await app.close();
@@ -258,7 +266,6 @@ describe('POS Module Integral Closure & Security (e2e)', () => {
       const serviceDto = {
         name: `Servicio Creado E2E ${Date.now()}`,
         description: 'Descripción de prueba E2E',
-        price: 25.0,
       };
 
       const response = await request(app.getHttpServer())
@@ -268,7 +275,6 @@ describe('POS Module Integral Closure & Security (e2e)', () => {
         .expect(201);
 
       expect(response.body.data.name).toBe(serviceDto.name);
-      expect(response.body.data.price).toBe(25.0);
 
       await serviceRepo.delete({ id: response.body.data.id });
     });
@@ -292,6 +298,7 @@ describe('POS Module Integral Closure & Security (e2e)', () => {
           {
             itemType: PosItemType.SERVICE,
             serviceId: testService.id,
+            unitPrice: 18.0,
             quantity: 1, // $18.00
           },
         ],
@@ -354,6 +361,7 @@ describe('POS Module Integral Closure & Security (e2e)', () => {
           {
             itemType: PosItemType.SERVICE,
             serviceId: testService.id,
+            unitPrice: 18.0,
             quantity: 1,
           },
         ],
@@ -417,6 +425,7 @@ describe('POS Module Integral Closure & Security (e2e)', () => {
           {
             itemType: PosItemType.SERVICE,
             serviceId: testService.id,
+            unitPrice: 18.0,
             quantity: 1,
           },
         ],

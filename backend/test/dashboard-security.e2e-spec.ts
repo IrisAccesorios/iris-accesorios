@@ -16,6 +16,7 @@ import { PermissionsGuard } from '../src/common/guards/permissions.guard';
 import { DashboardExceptionFilter } from '../src/module/dashboard/filters/dashboard-exception.filter';
 import { NoCacheInterceptor } from '../src/common/interceptors/no-cache.interceptor';
 import { User } from '../src/module/users/entities/user.entity';
+import { ModuleCode } from '../src/module/users/enums/module-code.enum';
 import { Order } from '../src/module/orders/entities/order.entity';
 import { Payment } from '../src/module/payments/entities/payment.entity';
 import { InventoryDetail } from '../src/module/inventory/entities/inventory-detail.entity';
@@ -163,6 +164,7 @@ describe('Dashboard & Analytics Security & Read-Only Integrity (e2e)', () => {
       isBlocked: false,
       lockedUntil: null,
       tokenVersion: 1,
+      modulePermissions: [{ moduleCode: ModuleCode.DASHBOARD } as any],
       roles: [
         {
           id: 'role-manager',
