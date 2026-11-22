@@ -37,6 +37,14 @@ describe('CustomerNotificationsService', () => {
     rawMany: any[] = [],
     one: any = null,
   ) => ({
+    insert: jest.fn().mockReturnThis(),
+    into: jest.fn().mockReturnThis(),
+    values: jest.fn().mockReturnThis(),
+    orIgnore: jest.fn().mockReturnThis(),
+    execute: jest.fn().mockResolvedValue({
+      raw: [{ id: 'new-id' }],
+      identifiers: [{ id: 'new-id' }],
+    }),
     select: jest.fn().mockReturnThis(),
     addSelect: jest.fn().mockReturnThis(),
     where: jest.fn().mockReturnThis(),
@@ -54,7 +62,7 @@ describe('CustomerNotificationsService', () => {
     mockNotificationRepo = {
       createQueryBuilder: jest.fn().mockReturnValue(createMockQueryBuilder()),
       count: jest.fn().mockResolvedValue(1),
-      findOne: jest.fn(),
+      findOne: jest.fn().mockResolvedValue(mockNotificationEntity),
       save: jest
         .fn()
         .mockImplementation((entity) =>
@@ -71,6 +79,7 @@ describe('CustomerNotificationsService', () => {
 
     mockFavoriteRepo = {
       count: jest.fn().mockResolvedValue(1),
+      find: jest.fn().mockResolvedValue([{ customerId: mockCustomerId }]),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -564,12 +573,8 @@ describe('CustomerNotificationsService', () => {
     });
 
     it('debe suprimir la creación si ya existe una notificación para el mismo eventId (idempotencia)', async () => {
-      const qb = createMockQueryBuilder(
-        [],
-        0,
-        [],
-        mockNotificationEntity, // Simula que getOne() encuentra una notificación previa con ese eventId
-      );
+      const qb = createMockQueryBuilder();
+      qb.execute.mockResolvedValue({ raw: [], identifiers: [] });
       mockNotificationRepo.createQueryBuilder.mockReturnValue(qb);
 
       const params = {
@@ -585,6 +590,35 @@ describe('CustomerNotificationsService', () => {
 
       expect(result).toBeNull();
       expect(mockNotificationRepo.save).not.toHaveBeenCalled();
+    });
+
+    it('debe ejecutar inserción atómica con idempotencyKey determinista cuando se envía eventId', async () => {
+      const qb = createMockQueryBuilder();
+      qb.execute.mockResolvedValue({
+        raw: [{ id: 'notif-id-1' }],
+        identifiers: [{ id: 'notif-id-1' }],
+      });
+      mockNotificationRepo.createQueryBuilder.mockReturnValue(qb);
+      mockNotificationRepo.findOne.mockResolvedValue({
+        ...mockNotificationEntity,
+        id: 'notif-id-1',
+        idempotencyKey: 'evt-100_cust-uuid-1111-2222-3333',
+      });
+
+      const params = {
+        customerId: mockCustomerId,
+        productId: 'prod-uuid-99',
+        commercialName: 'Taladro Percutor 1/2',
+        oldPrice: 100,
+        newPrice: 75,
+        eventId: 'evt-100',
+      };
+
+      const result = await service.createFavoritePriceDropNotification(params);
+
+      expect(qb.insert).toHaveBeenCalled();
+      expect(qb.orIgnore).toHaveBeenCalled();
+      expect(result).not.toBeNull();
     });
 
     it('debe persistir con mensaje de precio especial cuando oldPrice no está definido o es igual a newPrice', async () => {
@@ -643,6 +677,97 @@ describe('CustomerNotificationsService', () => {
           newPrice: undefined as any,
         }),
       ).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('notifyPriceDropForProduct (Difusión a Favoritos)', () => {
+    it('debe emitir 1 notificación por cada cliente que tiene el producto en favoritos', async () => {
+      mockFavoriteRepo.find.mockResolvedValue([
+        { customerId: 'cust-1' },
+        { customerId: 'cust-2' },
+      ]);
+      mockFavoriteRepo.count.mockResolvedValue(1);
+
+      const notifications = await service.notifyPriceDropForProduct({
+        productId: 'prod-uuid-99',
+        commercialName: 'Taladro Percutor 1/2',
+        oldPrice: 100,
+        newPrice: 75,
+        discountPercentage: 25,
+      });
+
+      expect(mockFavoriteRepo.find).toHaveBeenCalledWith({
+        where: { productId: 'prod-uuid-99' },
+        select: ['customerId'],
+      });
+      expect(notifications).toHaveLength(2);
+    });
+
+    it('debe retornar lista vacía si ningún cliente tiene el producto en favoritos', async () => {
+      mockFavoriteRepo.find.mockResolvedValue([]);
+
+      const notifications = await service.notifyPriceDropForProduct({
+        productId: 'prod-uuid-no-favs',
+        commercialName: 'Producto Sin Favoritos',
+        oldPrice: 100,
+        newPrice: 70,
+      });
+
+      expect(notifications).toEqual([]);
+      expect(mockNotificationRepo.create).not.toHaveBeenCalled();
+    });
+
+    it('no debe emitir notificación a cliente si el chequeo just-in-time confirma que lo removió', async () => {
+      mockFavoriteRepo.find.mockResolvedValue([
+        { customerId: 'cust-active' },
+        { customerId: 'cust-removed' },
+      ]);
+      mockFavoriteRepo.count.mockImplementation((query: any) => {
+        if (query.where.customerId === 'cust-removed') {
+          return Promise.resolve(0);
+        }
+        return Promise.resolve(1);
+      });
+
+      const notifications = await service.notifyPriceDropForProduct({
+        productId: 'prod-uuid-99',
+        commercialName: 'Taladro Percutor 1/2',
+        oldPrice: 100,
+        newPrice: 75,
+      });
+
+      expect(notifications).toHaveLength(1);
+    });
+
+    it('debe ser idempotente ante ejecuciones concurrentes o duplicadas con el mismo eventId', async () => {
+      mockFavoriteRepo.find.mockResolvedValue([{ customerId: 'cust-1' }]);
+      mockFavoriteRepo.count.mockResolvedValue(1);
+
+      const qb = createMockQueryBuilder();
+      qb.execute
+        .mockResolvedValueOnce({ raw: [{ id: 'notif-1' }], identifiers: [{ id: 'notif-1' }] })
+        .mockResolvedValueOnce({ raw: [], identifiers: [] });
+      mockNotificationRepo.createQueryBuilder.mockReturnValue(qb);
+
+      const eventId = 'evt-concurrent-123';
+      const firstRun = await service.notifyPriceDropForProduct({
+        productId: 'prod-uuid-99',
+        commercialName: 'Taladro',
+        oldPrice: 100,
+        newPrice: 80,
+        eventId,
+      });
+
+      const secondRun = await service.notifyPriceDropForProduct({
+        productId: 'prod-uuid-99',
+        commercialName: 'Taladro',
+        oldPrice: 100,
+        newPrice: 80,
+        eventId,
+      });
+
+      expect(firstRun).toHaveLength(1);
+      expect(secondRun).toHaveLength(0);
     });
   });
 });

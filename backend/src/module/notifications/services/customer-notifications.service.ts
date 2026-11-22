@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { randomUUID } from 'crypto';
 import { CustomerNotification } from '../entities/customer-notification.entity';
 import { CustomerFavorite } from '../../customers/entities/customer-favorite.entity';
 import { NotificationType } from '../enums/notification-type.enum';
@@ -45,10 +46,20 @@ export interface CreateFavoritePriceDropNotificationParams {
   newPrice: number;
   discountPercentage?: number | null;
   eventId?: string;
+  idempotencyKey?: string;
   customTitle?: string;
   customMessage?: string;
   actionUrl?: string;
   skipFavoriteCheck?: boolean;
+}
+
+export interface NotifyPriceDropForProductParams {
+  productId: string;
+  commercialName: string;
+  oldPrice: number;
+  newPrice: number;
+  discountPercentage?: number | null;
+  eventId?: string;
 }
 
 @Injectable()
@@ -339,30 +350,14 @@ export class CustomerNotificationsService {
       );
     }
 
-    // 1. Idempotencia por eventId: evitar alertas duplicadas ante reintentos de eventos
-    if (params.eventId) {
-      const existingEventNotification = await this.notificationRepo
-        .createQueryBuilder('notification')
-        .where('notification.customer_id = :customerId', {
-          customerId: params.customerId,
-        })
-        .andWhere('notification.type = :type', {
-          type: NotificationType.FAVORITE_PRICE_DROPPED,
-        })
-        .andWhere("notification.metadata ->> 'eventId' = :eventId", {
-          eventId: params.eventId,
-        })
-        .getOne();
+    const idempotencyKey =
+      params.idempotencyKey ||
+      (params.eventId
+        ? params.eventId.includes(params.customerId)
+          ? params.eventId
+          : `${params.eventId}_${params.customerId}`
+        : null);
 
-      if (existingEventNotification) {
-        this.logger.debug(
-          `Notificación de favorito duplicada omitida por eventId=${params.eventId} para customerId=${params.customerId}`,
-        );
-        return null;
-      }
-    }
-
-    // 2. Verificación just-in-time de favorito activo (estrategia anti-spam si el usuario lo eliminó)
     if (!params.skipFavoriteCheck && this.favoriteRepo) {
       const favoriteExists = await this.favoriteRepo.count({
         where: { customerId: params.customerId, productId: params.productId },
@@ -376,7 +371,6 @@ export class CustomerNotificationsService {
       }
     }
 
-    // 3. Centralización y formato de textos de oferta
     const {
       title: defaultTitle,
       message: defaultMessage,
@@ -407,6 +401,9 @@ export class CustomerNotificationsService {
     if (params.eventId) {
       metadata.eventId = params.eventId;
     }
+    if (idempotencyKey) {
+      metadata.idempotencyKey = idempotencyKey;
+    }
 
     const notification = this.notificationRepo.create({
       customerId: params.customerId,
@@ -417,15 +414,99 @@ export class CustomerNotificationsService {
       message,
       metadata,
       actionUrl,
+      idempotencyKey: idempotencyKey || null,
       isRead: false,
       readAt: null,
     });
 
-    const saved = await this.notificationRepo.save(notification);
+    let saved: CustomerNotification;
+    if (idempotencyKey) {
+      const insertResult = await this.notificationRepo
+        .createQueryBuilder()
+        .insert()
+        .into(CustomerNotification)
+        .values(notification)
+        .orIgnore()
+        .execute();
+
+      const isInserted =
+        insertResult &&
+        ((insertResult.raw && insertResult.raw.length > 0) ||
+          (insertResult.identifiers &&
+            insertResult.identifiers.length > 0 &&
+            insertResult.identifiers[0]?.id));
+
+      if (!isInserted) {
+        this.logger.debug(
+          `Notificación de favorito duplicada omitida por idempotencyKey=${idempotencyKey} para customerId=${params.customerId}`,
+        );
+        return null;
+      }
+
+      const persisted = await this.notificationRepo.findOne({
+        where: { customerId: params.customerId, idempotencyKey },
+      });
+      saved = persisted || notification;
+    } else {
+      saved = await this.notificationRepo.save(notification);
+    }
+
     this.logger.log(
       `Notificación de precio favorito creada: id=${saved.id}, customerId=${params.customerId}, product=${params.productId}`,
     );
     return saved;
+  }
+
+  async notifyPriceDropForProduct(
+    params: NotifyPriceDropForProductParams,
+  ): Promise<CustomerNotification[]> {
+    if (!this.favoriteRepo) {
+      this.logger.warn(
+        `favoriteRepo no está disponible para notificar rebaja de producto ${params.productId}`,
+      );
+      return [];
+    }
+
+    const favorites = await this.favoriteRepo.find({
+      where: { productId: params.productId },
+      select: ['customerId'],
+    });
+
+    if (!favorites || favorites.length === 0) {
+      return [];
+    }
+
+    const uniqueCustomerIds = Array.from(
+      new Set(favorites.map((f) => f.customerId)),
+    );
+
+    const eventId = params.eventId || randomUUID();
+    const createdNotifications: CustomerNotification[] = [];
+
+    for (const customerId of uniqueCustomerIds) {
+      try {
+        const notif = await this.createFavoritePriceDropNotification({
+          customerId,
+          productId: params.productId,
+          commercialName: params.commercialName,
+          oldPrice: params.oldPrice,
+          newPrice: params.newPrice,
+          discountPercentage: params.discountPercentage,
+          eventId,
+        });
+
+        if (notif) {
+          createdNotifications.push(notif);
+        }
+      } catch (err: any) {
+        this.logger.error(
+          `Error al crear notificación de rebaja para customerId=${customerId}, productId=${params.productId}: ${err.message}`,
+          err.stack,
+        );
+      }
+    }
+
+    return createdNotifications;
   }
 
   /**

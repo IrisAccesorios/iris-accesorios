@@ -5,11 +5,13 @@ import {
   UnprocessableEntityException,
   BadRequestException,
   Logger,
+  Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource, IsNull, Not, Brackets } from 'typeorm';
 import { randomUUID } from 'crypto';
 import { NeonStorageService } from '../storage/neon-storage.service';
+import { CustomerNotificationsService } from '../notifications/services/customer-notifications.service';
 import { Product } from './entities/product.entity';
 import { ProductImage } from './entities/product-image.entity';
 import { ProductTag } from './entities/product-tag.entity';
@@ -54,6 +56,8 @@ export class ProductsService {
     private readonly productRepository: Repository<Product>,
     private readonly dataSource: DataSource,
     private readonly neonStorage: NeonStorageService,
+    @Optional()
+    private readonly customerNotificationsService?: CustomerNotificationsService,
   ) {}
 
   private calcEffectivePrice(
@@ -478,6 +482,13 @@ export class ProductsService {
       );
     }
 
+    const oldEffectivePrice = this.calcEffectivePrice(
+      product.salePrice,
+      product.discount,
+      product.discountStartsAt,
+      product.discountEndsAt,
+    );
+
     // 3. Validaciones combinadas de descuento (RN-P-005)
     const isClearingDiscount =
       updateProductDto.discount === 0 || updateProductDto.discount === null;
@@ -703,14 +714,44 @@ export class ProductsService {
     }
 
     const updatedProduct = await this.findOneEntity(id);
+    const newEffectivePrice = this.calcEffectivePrice(
+      updatedProduct.salePrice,
+      updatedProduct.discount,
+      updatedProduct.discountStartsAt,
+      updatedProduct.discountEndsAt,
+    );
+
+    const isFutureDiscount =
+      updatedProduct.discountStartsAt &&
+      new Date(updatedProduct.discountStartsAt).getTime() > Date.now();
+
+    if (
+      updatedProduct.isPublished &&
+      updatedProduct.status === ProductStatus.ACTIVE &&
+      !isFutureDiscount &&
+      oldEffectivePrice > newEffectivePrice
+    ) {
+      if (this.customerNotificationsService) {
+        try {
+          await this.customerNotificationsService.notifyPriceDropForProduct({
+            productId: updatedProduct.id,
+            commercialName: updatedProduct.commercialName,
+            oldPrice: oldEffectivePrice,
+            newPrice: newEffectivePrice,
+            discountPercentage: updatedProduct.discount,
+          });
+        } catch (notifError: any) {
+          this.logger.error(
+            `Error al emitir notificaciones de rebaja para el producto ${updatedProduct.id}: ${notifError.message}`,
+            notifError.stack,
+          );
+        }
+      }
+    }
+
     return ProductResponseDto.fromEntity(
       updatedProduct,
-      this.calcEffectivePrice(
-        updatedProduct.salePrice,
-        updatedProduct.discount,
-        updatedProduct.discountStartsAt,
-        updatedProduct.discountEndsAt,
-      ),
+      newEffectivePrice,
     );
   }
 

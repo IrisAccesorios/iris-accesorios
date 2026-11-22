@@ -853,6 +853,183 @@ describe('ProductsService', () => {
       expect(result.discount).toBe(0);
       expect(result.effectivePrice).toBe(100.0);
     });
+
+    it('debe emitir notificaciones de rebaja tras commit cuando el precio efectivo baja en producto activo y publicado (BE-FIX/ALL-08)', async () => {
+      const activeProduct = {
+        ...mockProduct,
+        salePrice: 200.0,
+        discount: 10,
+        discountStartsAt: null,
+        discountEndsAt: new Date(Date.now() + 86400000),
+        status: ProductStatus.ACTIVE,
+        isPublished: true,
+      };
+
+      const updatedProductFromDb = {
+        ...mockProduct,
+        salePrice: 200.0,
+        discount: 20,
+        discountStartsAt: null,
+        discountEndsAt: new Date(Date.now() + 86400000),
+        status: ProductStatus.ACTIVE,
+        isPublished: true,
+      };
+
+      createQueryBuilderMock.getOne
+        .mockResolvedValueOnce(activeProduct)
+        .mockResolvedValueOnce(updatedProductFromDb);
+
+      const customerNotificationsMock = {
+        notifyPriceDropForProduct: jest.fn().mockResolvedValue([]),
+      };
+      (service as any).customerNotificationsService = customerNotificationsMock;
+
+      const updateDto: UpdateProductDto = { discount: 20 };
+      const result = await service.update('prod-uuid-1', updateDto, { id: 'admin-1' });
+
+      expect(queryRunnerMock.commitTransaction).toHaveBeenCalled();
+      expect(customerNotificationsMock.notifyPriceDropForProduct).toHaveBeenCalledWith(
+        expect.objectContaining({
+          productId: 'prod-uuid-1',
+          commercialName: 'Audífonos Sony Pro',
+          oldPrice: 180.0,
+          newPrice: 160.0,
+          discountPercentage: 20,
+        }),
+      );
+      expect(result.effectivePrice).toBe(160.0);
+    });
+
+    it('no debe emitir notificación de rebaja si la promoción tiene fecha de inicio futura (BE-FIX/ALL-08)', async () => {
+      const futureStart = new Date(Date.now() + 86400000);
+      const futureEnd = new Date(Date.now() + 172800000);
+
+      const activeProduct = {
+        ...mockProduct,
+        salePrice: 200.0,
+        discount: 0,
+        discountStartsAt: null,
+        discountEndsAt: null,
+        status: ProductStatus.ACTIVE,
+        isPublished: true,
+      };
+
+      const updatedProductFromDb = {
+        ...mockProduct,
+        salePrice: 200.0,
+        discount: 30,
+        discountStartsAt: futureStart,
+        discountEndsAt: futureEnd,
+        status: ProductStatus.ACTIVE,
+        isPublished: true,
+      };
+
+      createQueryBuilderMock.getOne
+        .mockResolvedValueOnce(activeProduct)
+        .mockResolvedValueOnce(updatedProductFromDb);
+
+      const customerNotificationsMock = {
+        notifyPriceDropForProduct: jest.fn().mockResolvedValue([]),
+      };
+      (service as any).customerNotificationsService = customerNotificationsMock;
+
+      const updateDto: UpdateProductDto = {
+        discount: 30,
+        discountStartsAt: futureStart.toISOString(),
+        discountEndsAt: futureEnd.toISOString(),
+      };
+
+      await service.update('prod-uuid-1', updateDto, { id: 'admin-1' });
+
+      expect(customerNotificationsMock.notifyPriceDropForProduct).not.toHaveBeenCalled();
+    });
+
+    it('no debe emitir notificación de rebaja si la transacción falla o hace rollback (BE-FIX/ALL-08)', async () => {
+      const activeProduct = {
+        ...mockProduct,
+        salePrice: 200.0,
+        discount: 10,
+        status: ProductStatus.ACTIVE,
+        isPublished: true,
+      };
+
+      createQueryBuilderMock.getOne.mockResolvedValue(activeProduct);
+      queryRunnerMock.manager.update.mockRejectedValue(new Error('Simulated SQL error'));
+
+      const customerNotificationsMock = {
+        notifyPriceDropForProduct: jest.fn().mockResolvedValue([]),
+      };
+      (service as any).customerNotificationsService = customerNotificationsMock;
+
+      await expect(
+        service.update('prod-uuid-1', { discount: 30 }, { id: 'admin-1' }),
+      ).rejects.toThrow('Simulated SQL error');
+
+      expect(queryRunnerMock.rollbackTransaction).toHaveBeenCalled();
+      expect(customerNotificationsMock.notifyPriceDropForProduct).not.toHaveBeenCalled();
+    });
+
+    it('no debe emitir notificación si el precio efectivo no disminuyó (BE-FIX/ALL-08)', async () => {
+      const activeProduct = {
+        ...mockProduct,
+        salePrice: 100.0,
+        discount: 0,
+        status: ProductStatus.ACTIVE,
+        isPublished: true,
+      };
+
+      const updatedProductFromDb = {
+        ...mockProduct,
+        salePrice: 120.0,
+        discount: 0,
+        status: ProductStatus.ACTIVE,
+        isPublished: true,
+      };
+
+      createQueryBuilderMock.getOne
+        .mockResolvedValueOnce(activeProduct)
+        .mockResolvedValueOnce(updatedProductFromDb);
+
+      const customerNotificationsMock = {
+        notifyPriceDropForProduct: jest.fn().mockResolvedValue([]),
+      };
+      (service as any).customerNotificationsService = customerNotificationsMock;
+
+      await service.update('prod-uuid-1', { salePrice: 120 }, { id: 'admin-1' });
+
+      expect(customerNotificationsMock.notifyPriceDropForProduct).not.toHaveBeenCalled();
+    });
+
+    it('no debe emitir notificación si el producto está despublicado (BE-FIX/ALL-08)', async () => {
+      const activeProduct = {
+        ...mockProduct,
+        salePrice: 200.0,
+        discount: 0,
+        status: ProductStatus.ACTIVE,
+        isPublished: false,
+      };
+
+      const updatedProductFromDb = {
+        ...mockProduct,
+        salePrice: 200.0,
+        discount: 20,
+        status: ProductStatus.ACTIVE,
+        isPublished: false,
+      };
+
+      createQueryBuilderMock.getOne
+        .mockResolvedValueOnce(activeProduct)
+        .mockResolvedValueOnce(updatedProductFromDb);
+
+      const customerNotificationsMock = {
+        notifyPriceDropForProduct: jest.fn().mockResolvedValue([]),
+      };
+      (service as any).customerNotificationsService = customerNotificationsMock;
+
+      await service.update('prod-uuid-1', { discount: 20 }, { id: 'admin-1' });
+
+      expect(customerNotificationsMock.notifyPriceDropForProduct).not.toHaveBeenCalled();
+    });
   });
 
   describe('findOne (Detalle Completo con QueryBuilder y stockStatus)', () => {
