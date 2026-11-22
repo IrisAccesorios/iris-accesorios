@@ -152,10 +152,17 @@ describe('ProductsService', () => {
 
     queryRunnerMock = {
       connect: jest.fn().mockResolvedValue(undefined),
-      startTransaction: jest.fn().mockResolvedValue(undefined),
-      commitTransaction: jest.fn().mockResolvedValue(undefined),
-      rollbackTransaction: jest.fn().mockResolvedValue(undefined),
+      startTransaction: jest.fn().mockImplementation(async () => {
+        queryRunnerMock.isTransactionActive = true;
+      }),
+      commitTransaction: jest.fn().mockImplementation(async () => {
+        queryRunnerMock.isTransactionActive = false;
+      }),
+      rollbackTransaction: jest.fn().mockImplementation(async () => {
+        queryRunnerMock.isTransactionActive = false;
+      }),
       release: jest.fn().mockResolvedValue(undefined),
+      isTransactionActive: false,
       manager: {
         findOne: jest.fn(),
         createQueryBuilder: jest.fn().mockReturnValue(managerQueryBuilderMock),
@@ -530,6 +537,191 @@ describe('ProductsService', () => {
 
       await expect(service.update('prod-uuid-1', updateDto)).rejects.toThrow(
         ConflictException,
+      );
+    });
+
+    it('debe actualizar descuento y fechas válidas sobre producto con variantes retornando entidad persistida consistente', async () => {
+      const currentStart = new Date(Date.now() - 3600000);
+      const futureEnd = new Date(Date.now() + 86400000);
+      const activeProductWithVariants = {
+        ...mockProduct,
+        salePrice: 200.0,
+        discount: 0,
+        discountStartsAt: null,
+        discountEndsAt: null,
+      };
+
+      const updatedProductFromDb = {
+        ...mockProduct,
+        salePrice: 200.0,
+        discount: 20,
+        discountStartsAt: currentStart,
+        discountEndsAt: futureEnd,
+      };
+
+      createQueryBuilderMock.getOne
+        .mockResolvedValueOnce(activeProductWithVariants)
+        .mockResolvedValueOnce(updatedProductFromDb);
+
+      const updateDto: UpdateProductDto = {
+        discount: 20,
+        discountStartsAt: currentStart.toISOString(),
+        discountEndsAt: futureEnd.toISOString(),
+      };
+
+      const result = await service.update('prod-uuid-1', updateDto, {
+        id: 'admin-uuid-1',
+      });
+
+      expect(queryRunnerMock.manager.update).toHaveBeenCalledWith(
+        Product,
+        { id: 'prod-uuid-1' },
+        expect.objectContaining({
+          discount: 20,
+          discountStartsAt: currentStart,
+          discountEndsAt: futureEnd,
+          updatedById: 'admin-uuid-1',
+        }),
+      );
+      expect(queryRunnerMock.manager.delete).not.toHaveBeenCalled();
+      expect(result.discount).toBe(20);
+      expect(result.effectivePrice).toBe(160.0);
+      expect(result.variantConfigs).toHaveLength(1);
+      expect(result.variantConfigs[0].inventoryDetailId).toBe('inv-detail-uuid-1');
+    });
+
+    it('debe actualizar descuento y fechas válidas sobre producto sin variantes', async () => {
+      const futureEnd = new Date(Date.now() + 86400000);
+      const activeProductNoVariants = {
+        ...mockProduct,
+        variantConfigs: [],
+        discount: 0,
+        discountStartsAt: null,
+        discountEndsAt: null,
+      };
+
+      const updatedProductFromDb = {
+        ...mockProduct,
+        variantConfigs: [],
+        discount: 10,
+        discountStartsAt: null,
+        discountEndsAt: futureEnd,
+      };
+
+      createQueryBuilderMock.getOne
+        .mockResolvedValueOnce(activeProductNoVariants)
+        .mockResolvedValueOnce(updatedProductFromDb);
+
+      const updateDto: UpdateProductDto = {
+        discount: 10,
+        discountEndsAt: futureEnd.toISOString(),
+      };
+
+      const result = await service.update('prod-uuid-1', updateDto, {
+        id: 'admin-uuid-1',
+      });
+
+      expect(result.discount).toBe(10);
+      expect(result.effectivePrice).toBe(180.0);
+      expect(result.variantConfigs).toEqual([]);
+    });
+
+    it('debe rechazar descuentos inválidos (negativo, mayor a 100, fecha inválida, ventana invertida) devolviendo 4xx sin alterar la BD', async () => {
+      const activeProduct = { ...mockProduct, status: ProductStatus.ACTIVE };
+      createQueryBuilderMock.getOne.mockResolvedValue(activeProduct);
+
+      const futureEnd = new Date(Date.now() + 86400000);
+      const futureStart = new Date(Date.now() + 3600000);
+
+      const invalidCases: Array<{ dto: UpdateProductDto; expectedErrorMsg?: string }> = [
+        {
+          dto: { discount: -10 },
+          expectedErrorMsg: 'El porcentaje de descuento debe ser un número entre 0 y 100',
+        },
+        {
+          dto: { discount: 150 },
+          expectedErrorMsg: 'El porcentaje de descuento debe ser un número entre 0 y 100',
+        },
+        {
+          dto: { discount: 20, discountEndsAt: 'fecha-no-valida' },
+          expectedErrorMsg: 'La fecha de fin del descuento debe ser una fecha válida mayor a la fecha actual',
+        },
+        {
+          dto: {
+            discount: 20,
+            discountStartsAt: futureEnd.toISOString(),
+            discountEndsAt: futureStart.toISOString(),
+          },
+          expectedErrorMsg: 'La fecha de inicio del descuento debe ser válida y anterior a la fecha de fin',
+        },
+      ];
+
+      for (const { dto, expectedErrorMsg } of invalidCases) {
+        jest.clearAllMocks();
+        createQueryBuilderMock.getOne.mockResolvedValue(activeProduct);
+
+        await expect(service.update('prod-uuid-1', dto)).rejects.toThrow(
+          UnprocessableEntityException,
+        );
+
+        if (expectedErrorMsg) {
+          await expect(service.update('prod-uuid-1', dto)).rejects.toThrow(
+            expectedErrorMsg,
+          );
+        }
+
+        expect(queryRunnerMock.connect).not.toHaveBeenCalled();
+        expect(queryRunnerMock.startTransaction).not.toHaveBeenCalled();
+        expect(queryRunnerMock.manager.update).not.toHaveBeenCalled();
+      }
+    });
+
+    it('debe garantizar que un fallo posterior al commit nunca intente rollbackTransaction y siempre ejecute queryRunner.release()', async () => {
+      const futureEnd = new Date(Date.now() + 86400000);
+      const activeProduct = { ...mockProduct, status: ProductStatus.ACTIVE };
+
+      createQueryBuilderMock.getOne
+        .mockResolvedValueOnce(activeProduct)
+        .mockRejectedValueOnce(new NotFoundException('Error post-commit simulado al recuperar entidad'));
+
+      const updateDto: UpdateProductDto = {
+        discount: 15,
+        discountEndsAt: futureEnd.toISOString(),
+      };
+
+      await expect(service.update('prod-uuid-1', updateDto)).rejects.toThrow(
+        NotFoundException,
+      );
+
+      expect(queryRunnerMock.connect).toHaveBeenCalled();
+      expect(queryRunnerMock.startTransaction).toHaveBeenCalled();
+      expect(queryRunnerMock.commitTransaction).toHaveBeenCalled();
+      expect(queryRunnerMock.rollbackTransaction).not.toHaveBeenCalled();
+      expect(queryRunnerMock.release).toHaveBeenCalled();
+    });
+
+    it('debe mantener la integridad de fotos, variantes, tags, minStock y status tras una actualización parcial de descuento', async () => {
+      const futureEnd = new Date(Date.now() + 86400000);
+      const activeProduct = { ...mockProduct, status: ProductStatus.ACTIVE };
+      createQueryBuilderMock.getOne.mockResolvedValue(activeProduct);
+
+      const updateDto: UpdateProductDto = {
+        discount: 25,
+        discountEndsAt: futureEnd.toISOString(),
+      };
+
+      await service.update('prod-uuid-1', updateDto, { id: 'admin-uuid-1' });
+
+      expect(queryRunnerMock.manager.delete).not.toHaveBeenCalled();
+      expect(queryRunnerMock.manager.update).toHaveBeenCalledTimes(1);
+      expect(queryRunnerMock.manager.update).toHaveBeenCalledWith(
+        Product,
+        { id: 'prod-uuid-1' },
+        {
+          discount: 25,
+          discountEndsAt: futureEnd,
+          updatedById: 'admin-uuid-1',
+        },
       );
     });
   });

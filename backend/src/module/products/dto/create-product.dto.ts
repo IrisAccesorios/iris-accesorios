@@ -44,7 +44,7 @@ export class CreateProductDto {
   @Min(0)
   @Max(100)
   @IsOptional()
-  discount?: number;
+  discount?: number | null;
 
   @ApiPropertyOptional({ example: '2026-12-01T00:00:00Z' })
   @IsDateString()
