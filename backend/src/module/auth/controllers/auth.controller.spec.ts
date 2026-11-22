@@ -10,6 +10,7 @@ describe('AuthController', () => {
 
   const mockUser: User = {
     id: 'user-uuid-123',
+    username: 'juan.perez',
     firstName: 'Juan',
     lastName: 'Pérez',
     email: 'juan@example.com',
@@ -88,7 +89,7 @@ describe('AuthController', () => {
   describe('login', () => {
     it('debe retornar 200 con accessToken, refreshToken, user y flags de cambio de clave', async () => {
       const req = { user: mockUser };
-      const dto = { email: 'juan@example.com', password: 'Password123!' };
+      const dto = { username: 'juan.perez', password: 'Password123!' };
 
       const result = await controller.login(req, dto);
 
@@ -96,6 +97,7 @@ describe('AuthController', () => {
       expect(result.accessToken).toBe('access_token_123');
       expect(result.refreshToken).toBe('refresh_token_123');
       expect(result.mustChangePassword).toBe(false);
+      expect(result.user.username).toBe('juan.perez');
       expect(result.user.email).toBe('juan@example.com');
       expect(authService.issueAccessToken).toHaveBeenCalledWith(mockUser);
       expect(authService.issueRefreshToken).toHaveBeenCalledWith(mockUser.id);

@@ -22,19 +22,36 @@ export const REFRESH_TOKEN_COOKIE_PATH = '/api/v1/ecommerce/auth';
 /** Nombre de la cookie que almacena el refresh token */
 export const REFRESH_TOKEN_COOKIE_NAME = 'refreshToken';
 
+export type RefreshTokenCookieConfig = {
+  rememberMe?: boolean;
+  remainingSeconds?: number;
+};
+
 /**
  * Genera la configuración de la cookie del refresh token.
  */
 export function buildRefreshTokenCookieOptions(
-  maxAgeSeconds: number | undefined,
+  maxAgeOrConfig: number | undefined | RefreshTokenCookieConfig,
   isProduction: boolean,
-) {
+): Record<string, any> {
   const options: Record<string, any> = {
     httpOnly: true,
     sameSite: 'lax' as const,
     path: REFRESH_TOKEN_COOKIE_PATH,
     secure: isProduction,
   };
+
+  let maxAgeSeconds: number | undefined;
+
+  if (typeof maxAgeOrConfig === 'object' && maxAgeOrConfig !== null) {
+    if (maxAgeOrConfig.rememberMe === true) {
+      maxAgeSeconds = maxAgeOrConfig.remainingSeconds;
+    } else {
+      maxAgeSeconds = undefined;
+    }
+  } else {
+    maxAgeSeconds = maxAgeOrConfig;
+  }
 
   if (maxAgeSeconds !== undefined) {
     options.maxAge = maxAgeSeconds * 1000;

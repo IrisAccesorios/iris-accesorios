@@ -5,11 +5,13 @@ import {
   UnprocessableEntityException,
   BadRequestException,
   Logger,
+  Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource, IsNull, Not, Brackets } from 'typeorm';
 import { randomUUID } from 'crypto';
 import { NeonStorageService } from '../storage/neon-storage.service';
+import { CustomerNotificationsService } from '../notifications/services/customer-notifications.service';
 import { Product } from './entities/product.entity';
 import { ProductImage } from './entities/product-image.entity';
 import { ProductTag } from './entities/product-tag.entity';
@@ -54,6 +56,8 @@ export class ProductsService {
     private readonly productRepository: Repository<Product>,
     private readonly dataSource: DataSource,
     private readonly neonStorage: NeonStorageService,
+    @Optional()
+    private readonly customerNotificationsService?: CustomerNotificationsService,
   ) {}
 
   private calcEffectivePrice(
@@ -62,33 +66,22 @@ export class ProductsService {
     discountStartsAt?: Date | null,
     discountEndsAt?: Date | null,
   ): number {
-    const price = Number(salePrice);
-    const disc =
-      discount !== null && discount !== undefined ? Number(discount) : 0;
-
-    if (disc === 0) {
-      return price;
-    }
-
-    if (discountStartsAt) {
-      const startsAt = new Date(discountStartsAt);
-      if (!isNaN(startsAt.getTime()) && startsAt > new Date()) {
-        return price;
-      }
-    }
-
-    if (discountEndsAt) {
+    const disc = Number(discount ?? 0);
+    const price = Number(salePrice ?? 0);
+    if (disc > 0 && discountEndsAt) {
       const endsAt = new Date(discountEndsAt);
       if (!isNaN(endsAt.getTime()) && endsAt < new Date()) {
         this.logger.warn(
           `Descuento de ${disc}% expiró el ${endsAt.toISOString()} para el producto con precio $${price}`,
         );
-        return price;
       }
     }
-
-    const effectivePrice = price * (1 - disc / 100);
-    return Number(effectivePrice.toFixed(2));
+    return ProductSpecification.calculateEffectivePrice(
+      salePrice,
+      discount,
+      discountStartsAt,
+      discountEndsAt,
+    );
   }
 
   private async getActiveReservationsMap(
@@ -144,12 +137,26 @@ export class ProductsService {
     discountStartsAt?: string | Date | null,
     discountEndsAt?: string | Date | null,
   ): void {
+    if (discount !== undefined && discount !== null) {
+      const numDiscount = Number(discount);
+      if (isNaN(numDiscount) || numDiscount < 0 || numDiscount > 100) {
+        throw new UnprocessableEntityException(
+          'El porcentaje de descuento debe ser un número entre 0 y 100',
+        );
+      }
+    }
+
     const discountValue = Number(discount ?? 0);
     const hasStartDate =
-      discountStartsAt !== undefined && discountStartsAt !== null;
-    const hasEndDate = discountEndsAt !== undefined && discountEndsAt !== null;
+      discountStartsAt !== undefined &&
+      discountStartsAt !== null &&
+      discountStartsAt !== '';
+    const hasEndDate =
+      discountEndsAt !== undefined &&
+      discountEndsAt !== null &&
+      discountEndsAt !== '';
 
-    if (discountValue <= 0) {
+    if (discountValue === 0) {
       if (hasStartDate || hasEndDate) {
         throw new UnprocessableEntityException(
           'Las fechas de descuento deben ser nulas cuando el descuento es 0',
@@ -164,7 +171,7 @@ export class ProductsService {
       );
     }
 
-    const endsAt = new Date(discountEndsAt);
+    const endsAt = new Date(discountEndsAt as string | Date);
     if (isNaN(endsAt.getTime()) || endsAt <= new Date()) {
       throw new UnprocessableEntityException(
         'La fecha de fin del descuento debe ser una fecha válida mayor a la fecha actual',
@@ -172,7 +179,7 @@ export class ProductsService {
     }
 
     if (hasStartDate) {
-      const startsAt = new Date(discountStartsAt);
+      const startsAt = new Date(discountStartsAt as string | Date);
       if (isNaN(startsAt.getTime()) || startsAt >= endsAt) {
         throw new UnprocessableEntityException(
           'La fecha de inicio del descuento debe ser válida y anterior a la fecha de fin',
@@ -475,25 +482,44 @@ export class ProductsService {
       );
     }
 
+    const oldEffectivePrice = this.calcEffectivePrice(
+      product.salePrice,
+      product.discount,
+      product.discountStartsAt,
+      product.discountEndsAt,
+    );
+
     // 3. Validaciones combinadas de descuento (RN-P-005)
+    const isClearingDiscount =
+      updateProductDto.discount === 0 || updateProductDto.discount === null;
+
     const effectiveDiscount =
       updateProductDto.discount !== undefined
-        ? updateProductDto.discount
+        ? (updateProductDto.discount !== null ? updateProductDto.discount : 0)
         : product.discount;
+
     const effectiveDiscountEndsAt =
       updateProductDto.discountEndsAt !== undefined
         ? updateProductDto.discountEndsAt
-        : product.discountEndsAt;
+        : (isClearingDiscount ? null : product.discountEndsAt);
+
     const effectiveDiscountStartsAt =
       updateProductDto.discountStartsAt !== undefined
         ? updateProductDto.discountStartsAt
-        : product.discountStartsAt;
+        : (isClearingDiscount ? null : product.discountStartsAt);
 
-    this.validateDiscountPeriod(
-      effectiveDiscount,
-      effectiveDiscountStartsAt,
-      effectiveDiscountEndsAt,
-    );
+    const hasDiscountChanges =
+      updateProductDto.discount !== undefined ||
+      updateProductDto.discountStartsAt !== undefined ||
+      updateProductDto.discountEndsAt !== undefined;
+
+    if (hasDiscountChanges) {
+      this.validateDiscountPeriod(
+        effectiveDiscount,
+        effectiveDiscountStartsAt,
+        effectiveDiscountEndsAt,
+      );
+    }
 
     // Validaciones opcionales de arreglos si vienen en el DTO
     if (updateProductDto.imageUrls !== undefined) {
@@ -582,7 +608,16 @@ export class ProductsService {
         updateData.salePrice = updateProductDto.salePrice;
       }
       if (updateProductDto.discount !== undefined) {
-        updateData.discount = updateProductDto.discount;
+        updateData.discount =
+          updateProductDto.discount !== null ? updateProductDto.discount : 0;
+        if (updateData.discount === 0) {
+          if (updateProductDto.discountStartsAt === undefined) {
+            updateData.discountStartsAt = null;
+          }
+          if (updateProductDto.discountEndsAt === undefined) {
+            updateData.discountEndsAt = null;
+          }
+        }
       }
       if (updateProductDto.discountStartsAt !== undefined) {
         updateData.discountStartsAt = updateProductDto.discountStartsAt
@@ -665,19 +700,10 @@ export class ProductsService {
       }
 
       await queryRunner.commitTransaction();
-
-      const updatedProduct = await this.findOneEntity(id);
-      return ProductResponseDto.fromEntity(
-        updatedProduct,
-        this.calcEffectivePrice(
-          updatedProduct.salePrice,
-          updatedProduct.discount,
-          updatedProduct.discountStartsAt,
-          updatedProduct.discountEndsAt,
-        ),
-      );
     } catch (error: any) {
-      await queryRunner.rollbackTransaction();
+      if (queryRunner.isTransactionActive) {
+        await queryRunner.rollbackTransaction();
+      }
       this.logger.error(
         `Error en transacción T7-2 al actualizar producto con ID ${id}: ${error.message}`,
         error.stack,
@@ -686,6 +712,47 @@ export class ProductsService {
     } finally {
       await queryRunner.release();
     }
+
+    const updatedProduct = await this.findOneEntity(id);
+    const newEffectivePrice = this.calcEffectivePrice(
+      updatedProduct.salePrice,
+      updatedProduct.discount,
+      updatedProduct.discountStartsAt,
+      updatedProduct.discountEndsAt,
+    );
+
+    const isFutureDiscount =
+      updatedProduct.discountStartsAt &&
+      new Date(updatedProduct.discountStartsAt).getTime() > Date.now();
+
+    if (
+      updatedProduct.isPublished &&
+      updatedProduct.status === ProductStatus.ACTIVE &&
+      !isFutureDiscount &&
+      oldEffectivePrice > newEffectivePrice
+    ) {
+      if (this.customerNotificationsService) {
+        try {
+          await this.customerNotificationsService.notifyPriceDropForProduct({
+            productId: updatedProduct.id,
+            commercialName: updatedProduct.commercialName,
+            oldPrice: oldEffectivePrice,
+            newPrice: newEffectivePrice,
+            discountPercentage: updatedProduct.discount,
+          });
+        } catch (notifError: any) {
+          this.logger.error(
+            `Error al emitir notificaciones de rebaja para el producto ${updatedProduct.id}: ${notifError.message}`,
+            notifError.stack,
+          );
+        }
+      }
+    }
+
+    return ProductResponseDto.fromEntity(
+      updatedProduct,
+      newEffectivePrice,
+    );
   }
 
   async updateStatus(

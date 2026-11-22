@@ -6,6 +6,7 @@ import {
   IsUUID,
   IsOptional,
   MaxLength,
+  MinLength,
   Matches,
   IsIn,
 } from 'class-validator';
@@ -27,6 +28,27 @@ export class CreateUserDto {
   @MaxLength(100, { message: 'El apellido no puede exceder 100 caracteres' })
   @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   lastName!: string;
+
+  @ApiProperty({
+    description: 'Nombre de usuario único para inicio de sesión en ERP',
+    example: 'juan.perez',
+  })
+  @IsString({ message: 'El nombre de usuario debe ser una cadena de texto' })
+  @IsNotEmpty({ message: 'El nombre de usuario es obligatorio' })
+  @MinLength(3, {
+    message: 'El nombre de usuario debe tener al menos 3 caracteres',
+  })
+  @MaxLength(50, {
+    message: 'El nombre de usuario no puede exceder 50 caracteres',
+  })
+  @Matches(/^[a-zA-Z0-9._-]+$/, {
+    message:
+      'El nombre de usuario solo puede contener letras, números, puntos, guiones y guiones bajos',
+  })
+  @Transform(({ value }) =>
+    typeof value === 'string' ? value.trim().toLowerCase() : value,
+  )
+  username!: string;
 
   @ApiProperty({
     description: 'Correo electrónico del usuario',

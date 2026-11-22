@@ -1,10 +1,19 @@
-import { Controller, Get, UsePipes, ValidationPipe } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Header,
+  UseInterceptors,
+  UsePipes,
+  ValidationPipe,
+} from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { HeroBannerService } from '../services/hero-banner.service';
 import { PublicHeroBannerResponseDto } from '../dto/public-hero-banner-response.dto';
+import { NoCacheInterceptor } from '../../../common/interceptors/no-cache.interceptor';
 
 @ApiTags('Public - Content Hero Banner')
-@Controller('public/content/home/hero-banners')
+@Controller(['content/home/hero-banners', 'public/content/home/hero-banners'])
+@UseInterceptors(NoCacheInterceptor)
 @UsePipes(
   new ValidationPipe({
     whitelist: true,
@@ -16,6 +25,9 @@ export class HeroBannerPublicController {
   constructor(private readonly heroBannerService: HeroBannerService) {}
 
   @Get()
+  @Header('Cache-Control', 'no-cache, no-store, must-revalidate')
+  @Header('Pragma', 'no-cache')
+  @Header('Expires', '0')
   @ApiOperation({
     summary:
       'Consultar listado público de hero banners activos ordenados por posición',

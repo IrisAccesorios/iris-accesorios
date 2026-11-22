@@ -15,6 +15,7 @@ import { DeliveryType } from '../enums/delivery-type.enum';
 import { PaymentMethod } from '../../payments/enums/payment-method.enum';
 import { CheckoutSource } from '../enums/checkout-source.enum';
 import { ProductStatus } from '../../products/enums/product-status.enum';
+import { OrderErrorCode } from '../enums/order-error-code.enum';
 
 describe('OrderPricingService', () => {
   let service: OrderPricingService;
@@ -235,18 +236,63 @@ describe('OrderPricingService', () => {
       );
     });
 
-    it('debe rechazar telefono que no cumpla con estandar E.164', async () => {
-      const dto = {
-        ...validCheckoutDto,
-        contact: {
-          ...validCheckoutDto.contact,
-          phone: '0000',
-        },
-      };
+    it('debe rechazar telefono invalido con INVALID_CONTACT_PHONE y details.field contact.phone', async () => {
+      const invalidPhones = ['0000', '01234567', '+50471234567', '7123-4567', '7123456', '712345678'];
+      for (const phone of invalidPhones) {
+        const dto = {
+          ...validCheckoutDto,
+          contact: {
+            ...validCheckoutDto.contact,
+            phone,
+          },
+        };
 
-      await expect(service.checkoutPreview(dto)).rejects.toThrow(
-        BadRequestException,
-      );
+        try {
+          await service.checkoutPreview(dto);
+          fail(`Debería haber fallado para el teléfono: ${phone}`);
+        } catch (error: any) {
+          expect(error).toBeInstanceOf(BadRequestException);
+          const response = error.getResponse();
+          expect(response.code).toBe(OrderErrorCode.INVALID_CONTACT_PHONE);
+          expect(response.details).toEqual({ field: 'contact.phone' });
+        }
+      }
+    });
+
+    it('debe admitir teléfonos válidos (71234567, 7123 4567, +50371234567) sin persistir datos', async () => {
+      mockVariantConfigRepo.findOne.mockResolvedValue({
+        id: 'var-uuid-1',
+        productId: 'prod-uuid-1',
+        product: {
+          id: 'prod-uuid-1',
+          status: ProductStatus.ACTIVE,
+          isActive: true,
+          isPublished: true,
+          deletedAt: null,
+          commercialName: 'Producto 1',
+          salePrice: 25.0,
+          inventory: { stock: 100 },
+        },
+        inventoryDetail: {
+          id: 'inv-1',
+          stock: 100,
+        },
+      });
+
+      const validPhones = ['71234567', '7123 4567', '+50371234567'];
+      for (const phone of validPhones) {
+        const dto = {
+          ...validCheckoutDto,
+          contact: {
+            ...validCheckoutDto.contact,
+            phone,
+          },
+        };
+
+        const result = await service.checkoutPreview(dto);
+        expect(result.success).toBe(true);
+        expect(dto.contact.phone).toBe('+50371234567');
+      }
     });
 
     it('debe rechazar DUI con digito verificador invalido', async () => {
@@ -405,6 +451,115 @@ describe('OrderPricingService', () => {
       expect(result.data.shippingTotal).toBe('0.00');
       expect(result.data.total).toBe('50.00');
       expect(result.data.freeShippingApplied).toBe(true);
+    });
+
+    it('debe rechazar checkout con PRICE_CHANGED si la promoción expiró tras agregar el producto al carrito', async () => {
+      const now = new Date('2026-11-21T18:00:00.000Z');
+      const expiredEnd = new Date('2026-11-20T23:59:59.000Z');
+
+      const checkoutDto: any = {
+        source: CheckoutSource.BUY_NOW,
+        items: [
+          {
+            variantId: 'detail-uuid-promo',
+            quantity: 1,
+            priceAtAdded: 80.0, // Precio agregado con descuento previo del 20%
+          },
+        ],
+        contact: {
+          email: 'buyer@example.com',
+          phone: '+50371234567',
+        },
+        delivery: {
+          deliveryType: DeliveryType.HOME_DELIVERY,
+          departmentId: '06',
+          districtId: '0614',
+          city: 'San Salvador',
+          addressLine: 'Colonia Escalón',
+        },
+        paymentMethod: PaymentMethod.CREDIT_CARD,
+      };
+
+      mockVariantConfigRepo.findOne.mockResolvedValue({
+        id: 'detail-uuid-promo',
+        productId: 'prod-uuid-promo',
+        product: {
+          id: 'prod-uuid-promo',
+          commercialName: 'Zapatos Oxford',
+          status: ProductStatus.ACTIVE,
+          isActive: true,
+          isPublished: true,
+          deletedAt: null,
+          salePrice: 100.0,
+          discount: 20.0,
+          discountStartsAt: new Date('2026-11-01T00:00:00.000Z'),
+          discountEndsAt: expiredEnd, // Ya expiró
+          inventory: { id: 'inv-uuid-1' },
+        },
+        inventoryDetail: {
+          id: 'detail-uuid-promo',
+          quantity: 10,
+          stock: 10,
+          sku: 'OXFORD-42',
+        },
+      });
+
+      await expect(service.checkoutPreview(checkoutDto)).rejects.toThrow(
+        ConflictException,
+      );
+    });
+  });
+
+  describe('BE-FIX/ALL-07: Consistencia decimal y bordes temporales en cálculo de precio', () => {
+    it('debe redondear consistentemente a 2 decimales en casos complejos ($2.65 al 90% y $19.99 al 15%)', () => {
+      const product1 = {
+        salePrice: 2.65,
+        discount: 90,
+        discountStartsAt: null,
+        discountEndsAt: null,
+      } as any;
+
+      const product2 = {
+        salePrice: 19.99,
+        discount: 15,
+        discountStartsAt: null,
+        discountEndsAt: null,
+      } as any;
+
+      const res1 = service.calculateItemPrice(product1, 1);
+      const res2 = service.calculateItemPrice(product2, 1);
+
+      expect(res1.effectivePrice).toBe(0.26);
+      expect(res1.discountAmount).toBe(2.39);
+
+      expect(res2.effectivePrice).toBe(16.99);
+      expect(res2.discountAmount).toBe(3.0);
+    });
+
+    it('debe respetar los bordes exactos de discountStartsAt y discountEndsAt con referenceDate', () => {
+      const startsAt = new Date('2026-11-21T12:00:00.000Z');
+      const endsAt = new Date('2026-11-21T18:00:00.000Z');
+
+      const product = {
+        salePrice: 100,
+        discount: 20,
+        discountStartsAt: startsAt,
+        discountEndsAt: endsAt,
+      } as any;
+
+      // 1 ms antes del inicio: inactivo
+      const tBefore = new Date('2026-11-21T11:59:59.999Z');
+      expect(service.calculateItemPrice(product, 1, tBefore).effectivePrice).toBe(100);
+
+      // Exactamente en el inicio: activo
+      expect(service.calculateItemPrice(product, 1, startsAt).effectivePrice).toBe(80);
+
+      // Exactamente en el fin: activo
+      expect(service.calculateItemPrice(product, 1, endsAt).effectivePrice).toBe(80);
+
+      // 1 ms después del fin: inactivo
+      const tAfter = new Date('2026-11-21T18:00:00.001Z');
+      expect(service.calculateItemPrice(product, 1, tAfter).effectivePrice).toBe(100);
     });
   });
 });

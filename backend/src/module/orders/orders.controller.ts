@@ -58,7 +58,7 @@ export class OrdersController {
     status: 400,
     type: OrderErrorResponseDto,
     description:
-      'Error por clave de idempotencia ausente o formato de datos inválido',
+      'Error por clave de idempotencia ausente/inválida, teléfono de contacto inválido (INVALID_CONTACT_PHONE) o formato de datos inválido',
   })
   @ApiResponse({
     status: 409,

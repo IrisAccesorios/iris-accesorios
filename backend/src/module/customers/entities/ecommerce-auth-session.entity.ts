@@ -38,6 +38,9 @@ export class EcommerceAuthSession {
   @Column({ name: 'expires_at', type: 'timestamptz', nullable: false })
   expiresAt!: Date;
 
+  @Column({ name: 'remember_me', type: 'boolean', default: false, nullable: false })
+  rememberMe!: boolean;
+
   @Column({ name: 'revoked_at', type: 'timestamptz', nullable: true })
   revokedAt!: Date | null;
 

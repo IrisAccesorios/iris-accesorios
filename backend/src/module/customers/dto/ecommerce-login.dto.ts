@@ -30,7 +30,8 @@ export class EcommerceLoginDto {
   password!: string;
 
   @ApiPropertyOptional({
-    description: 'Indica si se debe mantener la sesión iniciada por más tiempo',
+    description:
+      'Indica si se debe mantener la sesión en el navegador (cookie persistente de 24 horas). Si es false, se emite como cookie de sesión que expira al cerrar el navegador. Ambos modos comparten el límite absoluto de expiración de 24 horas en el servidor.',
     example: false,
     default: false,
   })

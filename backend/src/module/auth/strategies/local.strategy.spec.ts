@@ -20,6 +20,7 @@ describe('LocalStrategy', () => {
 
   const mockUser: User = {
     id: 'user-uuid-1',
+    username: 'juan.perez',
     firstName: 'Juan',
     lastName: 'Pérez',
     email: 'juan@example.com',
@@ -79,7 +80,31 @@ describe('LocalStrategy', () => {
     strategy = module.get<LocalStrategy>(LocalStrategy);
   });
 
-  it('debe autenticar correctamente con credenciales válidas', async () => {
+  it('debe autenticar correctamente con username válido', async () => {
+    const qb = userRepository.createQueryBuilder();
+    qb.getOne.mockResolvedValue(mockUser);
+
+    const result = await strategy.validate('juan.perez', 'password123');
+
+    expect(result).toBeDefined();
+    expect(result.username).toBe('juan.perez');
+    expect(result.email).toBe('juan@example.com');
+    expect(result.passwordHash).toBeUndefined();
+    expect(authService.checkLockout).toHaveBeenCalledWith(mockUser);
+  });
+
+  it('debe autenticar de forma insensible a mayúsculas (case-insensitive)', async () => {
+    const qb = userRepository.createQueryBuilder();
+    qb.getOne.mockResolvedValue(mockUser);
+
+    const result = await strategy.validate('JUAN.PEREZ', 'password123');
+
+    expect(result).toBeDefined();
+    expect(result.username).toBe('juan.perez');
+    expect(authService.checkLockout).toHaveBeenCalledWith(mockUser);
+  });
+
+  it('debe autenticar usuario migrado usando su email y contraseña previa para transición fluida', async () => {
     const qb = userRepository.createQueryBuilder();
     qb.getOne.mockResolvedValue(mockUser);
 

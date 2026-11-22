@@ -246,7 +246,7 @@ export class EcommerceAuthController {
   @ApiOperation({
     summary: 'Iniciar sesión de cliente comprador',
     description:
-      'Autentica un cliente e-commerce mediante email y contraseña, retornando el Access Token en el JSON y estableciendo el Refresh Token en cookie HttpOnly.',
+      'Autentica un cliente e-commerce mediante email y contraseña, retornando el Access Token en el JSON y estableciendo el Refresh Token en cookie HttpOnly según la preferencia rememberMe (cookie persistente de 24 horas o de sesión). Ambos modos mantienen una expiración absoluta en servidor de 24 horas.',
   })
   @ApiBody({ type: EcommerceLoginDto })
   @ApiOkResponse({
@@ -439,7 +439,6 @@ export class EcommerceAuthController {
       const { rawToken, cookieMaxAge, customerId, credentialVersion } =
         await this.customersService.rotateRefreshToken(
           currentRefreshToken,
-          true,
         );
 
       const customer = await this.customersService.findOne(customerId);

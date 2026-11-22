@@ -62,6 +62,21 @@ export class OrderErrorResponseDto {
  * Snapshots y ejemplos de respuestas de error documentados para OpenAPI / Swagger.
  */
 export const ORDER_ERROR_RESPONSE_EXAMPLES = {
+  INVALID_CONTACT_PHONE: {
+    summary: '400 Bad Request - Teléfono de contacto inválido',
+    description: 'Ocurre cuando el número de teléfono no cumple con los formatos permitidos de El Salvador.',
+    value: {
+      success: false,
+      error: {
+        code: OrderErrorCode.INVALID_CONTACT_PHONE,
+        message: 'El número de teléfono de contacto no es válido. Debe ser un número de El Salvador de 8 dígitos locales (ej: 71234567, 7123 4567 o +50371234567).',
+        details: {
+          field: 'contact.phone',
+        },
+      },
+      timestamp: '2026-10-29T18:30:00.000Z',
+    },
+  },
   STOCK_CONFLICT: {
     summary: '409 Conflict - Stock insuficiente',
     description: 'Ocurre cuando el stock físico o lógico no alcanza para cubrir la cantidad solicitada.',

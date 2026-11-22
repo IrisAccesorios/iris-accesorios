@@ -31,6 +31,7 @@ import { Payment } from '../payments/entities/payment.entity';
 import { OrderStatus } from './enums/order-status.enum';
 import { DeliveryMethod } from './enums/delivery-method.enum';
 import { CheckoutIdempotencyStatus } from './enums/checkout-idempotency-status.enum';
+import { OrderErrorCode } from './enums/order-error-code.enum';
 jest.mock(
   '../../../common/utils/address.util',
   () => ({
@@ -233,6 +234,215 @@ describe('OrdersService - Orquestación Atómica de Checkout e Idempotencia Rigu
       const result = await service.checkout(checkoutDto, undefined, validKey);
       expect(result).toEqual(cachedResponseBody);
       expect(mockOrderRepo.manager.transaction).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('Validación y Normalización Telefónica de Contacto (BE-FIX/ALL-01)', () => {
+    const validKey = '123e4567-e89b-12d3-a456-426614174000';
+    const baseDto: any = {
+      source: CheckoutSource.BUY_NOW,
+      items: [{ variantId: 'prod-uuid-1', quantity: 1 }],
+      contact: {
+        fullName: 'Consumidor Final',
+        email: 'consumidor@example.com',
+        phone: '+50371234567',
+      },
+      delivery: {
+        deliveryType: DeliveryType.STORE_PICKUP,
+        branchId: 'branch-1',
+      },
+      paymentMethod: PaymentMethod.PAY_AT_STORE,
+    };
+
+    it('debe rechazar checkout si contact.phone es inválido sin iniciar transacción ni persistir', async () => {
+      const invalidPhones = ['0000', '01234567', '+50471234567', '7123-4567', '7123456', '712345678', 'texto', ''];
+      for (const phone of invalidPhones) {
+        const dto = {
+          ...baseDto,
+          contact: {
+            ...baseDto.contact,
+            phone,
+          },
+        };
+
+        try {
+          await service.checkout(dto, undefined, validKey);
+          fail(`Debería haber lanzado BadRequestException para el teléfono: ${phone}`);
+        } catch (error: any) {
+          expect(error).toBeInstanceOf(BadRequestException);
+          const res = error.getResponse();
+          expect(res.code).toBe(OrderErrorCode.INVALID_CONTACT_PHONE);
+          expect(res.details).toEqual({ field: 'contact.phone' });
+          expect(mockOrderRepo.manager.transaction).not.toHaveBeenCalled();
+        }
+      }
+    });
+
+    it('debe normalizar y persistir el teléfono canónico +503XXXXXXXX en customerPhone, contactSnapshot y guestCustomer', async () => {
+      mockIdempotencyRepo.findOne.mockResolvedValue(null);
+      mockBranchRepo.findOne.mockResolvedValue({
+        id: 'branch-1',
+        name: 'Sucursal Central',
+        isActive: true,
+        allowsPickup: true,
+      });
+
+      const mockProduct = {
+        id: 'prod-uuid-1',
+        productId: 'prod-uuid-1',
+        status: ProductStatus.ACTIVE,
+        isActive: true,
+        isPublished: true,
+        deletedAt: null,
+        commercialName: 'Producto 1',
+        salePrice: 10,
+        inventory: { stock: 10, reserved: 0 },
+      };
+
+      let savedOrder: any = null;
+      let savedGuest: any = null;
+      mockOrderRepo.manager.transaction.mockImplementation(async (cb: any) => {
+        const fakeTx: any = {
+          getRepository: jest.fn().mockImplementation((entity: any) => {
+            if (entity === ProductVariantConfig) {
+              return {
+                findOne: jest.fn().mockResolvedValue({
+                  id: 'prod-uuid-1',
+                  product: mockProduct,
+                  inventoryDetail: { id: 'inv-1', stock: 10, unitCost: 5.0 },
+                }),
+              };
+            }
+            if (entity === Product) {
+              return {
+                findOne: jest.fn().mockResolvedValue(mockProduct),
+                save: jest.fn().mockImplementation((p: any) => Promise.resolve(p)),
+              };
+            }
+            if (entity === Inventory) {
+              return {
+                findOne: jest.fn().mockResolvedValue({ id: 'inv-1', stock: 10, reserved: 0 }),
+                save: jest.fn().mockImplementation((i: any) => Promise.resolve(i)),
+              };
+            }
+            if (entity === InventoryMovement) {
+              return {
+                create: jest.fn().mockImplementation((m: any) => m),
+                save: jest.fn().mockImplementation((m: any) => Promise.resolve(m)),
+              };
+            }
+            if (entity === InventoryReservation) {
+              return {
+                create: jest.fn().mockImplementation((r: any) => ({ ...r, id: 'res-1' })),
+                save: jest.fn().mockImplementation((r: any) => Promise.resolve(r)),
+              };
+            }
+            return {
+              findOne: jest.fn().mockResolvedValue(null),
+              save: jest.fn().mockImplementation((x: any) => Promise.resolve(x)),
+            };
+          }),
+          findOne: jest.fn().mockImplementation((entity: any, opts: any) => {
+            if (entity === Branch) {
+              return Promise.resolve({
+                id: 'branch-1',
+                name: 'Sucursal Central',
+                isActive: true,
+                allowsPickup: true,
+              });
+            }
+            if (entity === GuestCustomer) return Promise.resolve(null);
+            if (entity === ProductVariantConfig) {
+              return Promise.resolve({
+                id: 'prod-uuid-1',
+                product: mockProduct,
+                inventoryDetail: {
+                  id: 'inv-1',
+                  stock: 10,
+                  unitCost: 5.0,
+                  inventory: { id: 'inv-1', stock: 10, reserved: 0, unitCost: 5.0 },
+                },
+              });
+            }
+            return Promise.resolve(null);
+          }),
+          create: jest.fn().mockImplementation((entity: any, data: any) => {
+            return { ...data, id: 'mock-id' };
+          }),
+          createQueryBuilder: jest.fn().mockReturnValue({
+            insert: jest.fn().mockReturnThis(),
+            into: jest.fn().mockReturnThis(),
+            values: jest.fn().mockReturnThis(),
+            orUpdate: jest.fn().mockReturnThis(),
+            execute: jest.fn().mockResolvedValue(true),
+            setLock: jest.fn().mockReturnThis(),
+            where: jest.fn().mockReturnThis(),
+            getOne: jest.fn().mockResolvedValue({ id: 'inv-1', stock: 10, reserved: 0, unitCost: 5.0 }),
+          }),
+          save: jest.fn().mockImplementation((entity: any, obj?: any) => {
+            const target = obj !== undefined ? obj : entity;
+            if (target && target.orderNumber) {
+              savedOrder = target;
+            }
+            if (entity === GuestCustomer || (target && target.email && target.name && !target.orderNumber)) {
+              savedGuest = target;
+            }
+            return Promise.resolve(target);
+          }),
+        };
+        return cb(fakeTx);
+      });
+
+      const inputPhones = ['71234567', '7123 4567', '+50371234567'];
+      for (const phone of inputPhones) {
+        savedOrder = null;
+        savedGuest = null;
+        const dto = {
+          ...baseDto,
+          contact: {
+            ...baseDto.contact,
+            phone,
+          },
+        };
+
+        const result = await service.checkout(dto, undefined, validKey);
+        expect(result.success).toBe(true);
+        expect(savedOrder).not.toBeNull();
+        expect(savedOrder.customerPhone).toBe('+50371234567');
+        expect(savedOrder.contactSnapshot.phone).toBe('+50371234567');
+        if (savedGuest) {
+          expect(savedGuest.phone).toBe('+50371234567');
+        }
+      }
+    });
+
+    it('debe mantener paridad en validación entre checkoutPreview y checkout', async () => {
+      const invalidDto = {
+        ...baseDto,
+        contact: {
+          ...baseDto.contact,
+          phone: '+50471234567',
+        },
+      };
+
+      // Ambos deben rechazar con INVALID_CONTACT_PHONE y details.field contact.phone
+      try {
+        await service.checkoutPreview(invalidDto);
+        fail('checkoutPreview debería haber rechazado');
+      } catch (err: any) {
+        expect(err).toBeInstanceOf(BadRequestException);
+        expect(err.getResponse().code).toBe(OrderErrorCode.INVALID_CONTACT_PHONE);
+        expect(err.getResponse().details).toEqual({ field: 'contact.phone' });
+      }
+
+      try {
+        await service.checkout(invalidDto, undefined, validKey);
+        fail('checkout debería haber rechazado');
+      } catch (err: any) {
+        expect(err).toBeInstanceOf(BadRequestException);
+        expect(err.getResponse().code).toBe(OrderErrorCode.INVALID_CONTACT_PHONE);
+        expect(err.getResponse().details).toEqual({ field: 'contact.phone' });
+      }
     });
   });
 

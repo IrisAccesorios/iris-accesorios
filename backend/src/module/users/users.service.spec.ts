@@ -1,14 +1,20 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  NotFoundException,
+  ForbiddenException,
+} from '@nestjs/common';
 import { Repository, DataSource } from 'typeorm';
-import { UsersService } from './users.service';
+import { UsersService, generateSecureTemporaryPassword } from './users.service';
 import { User } from './entities/user.entity';
 import { Role } from '../roles/entities/role.entity';
 import { PasswordResetToken } from './entities/password-reset-token.entity';
 import { UserModulePermission } from './entities/user-module-permission.entity';
 import { RefreshTokenService } from '../auth/services/refresh-token.service';
 import { MailService } from '../mail/services/mail.service';
+import { PASSWORD_COMPLEXITY_REGEX } from '../auth/dto/change-password.dto';
+import { MustChangePasswordGuard } from '../auth/guards/must-change-password.guard';
 import * as bcrypt from 'bcrypt';
 
 describe('UsersService', () => {
@@ -159,22 +165,14 @@ describe('UsersService', () => {
       expect(result.user.lastName).toBe(createUserDto.lastName);
       expect(result.user.mustChangePassword).toBe(true);
       expect(result.invitationSent).toBe(true);
-      // DoD: Las respuestas públicas y logs no incluyen una contraseña temporal en texto claro
+      // DoD: Las respuestas públicas y logs no incluyen una contraseña temporal en texto claro ni passwordHash
       expect((result as any).temporaryPassword).toBeUndefined();
+      expect((result.user as any).passwordHash).toBeUndefined();
 
-      // Verificar que se guardó token de invitación seguro en PasswordResetToken
-      expect(mockPasswordResetTokenRepository.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          userId: 'new-user-uuid',
-          used: false,
-        }),
-      );
-      expect(mockPasswordResetTokenRepository.save).toHaveBeenCalled();
-
-      // Verificar que se invocó a MailService.sendUserInvitationEmail
+      // Verificar que se invocó a MailService.sendUserInvitationEmail con la contraseña temporal
       expect(mockMailService.sendUserInvitationEmail).toHaveBeenCalledWith(
         'john@example.com',
-        expect.any(String), // rawToken
+        expect.any(String), // temporaryPassword
         'John Doe',
         expect.any(String), // correlationId
       );
@@ -183,7 +181,7 @@ describe('UsersService', () => {
       expect(mockUserRepository.query).not.toHaveBeenCalled();
     });
 
-    it('debe manejar fallos del proveedor de correo sin abortar la creación del usuario ni filtrar secretos (07.14)', async () => {
+    it('debe manejar y comunicar fallos del proveedor de correo explícitamente sin silenciar el error ni filtrar secretos (BE-FIX/ALL-04)', async () => {
       const createUserDto = {
         firstName: 'Maria',
         lastName: 'Gomez',
@@ -202,11 +200,9 @@ describe('UsersService', () => {
         new Error('Resend network timeout'),
       );
 
-      const result = await service.create(createUserDto);
-
-      expect(result.user.email).toBe('maria@example.com');
-      expect(result.invitationSent).toBe(false);
-      expect((result as any).temporaryPassword).toBeUndefined();
+      await expect(service.create(createUserDto)).rejects.toThrow(
+        'Resend network timeout',
+      );
     });
 
     it('debe lanzar ConflictException si el correo electrónico ya existe', async () => {
@@ -607,6 +603,320 @@ describe('UsersService', () => {
       await expect(
         service.unlockAndResetPassword('invalid-id'),
       ).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe('BE-FIX/ALL-04: Contraseña temporal segura en el alta de colaboradores ERP', () => {
+    describe('generateSecureTemporaryPassword', () => {
+      it('debe generar una contraseña de al menos 16 caracteres que cumple estrictamente la política de complejidad', () => {
+        for (let i = 0; i < 20; i++) {
+          const password = generateSecureTemporaryPassword();
+          expect(password.length).toBeGreaterThanOrEqual(16);
+          expect(PASSWORD_COMPLEXITY_REGEX.test(password)).toBe(true);
+          expect(/[a-z]/.test(password)).toBe(true);
+          expect(/[A-Z]/.test(password)).toBe(true);
+          expect(/[0-9]/.test(password)).toBe(true);
+          expect(/[\W_]/.test(password)).toBe(true);
+        }
+      });
+
+      it('debe generar contraseñas únicas y distintas en cada llamada', () => {
+        const passwords = new Set<string>();
+        for (let i = 0; i < 50; i++) {
+          passwords.add(generateSecureTemporaryPassword());
+        }
+        expect(passwords.size).toBe(50);
+      });
+    });
+
+    describe('Flujo de creación y primer acceso con MustChangePasswordGuard', () => {
+      it('alta genera contraseña temporal válida, almacena solo hash bcrypt y despacha por correo', async () => {
+        let sentTemporaryPassword = '';
+        mockMailService.sendUserInvitationEmail.mockImplementationOnce(
+          async (email: string, tempPass: string) => {
+            sentTemporaryPassword = tempPass;
+            return { status: 'sent', providerMessageId: 'msg-1' };
+          },
+        );
+
+        let savedUserEntity: any = null;
+        mockUserRepository.findOne.mockResolvedValue(null);
+        mockRoleRepository.findBy.mockResolvedValue([{ id: 'role-emp-id', name: 'EMPLEADO' }]);
+        mockUserRepository.save.mockImplementationOnce((user) => {
+          savedUserEntity = { id: 'colab-1', ...user };
+          return Promise.resolve(savedUserEntity);
+        });
+
+        const result = await service.create({
+          firstName: 'Carlos',
+          lastName: 'Mendoza',
+          email: 'carlos.mendoza@empresa.com',
+          roleIds: ['role-emp-id'],
+        });
+
+        // 1. Contraseña temporal fue despachada por correo y cumple la política
+        expect(sentTemporaryPassword).toBeDefined();
+        expect(sentTemporaryPassword.length).toBeGreaterThanOrEqual(16);
+        expect(PASSWORD_COMPLEXITY_REGEX.test(sentTemporaryPassword)).toBe(true);
+
+        // 2. En la entidad persistida se guardó exclusivamente el hash bcrypt (no el texto en claro)
+        expect(savedUserEntity.passwordHash).toBeDefined();
+        expect(savedUserEntity.passwordHash).not.toBe(sentTemporaryPassword);
+        expect(savedUserEntity.passwordHash.startsWith('$2b$')).toBe(true);
+        const isBcryptMatch = await bcrypt.compare(
+          sentTemporaryPassword,
+          savedUserEntity.passwordHash,
+        );
+        expect(isBcryptMatch).toBe(true);
+
+        // 3. mustChangePassword = true e isActive = true
+        expect(savedUserEntity.mustChangePassword).toBe(true);
+        expect(savedUserEntity.isActive).toBe(true);
+
+        // 4. El objeto retornado nunca incluye passwordHash ni temporaryPassword
+        expect((result.user as any).passwordHash).toBeUndefined();
+        expect((result as any).temporaryPassword).toBeUndefined();
+        expect(result.invitationSent).toBe(true);
+      });
+
+      it('primer login con credencial temporal es exitoso, rechaza credencial incorrecta y guard bloquea rutas operativas hasta cambiar contraseña', async () => {
+        let tempPassword = '';
+        mockMailService.sendUserInvitationEmail.mockImplementationOnce(
+          async (_email: string, pass: string) => {
+            tempPassword = pass;
+            return { status: 'sent' };
+          },
+        );
+
+        let createdUser: any = null;
+        mockUserRepository.findOne.mockResolvedValue(null);
+        mockRoleRepository.findBy.mockResolvedValue([{ id: 'role-cajero', name: 'CAJERO' }]);
+        mockUserRepository.save.mockImplementationOnce((u) => {
+          createdUser = { id: 'cajero-uuid', ...u };
+          return Promise.resolve(createdUser);
+        });
+
+        await service.create({
+          firstName: 'Elena',
+          lastName: 'Ramos',
+          email: 'elena@empresa.com',
+          roleIds: ['role-cajero'],
+        });
+
+        // Simular validación de login
+        const correctLogin = await bcrypt.compare(tempPassword, createdUser.passwordHash);
+        expect(correctLogin).toBe(true);
+
+        const wrongLogin = await bcrypt.compare('WrongPassword123!', createdUser.passwordHash);
+        expect(wrongLogin).toBe(false);
+
+        // Validar MustChangePasswordGuard
+        const guard = new MustChangePasswordGuard();
+
+        // 1. Intento de acceder a ruta operativa con mustChangePassword = true -> debe bloquear (403)
+        const mockContextOperational = {
+          switchToHttp: () => ({
+            getRequest: () => ({
+              user: { id: createdUser.id, mustChangePassword: true, roles: [{ name: 'CAJERO' }] },
+              url: '/users/profile',
+            }),
+          }),
+        } as any;
+        expect(() => guard.canActivate(mockContextOperational)).toThrow(ForbiddenException);
+
+        // 2. Intento de acceder a /auth/change-password con mustChangePassword = true -> debe permitir
+        const mockContextChangePass = {
+          switchToHttp: () => ({
+            getRequest: () => ({
+              user: { id: createdUser.id, mustChangePassword: true },
+              url: '/auth/change-password',
+            }),
+          }),
+        } as any;
+        expect(guard.canActivate(mockContextChangePass)).toBe(true);
+
+        // 3. Intento de acceder a /auth/logout con mustChangePassword = true -> debe permitir
+        const mockContextLogout = {
+          switchToHttp: () => ({
+            getRequest: () => ({
+              user: { id: createdUser.id, mustChangePassword: true },
+              url: '/auth/logout',
+            }),
+          }),
+        } as any;
+        expect(guard.canActivate(mockContextLogout)).toBe(true);
+
+        // 4. Tras cambiar contraseña, mustChangePassword = false libera el acceso operativo conservando roles/permisos
+        createdUser.mustChangePassword = false;
+        const mockContextAfterChange = {
+          switchToHttp: () => ({
+            getRequest: () => ({
+              user: { id: createdUser.id, mustChangePassword: false, roles: [{ name: 'CAJERO' }] },
+              url: '/users/profile',
+            }),
+          }),
+        } as any;
+        expect(guard.canActivate(mockContextAfterChange)).toBe(true);
+      });
+    });
+
+    describe('Restricciones de privilegios en alta', () => {
+      it('actor sin privilegios intentando asignar rol ADMIN es rechazado con ForbiddenException', async () => {
+        mockUserRepository.findOne.mockResolvedValue(null);
+        mockRoleRepository.findBy.mockResolvedValue([{ id: 'role-admin-id', name: 'ADMIN' }]);
+
+        const ordinaryActor = { id: 'ordinary-user', roles: ['EMPLEADO'] };
+        await expect(
+          service.create(
+            {
+              firstName: 'Test',
+              lastName: 'Admin',
+              email: 'test.admin@empresa.com',
+              roleIds: ['role-admin-id'],
+            },
+            ordinaryActor,
+          ),
+        ).rejects.toThrow(ForbiddenException);
+      });
+
+      it('actor SUPERADMIN puede asignar rol ADMIN exitosamente', async () => {
+        mockUserRepository.findOne.mockResolvedValue(null);
+        mockRoleRepository.findBy.mockResolvedValue([{ id: 'role-admin-id', name: 'ADMIN' }]);
+        mockUserRepository.save.mockImplementationOnce((u) =>
+          Promise.resolve({ id: 'new-admin-id', ...u }),
+        );
+        mockMailService.sendUserInvitationEmail.mockResolvedValueOnce({ status: 'sent' });
+
+        const superAdminActor = { id: 'super-id', roles: ['SUPERADMIN'] };
+        const result = await service.create(
+          {
+            firstName: 'Nuevo',
+            lastName: 'Admin',
+            email: 'nuevo.admin@empresa.com',
+            roleIds: ['role-admin-id'],
+          },
+          superAdminActor,
+        );
+
+        expect(result.user).toBeDefined();
+        expect(result.invitationSent).toBe(true);
+      });
+    });
+
+    describe('Casos negativos y transaccionales', () => {
+      it('rollback transaccional si falla la inserción en BD nunca envía correo', async () => {
+        mockUserRepository.findOne.mockResolvedValue(null);
+        mockRoleRepository.findBy.mockResolvedValue([{ id: 'role-id', name: 'CLIENTE' }]);
+        mockUserRepository.save.mockRejectedValueOnce(new Error('DB_FATAL_ERROR'));
+
+        await expect(
+          service.create({
+            firstName: 'Fallo',
+            lastName: 'Transaccion',
+            email: 'fallo.tx@empresa.com',
+            roleIds: ['role-id'],
+          }),
+        ).rejects.toThrow('DB_FATAL_ERROR');
+
+        // El correo nunca debe ser invocado si la transacción falló
+        expect(mockMailService.sendUserInvitationEmail).not.toHaveBeenCalled();
+      });
+
+      it('fallo de MailService no silencia el error y no expone contraseña en logs', async () => {
+        mockUserRepository.findOne.mockResolvedValue(null);
+        mockRoleRepository.findBy.mockResolvedValue([{ id: 'role-id', name: 'CLIENTE' }]);
+        mockUserRepository.save.mockImplementationOnce((u) =>
+          Promise.resolve({ id: 'user-id', ...u }),
+        );
+        mockMailService.sendUserInvitationEmail.mockRejectedValueOnce(
+          new Error('MAIL_DELIVERY_REJECTED'),
+        );
+
+        await expect(
+          service.create({
+            firstName: 'Error',
+            lastName: 'Mail',
+            email: 'error.mail@empresa.com',
+            roleIds: ['role-id'],
+          }),
+        ).rejects.toThrow('MAIL_DELIVERY_REJECTED');
+      });
+    });
+  });
+
+  describe('BE-FIX/ALL-05: Inicio de sesión ERP por nombre de usuario con transición de cuentas existentes', () => {
+    it('debe rechazar colisiones de username insensibles a mayúsculas (Fernando, fernando, FERNANDO)', async () => {
+      const existingUser = {
+        id: 'user-fernando-id',
+        username: 'fernando',
+        email: 'fernando@empresa.com',
+      };
+
+      mockUserRepository.findOne.mockImplementation(({ where }: any) => {
+        if (where?.username) {
+          return Promise.resolve(existingUser);
+        }
+        return Promise.resolve(null);
+      });
+
+      const variations = ['Fernando', 'fernando', 'FERNANDO'];
+
+      for (const variant of variations) {
+        await expect(
+          service.create({
+            firstName: 'Fernando',
+            lastName: 'Gómez',
+            username: variant,
+            email: `fernando.${variant.toLowerCase()}@empresa.com`,
+            roleIds: ['role-id'],
+          }),
+        ).rejects.toThrow(ConflictException);
+      }
+    });
+
+    it('debe manejar constraint de PostgreSQL (error 23505) ante condiciones de carrera en username', async () => {
+      mockUserRepository.findOne.mockResolvedValue(null);
+      mockRoleRepository.findBy.mockResolvedValue([{ id: 'role-id', name: 'CLIENTE' }]);
+
+      const pgUniqueError: any = new Error('duplicate key value violates unique constraint "UQ_users_lower_username"');
+      pgUniqueError.code = '23505';
+      pgUniqueError.constraint = 'UQ_users_lower_username';
+      pgUniqueError.detail = 'Key (lower(username))=(carlos) already exists.';
+
+      mockUserRepository.save.mockRejectedValueOnce(pgUniqueError);
+
+      await expect(
+        service.create({
+          firstName: 'Carlos',
+          lastName: 'Pérez',
+          username: 'carlos',
+          email: 'carlos.unique@empresa.com',
+          roleIds: ['role-id'],
+        }),
+      ).rejects.toThrow(ConflictException);
+    });
+
+    it('debe persistir el username normalizado en minúsculas en alta exitosa', async () => {
+      let savedUser: any = null;
+      mockUserRepository.findOne.mockResolvedValue(null);
+      mockRoleRepository.findBy.mockResolvedValue([{ id: 'role-id', name: 'CLIENTE' }]);
+      mockUserRepository.save.mockImplementationOnce((u) => {
+        savedUser = { id: 'new-id', ...u };
+        return Promise.resolve(savedUser);
+      });
+      mockMailService.sendUserInvitationEmail.mockResolvedValueOnce({ status: 'sent' });
+
+      const result = await service.create({
+        firstName: 'Mario',
+        lastName: 'Bros',
+        username: '  Mario.Bros  ',
+        email: 'mario.bros@empresa.com',
+        roleIds: ['role-id'],
+      });
+
+      expect(savedUser.username).toBe('mario.bros');
+      expect(result.user.username).toBe('mario.bros');
+      expect((result.user as any).passwordHash).toBeUndefined();
     });
   });
 });

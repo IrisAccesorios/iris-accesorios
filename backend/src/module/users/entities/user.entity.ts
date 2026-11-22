@@ -32,6 +32,15 @@ export class User {
   lastName!: string;
 
   @Column({
+    name: 'username',
+    type: 'varchar',
+    length: 50,
+    unique: true,
+    nullable: false,
+  })
+  username!: string;
+
+  @Column({
     name: 'email',
     type: 'varchar',
     length: 150,

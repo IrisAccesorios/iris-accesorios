@@ -53,7 +53,7 @@ export class EcommerceCheckoutController {
     status: 400,
     type: OrderErrorResponseDto,
     description:
-      'Error por datos de entrega incompletos o combinación inválida de pago y método de envío',
+      'Error por datos de contacto inválidos (INVALID_CONTACT_PHONE), datos de entrega incompletos o combinación inválida de pago y método de envío',
   })
   @ApiResponse({
     status: 409,

@@ -8,7 +8,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, In, DataSource } from 'typeorm';
+import { Repository, In, DataSource, ILike } from 'typeorm';
 import * as crypto from 'crypto';
 import * as bcrypt from 'bcrypt';
 import { User } from './entities/user.entity';
@@ -26,6 +26,43 @@ import {
   MODULE_DEFINITIONS,
   normalizeModuleCode,
 } from '../permissions/constants/module-catalog.constant';
+import { PASSWORD_COMPLEXITY_REGEX } from '../auth/dto/change-password.dto';
+
+export function generateSecureTemporaryPassword(length = 16): string {
+  const lowercase = 'abcdefghijklmnopqrstuvwxyz';
+  const uppercase = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  const digits = '0123456789';
+  const symbols = '!@#$%^&*()_+-=[]{}|;:,.<>?';
+  const allChars = lowercase + uppercase + digits + symbols;
+
+  let password = '';
+  do {
+    const requiredChars = [
+      lowercase[crypto.randomBytes(1)[0] % lowercase.length],
+      uppercase[crypto.randomBytes(1)[0] % uppercase.length],
+      digits[crypto.randomBytes(1)[0] % digits.length],
+      symbols[crypto.randomBytes(1)[0] % symbols.length],
+    ];
+
+    const targetLength = Math.max(length, 12);
+    const remainingLength = targetLength - requiredChars.length;
+    const randomBytes = crypto.randomBytes(remainingLength);
+    const remainingChars: string[] = [];
+    for (let i = 0; i < remainingLength; i++) {
+      remainingChars.push(allChars[randomBytes[i] % allChars.length]);
+    }
+
+    const passwordArray = [...requiredChars, ...remainingChars];
+    for (let i = passwordArray.length - 1; i > 0; i--) {
+      const j = crypto.randomBytes(1)[0] % (i + 1);
+      [passwordArray[i], passwordArray[j]] = [passwordArray[j], passwordArray[i]];
+    }
+
+    password = passwordArray.join('');
+  } while (!PASSWORD_COMPLEXITY_REGEX.test(password));
+
+  return password;
+}
 
 @Injectable()
 export class UsersService {
@@ -63,6 +100,9 @@ export class UsersService {
 
   async create(createUserDto: CreateUserDto, currentUser?: any) {
     const normalizedEmail = createUserDto.email.trim().toLowerCase();
+    const normalizedUsername = createUserDto.username
+      ? createUserDto.username.trim().toLowerCase()
+      : normalizedEmail.split('@')[0];
 
     const existingUser = await this.userRepository.findOne({
       where: { email: normalizedEmail },
@@ -71,18 +111,34 @@ export class UsersService {
       throw new ConflictException('El correo electrónico ya está registrado');
     }
 
-    const { savedUser, rawToken } = await this.dataSource.transaction(
+    const existingUsername = await this.userRepository.findOne({
+      where: { username: ILike(normalizedUsername) },
+    });
+    if (existingUsername) {
+      throw new ConflictException('El nombre de usuario ya está registrado');
+    }
+
+    const temporaryPassword = generateSecureTemporaryPassword(16);
+    const passwordHash = await bcrypt.hash(temporaryPassword, 10);
+
+    const { savedUser } = await this.dataSource.transaction(
       async (manager) => {
         const userRepo = manager.getRepository(User);
         const roleRepo = manager.getRepository(Role);
         const umpRepo = manager.getRepository(UserModulePermission);
-        const resetTokenRepo = manager.getRepository(PasswordResetToken);
 
-        const doubleCheck = await userRepo.findOne({
+        const doubleCheckEmail = await userRepo.findOne({
           where: { email: normalizedEmail },
         });
-        if (doubleCheck) {
+        if (doubleCheckEmail) {
           throw new ConflictException('El correo electrónico ya está registrado');
+        }
+
+        const doubleCheckUsername = await userRepo.findOne({
+          where: { username: ILike(normalizedUsername) },
+        });
+        if (doubleCheckUsername) {
+          throw new ConflictException('El nombre de usuario ya está registrado');
         }
 
         const roles = await roleRepo.findBy({
@@ -103,13 +159,11 @@ export class UsersService {
           );
         }
 
-        const initialSeed = crypto.randomBytes(32).toString('base64');
-        const passwordHash = await bcrypt.hash(initialSeed, 10);
-
         const user = userRepo.create({
           firstName: createUserDto.firstName.trim(),
           lastName: createUserDto.lastName.trim(),
           email: normalizedEmail,
+          username: normalizedUsername,
           phone: createUserDto.phone ? createUserDto.phone.trim() : null,
           passwordHash,
           isActive: true,
@@ -120,7 +174,33 @@ export class UsersService {
           roles,
         });
 
-        const saved = await userRepo.save(user);
+        let saved: User;
+        try {
+          saved = await userRepo.save(user);
+        } catch (dbError: any) {
+          if (dbError?.code === '23505') {
+            const detail = (
+              dbError.detail ||
+              dbError.message ||
+              dbError.constraint ||
+              ''
+            ).toLowerCase();
+            if (
+              detail.includes('username') ||
+              detail.includes('uq_users_lower_username')
+            ) {
+              throw new ConflictException(
+                'El nombre de usuario ya está registrado',
+              );
+            }
+            if (detail.includes('email')) {
+              throw new ConflictException(
+                'El correo electrónico ya está registrado',
+              );
+            }
+          }
+          throw dbError;
+        }
 
         const assignedModules: string[] = [];
         if (
@@ -146,22 +226,6 @@ export class UsersService {
           }
         }
 
-        const raw = crypto.randomBytes(32).toString('hex');
-        const tokenHash = crypto
-          .createHash('sha256')
-          .update(raw)
-          .digest('hex');
-        const ttlHours = 24;
-        const expiresAt = new Date(Date.now() + ttlHours * 60 * 60 * 1000);
-
-        const resetTokenRecord = resetTokenRepo.create({
-          userId: saved.id,
-          tokenHash,
-          used: false,
-          expiresAt,
-        });
-        await resetTokenRepo.save(resetTokenRecord);
-
         (saved as any).modulePermissions = assignedModules;
 
         this.logger.log(
@@ -176,7 +240,7 @@ export class UsersService {
           }),
         );
 
-        return { savedUser: saved, rawToken: raw };
+        return { savedUser: saved };
       },
     );
 
@@ -190,7 +254,7 @@ export class UsersService {
       try {
         const mailResponse = await this.mailService.sendUserInvitationEmail(
           savedUser.email,
-          rawToken,
+          temporaryPassword,
           fullName,
           correlationId,
         );
@@ -200,13 +264,16 @@ export class UsersService {
         );
       } catch (mailError: any) {
         this.logger.error(
-          `[USER ONBOARDING FAILURE] Fallo al entregar correo de invitación a ${savedUser.email}. CorrelationId: ${correlationId} | Error: ${mailError.message}`,
+          `[USER ONBOARDING FAILURE] Fallo al entregar correo de credenciales a ${savedUser.email}. CorrelationId: ${correlationId} | Error: ${mailError.message}`,
         );
+        throw mailError;
       }
     }
 
+    const { passwordHash: _, ...userWithoutPassword } = savedUser;
+
     return {
-      user: savedUser,
+      user: userWithoutPassword,
       invitationSent,
     };
   }

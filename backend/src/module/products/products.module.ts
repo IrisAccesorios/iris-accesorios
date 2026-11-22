@@ -10,6 +10,7 @@ import { EcommerceProductsController } from './ecommerce-products.controller';
 import { PosProductsController } from './pos-products.controller';
 import { PosCartLineValidator } from './validators/pos-cart-line.validator';
 import { UsersModule } from '../users/users.module';
+import { NotificationsModule } from '../notifications/notifications.module';
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { UsersModule } from '../users/users.module';
       ProductVariantConfig,
     ]),
     UsersModule,
+    NotificationsModule,
   ],
   controllers: [
     ProductsController,

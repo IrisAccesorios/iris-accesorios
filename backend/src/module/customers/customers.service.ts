@@ -36,6 +36,7 @@ import {
   REFRESH_TOKEN_COOKIE_NAME,
   buildRefreshTokenCookieOptions,
   hashToken,
+  RefreshTokenCookieConfig,
 } from './constants/ecommerce-auth.constant';
 
 import { CustomerEventsPublisherService } from './services/customer-events-publisher.service';
@@ -268,6 +269,7 @@ export class CustomersService {
           customerId: savedCustomer.id,
           refreshTokenHash: tokenHash,
           expiresAt,
+          rememberMe: false,
           revokedAt: null,
           lastUsedAt: null,
           userAgent: userAgent || null,
@@ -891,6 +893,7 @@ export class CustomersService {
       await manager.getRepository(EcommerceAuthSession).save(manager.getRepository(EcommerceAuthSession).create({
         customerId, refreshTokenHash: hashToken(rawToken),
         expiresAt: new Date(Date.now() + SESSION_ABSOLUTE_MAX_TTL_SECONDS * 1000),
+        rememberMe: Boolean(rememberMe),
         revokedAt: null, lastUsedAt: null, userAgent: userAgent || null, ipHash: ipHash || null,
       }));
       return { rawToken, cookieMaxAge: rememberMe ? COOKIE_TTL_LONG_SECONDS : COOKIE_TTL_SHORT };
@@ -947,40 +950,118 @@ export class CustomersService {
    */
   async rotateRefreshToken(
     currentRefreshToken: string,
-    rememberMe: boolean,
-  ): Promise<{ rawToken: string; cookieMaxAge: number | undefined; customerId: string; credentialVersion: number }> {
+  ): Promise<{
+    rawToken: string;
+    cookieMaxAge: number | undefined;
+    customerId: string;
+    credentialVersion: number;
+  }> {
     const currentHash = hashToken(currentRefreshToken);
-    const refreshSecret = this.configService.get<string>('JWT_REFRESH_SECRET') ||
-      this.configService.get<string>('JWT_SECRET') || 'default_secret';
+    const refreshSecret =
+      this.configService.get<string>('JWT_REFRESH_SECRET') ||
+      this.configService.get<string>('JWT_SECRET') ||
+      'default_secret';
+
     return this.sessionRepository.manager.transaction(async (manager) => {
       // Discover customer then re-check under Customer -> Session row locks, same order as reset.
-      const located = await manager.getRepository(EcommerceAuthSession).findOne({
-        where: { refreshTokenHash: currentHash },
-      });
-      if (!located) throw new UnauthorizedException({ code: 'SESSION_EXPIRED_OR_REVOKED', message: 'La sesión ha expirado o ya no es válida' });
+      const located = await manager
+        .getRepository(EcommerceAuthSession)
+        .findOne({
+          where: { refreshTokenHash: currentHash },
+        });
+
+      if (!located) {
+        throw new UnauthorizedException({
+          code: 'SESSION_EXPIRED_OR_REVOKED',
+          message: 'La sesión ha expirado o ya no es válida',
+        });
+      }
+
       const customer = await manager.getRepository(Customer).findOne({
-        where: { id: located.customerId }, lock: { mode: 'pessimistic_write' },
+        where: { id: located.customerId },
+        lock: { mode: 'pessimistic_write' },
       });
+
       if (!customer || !customer.isActive || customer.deletedAt) {
-        throw new UnauthorizedException({ code: 'SESSION_EXPIRED_OR_REVOKED', message: 'La sesión ha expirado o ya no es válida' });
+        throw new UnauthorizedException({
+          code: 'SESSION_EXPIRED_OR_REVOKED',
+          message: 'La sesión ha expirado o ya no es válida',
+        });
       }
-      const session = await manager.getRepository(EcommerceAuthSession).findOne({
-        where: { id: located.id }, lock: { mode: 'pessimistic_write' },
-      });
-      if (!session || session.revokedAt || session.refreshTokenHash !== currentHash || session.expiresAt.getTime() <= Date.now()) {
-        throw new UnauthorizedException({ code: 'SESSION_EXPIRED_OR_REVOKED', message: 'La sesión ha expirado o ya no es válida' });
+
+      const session = await manager
+        .getRepository(EcommerceAuthSession)
+        .findOne({
+          where: { id: located.id },
+          lock: { mode: 'pessimistic_write' },
+        });
+
+      if (
+        !session ||
+        session.revokedAt ||
+        session.refreshTokenHash !== currentHash ||
+        session.expiresAt.getTime() <= Date.now()
+      ) {
+        throw new UnauthorizedException({
+          code: 'SESSION_EXPIRED_OR_REVOKED',
+          message: 'La sesión ha expirado o ya no es válida',
+        });
       }
-      const remainingSeconds = Math.floor((session.expiresAt.getTime() - Date.now()) / 1000);
-      if (remainingSeconds <= 0) throw new UnauthorizedException({ code: 'SESSION_EXPIRED_OR_REVOKED', message: 'La sesión ha expirado o ya no es válida' });
+
+      let tokenVer: number | undefined;
+      try {
+        if (typeof this.jwtService.decode === 'function') {
+          const decoded: any = this.jwtService.decode(currentRefreshToken);
+          if (decoded && typeof decoded === 'object' && decoded.ver !== undefined) {
+            tokenVer = decoded.ver;
+          }
+        }
+      } catch {
+        // Ignorar error al decodificar token opaco o inválido
+      }
+
+      if (tokenVer !== undefined && tokenVer !== (customer.credentialVersion ?? 0)) {
+        throw new UnauthorizedException({
+          code: 'SESSION_EXPIRED_OR_REVOKED',
+          message: 'La sesión ha expirado o ya no es válida',
+        });
+      }
+
+      const remainingSeconds = Math.floor(
+        (session.expiresAt.getTime() - Date.now()) / 1000,
+      );
+
+      if (remainingSeconds <= 0) {
+        throw new UnauthorizedException({
+          code: 'SESSION_EXPIRED_OR_REVOKED',
+          message: 'La sesión ha expirado o ya no es válida',
+        });
+      }
+
       const rawToken = await this.jwtService.signAsync(
-        { sub: session.customerId, type: 'refresh', ver: customer.credentialVersion ?? 0, jti: randomUUID() },
+        {
+          sub: session.customerId,
+          type: 'refresh',
+          ver: customer.credentialVersion ?? 0,
+          jti: randomUUID(),
+        },
         { secret: refreshSecret, expiresIn: remainingSeconds },
       );
+
       session.refreshTokenHash = hashToken(rawToken);
       session.lastUsedAt = new Date();
       await manager.getRepository(EcommerceAuthSession).save(session);
-      return { rawToken, customerId: session.customerId, credentialVersion: customer.credentialVersion ?? 0,
-        cookieMaxAge: rememberMe ? Math.min(COOKIE_TTL_LONG_SECONDS, remainingSeconds) : COOKIE_TTL_SHORT };
+
+      const cookieMaxAge = Boolean(session.rememberMe)
+        ? remainingSeconds
+        : COOKIE_TTL_SHORT;
+
+      return {
+        rawToken,
+        customerId: session.customerId,
+        credentialVersion: customer.credentialVersion ?? 0,
+        cookieMaxAge,
+      };
     });
   }
 
@@ -1020,7 +1101,7 @@ export class CustomersService {
   setRefreshTokenCookie(
     res: Response,
     rawToken: string,
-    cookieMaxAge: number | undefined,
+    cookieMaxAge: number | undefined | RefreshTokenCookieConfig,
   ): void {
     const isProduction =
       this.configService.get<string>('NODE_ENV') === 'production';

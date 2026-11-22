@@ -65,7 +65,8 @@ export class CheckoutContactDto {
   email!: string;
 
   @ApiProperty({
-    description: 'Número telefónico de contacto',
+    description:
+      'Número telefónico de contacto en El Salvador. Formatos admitidos: 8 dígitos locales consecutivos (71234567), 8 dígitos con espacio de presentación (7123 4567) o prefijo internacional +503 (+50371234567). El primer dígito local debe ser de 1 a 9. Se normaliza a formato canónico +503XXXXXXXX (11 caracteres).',
     example: '+50371234567',
   })
   @IsString()
