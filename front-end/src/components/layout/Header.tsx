@@ -24,6 +24,7 @@ import {
   useEffect,
   useRef,
   useState,
+  useTransition,
   type FormEvent,
 } from "react";
 
@@ -32,6 +33,8 @@ import Logo from "@/components/brand/Logo";
 import { BenefitsBar } from "@/components/layout/BenefitsBar";
 import { useCart } from "@/hooks/cart/useCart";
 import { usePublicCategories } from "@/hooks/categories/usePublicCategories";
+
+const SEARCH_DEBOUNCE_MS = 500;
 
 export default function Header() {
   const pathname = usePathname();
@@ -78,10 +81,10 @@ export default function Header() {
     setUserName,
   ] = useState("Mi cuenta");
 
-  const [
-    search,
-    setSearch,
-  ] = useState("");
+  const [searchInput, setSearchInput] = useState("");
+  const lastExecutedSearch = useRef<string | null>(null);
+  const searchTimeout = useRef<number | undefined>(undefined);
+  const [isSearchPending, startSearchTransition] = useTransition();
 
   const {
     categories,
@@ -157,6 +160,10 @@ export default function Header() {
   }, [mobileOpen]);
 
   useEffect(() => {
+    return () => window.clearTimeout(searchTimeout.current);
+  }, []);
+
+  useEffect(() => {
     const close = (
       event: MouseEvent,
     ) => {
@@ -194,33 +201,68 @@ export default function Header() {
       );
   }, []);
 
-  const submitSearch = (
-    event: FormEvent,
-  ) => {
-    event.preventDefault();
-
-    const value =
-      search.trim();
-
-    router.push(
-      value
-        ? `/productos?search=${encodeURIComponent(
-            value,
-          )}`
-        : "/productos",
-    );
+  const cancelPendingSearch = () => {
+    window.clearTimeout(searchTimeout.current);
+    searchTimeout.current = undefined;
   };
 
   const closeMobileMenu = () => {
+    cancelPendingSearch();
     setMobileOpen(false);
     setMobileCategoriesOpen(false);
+  };
+
+  const executeSearch = (input: string) => {
+    cancelPendingSearch();
+    const query = input.trim();
+
+    if (query && mobileOpen) closeMobileMenu();
+
+    const search = query ? `?search=${encodeURIComponent(query)}` : "";
+    const atDestination =
+      window.location.pathname === "/productos" &&
+      new URLSearchParams(window.location.search).toString() ===
+        new URLSearchParams(search).toString();
+
+    if (isSearchPending ? lastExecutedSearch.current === query : atDestination) {
+      return;
+    }
+
+    lastExecutedSearch.current = query;
+    startSearchTransition(() => router.push(`/productos${search}`));
+  };
+
+  const updateSearch = (input: string) => {
+    cancelPendingSearch();
+    setSearchInput(input);
+
+    if (input.trim()) {
+      searchTimeout.current = window.setTimeout(
+        () => executeSearch(input),
+        SEARCH_DEBOUNCE_MS,
+      );
+    }
+  };
+
+  const submitSearch = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    executeSearch(searchInput);
   };
 
   const closeCategoryMenus = () => {
     setCategoriesOpen(false);
-    setMobileCategoriesOpen(false);
-    setMobileOpen(false);
+    closeMobileMenu();
   };
+
+  const searchSubmitButton = (
+    <button
+      type="submit"
+      aria-label="Ejecutar búsqueda"
+      className="-mx-1.5 flex shrink-0 cursor-pointer items-center self-stretch px-1.5 focus-visible:outline-2 focus-visible:-outline-offset-2"
+    >
+      <Search className="h-4 w-4 text-brand-navbar-text" aria-hidden="true" />
+    </button>
+  );
 
   const categoryLinks = (
     <>
@@ -320,15 +362,11 @@ export default function Header() {
           onSubmit={submitSearch}
           className="ml-auto hidden w-full max-w-sm items-center rounded border border-brand-navbar-text px-3 text-brand-navbar-text transition focus-within:border-brand-primary focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand-primary md:flex"
         >
-          <Search className="h-4 w-4 text-brand-navbar-text" />
+          {searchSubmitButton}
 
           <input
-            value={search}
-            onChange={(event) =>
-              setSearch(
-                event.target.value,
-              )
-            }
+            value={searchInput}
+            onChange={(event) => updateSearch(event.target.value)}
             className="h-10 w-full bg-transparent px-2 text-sm text-brand-navbar-text outline-none placeholder:text-brand-navbar-text/60 focus:outline-none focus-visible:outline-none focus-visible:ring-0"
             placeholder="Buscar Productos"
             aria-label="Buscar productos"
@@ -468,18 +506,11 @@ export default function Header() {
               }
               className="mt-6 flex items-center rounded border border-brand-navbar-text px-3 text-brand-navbar-text transition focus-within:border-brand-primary focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand-primary"
             >
-              <Search className="h-4 w-4 text-brand-navbar-text" />
+              {searchSubmitButton}
 
               <input
-                value={search}
-                onChange={(
-                  event,
-                ) =>
-                  setSearch(
-                    event.target
-                      .value,
-                  )
-                }
+                value={searchInput}
+                onChange={(event) => updateSearch(event.target.value)}
                 className="h-11 min-w-0 flex-1 bg-transparent px-2 text-brand-navbar-text outline-none placeholder:text-brand-navbar-text/60"
                 placeholder="Buscar productos"
                 aria-label="Buscar productos"
