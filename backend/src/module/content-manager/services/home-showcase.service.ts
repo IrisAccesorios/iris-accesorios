@@ -13,6 +13,7 @@ import {
   MAX_HOME_SHOWCASE_LIMIT,
 } from '../constants/home-showcase.constants';
 import { UrlUtil } from '../../../common/utils/url.util';
+import { ProductSpecification } from '../../products/helpers/product-specification.helper';
 
 /**
  * DELIMITACIÓN DE ALCANCE Y ARQUITECTURA (Subtareas 19 y 20):
@@ -64,27 +65,25 @@ export class HomeShowcaseService {
       : null;
 
     const now = new Date();
-    let isDiscountActive = false;
-    if (discount !== null && discount > 0) {
-      if (defaultBadge === null) {
-        // getOffers() ya filtró en SQL las fechas de vigencia activas con :now
-        isDiscountActive = true;
-      } else {
-        const isStartsValid =
-          !discountStartsAt || discountStartsAt <= now;
-        const isEndsValid = !discountEndsAt || discountEndsAt >= now;
-        if (isStartsValid && isEndsValid) {
-          isDiscountActive = true;
-        }
-      }
-    }
+    const isDiscountActive = ProductSpecification.isDiscountActive(
+      discount,
+      discountStartsAt,
+      discountEndsAt,
+      now,
+    );
 
     let finalPrice: number;
     let originalPrice: number | null;
     let discountPercentage: number | null;
 
     if (isDiscountActive && discount !== null) {
-      finalPrice = Number((salePrice * (1 - discount / 100)).toFixed(2));
+      finalPrice = ProductSpecification.calculateEffectivePrice(
+        salePrice,
+        discount,
+        discountStartsAt,
+        discountEndsAt,
+        now,
+      );
       originalPrice = salePrice;
       discountPercentage = Math.round(discount);
     } else {

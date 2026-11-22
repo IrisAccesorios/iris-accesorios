@@ -724,6 +724,135 @@ describe('ProductsService', () => {
         },
       );
     });
+
+    it('debe preservar la promoción vigente si se actualiza salePrice sin tocar discount (BE-FIX/ALL-07)', async () => {
+      const activeStart = new Date(Date.now() - 3600000);
+      const activeEnd = new Date(Date.now() + 86400000);
+
+      const existingProduct = {
+        ...mockProduct,
+        salePrice: 100.0,
+        discount: 20,
+        discountStartsAt: activeStart,
+        discountEndsAt: activeEnd,
+      };
+
+      const updatedFromDb = {
+        ...mockProduct,
+        salePrice: 150.0,
+        discount: 20,
+        discountStartsAt: activeStart,
+        discountEndsAt: activeEnd,
+      };
+
+      createQueryBuilderMock.getOne
+        .mockResolvedValueOnce(existingProduct)
+        .mockResolvedValueOnce(updatedFromDb);
+
+      const updateDto: UpdateProductDto = {
+        salePrice: 150.0,
+      };
+
+      const result = await service.update('prod-uuid-1', updateDto, { id: 'admin-1' });
+
+      expect(queryRunnerMock.manager.update).toHaveBeenCalledWith(
+        Product,
+        { id: 'prod-uuid-1' },
+        {
+          salePrice: 150.0,
+          updatedById: 'admin-1',
+        },
+      );
+      expect(result.salePrice).toBe(150.0);
+      expect(result.discount).toBe(20);
+      expect(result.effectivePrice).toBe(120.0);
+    });
+
+    it('debe preservar las fechas vigentes si se actualiza discount sin enviar fechas (BE-FIX/ALL-07)', async () => {
+      const activeStart = new Date(Date.now() - 3600000);
+      const activeEnd = new Date(Date.now() + 86400000);
+
+      const existingProduct = {
+        ...mockProduct,
+        salePrice: 200.0,
+        discount: 10,
+        discountStartsAt: activeStart,
+        discountEndsAt: activeEnd,
+      };
+
+      const updatedFromDb = {
+        ...mockProduct,
+        salePrice: 200.0,
+        discount: 30,
+        discountStartsAt: activeStart,
+        discountEndsAt: activeEnd,
+      };
+
+      createQueryBuilderMock.getOne
+        .mockResolvedValueOnce(existingProduct)
+        .mockResolvedValueOnce(updatedFromDb);
+
+      const updateDto: UpdateProductDto = {
+        discount: 30,
+      };
+
+      const result = await service.update('prod-uuid-1', updateDto, { id: 'admin-1' });
+
+      expect(queryRunnerMock.manager.update).toHaveBeenCalledWith(
+        Product,
+        { id: 'prod-uuid-1' },
+        {
+          discount: 30,
+          updatedById: 'admin-1',
+        },
+      );
+      expect(result.discount).toBe(30);
+      expect(result.effectivePrice).toBe(140.0);
+    });
+
+    it('debe limpiar descuento y fechas al retirar promoción con discount: 0 o discount: null', async () => {
+      const activeStart = new Date(Date.now() - 3600000);
+      const activeEnd = new Date(Date.now() + 86400000);
+
+      const existingProduct = {
+        ...mockProduct,
+        salePrice: 100.0,
+        discount: 25,
+        discountStartsAt: activeStart,
+        discountEndsAt: activeEnd,
+      };
+
+      const updatedFromDb = {
+        ...mockProduct,
+        salePrice: 100.0,
+        discount: 0,
+        discountStartsAt: null,
+        discountEndsAt: null,
+      };
+
+      createQueryBuilderMock.getOne
+        .mockResolvedValueOnce(existingProduct)
+        .mockResolvedValueOnce(updatedFromDb);
+
+      const updateDto: UpdateProductDto = {
+        discount: 0,
+      };
+
+      const result = await service.update('prod-uuid-1', updateDto, { id: 'admin-1' });
+
+      expect(queryRunnerMock.manager.update).toHaveBeenCalledWith(
+        Product,
+        { id: 'prod-uuid-1' },
+        {
+          discount: 0,
+          discountStartsAt: null,
+          discountEndsAt: null,
+          updatedById: 'admin-1',
+        },
+      );
+      expect(result.discount).toBe(0);
+      expect(result.effectivePrice).toBe(100.0);
+    });
   });
 
   describe('findOne (Detalle Completo con QueryBuilder y stockStatus)', () => {

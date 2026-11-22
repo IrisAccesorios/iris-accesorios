@@ -3,6 +3,7 @@ import { Product } from '../entities/product.entity';
 import { PublicCategoryResponseDto } from '../../categories/dto/public-category-response.dto';
 import { UrlUtil } from '../../../common/utils/url.util';
 import { InventoryAvailabilityService } from '../../inventory/services/inventory-availability.service';
+import { ProductSpecification } from '../helpers/product-specification.helper';
 
 export class PublicDiscountInfoDto {
   @ApiProperty({
@@ -343,25 +344,31 @@ export class PublicProductResponseDto {
 
     const rawSalePrice = Number(entity.salePrice ?? 0);
     const rawDiscountPercentage = Number(entity.discount ?? 0);
-    const rawEffectivePrice = Number(effectivePriceNum ?? rawSalePrice);
+    const isDiscountActive = ProductSpecification.isDiscountActive(
+      entity.discount,
+      entity.discountStartsAt,
+      entity.discountEndsAt,
+    );
+    const calculatedPrice = ProductSpecification.calculateEffectivePrice(
+      rawSalePrice,
+      entity.discount,
+      entity.discountStartsAt,
+      entity.discountEndsAt,
+    );
+    const rawEffectivePrice = Number(
+      effectivePriceNum !== undefined ? effectivePriceNum : calculatedPrice,
+    );
 
     dto.salePrice = rawSalePrice.toFixed(2);
     dto.effectivePrice = rawEffectivePrice.toFixed(2);
     dto.finalPrice = rawEffectivePrice.toFixed(2);
 
     dto.discountStartsAt = entity.discountStartsAt
-      ? entity.discountStartsAt.toISOString()
+      ? new Date(entity.discountStartsAt).toISOString()
       : null;
     dto.discountEndsAt = entity.discountEndsAt
-      ? entity.discountEndsAt.toISOString()
+      ? new Date(entity.discountEndsAt).toISOString()
       : null;
-
-    const now = new Date();
-    const isStartsValid =
-      !entity.discountStartsAt || entity.discountStartsAt <= now;
-    const isEndsValid = !entity.discountEndsAt || entity.discountEndsAt >= now;
-    const isDiscountActive =
-      rawDiscountPercentage > 0 && isStartsValid && isEndsValid;
 
     if (rawDiscountPercentage > 0) {
       dto.discount = {
@@ -690,17 +697,23 @@ export class PublicProductDetailResponseDto {
 
     const rawSalePrice = Number(entity.salePrice ?? 0);
     const rawDiscountPercentage = Number(entity.discount ?? 0);
-    const rawEffectivePrice = Number(effectivePriceNum ?? rawSalePrice);
+    const isDiscountActive = ProductSpecification.isDiscountActive(
+      entity.discount,
+      entity.discountStartsAt,
+      entity.discountEndsAt,
+    );
+    const calculatedPrice = ProductSpecification.calculateEffectivePrice(
+      rawSalePrice,
+      entity.discount,
+      entity.discountStartsAt,
+      entity.discountEndsAt,
+    );
+    const rawEffectivePrice = Number(
+      effectivePriceNum !== undefined ? effectivePriceNum : calculatedPrice,
+    );
 
     dto.salePrice = rawSalePrice.toFixed(2);
     dto.effectivePrice = rawEffectivePrice.toFixed(2);
-
-    const now = new Date();
-    const isStartsValid =
-      !entity.discountStartsAt || entity.discountStartsAt <= now;
-    const isEndsValid = !entity.discountEndsAt || entity.discountEndsAt >= now;
-    const isDiscountActive =
-      rawDiscountPercentage > 0 && isStartsValid && isEndsValid;
 
     if (rawDiscountPercentage > 0) {
       dto.discount = {

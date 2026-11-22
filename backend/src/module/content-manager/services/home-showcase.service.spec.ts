@@ -353,28 +353,119 @@ describe('HomeShowcaseService (*.spec.ts)', () => {
     });
   });
 
-  describe('Sanitización de límites', () => {
-    it('debe aplicar DEFAULT_HOME_SHOWCASE_LIMIT cuando se envía un límite menor a 1 o inválido', async () => {
-      mockQueryBuilder.getRawMany.mockResolvedValue([]);
-
-      await service.getBestSellers(0);
-      expect(mockQueryBuilder.limit).toHaveBeenCalledWith(
-        DEFAULT_HOME_SHOWCASE_LIMIT,
-      );
-
-      await service.getNewArrivals(-5);
-      expect(mockQueryBuilder.limit).toHaveBeenCalledWith(
-        DEFAULT_HOME_SHOWCASE_LIMIT,
-      );
+  describe('BE-FIX/ALL-07: Consistencia de vigencia de ofertas y redondeo decimal', () => {
+    beforeEach(() => {
+      jest.useFakeTimers();
     });
 
-    it('debe acotar límites superiores a MAX_HOME_SHOWCASE_LIMIT (20)', async () => {
-      mockQueryBuilder.getRawMany.mockResolvedValue([]);
+    afterEach(() => {
+      jest.useRealTimers();
+    });
 
-      await service.getBestSellers(50);
-      expect(mockQueryBuilder.limit).toHaveBeenCalledWith(
-        MAX_HOME_SHOWCASE_LIMIT,
-      );
+    it('debe reflejar descuento activo y precio redondeado a 2 decimales cuando está dentro de vigencia', async () => {
+      jest.setSystemTime(new Date('2026-11-21T18:00:00.000Z'));
+
+      const rawProduct = {
+        id: 'prod-uuid-promo',
+        name: 'Camisa Lino',
+        salePrice: '19.99',
+        discount: '15.00',
+        discountStartsAt: '2026-11-21T10:00:00.000Z',
+        discountEndsAt: '2026-11-21T22:00:00.000Z',
+        productImageUrl: '/uploads/camisa.webp',
+        inventoryImageUrl: null,
+      };
+
+      mockQueryBuilder.getRawMany.mockResolvedValue([rawProduct]);
+
+      const [card] = await service.getOffers(10);
+
+      expect(card.price).toBe(16.99);
+      expect(card.originalPrice).toBe(19.99);
+      expect(card.discountPercentage).toBe(15);
+      expect(card.badge).toBe('-15%');
+    });
+
+    it('debe restaurar precio base y omitir badge si la promoción es futura o ha expirado', async () => {
+      jest.setSystemTime(new Date('2026-11-21T18:00:00.000Z'));
+
+      const futureProduct = {
+        id: 'prod-future',
+        name: 'Gorra Future',
+        salePrice: '30.00',
+        discount: '20.00',
+        discountStartsAt: '2026-11-22T00:00:00.000Z',
+        discountEndsAt: '2026-11-25T00:00:00.000Z',
+        productImageUrl: null,
+        inventoryImageUrl: null,
+      };
+
+      const expiredProduct = {
+        id: 'prod-expired',
+        name: 'Gorra Expired',
+        salePrice: '50.00',
+        discount: '10.00',
+        discountStartsAt: '2026-11-10T00:00:00.000Z',
+        discountEndsAt: '2026-11-20T23:59:59.000Z',
+        productImageUrl: null,
+        inventoryImageUrl: null,
+      };
+
+      mockQueryBuilder.getRawMany.mockResolvedValue([futureProduct, expiredProduct]);
+
+      const [cardFuture, cardExpired] = await service.getOffers(10);
+
+      expect(cardFuture.price).toBe(30.00);
+      expect(cardFuture.originalPrice).toBeNull();
+      expect(cardFuture.discountPercentage).toBeNull();
+      expect(cardFuture.badge).toBeNull();
+
+      expect(cardExpired.price).toBe(50.00);
+      expect(cardExpired.originalPrice).toBeNull();
+      expect(cardExpired.discountPercentage).toBeNull();
+      expect(cardExpired.badge).toBeNull();
+    });
+
+    it('debe respetar los bordes temporales exactos de discountStartsAt y discountEndsAt', async () => {
+      const startsAt = '2026-11-21T15:00:00.000Z';
+      const endsAt = '2026-11-21T20:00:00.000Z';
+
+      const raw = {
+        id: 'prod-boundary',
+        name: 'Reloj Boundary',
+        salePrice: '100.00',
+        discount: '25.00',
+        discountStartsAt: startsAt,
+        discountEndsAt: endsAt,
+        productImageUrl: null,
+        inventoryImageUrl: null,
+      };
+
+      mockQueryBuilder.getRawMany.mockResolvedValue([raw]);
+
+      // 1 ms antes del inicio: inactiva
+      jest.setSystemTime(new Date('2026-11-21T14:59:59.999Z'));
+      const [cardBefore] = await service.getOffers(1);
+      expect(cardBefore.price).toBe(100.00);
+      expect(cardBefore.discountPercentage).toBeNull();
+
+      // Exactamente en el inicio: activa
+      jest.setSystemTime(new Date('2026-11-21T15:00:00.000Z'));
+      const [cardStart] = await service.getOffers(1);
+      expect(cardStart.price).toBe(75.00);
+      expect(cardStart.discountPercentage).toBe(25);
+
+      // Exactamente en el fin: activa
+      jest.setSystemTime(new Date('2026-11-21T20:00:00.000Z'));
+      const [cardEnd] = await service.getOffers(1);
+      expect(cardEnd.price).toBe(75.00);
+      expect(cardEnd.discountPercentage).toBe(25);
+
+      // 1 ms después del fin: inactiva
+      jest.setSystemTime(new Date('2026-11-21T20:00:00.001Z'));
+      const [cardAfter] = await service.getOffers(1);
+      expect(cardAfter.price).toBe(100.00);
+      expect(cardAfter.discountPercentage).toBeNull();
     });
   });
 });

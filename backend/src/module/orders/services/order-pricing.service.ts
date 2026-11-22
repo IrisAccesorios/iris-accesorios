@@ -23,6 +23,7 @@ import { ReservationStatus } from '../../inventory/enums/reservation-status.enum
 import { CHECKOUT_CONFIG } from '../config/checkout.config';
 import { hashGuestToken } from '../../../common/utils/security.util';
 import { validateAndNormalizeContactPhone } from '../utils/phone-validator.util';
+import { ProductSpecification } from '../../products/helpers/product-specification.helper';
 
 export interface PriceCalculationResult {
   salePrice: number;
@@ -55,27 +56,24 @@ export class OrderPricingService {
     quantity: number,
     referenceDate: Date = new Date(),
   ): PriceCalculationResult {
-    let isDiscountActive = false;
-    if (product.discount && product.discount > 0) {
-      const starts = product.discountStartsAt
-        ? new Date(product.discountStartsAt)
-        : null;
-      const ends = product.discountEndsAt
-        ? new Date(product.discountEndsAt)
-        : null;
-      const hasStarted = !starts || referenceDate >= starts;
-      const hasNotEnded = !ends || referenceDate <= ends;
-      if (hasStarted && hasNotEnded) {
-        isDiscountActive = true;
-      }
-    }
-
     const salePrice = Number(product.salePrice);
+    const isDiscountActive = ProductSpecification.isDiscountActive(
+      product.discount,
+      product.discountStartsAt,
+      product.discountEndsAt,
+      referenceDate,
+    );
     const discountPercentage = isDiscountActive
       ? Number(product.discount || 0)
       : 0;
-    const discountAmount = salePrice * (discountPercentage / 100);
-    const effectivePrice = Number((salePrice - discountAmount).toFixed(2));
+    const effectivePrice = ProductSpecification.calculateEffectivePrice(
+      salePrice,
+      product.discount,
+      product.discountStartsAt,
+      product.discountEndsAt,
+      referenceDate,
+    );
+    const discountAmount = Number((salePrice - effectivePrice).toFixed(2));
     const lineBaseTotal = Number((salePrice * quantity).toFixed(2));
     const lineTotal = Number((effectivePrice * quantity).toFixed(2));
     const lineDiscountTotal = Number((lineBaseTotal - lineTotal).toFixed(2));

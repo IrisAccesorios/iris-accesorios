@@ -4,9 +4,45 @@ import { InventoryStatus } from '../../inventory/enums/inventory-status.enum';
 
 export class ProductSpecification {
   /**
+   * Determina si un descuento se encuentra activo y vigente para una fecha de referencia.
+   * La vigencia comprende el intervalo [discountStartsAt, discountEndsAt] inclusivo.
+   * Fechas futuras no activan descuento y fechas pasadas lo consideran expirado.
+   */
+  static isDiscountActive(
+    discount?: number | null,
+    discountStartsAt?: Date | string | null,
+    discountEndsAt?: Date | string | null,
+    referenceDate: Date = new Date(),
+  ): boolean {
+    const disc = Number(discount ?? 0);
+    if (disc <= 0) {
+      return false;
+    }
+
+    const now =
+      referenceDate instanceof Date ? referenceDate : new Date(referenceDate);
+
+    if (discountStartsAt !== undefined && discountStartsAt !== null && discountStartsAt !== '') {
+      const startsAt = new Date(discountStartsAt);
+      if (!isNaN(startsAt.getTime()) && startsAt > now) {
+        return false;
+      }
+    }
+
+    if (discountEndsAt !== undefined && discountEndsAt !== null && discountEndsAt !== '') {
+      const endsAt = new Date(discountEndsAt);
+      if (!isNaN(endsAt.getTime()) && endsAt < now) {
+        return false;
+      }
+    }
+
+    return true;
+  }
+
+  /**
    * Calcula el precio efectivo (effectivePrice) según vigencia del descuento.
-   * Si el descuento es válido, se encuentre dentro del rango [discountStartsAt, discountEndsAt]
-   * y es > 0, se aplica: salePrice * (1 - discount / 100).
+   * Si el descuento está activo dentro del rango [discountStartsAt, discountEndsAt],
+   * se aplica salePrice * (1 - discount / 100) redondeado a 2 decimales.
    * De lo contrario, se retorna salePrice.
    */
   static calculateEffectivePrice(
@@ -14,28 +50,13 @@ export class ProductSpecification {
     discount?: number | null,
     discountStartsAt?: Date | string | null,
     discountEndsAt?: Date | string | null,
+    referenceDate: Date = new Date(),
   ): number {
     const price = Number(salePrice ?? 0);
     const disc = Number(discount ?? 0);
 
-    if (disc <= 0) {
-      return price;
-    }
-
-    const now = new Date();
-
-    if (discountStartsAt) {
-      const startsAt = new Date(discountStartsAt);
-      if (!isNaN(startsAt.getTime()) && startsAt > now) {
-        return price;
-      }
-    }
-
-    if (discountEndsAt) {
-      const endsAt = new Date(discountEndsAt);
-      if (!isNaN(endsAt.getTime()) && endsAt < now) {
-        return price;
-      }
+    if (!this.isDiscountActive(disc, discountStartsAt, discountEndsAt, referenceDate)) {
+      return Number(price.toFixed(2));
     }
 
     const effective = price * (1 - disc / 100);
