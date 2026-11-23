@@ -27,7 +27,7 @@ export function BenefitsBar({
       : "bg-brand-info-footer text-white";
 
   return (
-    <div className={`font-inter ${colorClasses} ${className}`}>
+    <div className={`hidden font-inter lg:block ${colorClasses} ${className}`}>
       <ul className="mx-auto grid w-full max-w-[1440px] grid-cols-2 gap-x-3 gap-y-3 px-4 py-3 sm:grid-cols-4 sm:gap-y-0 sm:px-6 lg:px-8">
         {benefits.map(([Icon, label]) => (
           <li

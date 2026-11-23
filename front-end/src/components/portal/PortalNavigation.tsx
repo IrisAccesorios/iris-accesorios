@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Bell, ChevronDown, Heart, LogOut, ShoppingCart, Truck, UserRound } from "lucide-react";
+import type { MouseEventHandler } from "react";
 
 const links = [
   { href: "/cuenta", label: "Cuenta", icon: UserRound },
@@ -12,8 +13,7 @@ const links = [
   { href: "/cuenta/notificaciones", label: "Notificaciones", icon: Bell },
 ];
 
-// Frontend 1 conectará aquí el cierre de sesión completo.
-type Props = { onLogout?: () => void };
+type Props = { onLogout?: MouseEventHandler<HTMLButtonElement> };
 
 export function PortalNavigation({ onLogout }: Props) {
   const pathname = usePathname();
