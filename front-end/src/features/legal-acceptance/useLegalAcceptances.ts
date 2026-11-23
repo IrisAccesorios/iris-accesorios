@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { PublicLegalDocument } from "@/types/content/public-content.types";
 import {
   LEGAL_DOCUMENTS,
+  type AcceptedLegalVersions,
   type LegalAcceptance,
   type LegalDocumentType,
 } from "./legal-acceptance";
@@ -13,9 +14,13 @@ type DocumentEntry = {
   document: PublicLegalDocument & { versionId: string };
 };
 
-export function useLegalAcceptances(types: readonly LegalDocumentType[], enabled: boolean) {
+export function useLegalAcceptances(
+  types: readonly LegalDocumentType[],
+  enabled: boolean,
+  initialAccepted?: AcceptedLegalVersions,
+) {
   const [documents, setDocuments] = useState<DocumentEntry[]>([]);
-  const [accepted, setAccepted] = useState<Partial<Record<LegalDocumentType, string>>>({});
+  const [accepted, setAccepted] = useState<AcceptedLegalVersions>(initialAccepted ?? {});
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<{ attempt: number; error: boolean } | null>(null);
 

@@ -38,7 +38,8 @@ export default function Layout({ children }: LayoutProps) {
         {usesAuthenticationLayout ? null : <Header />}
 
         <main className="flex-1">
-          {sessionIdentity && !usesAuthenticationLayout && <LegalReacceptance />}
+          {sessionIdentity && !usesAuthenticationLayout &&
+            !["/checkout", "/terminos-condiciones", "/politicas-privacidad"].includes(pathname) && <LegalReacceptance />}
           {children}
         </main>
 

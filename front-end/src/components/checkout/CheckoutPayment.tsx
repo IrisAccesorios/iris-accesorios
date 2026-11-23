@@ -1,43 +1,37 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import type { PaymentMethod } from "@/types/checkout/checkout.types";
+import type { CardData } from "./Checkout.types";
+import { PAYMENT_FIELDS } from "./Checkout.validation";
 import {
   ChevronRight,
   ChevronDown,
   CreditCard,
 } from "lucide-react";
 
-export type PaymentMethod =
-  | "PAGADITO"
-  | "PAY_AT_STORE"
-  | "CARD";
-
-export interface PaymentData {
-  method: PaymentMethod;
-  card?: {
-    number: string;
-    holderName: string;
-    expiration: string;
-    cvv: string;
-    brand: "VISA" | "MASTERCARD" | null;
-  };
-}
-
 interface CheckoutPaymentProps {
-  onContinue?: (payment: PaymentData) => void;
-  isSubmitting?: boolean;
-  confirmationDisabled?: boolean;
+  method: PaymentMethod | null;
+  onMethodChange: (method: PaymentMethod) => void;
+  onContinue: (card: CardData) => void;
+  onFieldChange: (field: string) => void;
+  isSubmitting: boolean;
+  invalidField?: string;
+  validationMessage?: string;
   confirmationFields?: ReactNode;
 }
 
 export default function CheckoutPayment({
+  method,
+  onMethodChange,
   onContinue,
-  isSubmitting = false,
-  confirmationDisabled = false,
+  onFieldChange,
+  isSubmitting,
+  invalidField,
+  validationMessage,
   confirmationFields,
 }: CheckoutPaymentProps) {
-  const [method, setMethod] =
-    useState<PaymentMethod | null>(null);
+  const errorFor = (field: string) => invalidField === field ? validationMessage : undefined;
 
   const [cardNumber, setCardNumber] =
     useState("");
@@ -50,22 +44,6 @@ export default function CheckoutPayment({
 
   const [cvv, setCvv] =
     useState("");
-
-  const [errors, setErrors] = useState<{
-    cardNumber?: string;
-    holderName?: string;
-    expiration?: string;
-    cvv?: string;
-  }>({});
-
-  const selectMethod = (
-    next: PaymentMethod,
-  ) => {
-    if (next === "PAGADITO") return;
-
-    setMethod(next);
-    setErrors({});
-  };
 
   const handleCardNumberChange = (
     value: string,
@@ -80,12 +58,7 @@ export default function CheckoutPayment({
 
     setCardNumber(formatted);
 
-    if (errors.cardNumber) {
-      setErrors((previous) => ({
-        ...previous,
-        cardNumber: undefined,
-      }));
-    }
+    onFieldChange(PAYMENT_FIELDS.number);
   };
 
   const getCardBrand = (
@@ -126,120 +99,17 @@ export default function CheckoutPayment({
 
     setExpiration(formatted);
 
-    if (errors.expiration) {
-      setErrors((previous) => ({
-        ...previous,
-        expiration: undefined,
-      }));
-    }
+    onFieldChange(PAYMENT_FIELDS.expiration);
   };
 
-
-  const isValidExpiration = (value: string): boolean => {
-  const match = value.match(/^(\d{2})\/(\d{2})$/);
-
-  if (!match) return false;
-
-  const month = Number(match[1]);
-  const year = Number(match[2]);
-
-  if (month < 1 || month > 12) {
-    return false;
-  }
-
-  const currentDate = new Date();
-
-  const currentYear =
-    currentDate.getFullYear() % 100;
-
-  const currentMonth =
-    currentDate.getMonth() + 1;
-
-  if (year < currentYear) {
-    return false;
-  }
-
-  if (
-    year === currentYear &&
-    month < currentMonth
-  ) {
-    return false;
-  }
-
-  return true;
-};
-
   const handleContinue = () => {
-    if (!method || !onContinue) return;
-
-    /*
-     * Pago en local:
-     * no necesita datos de tarjeta.
-     */
-    if (method === "PAY_AT_STORE") {
-      onContinue({
-        method: "PAY_AT_STORE",
-      });
-
-      return;
-    }
-
-    /*
-     * Validación simulada de tarjeta.
-     * No existe lógica bancaria real.
-     */
-    const newErrors: {
-      cardNumber?: string;
-      holderName?: string;
-      expiration?: string;
-      cvv?: string;
-    } = {};
-
-    if (!cardNumber.trim()) {
-      newErrors.cardNumber =
-        "Ingresa el número de tarjeta";
-    }
-
-    if (!holderName.trim()) {
-      newErrors.holderName =
-        "Ingresa el nombre de la tarjeta";
-    }
-
-    if (!expiration.trim()) {
-  newErrors.expiration =
-    "Ingresa la fecha de vencimiento";
-} else if (!isValidExpiration(expiration)) {
-  newErrors.expiration =
-    "Ingresa una fecha de vencimiento válida";
-}
-
-    if (!cvv.trim()) {
-      newErrors.cvv =
-        "Ingresa el código de seguridad";
-    }
-
-    setErrors(newErrors);
-
-    /*
-     * Si falta algún campo,
-     * no avanzamos.
-     */
-    if (Object.keys(newErrors).length > 0) {
-      return;
-    }
-
-    const paymentData: PaymentData = {
-      method: "CARD",
-      card: {
-        number: cardNumber.replace(/\s/g, ""),
-        holderName,
-        expiration,
-        cvv,
-        brand: cardBrand,
-      },
-    };
-
-    onContinue(paymentData);
+    onContinue({
+      number: cardNumber.replace(/\s/g, ""),
+      holderName,
+      expiration,
+      cvv,
+      brand: cardBrand,
+    });
   };
 
   return (
@@ -249,29 +119,22 @@ export default function CheckoutPayment({
       </p>
 
       <MethodRow
-        label="pagadito"
-        disabled
-        expanded={false}
-        onClick={() =>
-          selectMethod("PAGADITO")
-        }
-      />
-
-      <MethodRow
+        id="checkout-payment-store"
         label="pago en local"
         expanded={
           method === "PAY_AT_STORE"
         }
         onClick={() =>
-          selectMethod("PAY_AT_STORE")
+          onMethodChange("PAY_AT_STORE")
         }
       />
 
       <MethodRow
+        id={PAYMENT_FIELDS.method}
         label="pago con tarjeta"
         expanded={method === "CARD"}
         onClick={() =>
-          selectMethod("CARD")
+          onMethodChange("CARD")
         }
       >
         <div className="mt-4 rounded-md border border-gray-200 p-4">
@@ -284,7 +147,8 @@ export default function CheckoutPayment({
               label="Número de tarjeta"
               placeholder="1234 5678 9012 4521"
               value={cardNumber}
-              error={errors.cardNumber}
+              id={PAYMENT_FIELDS.number}
+              error={errorFor(PAYMENT_FIELDS.number)}
               onChange={
                 handleCardNumberChange
               }
@@ -308,16 +172,12 @@ export default function CheckoutPayment({
               label="Nombre en la tarjeta"
               placeholder="Nombre completo como aparece en la tarjeta"
               value={holderName}
-              error={errors.holderName}
+              id={PAYMENT_FIELDS.holderName}
+              error={errorFor(PAYMENT_FIELDS.holderName)}
               onChange={(value) => {
                 setHolderName(value);
 
-                if (errors.holderName) {
-                  setErrors((previous) => ({
-                    ...previous,
-                    holderName: undefined,
-                  }));
-                }
+                onFieldChange(PAYMENT_FIELDS.holderName);
               }}
             />
 
@@ -326,7 +186,8 @@ export default function CheckoutPayment({
                 label="Fecha de vencimiento"
                 placeholder="MM / AA"
                 value={expiration}
-                error={errors.expiration}
+                id={PAYMENT_FIELDS.expiration}
+                error={errorFor(PAYMENT_FIELDS.expiration)}
                 maxLength={5}
                 onChange={
                   handleExpirationChange
@@ -337,7 +198,8 @@ export default function CheckoutPayment({
                 label="Código de seguridad"
                 placeholder="123"
                 value={cvv}
-                error={errors.cvv}
+                id={PAYMENT_FIELDS.cvv}
+                error={errorFor(PAYMENT_FIELDS.cvv)}
                 maxLength={4}
                 onChange={(value) => {
                   setCvv(
@@ -346,12 +208,7 @@ export default function CheckoutPayment({
                       .slice(0, 4),
                   );
 
-                  if (errors.cvv) {
-                    setErrors((previous) => ({
-                      ...previous,
-                      cvv: undefined,
-                    }));
-                  }
+                  onFieldChange(PAYMENT_FIELDS.cvv);
                 }}
               />
             </div>
@@ -360,35 +217,27 @@ export default function CheckoutPayment({
       </MethodRow>
 
       {method && confirmationFields}
-      {method && (
-  <button
-    type="button"
-    onClick={handleContinue}
-    disabled={isSubmitting || confirmationDisabled}
-    className={`mt-2 w-full rounded-md py-3 text-sm font-medium text-white transition ${
-      isSubmitting || confirmationDisabled
-        ? "cursor-not-allowed bg-gray-400"
-        : "bg-brand-primary hover:bg-brand-primary-hover"
-    }`}
-  >
-    {isSubmitting
-      ? "Procesando compra..."
-      : "Finalizar compra"}
-  </button>
-)}
+      <button
+        type="button"
+        onClick={handleContinue}
+        disabled={isSubmitting}
+        className="mt-2 w-full rounded-md bg-brand-primary py-3 text-sm font-medium text-white transition hover:bg-brand-primary-hover disabled:cursor-not-allowed disabled:bg-gray-400"
+      >
+        {isSubmitting ? "Procesando compra..." : "Finalizar compra"}
+      </button>
     </div>
   );
 }
 
 function MethodRow({
+  id,
   label,
-  disabled,
   expanded,
   onClick,
   children,
 }: {
+  id: string;
   label: string;
-  disabled?: boolean;
   expanded: boolean;
   onClick: () => void;
   children?: React.ReactNode;
@@ -404,13 +253,9 @@ function MethodRow({
       <button
         type="button"
         onClick={onClick}
-        disabled={disabled}
+        id={id}
         aria-expanded={expanded}
-        className={`flex w-full items-center justify-between px-4 py-3 text-left text-sm ${
-          disabled
-            ? "cursor-not-allowed text-gray-400"
-            : "text-gray-700"
-        }`}
+        className={`flex w-full items-center justify-between px-4 py-3 text-left text-sm text-gray-700`}
       >
         {label}
 
@@ -437,6 +282,7 @@ function MethodRow({
 }
 
 function TextInput({
+  id,
   label,
   placeholder,
   value,
@@ -445,6 +291,7 @@ function TextInput({
   maxLength,
   onChange,
 }: {
+  id: string;
   label: string;
   placeholder?: string;
   value: string;
@@ -455,12 +302,14 @@ function TextInput({
 }) {
   return (
     <div>
-      <label className="mb-1 block text-xs text-gray-900">
+      <label htmlFor={id} className="mb-1 block text-xs text-gray-900">
         {label}
       </label>
 
       <div className="relative">
         <input
+          id={id}
+          autoComplete="off"
           value={value}
           placeholder={placeholder}
           maxLength={maxLength}
@@ -468,6 +317,7 @@ function TextInput({
             onChange(e.target.value)
           }
           aria-invalid={Boolean(error)}
+          aria-describedby={error ? `${id}-error` : undefined}
           className={`w-full rounded-md border bg-white px-4 py-2.5 text-sm text-gray-900 placeholder:text-gray-500 focus:outline-none focus:ring-2 ${
             icon ? "pr-20" : ""
           } ${
@@ -485,7 +335,7 @@ function TextInput({
       </div>
 
       {error && (
-        <p className="mt-1 text-xs text-red-500">
+        <p id={`${id}-error`} className="mt-1 text-xs text-red-500">
           {error}
         </p>
       )}

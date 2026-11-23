@@ -8,6 +8,7 @@ import type {
 import { ApiRequestError, apiRequest } from "@/lib/api-client";
 import { readAccessToken } from "@/lib/auth-session";
 import { readCartToken } from "@/lib/cart-token";
+import { normalizeContact, INCOMPATIBLE_PAYMENT } from "@/components/checkout/Checkout.validation";
 
 function getCheckoutHeaders(): Record<string, string> {
   const accessToken = readAccessToken();
@@ -51,13 +52,14 @@ export function getCheckoutErrorMessage(error: Error): string {
     ? getErrorCode(error.response)
     : error instanceof CheckoutError ? error.code : undefined;
   if (code === "INVALID_PAYMENT_COMBINATION" || error.message === "Combinación de método de pago y tipo de entrega no permitida") {
-    return "Para pagar en la tienda, selecciona «Retiro en tienda». Si prefieres entrega a domicilio, elige «Pago con tarjeta».";
+    return INCOMPATIBLE_PAYMENT;
   }
   return error.message;
 }
 
 export async function getCheckoutPreview(
   data: CheckoutPreviewRequest,
+  signal?: AbortSignal,
 ): Promise<CheckoutPreviewData> {
   const response = await apiRequest<
     CheckoutPreviewApiResponse,
@@ -65,10 +67,11 @@ export async function getCheckoutPreview(
   >("/ecommerce/checkout/preview", {
     method: "POST",
     headers: getCheckoutHeaders(),
+    signal,
     body: {
       source: data.source,
       ...(data.items ? { items: data.items } : {}),
-      contact: data.contact,
+      contact: normalizeContact(data.contact),
       delivery: mapDelivery(data),
       paymentMethod: data.paymentMethod,
     },
@@ -80,16 +83,19 @@ export async function getCheckoutPreview(
 export class CheckoutError extends Error {
   status: number;
   code?: string;
+  details?: unknown;
 
   constructor(
     message: string,
     status: number,
     code?: string,
+    details?: unknown,
   ) {
     super(message);
     this.name = "CheckoutError";
     this.status = status;
     this.code = code;
+    this.details = details;
   }
 }
 
@@ -102,9 +108,9 @@ export async function createCheckout(
     source: data.source,
     ...(data.source === "BUY_NOW" ? { items: data.items } : {}),
     ...(data.legalAcceptances ? { legalAcceptances: data.legalAcceptances } : {}),
-    contact: data.contact,
+    contact: normalizeContact(data.contact),
     delivery: mapDelivery(data),
-    saveAddress: data.saveAddress,
+    ...(data.deliveryType === "HOME_DELIVERY" ? { saveAddress: data.saveAddress } : {}),
     paymentMethod: data.paymentMethod,
     ...(data.paymentMethod === "CARD"
       ? {
@@ -134,7 +140,13 @@ export async function createCheckout(
     return response.data;
   } catch (error) {
     if (error instanceof ApiRequestError) {
-      throw new CheckoutError(error.message, error.status, getErrorCode(error.response));
+      const response = error.response as { error?: { details?: unknown }; details?: unknown } | null;
+      throw new CheckoutError(
+        error.message,
+        error.status,
+        getErrorCode(error.response),
+        response?.error?.details ?? response?.details,
+      );
     }
     throw error;
   }

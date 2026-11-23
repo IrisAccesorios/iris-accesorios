@@ -1,31 +1,21 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import LegalDocumentRenderer from "@/components/content/LegalDocumentRenderer";
 import PublicContentState from "@/components/content/PublicContentState";
 import { getPublicTerms } from "@/services/content/public-content.service";
 import type { PublicLegalDocument } from "@/types/content/public-content.types";
+import LegalDocumentBack from "@/features/legal-acceptance/LegalDocumentBack";
 
 type ContentStatus = "loading" | "ready" | "empty" | "error";
 
 export default function TermsAndConditionsPage() {
-  const router = useRouter();
   const [status, setStatus] =
     useState<ContentStatus>("loading");
   const [document, setDocument] =
     useState<PublicLegalDocument | null>(null);
   const [retryCount, setRetryCount] = useState(0);
-
-  const returnToPreviousPage = () => {
-    if (window.history.length > 1) {
-      router.back();
-      return;
-    }
-
-    router.push("/");
-  };
 
   useEffect(() => {
     const controller = new AbortController();
@@ -68,30 +58,23 @@ export default function TermsAndConditionsPage() {
   }, [retryCount]);
 
   return (
-    <PublicContentState
-      status={status}
-      emptyMessage="Los Términos y condiciones aún no han sido publicados."
-      errorMessage="No fue posible cargar los Términos y condiciones en este momento."
-      onRetry={() =>
-        setRetryCount((current) => current + 1)
-      }
-    >
-      {document ? (
-        <LegalDocumentRenderer
-          title={document.title}
-          sections={document.sections}
-          publishedAt={document.publishedAt}
-          footer={
-            <button
-              type="button"
-              onClick={returnToPreviousPage}
-              className="inline-flex h-11 min-w-28 items-center justify-center rounded-md px-5 text-sm font-semibold text-brand-primary transition hover:bg-brand-action-secondary-hover"
-            >
-              Volver
-            </button>
-          }
-        />
-      ) : null}
-    </PublicContentState>
+    <>
+      <PublicContentState
+        status={status}
+        emptyMessage="Los Términos y condiciones aún no han sido publicados."
+        errorMessage="No fue posible cargar los Términos y condiciones en este momento."
+        onRetry={() => setRetryCount((current) => current + 1)}
+      >
+        {document && (
+          <LegalDocumentRenderer
+            title={document.title}
+            sections={document.sections}
+            publishedAt={document.publishedAt}
+            footer={<LegalDocumentBack />}
+          />
+        )}
+      </PublicContentState>
+      {!document && <div className="mx-auto max-w-[900px] px-4 pb-8"><LegalDocumentBack /></div>}
+    </>
   );
 }
