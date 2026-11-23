@@ -82,14 +82,6 @@ export default function PuntoVentaPage() {
     });
   }, [products, search, selectedCategoryId]);
 
-  const checkoutTotal = useMemo(() => {
-    const subtotal = cart.reduce((sum, line) => sum + line.subtotal, 0);
-    const discountPercentage =
-      discount?.type === "PERCENTAGE" ? discount.value : 0;
-
-    return Math.max(0, subtotal * (1 - discountPercentage / 100));
-  }, [cart, discount]);
-
   const handleTabChange = (
     tab: PuntoVentaTab,
   ) => {
@@ -189,7 +181,7 @@ export default function PuntoVentaPage() {
   };
 
   const handleCheckout = async () => {
-    if (!paymentMethod || cart.length === 0 || checkoutLoading) {
+    if (!paymentMethod || paymentMethod === "CASH" || cart.length === 0 || checkoutLoading) {
       return;
     }
 
@@ -202,9 +194,6 @@ export default function PuntoVentaPage() {
         paymentMethod,
         ...(discount?.type === "PERCENTAGE" && discount.value > 0
           ? { discountPercentage: discount.value }
-          : {}),
-        ...(paymentMethod === "CASH"
-          ? { amountReceived: Number(checkoutTotal.toFixed(2)) }
           : {}),
         items: cart.map((line) =>
           line.type === "PRODUCT"

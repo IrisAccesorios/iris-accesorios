@@ -1,6 +1,7 @@
 ﻿"use client";
 
 import { Trash2, UserRound } from "lucide-react";
+import { useState } from "react";
 import ModuleHeader from "@/components/ui/ModuleHeader";
 import type { PurchaseCategory } from "@/features/categorias/services/categories.service";
 
@@ -8,6 +9,7 @@ import type {
   CartLine,
   PaymentMethod,
 } from "../types/punto-venta.types";
+import { CashPaymentModal } from "./CashPaymentModal";
 
 interface PuntoVentaHeaderProps {
   readonly cartCount: number;
@@ -188,6 +190,7 @@ export function CurrentSale({
   onDiscountChange,
   onCancel,
 }: CurrentSaleProps) {
+  const [cashOpen, setCashOpen] = useState(false);
   const subtotal = cart.reduce(
     (sum, line) => sum + line.subtotal,
     0,
@@ -207,6 +210,13 @@ export function CurrentSale({
         mobileOpen ? "translate-x-0" : "translate-x-full",
       ].join(" ")}
     >
+      {cashOpen && (
+        <CashPaymentModal
+          total={total}
+          hasItems={cart.length > 0}
+          onClose={() => setCashOpen(false)}
+        />
+      )}
       <div className="flex shrink-0 items-center justify-between border-b border-[#EAECF0] px-5 py-5">
         <h2 className="text-xl font-bold text-[#101828]">
           Venta actual
@@ -416,6 +426,7 @@ export function CurrentSale({
 
           <div className="grid grid-cols-3 gap-2">
             {paymentOptions.map((option) => {
+              const isCash = option.value === "CASH";
               const selected =
                 paymentMethod === option.value;
 
@@ -423,16 +434,23 @@ export function CurrentSale({
                 <button
                   key={option.value}
                   type="button"
-                  onClick={() =>
-                    onPaymentMethodChange(option.value)
-                  }
+                  onClick={(event) => {
+                    if (isCash) {
+                      event.currentTarget.focus({ preventScroll: true });
+                      setCashOpen(true);
+                      return;
+                    }
+                    onPaymentMethodChange(option.value);
+                  }}
                   className={[
                     "min-h-11 rounded-lg border px-2 py-2 text-xs font-medium transition-colors",
                     selected
                       ? "border-brand-primary bg-brand-primary-soft text-brand-primary"
                       : "border-[#D0D5DD] bg-white text-[#475467] hover:border-[#98A2B3]",
                   ].join(" ")}
-                  aria-pressed={selected}
+                  aria-haspopup={isCash ? "dialog" : undefined}
+                  aria-pressed={isCash ? undefined : selected}
+                  disabled={isCash && checkoutLoading}
                 >
                   {option.label}
                 </button>
