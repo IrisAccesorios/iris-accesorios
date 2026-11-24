@@ -8,6 +8,7 @@ import type { PurchaseCategory } from "@/features/categorias/services/categories
 import type {
   CartLine,
   PaymentMethod,
+  PosCheckoutRequest,
 } from "../types/punto-venta.types";
 import { CashPaymentModal } from "./CashPaymentModal";
 
@@ -138,6 +139,7 @@ export function PuntoVentaSearch({
 
 interface CurrentSaleProps {
   readonly cart: readonly CartLine[];
+  readonly checkoutItems: PosCheckoutRequest["items"];
   readonly mobileOpen: boolean;
   readonly onCloseMobile: () => void;
   readonly onQuantityChange: (
@@ -152,6 +154,7 @@ interface CurrentSaleProps {
   readonly checkoutError: string | null;
   readonly checkoutLoading: boolean;
   readonly onCheckout: () => void;
+  readonly onCashSaleFinished: () => void;
   readonly discountPercentage: number;
   readonly onDiscountChange: (percentage: number) => void;
   readonly onCancel: () => void;
@@ -177,6 +180,7 @@ const paymentOptions: readonly {
 
 export function CurrentSale({
   cart,
+  checkoutItems,
   mobileOpen,
   onCloseMobile,
   onQuantityChange,
@@ -186,6 +190,7 @@ export function CurrentSale({
   checkoutError,
   checkoutLoading,
   onCheckout,
+  onCashSaleFinished,
   discountPercentage,
   onDiscountChange,
   onCancel,
@@ -213,8 +218,13 @@ export function CurrentSale({
       {cashOpen && (
         <CashPaymentModal
           total={total}
-          hasItems={cart.length > 0}
+          items={checkoutItems}
+          discountPercentage={discountPercentage}
           onClose={() => setCashOpen(false)}
+          onFinish={() => {
+            setCashOpen(false);
+            onCashSaleFinished();
+          }}
         />
       )}
       <div className="flex shrink-0 items-center justify-between border-b border-[#EAECF0] px-5 py-5">

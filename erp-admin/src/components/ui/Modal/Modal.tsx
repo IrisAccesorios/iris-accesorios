@@ -23,17 +23,26 @@ export function Modal({
   size = "xl",
   headerDivider = true,
   closeButtonClassName,
+  dismissible = true,
 }: ModalProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
-  useDialogFocus(dialogRef, isOpen, onClose);
+  useDialogFocus(dialogRef, isOpen, () => {
+    if (dismissible) onClose();
+  });
 
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4" onClick={(event) => {
-      if (event.target === event.currentTarget && isTopDialog(dialogRef.current)) onClose();
-    }}>
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4"
+      onPointerDown={(event) => {
+        if (!dismissible && event.target === event.currentTarget) event.preventDefault();
+      }}
+      onClick={(event) => {
+        if (dismissible && event.target === event.currentTarget && isTopDialog(dialogRef.current)) onClose();
+      }}
+    >
       <div
         ref={dialogRef}
         tabIndex={-1}
@@ -47,14 +56,16 @@ export function Modal({
           <h2 id={titleId} className="pr-3 text-lg font-bold text-gray-900 sm:text-xl">
             {title}
           </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Cerrar"
-            className={closeButtonClassName ?? "text-red-500 transition-colors hover:text-red-600"}
-          >
-            <X size={22} />
-          </button>
+          {dismissible && (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Cerrar"
+              className={closeButtonClassName ?? "text-red-500 transition-colors hover:text-red-600"}
+            >
+              <X size={22} />
+            </button>
+          )}
         </div>
 
         <div>

@@ -84,6 +84,7 @@ export interface PosCheckoutResult {
   readonly id: string;
   readonly saleNumber: string;
   readonly totalAmount: number;
+  readonly amountReceived: number | null;
   readonly change: number;
   readonly status: string;
 }

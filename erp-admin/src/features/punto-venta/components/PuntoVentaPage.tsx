@@ -17,6 +17,7 @@ import { checkoutPuntoVenta } from "../services/punto-venta.service";
 import type {
   CartLine,
   PaymentMethod,
+  PosCheckoutRequest,
   PuntoVentaProduct,
 } from "../types/punto-venta.types";
 
@@ -180,6 +181,23 @@ export default function PuntoVentaPage() {
     setCheckoutError(null);
   };
 
+  const checkoutItems = cart.map<PosCheckoutRequest["items"][number]>((line) =>
+    line.type === "PRODUCT"
+      ? {
+          itemType: "PRODUCT",
+          productId: line.itemId,
+          ...(line.variantId ? { variantId: line.variantId } : {}),
+          quantity: line.quantity,
+        }
+      : {
+          itemType: "SERVICE",
+          serviceId: line.itemId,
+          unitPrice: line.unitPrice,
+          quantity: line.quantity,
+          ...(line.notes ? { notes: line.notes } : {}),
+        },
+  );
+
   const handleCheckout = async () => {
     if (!paymentMethod || paymentMethod === "CASH" || cart.length === 0 || checkoutLoading) {
       return;
@@ -195,22 +213,7 @@ export default function PuntoVentaPage() {
         ...(discount?.type === "PERCENTAGE" && discount.value > 0
           ? { discountPercentage: discount.value }
           : {}),
-        items: cart.map((line) =>
-          line.type === "PRODUCT"
-            ? {
-                itemType: "PRODUCT" as const,
-                productId: line.itemId,
-                ...(line.variantId ? { variantId: line.variantId } : {}),
-                quantity: line.quantity,
-              }
-            : {
-                itemType: "SERVICE" as const,
-                serviceId: line.itemId,
-                unitPrice: line.unitPrice,
-                quantity: line.quantity,
-                ...(line.notes ? { notes: line.notes } : {}),
-              },
-        ),
+        items: checkoutItems,
       });
 
       setCart([]);
@@ -240,6 +243,12 @@ export default function PuntoVentaPage() {
     setDiscount(null);
     setCheckoutError(null);
     setMobileCartOpen(false);
+  };
+
+  const handleFinishCashSale = () => {
+    handleCancelSale();
+    setCheckoutSuccess(null);
+    void Promise.all([retryProducts(), loadPuntoVentaData()]);
   };
 
   return (
@@ -440,6 +449,7 @@ export default function PuntoVentaPage() {
 
         <CurrentSale
           cart={cart}
+          checkoutItems={checkoutItems}
           mobileOpen={mobileCartOpen}
           onCloseMobile={() => setMobileCartOpen(false)}
           onQuantityChange={handleQuantityChange}
@@ -449,6 +459,7 @@ export default function PuntoVentaPage() {
           checkoutError={checkoutError}
           checkoutLoading={checkoutLoading}
           onCheckout={() => void handleCheckout()}
+          onCashSaleFinished={handleFinishCashSale}
           discountPercentage={discount?.type === "PERCENTAGE" ? discount.value : 0}
           onDiscountChange={(percentage) =>
             setDiscount(
