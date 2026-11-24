@@ -434,6 +434,24 @@ export class PurchasesService {
         });
       }
 
+      // Recalcular totalQuantity y totalAmount desde las filas persistidas
+      const [persistedTotals] = (await qr.query(
+        `SELECT
+           COALESCE(SUM(quantity), 0)            AS total_quantity,
+           COALESCE(SUM(quantity * unit_cost), 0) AS total_amount
+         FROM supplier_purchase_items
+         WHERE purchase_id = $1`,
+        [savedPurchase.id],
+      )) ?? [];
+      const finalQuantity = Number(persistedTotals?.total_quantity ?? totalQuantity);
+      const finalAmount = Number(Number(persistedTotals?.total_amount ?? totalAmount).toFixed(2));
+      await qr.query(
+        `UPDATE supplier_purchases
+         SET total_quantity = $1, total_amount = $2
+         WHERE id = $3`,
+        [finalQuantity, finalAmount, savedPurchase.id],
+      );
+
       // ── Paso 7: actualizar purchase con inventoryId ────────────────────────
       await qr.manager.update(SupplierPurchase, savedPurchase.id, {
         inventoryId: inventory.id,
@@ -684,6 +702,24 @@ export class PurchasesService {
       // ── Paso 3: sincronizar variantes públicas + stock/estado ─────────────
       await this.ensureProductVariantConfigs(qr, dto.inventoryId);
       await syncInventoryStockAndProduct(dto.inventoryId, qr.manager);
+
+      // Recalcular totalQuantity y totalAmount desde las filas persistidas
+      const [persistedTotals] = (await qr.query(
+        `SELECT
+           COALESCE(SUM(quantity), 0)            AS total_quantity,
+           COALESCE(SUM(quantity * unit_cost), 0) AS total_amount
+         FROM supplier_purchase_items
+         WHERE purchase_id = $1`,
+        [savedPurchase.id],
+      )) ?? [];
+      const finalQuantity = Number(persistedTotals?.total_quantity ?? totalQuantity);
+      const finalAmount = Number(Number(persistedTotals?.total_amount ?? totalAmount).toFixed(2));
+      await qr.query(
+        `UPDATE supplier_purchases
+         SET total_quantity = $1, total_amount = $2
+         WHERE id = $3`,
+        [finalQuantity, finalAmount, savedPurchase.id],
+      );
 
       await qr.commitTransaction();
       return this.findOneDto(savedPurchase.id);
@@ -996,6 +1032,13 @@ export class PurchasesService {
     await qr.startTransaction();
 
     try {
+      if (existing.inventoryId) {
+        await qr.query(
+          `SELECT id FROM inventories WHERE id = $1 FOR UPDATE`,
+          [existing.inventoryId],
+        );
+      }
+
       // ── 1. Validar proveedor si cambia ──────────────────────────────────
       if (dto.supplierId && dto.supplierId !== existing.supplierId) {
         const [supplier] = await qr.query(
@@ -1720,7 +1763,18 @@ export class PurchasesService {
   ): Promise<any[]> {
     const details: any[] = [];
 
-    for (const detailId of detailIds) {
+    // Bloqueo canónico de inventario padre primero
+    await qr.query(
+      `SELECT id FROM inventories WHERE id = $1 FOR UPDATE`,
+      [inventoryId],
+    );
+
+    // Ordenamiento canónico determinista ASC para prevenir deadlocks
+    const sortedDetailIds = [...new Set(detailIds)].sort((a, b) =>
+      a.localeCompare(b),
+    );
+
+    for (const detailId of sortedDetailIds) {
       const [detail] = await qr.query(
         `SELECT * FROM inventory_details WHERE id = $1 FOR UPDATE`,
         [detailId],

@@ -62,6 +62,21 @@ export async function syncInventoryStockAndProduct(
     } else {
       inventory.status = InventoryStatus.ACTIVE;
     }
+  } else {
+    inventory.stock = 0;
+    inventory.status = InventoryStatus.OUT_OF_STOCK;
+  }
+
+  if (typeof (manager as any).query === 'function') {
+    await (manager as any).query(
+      `UPDATE inventories
+       SET stock = COALESCE((
+         SELECT SUM(stock) FROM inventory_details
+         WHERE inventory_id = $1
+       ), 0)
+       WHERE id = $1`,
+      [inventoryId],
+    );
   }
 
   await manager.save(Inventory, inventory);

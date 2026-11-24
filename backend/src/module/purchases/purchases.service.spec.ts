@@ -851,4 +851,190 @@ describe('PurchasesService', () => {
       expect(mockQR.commitTransaction).toHaveBeenCalled();
     });
   });
+
+  describe('Integridad Transaccional, Conciliación y Ledger (BE-IRISFIX-08)', () => {
+    it('QA-13: Fallo forzado a mitad de transacción ejecuta rollback total de cabecera, ítems, inventario y movimientos', async () => {
+      mockPurchaseRepo.findOne.mockResolvedValue({
+        id: 'p-1',
+        supplierId: 'supplier-1',
+        inventoryId: 'inv-1',
+        items: [{ id: 'item-1', quantity: 10, unitCost: 15, inventoryDetailId: 'det-1' }],
+      });
+
+      mockQR.query.mockImplementation(async (query: string) => {
+        if (query.includes('FROM inventory_details WHERE id = $1 FOR UPDATE')) {
+          return [{ id: 'det-1', stock: 10 }];
+        }
+        if (query.includes('FROM inventory_reservations')) {
+          return [{ total_reserved: 0 }];
+        }
+        if (query.includes('INSERT INTO inventory_movements')) {
+          throw new Error('Fallo simulado a mitad de transacción en inventory_movements');
+        }
+        return [];
+      });
+
+      const dto = {
+        variants: [{ id: 'item-1', quantity: 15 }],
+      };
+
+      await expect(service.updatePurchase('p-1', dto as any, 'user-1')).rejects.toThrow(
+        'Fallo simulado a mitad de transacción en inventory_movements',
+      );
+
+      expect(mockQR.rollbackTransaction).toHaveBeenCalled();
+      expect(mockQR.commitTransaction).not.toHaveBeenCalled();
+      expect(mockQR.release).toHaveBeenCalled();
+    });
+
+    it('QA-14: Dos intentos simultáneos con mismos datos detectan doble envío y bloquean reintento', async () => {
+      mockQR.query.mockImplementation(async (query: string) => {
+        if (query.includes('FROM suppliers')) return [{ id: 'supplier-1', deleted_at: null }];
+        if (query.includes('FROM categories')) return [{ id: 1 }];
+        return [];
+      });
+
+      // Simular que checkDuplicatePurchase encuentra una compra idéntica < 30s
+      mockQR.manager.createQueryBuilder.mockReturnValueOnce({
+        where: jest.fn().mockReturnThis(),
+        andWhere: jest.fn().mockReturnThis(),
+        getOne: jest.fn().mockResolvedValue({ id: 'purchase-duplicate' }),
+      } as any);
+
+      const dto = {
+        supplierId: 'supplier-1',
+        purchaseDate: '2026-08-16',
+        productName: 'Camisa Concurrente',
+        brand: 'Zara',
+        categoryId: 1,
+        variants: [{ size: 'M', color: '#000000', quantity: 5, unitCost: 10 }],
+      };
+
+      await expect(service.createNuevoProducto(dto as any, 'user-1')).rejects.toThrow(
+        ConflictException,
+      );
+      expect(mockQR.rollbackTransaction).toHaveBeenCalled();
+    });
+
+    it('QA-14: validateAndLockInventoryDetails adquiere bloqueos en orden canónico determinista ASC para prevenir deadlocks', async () => {
+      mockQR.query.mockImplementation(async (query: string, params: any[]) => {
+        if (query.includes('FROM suppliers')) return [{ id: 'supplier-1', deleted_at: null }];
+        if (query.includes('FROM inventories WHERE id = $1 AND deleted_at IS NULL')) {
+          return [{ id: 'inv-1', product_name: 'Camisa', brand: 'Zara', category_id: 1 }];
+        }
+        if (query.includes('FROM supplier_purchases')) return [];
+        if (query.includes('FROM inventory_details WHERE id = $1 FOR UPDATE')) {
+          return [{ id: params[0], inventory_id: 'inv-1', stock: 10, sku: `SKU-${params[0]}` }];
+        }
+        if (query.includes('FROM supplier_purchase_items WHERE purchase_id = $1')) {
+          return [{ total_quantity: 4, total_amount: 40 }];
+        }
+        return [];
+      });
+
+      // Pasamos los IDs desordenados: 'det-Z', 'det-A', 'det-M'
+      const dto = {
+        supplierId: 'supplier-1',
+        purchaseDate: '2026-08-16',
+        inventoryId: 'inv-1',
+        existingVariants: [
+          { inventoryDetailId: 'det-Z', quantity: 1, unitCost: 10 },
+          { inventoryDetailId: 'det-A', quantity: 2, unitCost: 10 },
+          { inventoryDetailId: 'det-M', quantity: 1, unitCost: 10 },
+        ],
+      };
+
+      await service.createReabastecimiento(dto as any, 'user-1');
+
+      // Verifica que primero bloqueó el inventario padre
+      expect(mockQR.query).toHaveBeenCalledWith(
+        'SELECT id FROM inventories WHERE id = $1 FOR UPDATE',
+        ['inv-1'],
+      );
+
+      // Y que las consultas de bloqueo a detalles fueron llamadas estrictamente en orden ASC: 'det-A', 'det-M', 'det-Z'
+      const detailLockCalls = mockQR.query.mock.calls.filter((c: any[]) =>
+        c[0].includes('FROM inventory_details WHERE id = $1 FOR UPDATE'),
+      );
+      expect(detailLockCalls.map((c: any[]) => c[1][0])).toEqual(['det-A', 'det-M', 'det-Z']);
+    });
+
+    it('Conciliación exacta: recalcula totalQuantity y totalAmount desde las filas persistidas en BD', async () => {
+      mockQR.query.mockImplementation(async (query: string) => {
+        if (query.includes('FROM suppliers')) return [{ id: 'supplier-1', deleted_at: null }];
+        if (query.includes('FROM categories')) return [{ id: 1 }];
+        if (query.includes('FROM supplier_purchases')) return [];
+        if (query.includes('INSERT INTO inventories')) return [{ id: 'inv-1' }];
+        if (query.includes('INSERT INTO inventory_details')) return [{ id: 'detail-1' }];
+        if (query.includes('FROM supplier_purchase_items WHERE purchase_id = $1')) {
+          // Totales calculados en BD
+          return [{ total_quantity: 10, total_amount: 155.5 }];
+        }
+        return [];
+      });
+
+      const dto = {
+        supplierId: 'supplier-1',
+        purchaseDate: '2026-08-16',
+        productName: 'Camisa Conciliada',
+        brand: 'Zara',
+        categoryId: 1,
+        variants: [
+          { size: 'M', color: '#000000', quantity: 10, unitCost: 15.55 },
+        ],
+      };
+
+      await service.createNuevoProducto(dto as any, 'user-1');
+
+      // Verifica que se ejecutó UPDATE supplier_purchases con los totales de la consulta SQL persistida
+      expect(mockQR.query).toHaveBeenCalledWith(
+        expect.stringContaining('UPDATE supplier_purchases\n         SET total_quantity = $1, total_amount = $2'),
+        [10, 155.5, 'purchase-1'],
+      );
+    });
+
+    it('Inmutabilidad del ledger: correcciones no modifican ni eliminan movimientos históricos', async () => {
+      mockPurchaseRepo.findOne.mockResolvedValue({
+        id: 'p-1',
+        supplierId: 'supplier-1',
+        inventoryId: 'inv-1',
+        items: [{ id: 'item-1', quantity: 10, unitCost: 20, inventoryDetailId: 'det-1' }],
+      });
+
+      mockQR.query.mockImplementation(async (query: string) => {
+        if (query.includes('FROM inventory_details WHERE id = $1 FOR UPDATE')) {
+          return [{ id: 'det-1', stock: 10 }];
+        }
+        if (query.includes('FROM inventory_reservations')) {
+          return [{ total_reserved: 0 }];
+        }
+        if (query.includes('FROM supplier_purchase_items WHERE purchase_id = $1')) {
+          return [{ total_quantity: 12, total_amount: 240 }];
+        }
+        return [];
+      });
+
+      const dto = {
+        variants: [{ id: 'item-1', quantity: 12 }],
+      };
+
+      await service.updatePurchase('p-1', dto as any, 'user-1');
+
+      // Jamás se debe emitir UPDATE o DELETE sobre inventory_movements
+      expect(mockQR.query).not.toHaveBeenCalledWith(
+        expect.stringMatching(/UPDATE\s+inventory_movements/i),
+        expect.anything(),
+      );
+      expect(mockQR.query).not.toHaveBeenCalledWith(
+        expect.stringMatching(/DELETE\s+FROM\s+inventory_movements/i),
+        expect.anything(),
+      );
+
+      // Solo se hace INSERT (append-only ledger)
+      expect(mockQR.query).toHaveBeenCalledWith(
+        expect.stringMatching(/INSERT INTO inventory_movements/),
+        expect.anything(),
+      );
+    });
+  });
 });
