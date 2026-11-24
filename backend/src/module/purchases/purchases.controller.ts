@@ -219,7 +219,7 @@ export class PurchasesController {
   @ApiResponse({ status: 200, type: PurchaseResponseDto })
   @ApiResponse({ status: 404, description: 'Compra no encontrada o eliminada' })
   findOne(@Param('id', ParseUUIDPipe) id: string) {
-    return this.purchasesService.findOne(id);
+    return this.purchasesService.findOneDto(id);
   }
 
   // PATCH /purchases/:id ───────────────────────────────────────────────────

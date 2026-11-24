@@ -570,4 +570,285 @@ describe('PurchasesService', () => {
       expect(mockQR.release).toHaveBeenCalled();
     });
   });
+
+  describe('updatePurchase', () => {
+    const existingPurchase = {
+      id: 'p-1',
+      supplierId: 'supplier-1',
+      purchaseDate: '2026-08-16',
+      productName: 'Polo Shirt',
+      brand: 'Lacoste',
+      categoryId: 1,
+      gender: 'UNISEX',
+      invoiceUrl: 'https://cdn.erp.com/old.pdf',
+      inventoryId: 'inv-1',
+      items: [
+        {
+          id: 'item-1',
+          sku: 'POLO-001',
+          size: 'M',
+          color: '#000000',
+          quantity: 10,
+          unitCost: 20,
+          inventoryDetailId: 'det-1',
+        },
+        {
+          id: 'item-2',
+          sku: 'POLO-002',
+          size: 'L',
+          color: '#FFFFFF',
+          quantity: 5,
+          unitCost: 20,
+          inventoryDetailId: 'det-2',
+        },
+      ],
+    };
+
+    it('rechaza campos inmutables (type, reference, status, sku) con BadRequestException', async () => {
+      mockPurchaseRepo.findOne.mockResolvedValue(existingPurchase);
+
+      await expect(
+        service.updatePurchase(
+          'p-1',
+          { type: 'REABASTECIMIENTO' } as any,
+          'user-1',
+        ),
+      ).rejects.toThrow(BadRequestException);
+
+      await expect(
+        service.updatePurchase('p-1', { reference: 'CP-9999' } as any, 'user-1'),
+      ).rejects.toThrow(BadRequestException);
+
+      await expect(
+        service.updatePurchase('p-1', { status: 'CANCELLED' } as any, 'user-1'),
+      ).rejects.toThrow(BadRequestException);
+
+      await expect(
+        service.updatePurchase(
+          'p-1',
+          {
+            variants: [{ id: 'item-1', sku: 'POLO-CHANGED' } as any],
+          },
+          'user-1',
+        ),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('rechaza atributos no aprobados (destination, invoiceNumber) con UnprocessableEntityException', async () => {
+      mockPurchaseRepo.findOne.mockResolvedValue(existingPurchase);
+
+      await expect(
+        service.updatePurchase(
+          'p-1',
+          { destination: 'Bodega 2' } as any,
+          'user-1',
+        ),
+      ).rejects.toThrow(UnprocessableEntityException);
+
+      await expect(
+        service.updatePurchase(
+          'p-1',
+          {
+            variants: [{ id: 'item-1', invoiceNumber: 'F001-999' } as any],
+          },
+          'user-1',
+        ),
+      ).rejects.toThrow(UnprocessableEntityException);
+    });
+
+    it('QA-09: Editar cantidad 10 -> 13 aplica incremento físico +3, no +13', async () => {
+      mockPurchaseRepo.findOne.mockResolvedValue(existingPurchase);
+      mockQR.query.mockImplementation(async (query: string, params: any[]) => {
+        if (query.includes('FROM inventory_details WHERE id = $1 FOR UPDATE')) {
+          return [{ id: 'det-1', stock: 10 }];
+        }
+        if (query.includes('FROM inventory_reservations')) {
+          return [{ total_reserved: 0 }];
+        }
+        if (query.includes('FROM supplier_purchase_items WHERE purchase_id = $1')) {
+          return [{ total_quantity: 18, total_amount: 360 }];
+        }
+        return [];
+      });
+
+      const dto = {
+        variants: [
+          { id: 'item-1', quantity: 13 },
+        ],
+      };
+
+      await service.updatePurchase('p-1', dto as any, 'user-1');
+
+      // Verifica que el UPDATE a inventory_details sumó el delta (+3 -> 13)
+      expect(mockQR.query).toHaveBeenCalledWith(
+        expect.stringContaining('UPDATE inventory_details'),
+        expect.arrayContaining([13, 'det-1']),
+      );
+
+      // Verifica que inventory_movements registró solo la diferencia (+3), no +13
+      expect(mockQR.query).toHaveBeenCalledWith(
+        expect.stringContaining('INSERT INTO inventory_movements'),
+        expect.arrayContaining(['det-1', 'Entrada', 3, 10, 13, 'p-1', 'user-1']),
+      );
+
+      expect(mockQR.commitTransaction).toHaveBeenCalled();
+    });
+
+    it('QA-10: Editar cantidad 13 -> 8 con reservas activas bloquea con 409 si compromete y permite si hay margen', async () => {
+      const purchaseWith13 = {
+        ...existingPurchase,
+        items: [
+          {
+            id: 'item-1',
+            sku: 'POLO-001',
+            size: 'M',
+            color: '#000000',
+            quantity: 13,
+            unitCost: 20,
+            inventoryDetailId: 'det-1',
+          },
+        ],
+      };
+      mockPurchaseRepo.findOne.mockResolvedValue(purchaseWith13);
+
+      // Caso A: reservas activas = 10, stockAfter = 8 (compromete reservas -> HTTP 409)
+      mockQR.query.mockImplementation(async (query: string) => {
+        if (query.includes('FROM inventory_details WHERE id = $1 FOR UPDATE')) {
+          return [{ id: 'det-1', stock: 13 }];
+        }
+        if (query.includes('FROM inventory_reservations')) {
+          return [{ total_reserved: 10 }];
+        }
+        return [];
+      });
+
+      await expect(
+        service.updatePurchase('p-1', { variants: [{ id: 'item-1', quantity: 8 }] } as any, 'user-1'),
+      ).rejects.toThrow(ConflictException);
+      expect(mockQR.rollbackTransaction).toHaveBeenCalled();
+
+      // Caso B: reservas activas = 5, stockAfter = 8 (hay margen 8 >= 5 -> permite)
+      mockQR.query.mockImplementation(async (query: string) => {
+        if (query.includes('FROM inventory_details WHERE id = $1 FOR UPDATE')) {
+          return [{ id: 'det-1', stock: 13 }];
+        }
+        if (query.includes('FROM inventory_reservations')) {
+          return [{ total_reserved: 5 }];
+        }
+        if (query.includes('FROM supplier_purchase_items WHERE purchase_id = $1')) {
+          return [{ total_quantity: 8, total_amount: 160 }];
+        }
+        return [];
+      });
+
+      await service.updatePurchase('p-1', { variants: [{ id: 'item-1', quantity: 8 }] } as any, 'user-1');
+
+      // Verifica movimiento Ajuste de 5 (delta 13 - 8)
+      expect(mockQR.query).toHaveBeenCalledWith(
+        expect.stringContaining('INSERT INTO inventory_movements'),
+        expect.arrayContaining(['det-1', 'Ajuste', 5, 13, 8, 'p-1', 'user-1']),
+      );
+      expect(mockQR.commitTransaction).toHaveBeenCalled();
+    });
+
+    it('QA-11: Editar solo costo, proveedor o factura no genera movimientos de inventario', async () => {
+      mockPurchaseRepo.findOne.mockResolvedValue(existingPurchase);
+      mockQR.query.mockImplementation(async (query: string) => {
+        if (query.includes('FROM inventory_details WHERE id = $1 FOR UPDATE')) {
+          return [{ id: 'det-1', stock: 10 }];
+        }
+        if (query.includes('FROM supplier_purchase_items WHERE purchase_id = $1')) {
+          return [{ total_quantity: 15, total_amount: 350 }];
+        }
+        return [];
+      });
+
+      const dto = {
+        variants: [
+          { id: 'item-1', unitCost: 25 }, // Solo costo cambió
+        ],
+      };
+
+      await service.updatePurchase('p-1', dto as any, 'user-1');
+
+      // Verifica que NUNCA se llamó a INSERT INTO inventory_movements
+      expect(mockQR.query).not.toHaveBeenCalledWith(
+        expect.stringContaining('INSERT INTO inventory_movements'),
+        expect.anything(),
+      );
+      expect(mockQR.commitTransaction).toHaveBeenCalled();
+    });
+
+    it('QA-12: invoiceUrl omitido conserva, nueva URL reemplaza y null retira', async () => {
+      mockPurchaseRepo.findOne.mockResolvedValue(existingPurchase);
+      mockQR.query.mockImplementation(async (query: string) => {
+        if (query.includes('FROM supplier_purchase_items WHERE purchase_id = $1')) {
+          return [{ total_quantity: 15, total_amount: 300 }];
+        }
+        return [];
+      });
+
+      // 1. invoiceUrl omitido -> UPDATE supplier_purchases no debe incluir invoice_url
+      await service.updatePurchase('p-1', { brand: 'Puma' } as any, 'user-1');
+      expect(mockQR.query).toHaveBeenCalledWith(
+        expect.stringMatching(/UPDATE supplier_purchases SET brand = \$2 WHERE id = \$1/),
+        ['p-1', 'Puma'],
+      );
+
+      // 2. nueva URL -> reemplaza
+      await service.updatePurchase(
+        'p-1',
+        { invoiceUrl: 'https://cdn.erp.com/new-invoice.pdf' } as any,
+        'user-1',
+      );
+      expect(mockQR.query).toHaveBeenCalledWith(
+        expect.stringMatching(/invoice_url = \$2/),
+        ['p-1', 'https://cdn.erp.com/new-invoice.pdf'],
+      );
+
+      // 3. null -> retira
+      await service.updatePurchase('p-1', { invoiceUrl: null } as any, 'user-1');
+      expect(mockQR.query).toHaveBeenCalledWith(
+        expect.stringMatching(/invoice_url = \$2/),
+        ['p-1', null],
+      );
+    });
+
+    it('conserva filas omitidas y permite retiro explícito mediante removedItemIds', async () => {
+      mockPurchaseRepo.findOne.mockResolvedValue(existingPurchase);
+      mockQR.query.mockImplementation(async (query: string) => {
+        if (query.includes('FROM inventory_details WHERE id = $1 FOR UPDATE')) {
+          return [{ id: 'det-2', stock: 5 }];
+        }
+        if (query.includes('FROM inventory_reservations')) {
+          return [{ total_reserved: 0 }];
+        }
+        if (query.includes('FROM supplier_purchase_items WHERE purchase_id = $1')) {
+          return [{ total_quantity: 10, total_amount: 200 }];
+        }
+        return [];
+      });
+
+      // Retiro explícito de item-2; item-1 no se envía en variants (se omite)
+      const dto = {
+        removedItemIds: ['item-2'],
+      };
+
+      await service.updatePurchase('p-1', dto as any, 'user-1');
+
+      // item-2 debe ser eliminado explícitamente de supplier_purchase_items
+      expect(mockQR.query).toHaveBeenCalledWith(
+        'DELETE FROM supplier_purchase_items WHERE id = $1',
+        ['item-2'],
+      );
+
+      // item-1 (omitido) NUNCA debe ser eliminado
+      expect(mockQR.query).not.toHaveBeenCalledWith(
+        'DELETE FROM supplier_purchase_items WHERE id = $1',
+        ['item-1'],
+      );
+
+      expect(mockQR.commitTransaction).toHaveBeenCalled();
+    });
+  });
 });

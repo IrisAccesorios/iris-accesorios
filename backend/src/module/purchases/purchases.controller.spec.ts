@@ -19,6 +19,7 @@ describe('PurchasesController', () => {
             getRestockPreview: jest.fn(),
             findByInventory: jest.fn(),
             findOne: jest.fn(),
+            findOneDto: jest.fn(),
             updatePurchase: jest.fn(),
             softDelete: jest.fn(),
             reversePurchase: jest.fn().mockResolvedValue({
@@ -62,5 +63,23 @@ describe('PurchasesController', () => {
     const res = await controller.createNuevoProducto(dto, user);
     expect(res.id).toBe('purchase-1');
     expect(service.createNuevoProducto).toHaveBeenCalledWith(dto, 'user-1');
+  });
+
+  it('GET /purchases/:id debe invocar purchasesService.findOneDto', async () => {
+    const service = (controller as any).purchasesService;
+    service.findOneDto.mockResolvedValue({ id: 'purchase-1', reference: 'CP-0001' });
+    const res = await controller.findOne('purchase-1');
+    expect(res.id).toBe('purchase-1');
+    expect(service.findOneDto).toHaveBeenCalledWith('purchase-1');
+  });
+
+  it('PATCH /purchases/:id debe invocar purchasesService.updatePurchase', async () => {
+    const service = (controller as any).purchasesService;
+    service.updatePurchase.mockResolvedValue({ id: 'purchase-1', totalAmount: 150 });
+    const dto: any = { brand: 'Nike' };
+    const user = { id: 'user-1' };
+    const res = await controller.updatePurchase('purchase-1', dto, user);
+    expect(res.id).toBe('purchase-1');
+    expect(service.updatePurchase).toHaveBeenCalledWith('purchase-1', dto, 'user-1');
   });
 });

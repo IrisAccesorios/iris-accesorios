@@ -15,6 +15,7 @@ import {
   MaxLength,
   Matches,
   ArrayMinSize,
+  IsBoolean,
 } from 'class-validator';
 import { Type, Transform } from 'class-transformer';
 import { ApiPropertyOptional } from '@nestjs/swagger';
@@ -42,6 +43,21 @@ export class UpdatePurchaseVariantDto {
   })
   color?: string;
 
+  @ApiPropertyOptional({ example: 'Oro 18k' })
+  @IsOptional()
+  @IsString()
+  material?: string;
+
+  @ApiPropertyOptional({ example: '#FFD700' })
+  @IsOptional()
+  @IsString()
+  colorBase?: string;
+
+  @ApiPropertyOptional({ example: '#FFFFFF' })
+  @IsOptional()
+  @IsString()
+  colorDetail?: string;
+
   /** RN-008: entero positivo */
   @ApiPropertyOptional({ example: 15 })
   @IsOptional()
@@ -55,6 +71,11 @@ export class UpdatePurchaseVariantDto {
   @IsNumber()
   @Min(0)
   unitCost?: number;
+
+  @ApiPropertyOptional({ example: false, description: 'Operación explícita para retirar la variante' })
+  @IsOptional()
+  @IsBoolean()
+  remove?: boolean;
 }
 
 export class UpdatePurchaseMetadataDto {
@@ -113,4 +134,10 @@ export class UpdatePurchaseMetadataDto {
   @ValidateNested({ each: true })
   @Type(() => UpdatePurchaseVariantDto)
   variants?: UpdatePurchaseVariantDto[];
+
+  @ApiPropertyOptional({ type: [String], description: 'UUIDs de items a retirar explícitamente' })
+  @IsOptional()
+  @IsArray()
+  @IsUUID('4', { each: true })
+  removedItemIds?: string[];
 }

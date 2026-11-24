@@ -54,6 +54,7 @@ export class PurchaseResponseDto {
   @ApiProperty() status!: string;
 
   @ApiPropertyOptional({ format: 'uuid' }) inventoryId!: string | null;
+  @ApiPropertyOptional({ example: 'a' }) catalogContext?: string | null;
 
   @ApiProperty({ type: () => SupplierSummaryDto })
   supplier!: SupplierSummaryDto;
