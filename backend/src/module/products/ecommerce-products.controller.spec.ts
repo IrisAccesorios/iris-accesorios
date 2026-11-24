@@ -1,4 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { BadRequestException } from '@nestjs/common';
 import { EcommerceProductsController } from './ecommerce-products.controller';
 import { ProductsService } from './products.service';
 import {
@@ -178,6 +179,29 @@ describe('EcommerceProductsController', () => {
     const result = await controller.findAll(filterDto);
     expect(result).toEqual(mockPaginatedResponse);
     expect(service.findEcommerceProducts).toHaveBeenCalledWith(filterDto);
+  });
+
+  it('findAll should pass multi-value filters and propagate validation exceptions', async () => {
+    const multiFilterDto: PublicProductFilterDto = {
+      brands: ['Nike', 'Adidas'],
+      colors: ['Negro', 'Blanco'],
+      sizes: ['M', 'L'],
+      page: 1,
+      limit: 10,
+    };
+    const result = await controller.findAll(multiFilterDto);
+    expect(result).toEqual(mockPaginatedResponse);
+    expect(service.findEcommerceProducts).toHaveBeenCalledWith(multiFilterDto);
+
+    (service.findEcommerceProducts as jest.Mock).mockRejectedValueOnce(
+      new BadRequestException({
+        code: 'INVALID_PRICE_RANGE',
+        message: 'minPrice no puede ser mayor que maxPrice',
+      }),
+    );
+    await expect(
+      controller.findAll({ minPrice: 100, maxPrice: 50 }),
+    ).rejects.toThrow(BadRequestException);
   });
 
   it('findOne should return single public detail product', async () => {

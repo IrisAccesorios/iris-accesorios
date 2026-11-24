@@ -22,6 +22,7 @@ import {
   PublicProductResponseDto,
   PublicProductDetailResponseDto,
 } from './dto/public-product-response.dto';
+import { ProductSpecification } from './helpers/product-specification.helper';
 
 describe('ProductsService', () => {
   let service: ProductsService;
@@ -128,6 +129,7 @@ describe('ProductsService', () => {
     getOne: jest.fn().mockResolvedValue(mockProduct),
     getManyAndCount: jest.fn().mockResolvedValue([[mockProduct], 1]),
     orderBy: jest.fn().mockReturnThis(),
+    addOrderBy: jest.fn().mockReturnThis(),
     take: jest.fn().mockReturnThis(),
     skip: jest.fn().mockReturnThis(),
     leftJoinAndSelect: jest.fn().mockReturnThis(),
@@ -1593,6 +1595,161 @@ describe('ProductsService', () => {
       expect(priceGroup.minPrice).toBe(0);
       expect(priceGroup.maxPrice).toBe(0);
       expect(priceGroup.enabled).toBe(false);
+    });
+  });
+
+  describe('findEcommerceProducts (Catálogo público: QA-01 a QA-05)', () => {
+    it('QA-01: Variante A (Gold + blanco) y Variante B (Blanco + rojo) con filtro Gold + rojo debe excluir el producto', async () => {
+      const varA = { size: 'Gold', color: 'blanco', stock: 10 };
+      const varB = { size: 'Blanco', color: 'rojo', stock: 10 };
+
+      const matches = ProductSpecification.hasMatchingVariant(
+        [varA, varB],
+        ['Gold'],
+        ['rojo'],
+      );
+      expect(matches).toBe(false);
+
+      createQueryBuilderMock.getManyAndCount.mockResolvedValue([[], 0]);
+
+      const result = await service.findEcommerceProducts({
+        sizes: ['Gold'],
+        colors: ['rojo'],
+      });
+
+      expect(createQueryBuilderMock.andWhere).toHaveBeenCalledWith(
+        expect.stringContaining('EXISTS'),
+        expect.objectContaining({
+          vSize: 'Gold',
+          vColor: 'rojo',
+        }),
+      );
+      expect(result.data).toHaveLength(0);
+      expect(result.meta.total).toBe(0);
+    });
+
+    it('QA-02: Múltiples valores en grupo (Gold o Blanco + detalle rojo en una misma variante real) debe incluir el producto', async () => {
+      const varA = { size: 'Gold', color: 'blanco', stock: 10 };
+      const varB = { size: 'Blanco', color: 'rojo', stock: 10 };
+
+      const matches = ProductSpecification.hasMatchingVariant(
+        [varA, varB],
+        ['Gold', 'Blanco'],
+        ['rojo'],
+      );
+      expect(matches).toBe(true);
+
+      createQueryBuilderMock.getManyAndCount.mockResolvedValue([
+        [mockProduct],
+        1,
+      ]);
+
+      const result = await service.findEcommerceProducts({
+        sizes: ['Gold', 'Blanco'],
+        colors: ['rojo'],
+      });
+
+      expect(createQueryBuilderMock.andWhere).toHaveBeenCalledWith(
+        expect.stringContaining('EXISTS'),
+        expect.objectContaining({
+          vSizes: ['GOLD', 'BLANCO'],
+          vColor: 'rojo',
+        }),
+      );
+      expect(result.data).toHaveLength(1);
+      expect(result.meta.total).toBe(1);
+    });
+
+    it('QA-03: Rango de precio con descuento activo + search + categoryId debe coincidir con precio efectivo mostrado', async () => {
+      createQueryBuilderMock.getManyAndCount.mockResolvedValue([
+        [mockProduct],
+        1,
+      ]);
+
+      const result = await service.findEcommerceProducts({
+        search: 'Sony',
+        categoryId: 1,
+        minPrice: 150,
+        maxPrice: 190,
+        hasDiscount: true,
+      });
+
+      expect(createQueryBuilderMock.andWhere).toHaveBeenCalledWith(
+        '(p.commercial_name ILIKE :q OR p.description ILIKE :q)',
+        { q: '%Sony%' },
+      );
+      expect(createQueryBuilderMock.andWhere).toHaveBeenCalledWith(
+        'inventory.category_id = :categoryId',
+        { categoryId: 1 },
+      );
+      expect(createQueryBuilderMock.andWhere).toHaveBeenCalledWith(
+        expect.stringContaining('>= :minPrice'),
+        { minPrice: 150 },
+      );
+      expect(createQueryBuilderMock.andWhere).toHaveBeenCalledWith(
+        expect.stringContaining('<= :maxPrice'),
+        { maxPrice: 190 },
+      );
+
+      expect(result.data[0].salePrice).toBe('200.00');
+      expect(result.data[0].effectivePrice).toBe('180.00');
+      expect(result.data[0].finalPrice).toBe('180.00');
+      expect(Number(result.data[0].effectivePrice)).toBeGreaterThanOrEqual(150);
+      expect(Number(result.data[0].effectivePrice)).toBeLessThanOrEqual(190);
+    });
+
+    it('QA-05: 20 coincidencias, page=2, limit=10 debe retornar meta.total=20 y 10 productos válidos', async () => {
+      const tenProducts = Array.from({ length: 10 }, (_, i) =>
+        Object.assign(new Product(), {
+          ...mockProduct,
+          id: `prod-uuid-${i + 1}`,
+          commercialName: `Producto ${i + 1}`,
+        }),
+      );
+
+      createQueryBuilderMock.getManyAndCount.mockResolvedValue([tenProducts, 20]);
+
+      const result = await service.findEcommerceProducts({
+        page: 2,
+        limit: 10,
+      });
+
+      expect(createQueryBuilderMock.skip).toHaveBeenCalledWith(10);
+      expect(createQueryBuilderMock.take).toHaveBeenCalledWith(10);
+      expect(result.data).toHaveLength(10);
+      expect(result.meta).toEqual({
+        total: 20,
+        page: 2,
+        limit: 10,
+        totalPages: 2,
+      });
+    });
+
+    it('debe rechazar con BadRequestException si minPrice > maxPrice', async () => {
+      await expect(
+        service.findEcommerceProducts({ minPrice: 100, maxPrice: 50 }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('debe excluir productos no publicados y no activos aplicando filtros en SQL', async () => {
+      createQueryBuilderMock.getManyAndCount.mockResolvedValue([
+        [mockProduct],
+        1,
+      ]);
+
+      await service.findEcommerceProducts({});
+
+      expect(createQueryBuilderMock.where).toHaveBeenCalledWith(
+        'p.deleted_at IS NULL',
+      );
+      expect(createQueryBuilderMock.andWhere).toHaveBeenCalledWith(
+        'p.status = :activeStatus',
+        { activeStatus: ProductStatus.ACTIVE },
+      );
+      expect(createQueryBuilderMock.andWhere).toHaveBeenCalledWith(
+        'p.is_published = :isPublished',
+        { isPublished: true },
+      );
     });
   });
 });
