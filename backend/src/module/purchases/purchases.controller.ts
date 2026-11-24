@@ -135,7 +135,35 @@ export class PurchasesController {
     description:
       'Crea supplier_purchase + items, actualiza stock en inventory_details, inserta inventory_movements.',
   })
-  @ApiBody({ type: CreateRestockPurchaseDto })
+  @ApiBody({
+    type: CreateRestockPurchaseDto,
+    examples: {
+      mixedRestock: {
+        summary: 'Reabastecimiento mixto (existentes + nuevas)',
+        value: {
+          supplierId: 'a1b2c3d4-e5f6-4000-a000-ef1234567890',
+          purchaseDate: '2026-08-16',
+          inventoryId: 'b2c3d4e5-f6a7-4000-b000-0123456789ab',
+          allowNewVariants: true,
+          existingVariants: [
+            {
+              inventoryDetailId: 'c3d4e5f6-a7b8-4000-c000-123456789abc',
+              quantity: 5,
+              unitCost: 10.5,
+            },
+          ],
+          newVariants: [
+            {
+              size: 'XL',
+              color: '#000000',
+              quantity: 3,
+              unitCost: 12.0,
+            },
+          ],
+        },
+      },
+    },
+  })
   @ApiResponse({ status: 201, type: PurchaseResponseDto })
   @ApiResponse({
     status: 404,
@@ -236,7 +264,38 @@ export class PurchasesController {
       'Requiere confirmación en el Frontend antes de enviar. ' +
       'Campos inmutables: type, reference, status, sku.',
   })
-  @ApiBody({ type: UpdatePurchaseMetadataDto })
+  @ApiBody({
+    type: UpdatePurchaseMetadataDto,
+    examples: {
+      partialEditAndRetire: {
+        summary: 'Edición parcial con retiro explícito y reemplazo de factura',
+        value: {
+          brand: 'Zara Men',
+          invoiceUrl: 'https://cdn.erp.com/invoices/new-invoice.pdf',
+          variants: [
+            { id: 'c3d4e5f6-a7b8-4000-c000-123456789abc', quantity: 13, unitCost: 16.0 },
+          ],
+          removedItemIds: ['d4e5f6a7-b8c9-4000-d000-23456789abcd'],
+        },
+      },
+      invoiceStates: {
+        summary: 'Estados de factura (omitido = conserva, string = reemplaza, null = retira)',
+        value: {
+          invoiceUrl: null,
+        },
+      },
+      invalidImmutableFields: {
+        summary: 'Intento inválido de editar campos inmutables (rechazado con HTTP 400)',
+        value: {
+          type: 'REABASTECIMIENTO',
+          reference: 'CP-9999',
+          variants: [
+            { id: 'c3d4e5f6-a7b8-4000-c000-123456789abc', sku: 'SKU-MODIFICADO' },
+          ],
+        },
+      },
+    },
+  })
   @ApiResponse({ status: 200, type: PurchaseResponseDto })
   @ApiResponse({ status: 400, description: 'Payload inválido' })
   @ApiResponse({
