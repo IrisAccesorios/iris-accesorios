@@ -37,6 +37,12 @@ import {
   PublicProductResponseDto,
   PublicProductDetailResponseDto,
 } from './dto/public-product-response.dto';
+import {
+  PublicProductFilterOptionsQueryDto,
+  PublicProductFilterOptionsResponseDto,
+  FilterGroupDto,
+  FilterOptionValueDto,
+} from './dto/public-product-filter-options.dto';
 import { UploadImageResponseDto } from './dto/upload-image-response.dto';
 import { GetPosProductsQueryDto } from './dto/get-pos-products-query.dto';
 import { PosProductResponseDto } from './dto/pos-product-response.dto';
@@ -1721,5 +1727,236 @@ export class ProductsService {
     }
 
     return dto;
+  }
+
+  resolveCatalogType(context?: string): 'a' | 'b' | 'c' {
+    if (!context) return 'a';
+    const normalized = context.trim().toLowerCase();
+    if (
+      [
+        'b',
+        'jewelry',
+        'joyeria',
+        'joyería',
+        'material_colors',
+        'material_color_base_color_detalle',
+        'material',
+      ].includes(normalized)
+    ) {
+      return 'b';
+    }
+    if (
+      [
+        'c',
+        'general',
+        'marca_precio',
+        'brand_price',
+      ].includes(normalized)
+    ) {
+      return 'c';
+    }
+    return 'a';
+  }
+
+  async getEcommerceFilterOptions(
+    queryDto: PublicProductFilterOptionsQueryDto,
+  ): Promise<PublicProductFilterOptionsResponseDto> {
+    const catalogType = this.resolveCatalogType(queryDto?.catalogContext);
+
+    if (catalogType === 'b') {
+      const groups: FilterGroupDto[] = [
+        {
+          key: 'material',
+          label: 'Material',
+          order: 1,
+          enabled: false,
+          values: [],
+        },
+        {
+          key: 'color_base',
+          label: 'Color Base',
+          order: 2,
+          enabled: false,
+          values: [],
+        },
+        {
+          key: 'color_detail',
+          label: 'Color Detalle',
+          order: 3,
+          enabled: false,
+          values: [],
+        },
+      ];
+      return { groups, data: groups };
+    }
+
+    const whereClauses: string[] = [
+      'p.deleted_at IS NULL',
+      "p.status = 'ACTIVE'",
+      'p.is_published = true',
+      "(inventory.status IS NULL OR inventory.status != 'OUT_OF_STOCK')",
+    ];
+    const params: any[] = [];
+
+    if (queryDto?.search && queryDto.search.trim()) {
+      params.push(`%${queryDto.search.trim()}%`);
+      const pIdx = params.length;
+      whereClauses.push(
+        `(p.commercial_name ILIKE $${pIdx} OR p.description ILIKE $${pIdx})`,
+      );
+    }
+
+    if (
+      queryDto?.categoryId !== undefined &&
+      !isNaN(Number(queryDto.categoryId))
+    ) {
+      params.push(Number(queryDto.categoryId));
+      whereClauses.push(`inventory.category_id = $${params.length}`);
+    }
+
+    const whereSql = whereClauses.join(' AND ');
+
+    const brandQuery = `
+      SELECT DISTINCT TRIM(inventory.brand) AS brand
+      FROM products p
+      INNER JOIN inventories inventory ON inventory.id = p.inventory_id
+      WHERE ${whereSql}
+        AND inventory.brand IS NOT NULL
+        AND TRIM(inventory.brand) != ''
+      ORDER BY brand ASC
+    `;
+
+    const colorQuery = `
+      SELECT DISTINCT TRIM(idt.color) AS color
+      FROM inventory_details idt
+      INNER JOIN inventories inventory ON inventory.id = idt.inventory_id
+      INNER JOIN products p ON p.inventory_id = inventory.id
+      LEFT JOIN product_variant_configs pvc ON pvc.product_id = p.id AND pvc.inventory_detail_id = idt.id
+      WHERE ${whereSql}
+        AND idt.stock > 0
+        AND idt.color IS NOT NULL
+        AND TRIM(idt.color) != ''
+        AND (
+          NOT EXISTS (SELECT 1 FROM product_variant_configs pvc2 WHERE pvc2.product_id = p.id)
+          OR pvc.id IS NOT NULL
+        )
+      ORDER BY color ASC
+    `;
+
+    const priceQuery = `
+      SELECT
+        MIN(
+          CASE
+            WHEN p.discount IS NOT NULL AND p.discount > 0
+             AND (p.discount_starts_at IS NULL OR p.discount_starts_at <= NOW())
+             AND (p.discount_ends_at IS NULL OR p.discount_ends_at >= NOW())
+            THEN ROUND(p.sale_price * (1 - p.discount / 100.0), 2)
+            ELSE p.sale_price
+          END
+        ) AS min_price,
+        MAX(
+          CASE
+            WHEN p.discount IS NOT NULL AND p.discount > 0
+             AND (p.discount_starts_at IS NULL OR p.discount_starts_at <= NOW())
+             AND (p.discount_ends_at IS NULL OR p.discount_ends_at >= NOW())
+            THEN ROUND(p.sale_price * (1 - p.discount / 100.0), 2)
+            ELSE p.sale_price
+          END
+        ) AS max_price
+      FROM products p
+      INNER JOIN inventories inventory ON inventory.id = p.inventory_id
+      WHERE ${whereSql}
+    `;
+
+    let brandRows: any[] = [];
+    let colorRows: any[] = [];
+    let priceRows: any[] = [];
+
+    if (catalogType === 'a') {
+      [brandRows, colorRows, priceRows] = await Promise.all([
+        this.dataSource.query(brandQuery, params),
+        this.dataSource.query(colorQuery, params),
+        this.dataSource.query(priceQuery, params),
+      ]);
+    } else {
+      [brandRows, priceRows] = await Promise.all([
+        this.dataSource.query(brandQuery, params),
+        this.dataSource.query(priceQuery, params),
+      ]);
+    }
+
+    const brandValues: FilterOptionValueDto[] = (brandRows || [])
+      .map((r: any) => ({
+        code: String(r.brand || '').trim(),
+        label: String(r.brand || '').trim(),
+      }))
+      .filter((item: FilterOptionValueDto) => item.code.length > 0);
+
+    const priceRow = priceRows?.[0] || {};
+    const minPrice =
+      priceRow.min_price != null
+        ? Number(Number(priceRow.min_price).toFixed(2))
+        : 0;
+    const maxPrice =
+      priceRow.max_price != null
+        ? Number(Number(priceRow.max_price).toFixed(2))
+        : 0;
+
+    const groups: FilterGroupDto[] = [];
+
+    if (catalogType === 'a') {
+      const colorValues: FilterOptionValueDto[] = (colorRows || [])
+        .map((r: any) => ({
+          code: String(r.color || '').trim(),
+          label: String(r.color || '').trim(),
+        }))
+        .filter((item: FilterOptionValueDto) => item.code.length > 0);
+
+      groups.push({
+        key: 'brand',
+        label: 'Marca',
+        order: 1,
+        enabled: brandValues.length > 0,
+        values: brandValues,
+      });
+
+      groups.push({
+        key: 'color',
+        label: 'Color',
+        order: 2,
+        enabled: colorValues.length > 0,
+        values: colorValues,
+      });
+
+      groups.push({
+        key: 'price',
+        label: 'Precio',
+        order: 3,
+        enabled: maxPrice > 0 || minPrice > 0,
+        values: [],
+        minPrice,
+        maxPrice,
+      });
+    } else if (catalogType === 'c') {
+      groups.push({
+        key: 'brand',
+        label: 'Marca',
+        order: 1,
+        enabled: brandValues.length > 0,
+        values: brandValues,
+      });
+
+      groups.push({
+        key: 'price',
+        label: 'Precio',
+        order: 2,
+        enabled: maxPrice > 0 || minPrice > 0,
+        values: [],
+        minPrice,
+        maxPrice,
+      });
+    }
+
+    return { groups, data: groups };
   }
 }

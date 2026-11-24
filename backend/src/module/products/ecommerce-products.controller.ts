@@ -7,6 +7,10 @@ import {
   PublicProductResponseDto,
   PublicProductDetailResponseDto,
 } from './dto/public-product-response.dto';
+import {
+  PublicProductFilterOptionsQueryDto,
+  PublicProductFilterOptionsResponseDto,
+} from './dto/public-product-filter-options.dto';
 import { SingleResponse } from '../../common/interfaces/api-response.interface';
 import { PaginatedResponseDto } from '../../common/dto/paginated-response.dto';
 
@@ -35,6 +39,27 @@ export class EcommerceProductsController {
     @Query() filterDto: PublicProductFilterDto,
   ): Promise<PaginatedResponseDto<PublicProductResponseDto>> {
     return this.productsService.findEcommerceProducts(filterDto);
+  }
+
+  @Get('filter-options')
+  @ApiOperation({
+    summary:
+      'Obtener opciones de filtros disponibles para el catálogo e-commerce según contexto de catálogo',
+  })
+  @ApiResponse({
+    status: 200,
+    description:
+      'Opciones de filtros disponibles agrupadas uniformemente por catálogo',
+    type: PublicProductFilterOptionsResponseDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Parámetros de consulta no válidos',
+  })
+  async getFilterOptions(
+    @Query() queryDto: PublicProductFilterOptionsQueryDto,
+  ): Promise<PublicProductFilterOptionsResponseDto> {
+    return this.productsService.getEcommerceFilterOptions(queryDto);
   }
 
   @Get(':id')

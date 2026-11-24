@@ -2,7 +2,8 @@ import { IsNotEmpty, IsOptional, IsString, MinLength } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class LoginDto {
-  private _username?: string;
+  @IsOptional()
+  _username?: string;
 
   @ApiProperty({
     description:

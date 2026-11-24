@@ -184,6 +184,7 @@ describe('ProductsService', () => {
       getRepository: jest.fn().mockReturnValue({
         findOne: jest.fn().mockResolvedValue(mockInventory),
       }),
+      query: jest.fn().mockResolvedValue([]),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -1466,6 +1467,132 @@ describe('ProductsService', () => {
       expect(dto.variants[0].size).toBe('L');
       expect(dto.variants[0].stock).toBe(15);
       expect(dto.variants[0].available).toBe(true);
+    });
+  });
+
+  describe('getEcommerceFilterOptions (Filtros comunes por catálogo)', () => {
+    it('resolveCatalogType debe clasificar correctamente los contextos solicitados', () => {
+      expect(service.resolveCatalogType(undefined)).toBe('a');
+      expect(service.resolveCatalogType('APPAREL')).toBe('a');
+      expect(service.resolveCatalogType('ropa')).toBe('a');
+      expect(service.resolveCatalogType('b')).toBe('b');
+      expect(service.resolveCatalogType('jewelry')).toBe('b');
+      expect(service.resolveCatalogType('joyeria')).toBe('b');
+      expect(service.resolveCatalogType('material_colors')).toBe('b');
+      expect(service.resolveCatalogType('c')).toBe('c');
+      expect(service.resolveCatalogType('general')).toBe('c');
+      expect(service.resolveCatalogType('marca_precio')).toBe('c');
+    });
+
+    it('debe retornar grupos material/color_base/color_detail deshabilitados para catálogo B sin consultar BD', async () => {
+      const result = await service.getEcommerceFilterOptions({
+        catalogContext: 'b',
+      });
+
+      expect(dataSourceMock.query).not.toHaveBeenCalled();
+      expect(result.groups).toHaveLength(3);
+      expect(result.groups.map((g) => g.key)).toEqual([
+        'material',
+        'color_base',
+        'color_detail',
+      ]);
+      expect(result.groups.every((g) => g.enabled === false)).toBe(true);
+      expect(result.groups.every((g) => g.values.length === 0)).toBe(true);
+    });
+
+    it('debe retornar grupos marca/color/precio para catálogo A aplicando agregación SQL y límites de precio', async () => {
+      (dataSourceMock.query as jest.Mock).mockImplementation((sql: string) => {
+        if (sql.includes('TRIM(inventory.brand)')) {
+          return Promise.resolve([
+            { brand: 'Adidas' },
+            { brand: 'Nike' },
+            { brand: '  ' },
+          ]);
+        }
+        if (sql.includes('TRIM(idt.color)')) {
+          return Promise.resolve([
+            { color: '#000000' },
+            { color: '#FFFFFF' },
+          ]);
+        }
+        if (sql.includes('MIN(')) {
+          return Promise.resolve([{ min_price: '29.99', max_price: '199.50' }]);
+        }
+        return Promise.resolve([]);
+      });
+
+      const result = await service.getEcommerceFilterOptions({
+        catalogContext: 'a',
+        search: 'tenis',
+        categoryId: 5,
+      });
+
+      expect(result.groups).toHaveLength(3);
+
+      const brandGroup = result.groups.find((g) => g.key === 'brand')!;
+      expect(brandGroup.label).toBe('Marca');
+      expect(brandGroup.order).toBe(1);
+      expect(brandGroup.enabled).toBe(true);
+      expect(brandGroup.values).toEqual([
+        { code: 'Adidas', label: 'Adidas' },
+        { code: 'Nike', label: 'Nike' },
+      ]);
+
+      const colorGroup = result.groups.find((g) => g.key === 'color')!;
+      expect(colorGroup.label).toBe('Color');
+      expect(colorGroup.order).toBe(2);
+      expect(colorGroup.enabled).toBe(true);
+      expect(colorGroup.values).toEqual([
+        { code: '#000000', label: '#000000' },
+        { code: '#FFFFFF', label: '#FFFFFF' },
+      ]);
+
+      const priceGroup = result.groups.find((g) => g.key === 'price')!;
+      expect(priceGroup.label).toBe('Precio');
+      expect(priceGroup.order).toBe(3);
+      expect(priceGroup.enabled).toBe(true);
+      expect(priceGroup.minPrice).toBe(29.99);
+      expect(priceGroup.maxPrice).toBe(199.5);
+    });
+
+    it('debe retornar grupos marca/precio para catálogo C omitiendo color', async () => {
+      (dataSourceMock.query as jest.Mock).mockImplementation((sql: string) => {
+        if (sql.includes('TRIM(inventory.brand)')) {
+          return Promise.resolve([{ brand: 'Puma' }]);
+        }
+        if (sql.includes('MIN(')) {
+          return Promise.resolve([{ min_price: '15.00', max_price: '45.00' }]);
+        }
+        return Promise.resolve([]);
+      });
+
+      const result = await service.getEcommerceFilterOptions({
+        catalogContext: 'c',
+      });
+
+      expect(result.groups).toHaveLength(2);
+      expect(result.groups.map((g) => g.key)).toEqual(['brand', 'price']);
+      expect(result.groups[0].values).toEqual([{ code: 'Puma', label: 'Puma' }]);
+      expect(result.groups[1].minPrice).toBe(15);
+      expect(result.groups[1].maxPrice).toBe(45);
+    });
+
+    it('debe manejar precios nulos cuando no hay productos coincidentes', async () => {
+      (dataSourceMock.query as jest.Mock).mockImplementation((sql: string) => {
+        if (sql.includes('MIN(')) {
+          return Promise.resolve([{ min_price: null, max_price: null }]);
+        }
+        return Promise.resolve([]);
+      });
+
+      const result = await service.getEcommerceFilterOptions({
+        catalogContext: 'a',
+      });
+
+      const priceGroup = result.groups.find((g) => g.key === 'price')!;
+      expect(priceGroup.minPrice).toBe(0);
+      expect(priceGroup.maxPrice).toBe(0);
+      expect(priceGroup.enabled).toBe(false);
     });
   });
 });

@@ -102,6 +102,34 @@ describe('EcommerceProductsController', () => {
       .fn()
       .mockResolvedValue(mockPublicDetailProduct),
     findRelatedProducts: jest.fn().mockResolvedValue([mockPublicProduct]),
+    getEcommerceFilterOptions: jest.fn().mockResolvedValue({
+      groups: [
+        {
+          key: 'brand',
+          label: 'Marca',
+          order: 1,
+          enabled: true,
+          values: [{ code: 'Nike', label: 'Nike' }],
+        },
+        {
+          key: 'color',
+          label: 'Color',
+          order: 2,
+          enabled: true,
+          values: [{ code: '#FF0000', label: '#FF0000' }],
+        },
+        {
+          key: 'price',
+          label: 'Precio',
+          order: 3,
+          enabled: true,
+          values: [],
+          minPrice: 10,
+          maxPrice: 100,
+        },
+      ],
+      data: [],
+    }),
   };
 
   beforeEach(async () => {
@@ -168,5 +196,15 @@ describe('EcommerceProductsController', () => {
       'prod-uuid-1',
       queryDto,
     );
+  });
+
+  it('getFilterOptions should return uniform filter groups from service', async () => {
+    const query = { catalogContext: 'a', search: 'zapato', categoryId: 2 };
+    const result = await controller.getFilterOptions(query);
+    expect(result.groups).toHaveLength(3);
+    expect(result.groups[0].key).toBe('brand');
+    expect(result.groups[1].key).toBe('color');
+    expect(result.groups[2].key).toBe('price');
+    expect(service.getEcommerceFilterOptions).toHaveBeenCalledWith(query);
   });
 });
