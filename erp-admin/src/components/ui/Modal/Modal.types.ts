@@ -20,4 +20,6 @@ export interface ModalProps {
   /** Whether to show the divider line under the title. Defaults to true. */
   headerDivider?: boolean;
   closeButtonClassName?: string;
+  /** Allows Escape, backdrop click and the header close button to dismiss the dialog. */
+  dismissible?: boolean;
 }

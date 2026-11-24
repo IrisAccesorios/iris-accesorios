@@ -85,6 +85,13 @@ function getErrorMessage(payload: unknown, fallback: string): string {
   return getString(message) ?? fallback;
 }
 
+export class PuntoVentaRequestError extends Error {
+  constructor(message: string, readonly status: number, readonly code: string | null) {
+    super(message);
+    this.name = "PuntoVentaRequestError";
+  }
+}
+
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, {
     method: init?.method ?? "GET",
@@ -99,7 +106,13 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const payload: unknown = await response.json().catch(() => null);
 
   if (!response.ok) {
-    throw new Error(getErrorMessage(payload, "No se pudo completar la operación de Punto de Venta."));
+    const body = getRecord(payload);
+    const code = getString(getRecord(body.error).code) ?? getString(body.code);
+    throw new PuntoVentaRequestError(
+      getErrorMessage(payload, "No se pudo completar la operación de Punto de Venta."),
+      response.status,
+      code,
+    );
   }
 
   if (
@@ -375,22 +388,37 @@ export async function deletePuntoVentaService(serviceId: string): Promise<void> 
 
 export async function checkoutPuntoVenta(
   checkout: PosCheckoutRequest,
+  { idempotencyKey = crypto.randomUUID(), signal }: { idempotencyKey?: string; signal?: AbortSignal } = {},
 ): Promise<PosCheckoutResult> {
   const payload = await request<unknown>(CHECKOUT_ENDPOINT, {
     method: "POST",
+    signal,
     headers: {
-      "Idempotency-Key": crypto.randomUUID(),
+      "Idempotency-Key": idempotencyKey,
     },
     body: JSON.stringify(checkout),
   });
 
-  const data = getRecord(getRecord(payload).data);
+  const data = getResponseData(payload);
+  const id = getString(data.id);
+  const totalAmount = getNumber(data.totalAmount);
+  const amountReceived = getNumber(data.amountReceived);
+  const change = getNumber(data.change);
+  const status = getString(data.status);
+
+  if (checkout.paymentMethod === "CASH" && (
+    !id || status !== "COMPLETED" || totalAmount === null || totalAmount < 0 ||
+    amountReceived === null || amountReceived <= 0 || change === null || change < 0
+  )) {
+    throw new Error("El servidor no confirmó el resultado de la venta.");
+  }
 
   return {
-    id: String(data.id ?? ""),
+    id: id ?? String(data.id ?? ""),
     saleNumber: String(data.saleNumber ?? ""),
-    totalAmount: getNumber(data.totalAmount) ?? 0,
-    change: getNumber(data.change) ?? 0,
-    status: String(data.status ?? "COMPLETED"),
+    totalAmount: totalAmount ?? 0,
+    amountReceived,
+    change: change ?? 0,
+    status: status ?? "COMPLETED",
   };
 }
