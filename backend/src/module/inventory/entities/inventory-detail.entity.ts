@@ -58,6 +58,18 @@ export class InventoryDetail {
   @Column({ name: 'min_stock', type: 'integer', nullable: false, default: 0 })
   minStock!: number;
 
+  @ApiPropertyOptional({
+    example: 2,
+    description: 'Stock reservado por pedidos activos',
+  })
+  reservedStock?: number;
+
+  @ApiPropertyOptional({
+    example: 98,
+    description: 'Stock disponible real para venta (físico - reservado)',
+  })
+  availableStock?: number;
+
   // --- Relaciones ---
 
   @ApiProperty({ type: () => Inventory })

@@ -6,6 +6,7 @@ import {
   NotFoundException,
   BadRequestException,
   UnprocessableEntityException,
+  ConflictException,
 } from '@nestjs/common';
 import { PurchasesService } from './purchases.service';
 import { SupplierPurchase } from './entities/supplier-purchase.entity';
@@ -36,6 +37,7 @@ const mockQR = {
 
 const mockDataSource = {
   createQueryRunner: jest.fn(() => mockQR),
+  query: jest.fn(),
 };
 
 const mockPurchaseRepo = {
@@ -328,6 +330,63 @@ describe('PurchasesService', () => {
     });
   });
 
+  describe('getRestockPreview', () => {
+    it('devuelve existencias diferenciadas: físico, reservado y disponible con currentUnitCost', async () => {
+      mockDataSource.query.mockImplementation(async (query: string) => {
+        if (query.includes('FROM inventories')) {
+          return [
+            {
+              id: 'inv-1',
+              productName: 'Remera Polo',
+              brand: 'Lacoste',
+              categoryId: 1,
+              categoryName: 'Ropa',
+            },
+          ];
+        }
+        if (query.includes('FROM inventory_details')) {
+          return [
+            {
+              inventoryDetailId: 'det-1',
+              sku: 'REM-001',
+              size: 'M',
+              color: '#FFFFFF',
+              physicalStock: 10,
+              currentStock: 10,
+              currentUnitCost: 25.5,
+              reservedStock: 3,
+              availableStock: 7,
+            },
+          ];
+        }
+        return [];
+      });
+
+      const res = await service.getRestockPreview('inv-1');
+      expect(res.statusCode).toBe(200);
+      expect(res.data.inventory.id).toBe('inv-1');
+      expect(res.data.details).toHaveLength(1);
+      expect(res.data.details[0]).toEqual({
+        inventoryDetailId: 'det-1',
+        sku: 'REM-001',
+        size: 'M',
+        color: '#FFFFFF',
+        physicalStock: 10,
+        currentStock: 10,
+        reservedStock: 3,
+        availableStock: 7,
+        currentUnitCost: 25.5,
+      });
+    });
+
+    it('lanza NotFoundException si el inventario no existe', async () => {
+      mockDataSource.query.mockResolvedValue([]);
+      await expect(service.getRestockPreview('inv-nonexistent')).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+  });
+
   describe('createReabastecimiento', () => {
     it('lanza NotFoundException si el proveedor no existe', async () => {
       mockQR.query.mockImplementation(async (query: string) => {
@@ -350,6 +409,165 @@ describe('PurchasesService', () => {
       await expect(
         service.createReabastecimiento(dto as any, 'user-1'),
       ).rejects.toThrow(NotFoundException);
+    });
+
+    it('QA-08: rechaza si inventoryDetailId pertenece a otro inventario con ConflictException', async () => {
+      mockQR.query.mockImplementation(async (query: string, params: any[]) => {
+        if (query.includes('FROM suppliers')) return [{ id: 'supplier-1', deleted_at: null }];
+        if (query.includes('FROM inventories')) return [{ id: 'inv-1', product_name: 'Camisa', brand: 'Zara', category_id: 1 }];
+        if (query.includes('FROM supplier_purchases')) return [];
+        if (query.includes('FROM inventory_details WHERE id = $1 FOR UPDATE')) {
+          return [{ id: 'detail-foreign', inventory_id: 'inv-OTHER', stock: 10, sku: 'CAM-001' }];
+        }
+        return [];
+      });
+
+      const dto = {
+        supplierId: 'supplier-1',
+        purchaseDate: '2026-08-16',
+        inventoryId: 'inv-1',
+        existingVariants: [
+          { inventoryDetailId: 'detail-foreign', quantity: 5, unitCost: 12 },
+        ],
+        newVariants: [],
+      };
+
+      await expect(
+        service.createReabastecimiento(dto as any, 'user-1'),
+      ).rejects.toThrow(
+        new ConflictException('El detalle detail-foreign no pertenece al inventario inv-1'),
+      );
+      expect(mockQR.rollbackTransaction).toHaveBeenCalled();
+    });
+
+    it('rechaza filas duplicadas en existingVariants en el payload', async () => {
+      const dto = {
+        supplierId: 'supplier-1',
+        purchaseDate: '2026-08-16',
+        inventoryId: 'inv-1',
+        existingVariants: [
+          { inventoryDetailId: 'detail-1', quantity: 2, unitCost: 10 },
+          { inventoryDetailId: 'detail-1', quantity: 3, unitCost: 10 },
+        ],
+      };
+
+      await expect(
+        service.createReabastecimiento(dto as any, 'user-1'),
+      ).rejects.toThrow(UnprocessableEntityException);
+    });
+
+    it('rechaza si allowNewVariants es false y se envían newVariants', async () => {
+      const dto = {
+        supplierId: 'supplier-1',
+        purchaseDate: '2026-08-16',
+        inventoryId: 'inv-1',
+        allowNewVariants: false,
+        existingVariants: [
+          { inventoryDetailId: 'detail-1', quantity: 2, unitCost: 10 },
+        ],
+        newVariants: [
+          { size: 'XL', color: '#000000', quantity: 1, unitCost: 10 },
+        ],
+      };
+
+      await expect(
+        service.createReabastecimiento(dto as any, 'user-1'),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('QA-07: ejecuta reabastecimiento mixto (existente + nueva) incrementando stock una sola vez y calculando totales exactos', async () => {
+      mockQR.query.mockImplementation(async (query: string, params: any[]) => {
+        if (query.includes('FROM suppliers')) return [{ id: 'supplier-1', deleted_at: null }];
+        if (query.includes('FROM inventories')) {
+          return [{ id: 'inv-1', product_name: 'Camisa', brand: 'Zara', category_id: 1 }];
+        }
+        if (query.includes('FROM supplier_purchases')) return [];
+        if (query.includes('FROM inventory_details WHERE id = $1 FOR UPDATE')) {
+          return [{ id: 'detail-1', inventory_id: 'inv-1', stock: 10, sku: 'CAM-001', size: 'M', color: '#FFFFFF' }];
+        }
+        if (query.includes('FROM inventory_details WHERE inventory_id = $1')) {
+          return []; // no collision for new variants
+        }
+        if (query.includes('INSERT INTO inventory_details')) {
+          return [{ id: 'detail-new-1' }];
+        }
+        return [];
+      });
+
+      const dto = {
+        supplierId: 'supplier-1',
+        purchaseDate: '2026-08-16',
+        inventoryId: 'inv-1',
+        existingVariants: [
+          { inventoryDetailId: 'detail-1', quantity: 5, unitCost: 10.5 },
+        ],
+        newVariants: [
+          { size: 'L', color: '#000000', quantity: 3, unitCost: 12.0 },
+        ],
+      };
+
+      await service.createReabastecimiento(dto as any, 'user-1');
+
+      // Total cantidad = 5 + 3 = 8; Total monto = 5 * 10.5 + 3 * 12.0 = 52.5 + 36.0 = 88.5
+      expect(mockQR.manager.create).toHaveBeenCalledWith(
+        SupplierPurchase,
+        expect.objectContaining({
+          totalQuantity: 8,
+          totalAmount: 88.5,
+          inventoryId: 'inv-1',
+        }),
+      );
+
+      // Verifica incremento stock de variante existente (10 + 5 = 15)
+      expect(mockQR.query).toHaveBeenCalledWith(
+        expect.stringContaining('UPDATE inventory_details\n           SET stock = $1, unit_cost = $2'),
+        [15, 10.5, 'detail-1'],
+      );
+
+      // Verifica movimiento de entrada para existente
+      expect(mockQR.query).toHaveBeenCalledWith(
+        expect.stringContaining('INSERT INTO inventory_movements'),
+        expect.arrayContaining(['detail-1', 5, 10, 15, 'purchase-1', 'user-1']),
+      );
+
+      expect(mockQR.commitTransaction).toHaveBeenCalled();
+    });
+
+    it('realiza rollback transaccional si falla la creación de nueva variante', async () => {
+      mockQR.query.mockImplementation(async (query: string) => {
+        if (query.includes('FROM suppliers')) return [{ id: 'supplier-1', deleted_at: null }];
+        if (query.includes('FROM inventories')) {
+          return [{ id: 'inv-1', product_name: 'Camisa', brand: 'Zara', category_id: 1 }];
+        }
+        if (query.includes('FROM supplier_purchases')) return [];
+        if (query.includes('FROM inventory_details WHERE id = $1 FOR UPDATE')) {
+          return [{ id: 'detail-1', inventory_id: 'inv-1', stock: 10, sku: 'CAM-001', size: 'M', color: '#FFFFFF' }];
+        }
+        if (query.includes('INSERT INTO inventory_details')) {
+          throw new Error('Falla en BD al insertar nueva variante');
+        }
+        return [];
+      });
+
+      const dto = {
+        supplierId: 'supplier-1',
+        purchaseDate: '2026-08-16',
+        inventoryId: 'inv-1',
+        existingVariants: [
+          { inventoryDetailId: 'detail-1', quantity: 2, unitCost: 10 },
+        ],
+        newVariants: [
+          { size: 'L', color: '#000000', quantity: 3, unitCost: 12 },
+        ],
+      };
+
+      await expect(
+        service.createReabastecimiento(dto as any, 'user-1'),
+      ).rejects.toThrow('Falla en BD al insertar nueva variante');
+
+      expect(mockQR.rollbackTransaction).toHaveBeenCalled();
+      expect(mockQR.commitTransaction).not.toHaveBeenCalled();
+      expect(mockQR.release).toHaveBeenCalled();
     });
   });
 });
