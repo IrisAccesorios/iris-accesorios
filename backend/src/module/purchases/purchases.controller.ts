@@ -63,11 +63,48 @@ export class PurchasesController {
   @Post('new-product')
   @RequirePermissions('purchases:create')
   @ApiOperation({
-    summary: 'Confirmar compra de nuevo producto — transacción atómica T1',
+    summary:
+      'Confirmar compra de nuevo producto por catálogo — transacción atómica T1',
     description:
-      'Crea supplier_purchase + items + inventories + inventory_details + inventory_movements.',
+      'Crea supplier_purchase + items + inventories + inventory_details + inventory_movements con soporte de atributos por catálogo.',
   })
-  @ApiBody({ type: CreateNewProductPurchaseDto })
+  @ApiBody({
+    type: CreateNewProductPurchaseDto,
+    examples: {
+      apparel: {
+        summary: 'Compra catálogo A (Indumentaria/Calzado)',
+        value: {
+          supplierId: 'a1b2c3d4-e5f6-4000-a000-ef1234567890',
+          purchaseDate: '2026-08-16',
+          productName: 'Camisa Oxford Manga Larga',
+          categoryId: 1,
+          brand: 'Zara',
+          gender: 'MALE',
+          catalogContext: 'a',
+          invoiceUrl: 'https://cdn.erp.com/invoices/inv-001.pdf',
+          variants: [
+            { size: 'M', color: '#FFFFFF', quantity: 10, unitCost: 15.5 },
+            { size: 'L', color: '#000000', quantity: 5, unitCost: 16.0 },
+          ],
+        },
+      },
+      jewelry: {
+        summary: 'Compra catálogo B (Joyería/Accesorios)',
+        value: {
+          supplierId: 'a1b2c3d4-e5f6-4000-a000-ef1234567890',
+          purchaseDate: '2026-08-16',
+          productName: 'Collar de Perlas Doradas',
+          categoryId: 2,
+          brand: 'Iris Joyas',
+          catalogContext: 'b',
+          invoiceUrl: null,
+          variants: [
+            { material: 'Gold', colorBase: '#FFD700', quantity: 8, unitCost: 45.0 },
+          ],
+        },
+      },
+    },
+  })
   @ApiResponse({ status: 201, type: PurchaseResponseDto })
   @ApiResponse({
     status: 404,
@@ -76,7 +113,8 @@ export class PurchasesController {
   @ApiResponse({ status: 409, description: 'Doble envío detectado (RN-029)' })
   @ApiResponse({
     status: 422,
-    description: 'Variantes duplicadas u otras validaciones',
+    description:
+      'Variantes duplicadas o atributos incompatibles con el catálogo seleccionado',
   })
   @ApiResponse({
     status: 500,

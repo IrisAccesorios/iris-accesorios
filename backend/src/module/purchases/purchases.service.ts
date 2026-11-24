@@ -275,12 +275,17 @@ export class PurchasesService {
     try {
       await this.validateActiveSupplier(qr, dto.supplierId);
       await this.validateCategory(qr, dto.categoryId);
-      this.validateDuplicateVariants(dto.variants);
+      this.validateCatalogAttributes(dto);
+      this.validateDuplicateVariants(dto.variants, dto.catalogContext);
 
-      const totalQuantity = dto.variants.reduce((s, v) => s + v.quantity, 0);
-      const totalAmount = dto.variants.reduce(
-        (s, v) => s + v.quantity * v.unitCost,
+      const totalQuantity = dto.variants.reduce(
+        (s, v) => s + Number(v.quantity),
         0,
+      );
+      const totalAmount = Number(
+        dto.variants
+          .reduce((s, v) => s + Number(v.quantity) * Number(v.unitCost), 0)
+          .toFixed(2),
       );
 
       await this.checkDuplicatePurchase(
@@ -317,18 +322,22 @@ export class PurchasesService {
       const savedPurchase = await qr.manager.save(SupplierPurchase, purchase);
 
       // ── Paso 2: INSERT supplier_purchase_items ─────────────────────────────
-      const items = dto.variants.map((v, i) =>
-        qr.manager.create(SupplierPurchaseItem, {
+      const items = dto.variants.map((v, i) => {
+        const variantSize = v.size ?? v.material ?? '';
+        const variantColor = v.color ?? v.colorBase ?? '';
+        const qty = Number(v.quantity);
+        const cost = Number(v.unitCost);
+        return qr.manager.create(SupplierPurchaseItem, {
           purchaseId: savedPurchase.id,
           sku: skus[i],
-          size: v.size,
-          color: v.color,
-          quantity: v.quantity,
-          unitCost: v.unitCost,
-          subtotal: v.quantity * v.unitCost,
+          size: variantSize,
+          color: variantColor,
+          quantity: qty,
+          unitCost: cost,
+          subtotal: Number((qty * cost).toFixed(2)),
           inventoryDetailId: null,
-        }),
-      );
+        });
+      });
       const savedItems = await qr.manager.save(SupplierPurchaseItem, items);
 
       // ── Paso 3: INSERT inventories ─────────────────────────────────────────
@@ -355,6 +364,11 @@ export class PurchasesService {
 
       for (let i = 0; i < dto.variants.length; i++) {
         const v = dto.variants[i];
+        const variantSize = v.size ?? v.material ?? '';
+        const variantColor = v.color ?? v.colorBase ?? '';
+        const qty = Number(v.quantity);
+        const cost = Number(v.unitCost);
+
         const [detail] = await qr.query(
           `INSERT INTO inventory_details
              (inventory_id, purchase_item_id, sku, size, color, stock, unit_cost, min_stock)
@@ -364,10 +378,10 @@ export class PurchasesService {
             inventory.id,
             savedItems[i].id,
             skus[i],
-            v.size,
-            v.color,
-            v.quantity,
-            v.unitCost,
+            variantSize,
+            variantColor,
+            qty,
+            cost,
           ],
         );
         inventoryDetailIds.push(detail.id);
@@ -380,7 +394,7 @@ export class PurchasesService {
            VALUES ($1,'Entrada',$2, 0,$3,
                    'Ingreso por compra de producto nuevo',
                    $4,'TIENDA_FISICA',$5)`,
-          [detail.id, v.quantity, v.quantity, savedPurchase.id, userId],
+          [detail.id, qty, qty, savedPurchase.id, userId],
         );
       }
 
@@ -1273,16 +1287,105 @@ export class PurchasesService {
     }
   }
 
-  /** Variantes con misma talla+color en el mismo arreglo */
+  private validateCatalogAttributes(dto: CreateNewProductPurchaseDto): void {
+    const rawContext = (dto.catalogContext || 'a').trim().toLowerCase();
+    const isCatalogB = [
+      'b',
+      'jewelry',
+      'joyeria',
+      'joyería',
+      'material_colors',
+    ].includes(rawContext);
+    const isCatalogC = ['c', 'general', 'marca_precio'].includes(rawContext);
+    const isCatalogA = !isCatalogB && !isCatalogC;
+
+    for (const v of dto.variants) {
+      if (v.destination || v.invoiceNumber || v.expirationDate) {
+        throw new UnprocessableEntityException(
+          'Atributos no aprobados (destino, N.º factura o vencimiento) no están permitidos en esta versión',
+        );
+      }
+
+      if (isCatalogA) {
+        if (v.material || v.colorBase || v.colorDetail) {
+          throw new UnprocessableEntityException(
+            `Atributos de joyería/material no permitidos para catálogo ${dto.catalogContext || 'A'}`,
+          );
+        }
+        if (!v.size || !v.color) {
+          throw new UnprocessableEntityException(
+            'Talla y color son obligatorios para el catálogo de indumentaria/calzado',
+          );
+        }
+      } else if (isCatalogB) {
+        if (dto.gender) {
+          throw new UnprocessableEntityException(
+            'El atributo género no aplica para el catálogo de joyería',
+          );
+        }
+        if (!v.material && !v.colorBase && !v.size) {
+          throw new UnprocessableEntityException(
+            'Material o color base es obligatorio para el catálogo de joyería',
+          );
+        }
+      }
+    }
+  }
+
+  /** Variantes con misma clave de identidad en el mismo arreglo */
   private validateDuplicateVariants(
-    variants: Array<{ size: string; color: string }>,
+    variants: Array<{
+      size?: string;
+      color?: string;
+      quantity?: number;
+      unitCost?: number;
+      material?: string;
+      colorBase?: string;
+      colorDetail?: string;
+    }>,
+    catalogContext?: string,
   ): void {
+    const rawContext = (catalogContext || 'a').trim().toLowerCase();
+    const isCatalogB = [
+      'b',
+      'jewelry',
+      'joyeria',
+      'joyería',
+      'material_colors',
+    ].includes(rawContext);
+
     const seen = new Set<string>();
     for (const v of variants) {
-      const key = `${v.size.toLowerCase()}-${v.color.toLowerCase()}`;
+      if (v.quantity !== undefined) {
+        if (!Number.isInteger(Number(v.quantity)) || Number(v.quantity) <= 0) {
+          throw new UnprocessableEntityException(
+            `La cantidad de la variante debe ser un entero positivo mayor a 0 (recibido: ${v.quantity})`,
+          );
+        }
+      }
+      if (v.unitCost !== undefined) {
+        if (Number(v.unitCost) < 0 || isNaN(Number(v.unitCost))) {
+          throw new UnprocessableEntityException(
+            `El costo unitario de la variante no puede ser negativo (recibido: ${v.unitCost})`,
+          );
+        }
+      }
+
+      let key: string;
+      if (isCatalogB) {
+        const mat = (v.material || v.size || '').trim().toLowerCase();
+        const base = (v.colorBase || v.color || '').trim().toLowerCase();
+        const detail = (v.colorDetail || '').trim().toLowerCase();
+        key = `${mat}|${base}|${detail}`;
+      } else {
+        const size = (v.size || '').trim().toLowerCase();
+        const color = (v.color || '').trim().toLowerCase();
+        key = `${size}|${color}`;
+      }
+
       if (seen.has(key)) {
         throw new UnprocessableEntityException(
-          `Variante duplicada: talla "${v.size}" y color "${v.color}" aparecen más de una vez`,
+          `Variante duplicada: "${key}" aparece más de una vez en el payload`,
         );
       }
       seen.add(key);

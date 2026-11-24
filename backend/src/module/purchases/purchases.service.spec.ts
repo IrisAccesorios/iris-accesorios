@@ -142,6 +142,190 @@ describe('PurchasesService', () => {
       ).rejects.toThrow(NotFoundException);
       expect(mockQR.rollbackTransaction).toHaveBeenCalled();
     });
+
+    it('QA-06: calcula exactamente totalQuantity y totalAmount con distintas filas y costos', async () => {
+      mockQR.query.mockImplementation(async (query: string) => {
+        if (query.includes('FROM suppliers')) return [{ id: 'supplier-1', deleted_at: null }];
+        if (query.includes('FROM categories')) return [{ id: 1 }];
+        if (query.includes('FROM supplier_purchases')) return [];
+        if (query.includes('INSERT INTO inventories')) return [{ id: 'inv-1' }];
+        if (query.includes('INSERT INTO inventory_details')) return [{ id: 'detail-1' }];
+        return [];
+      });
+
+      const dto = {
+        supplierId: 'supplier-1',
+        purchaseDate: '2026-08-16',
+        productName: 'Pantalón Chino',
+        brand: 'Zara',
+        categoryId: 1,
+        catalogContext: 'a',
+        invoiceUrl: 'https://cdn.erp.com/invoices/fac-01.pdf',
+        variants: [
+          { size: 'S', color: '#FFFFFF', quantity: 3, unitCost: 10.25 },
+          { size: 'M', color: '#000000', quantity: 5, unitCost: 20.5 },
+          { size: 'L', color: '#FF0000', quantity: 2, unitCost: 15.0 },
+        ],
+      };
+
+      await service.createNuevoProducto(dto as any, 'user-1');
+
+      expect(mockQR.manager.create).toHaveBeenCalledWith(
+        SupplierPurchase,
+        expect.objectContaining({
+          totalQuantity: 10,
+          totalAmount: 163.25,
+          invoiceUrl: 'https://cdn.erp.com/invoices/fac-01.pdf',
+        }),
+      );
+      expect(mockQR.commitTransaction).toHaveBeenCalled();
+    });
+
+    it('debe rechazar variantes duplicadas en el mismo payload', async () => {
+      mockQR.query.mockImplementation(async (query: string) => {
+        if (query.includes('FROM suppliers')) return [{ id: 'supplier-1', deleted_at: null }];
+        if (query.includes('FROM categories')) return [{ id: 1 }];
+        return [];
+      });
+
+      const dto = {
+        supplierId: 'supplier-1',
+        purchaseDate: '2026-08-16',
+        productName: 'Camisa Duplicada',
+        brand: 'Zara',
+        categoryId: 1,
+        variants: [
+          { size: 'M', color: '#000000', quantity: 2, unitCost: 10 },
+          { size: 'M', color: '#000000', quantity: 3, unitCost: 10 },
+        ],
+      };
+
+      await expect(
+        service.createNuevoProducto(dto as any, 'user-1'),
+      ).rejects.toThrow(UnprocessableEntityException);
+      expect(mockQR.rollbackTransaction).toHaveBeenCalled();
+    });
+
+    it('debe validar atributos por catálogo y rechazar atributos no aprobados', async () => {
+      mockQR.query.mockImplementation(async (query: string) => {
+        if (query.includes('FROM suppliers')) return [{ id: 'supplier-1', deleted_at: null }];
+        if (query.includes('FROM categories')) return [{ id: 1 }];
+        return [];
+      });
+
+      // Atributo no aprobado en BE-IRISFIX-02 (destination)
+      const dtoUnapproved = {
+        supplierId: 'supplier-1',
+        purchaseDate: '2026-08-16',
+        productName: 'Camisa Inválida',
+        brand: 'Zara',
+        categoryId: 1,
+        variants: [
+          { size: 'M', color: '#000000', quantity: 2, unitCost: 10, destination: 'Bodega Norte' },
+        ],
+      };
+      await expect(
+        service.createNuevoProducto(dtoUnapproved as any, 'user-1'),
+      ).rejects.toThrow(UnprocessableEntityException);
+
+      // Atributo ajeno al catálogo A (material)
+      const dtoForeign = {
+        supplierId: 'supplier-1',
+        purchaseDate: '2026-08-16',
+        productName: 'Camisa Foreign',
+        brand: 'Zara',
+        categoryId: 1,
+        catalogContext: 'a',
+        variants: [
+          { size: 'M', color: '#000000', quantity: 2, unitCost: 10, material: 'Gold' },
+        ],
+      };
+      await expect(
+        service.createNuevoProducto(dtoForeign as any, 'user-1'),
+      ).rejects.toThrow(UnprocessableEntityException);
+
+      // Género no permitido en catálogo B
+      const dtoBWithGender = {
+        supplierId: 'supplier-1',
+        purchaseDate: '2026-08-16',
+        productName: 'Anillo Oro',
+        brand: 'Iris Joyas',
+        categoryId: 2,
+        gender: 'MALE',
+        catalogContext: 'b',
+        variants: [
+          { material: 'Gold', colorBase: '#FFD700', quantity: 2, unitCost: 50 },
+        ],
+      };
+      await expect(
+        service.createNuevoProducto(dtoBWithGender as any, 'user-1'),
+      ).rejects.toThrow(UnprocessableEntityException);
+    });
+
+    it('permite factura opcional omitida (null) en la compra', async () => {
+      mockQR.query.mockImplementation(async (query: string) => {
+        if (query.includes('FROM suppliers')) return [{ id: 'supplier-1', deleted_at: null }];
+        if (query.includes('FROM categories')) return [{ id: 1 }];
+        if (query.includes('FROM supplier_purchases')) return [];
+        if (query.includes('INSERT INTO inventories')) return [{ id: 'inv-1' }];
+        if (query.includes('INSERT INTO inventory_details')) return [{ id: 'detail-1' }];
+        return [];
+      });
+
+      const dtoWithoutInvoice = {
+        supplierId: 'supplier-1',
+        purchaseDate: '2026-08-16',
+        productName: 'Camisa Sin Factura',
+        brand: 'Zara',
+        categoryId: 1,
+        catalogContext: 'a',
+        invoiceUrl: null,
+        variants: [
+          { size: 'M', color: '#000000', quantity: 5, unitCost: 10 },
+        ],
+      };
+
+      await service.createNuevoProducto(dtoWithoutInvoice as any, 'user-1');
+
+      expect(mockQR.manager.create).toHaveBeenCalledWith(
+        SupplierPurchase,
+        expect.objectContaining({
+          invoiceUrl: null,
+        }),
+      );
+      expect(mockQR.commitTransaction).toHaveBeenCalled();
+    });
+
+    it('realiza rollback completo ante falla intermedia en inserción de inventario', async () => {
+      mockQR.query.mockImplementation(async (query: string) => {
+        if (query.includes('FROM suppliers')) return [{ id: 'supplier-1', deleted_at: null }];
+        if (query.includes('FROM categories')) return [{ id: 1 }];
+        if (query.includes('FROM supplier_purchases')) return [];
+        if (query.includes('INSERT INTO inventories')) {
+          throw new Error('Falla de base de datos en inventories');
+        }
+        return [];
+      });
+
+      const dto = {
+        supplierId: 'supplier-1',
+        purchaseDate: '2026-08-16',
+        productName: 'Camisa Error',
+        brand: 'Zara',
+        categoryId: 1,
+        variants: [
+          { size: 'M', color: '#000000', quantity: 5, unitCost: 10 },
+        ],
+      };
+
+      await expect(
+        service.createNuevoProducto(dto as any, 'user-1'),
+      ).rejects.toThrow('Falla de base de datos en inventories');
+
+      expect(mockQR.rollbackTransaction).toHaveBeenCalled();
+      expect(mockQR.commitTransaction).not.toHaveBeenCalled();
+      expect(mockQR.release).toHaveBeenCalled();
+    });
   });
 
   describe('createReabastecimiento', () => {

@@ -45,4 +45,22 @@ describe('PurchasesController', () => {
     expect(res.status).toBe('REVERSED');
     expect(service.reversePurchase).toHaveBeenCalledWith('p-1', dto, 'user-1');
   });
+
+  it('POST /purchases/new-product debe invocar purchasesService.createNuevoProducto', async () => {
+    const service = (controller as any).purchasesService;
+    service.createNuevoProducto.mockResolvedValue({ id: 'purchase-1', totalAmount: 100 });
+    const dto: any = {
+      supplierId: 'sup-1',
+      purchaseDate: '2026-08-16',
+      productName: 'Camisa',
+      categoryId: 1,
+      brand: 'Zara',
+      catalogContext: 'a',
+      variants: [{ size: 'M', color: '#000000', quantity: 5, unitCost: 20 }],
+    };
+    const user = { id: 'user-1' };
+    const res = await controller.createNuevoProducto(dto, user);
+    expect(res.id).toBe('purchase-1');
+    expect(service.createNuevoProducto).toHaveBeenCalledWith(dto, 'user-1');
+  });
 });
