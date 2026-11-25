@@ -1,13 +1,12 @@
 "use client";
 
-import Image from "next/image";
+import { getImageProps } from "next/image";
 import Link from "next/link";
 import {
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
 import {
-  type SyntheticEvent,
   useEffect,
   useState,
 } from "react";
@@ -34,6 +33,7 @@ type HomeHeroProps = {
 
 const HERO_FALLBACK_IMAGE =
   "/images/auth/login-illustration.png";
+const MOBILE_MEDIA_QUERY = "(width < 48rem)";
 
 function getSafeBannerHref(
   href?: string,
@@ -158,10 +158,29 @@ export default function HomeHero({
   const showMobile = mobileSrc && mobileSrc !== activeBanner.imageSrc
     && !failedMobileIds.has(activeBanner.id);
 
-  const handleImageError = (event: SyntheticEvent<HTMLImageElement>) => {
-    const image = event.currentTarget;
-    if (showMobile && image.currentSrc === new URL(mobileSrc, document.baseURI).href) {
-      setFailedMobileIds((current) => new Set(current).add(activeBanner.id));
+  const imageOptions = {
+    fill: true,
+    sizes: "100vw",
+    alt: imageFailed ? "Imagen alternativa de Iris Accesorios" : activeBanner.imageAlt,
+  };
+  const { props: desktopImage } = getImageProps({
+    ...imageOptions,
+    src: imageSrc,
+    unoptimized: shouldDisableCmsImageOptimization(imageSrc),
+    loading: isFirstBanner ? "eager" : "lazy",
+    fetchPriority: isFirstBanner ? "high" : undefined,
+  });
+  const mobileImage = showMobile ? getImageProps({
+    ...imageOptions,
+    src: mobileSrc,
+    unoptimized: shouldDisableCmsImageOptimization(mobileSrc),
+  }).props : null;
+
+  const handleImageError = () => {
+    if (showMobile && window.matchMedia(MOBILE_MEDIA_QUERY).matches) {
+      setFailedMobileIds((current) =>
+        current.has(activeBanner.id) ? current : new Set(current).add(activeBanner.id),
+      );
       return;
     }
 
@@ -235,30 +254,19 @@ export default function HomeHero({
       <div className="relative overflow-hidden bg-brand-info-footer">
         <div className="relative min-h-[360px] md:aspect-[12/5] md:min-h-0">
           <picture>
-            {showMobile && <source media="(width < 48rem)" srcSet={mobileSrc} />}
-            <Image
-              key={`${activeBanner.id}-${imageSrc}`}
-              src={imageSrc}
-              alt={
-                imageFailed
-                  ? "Imagen alternativa de Iris Accesorios"
-                  : activeBanner.imageAlt
-              }
-              fill
-              fetchPriority={isFirstBanner ? "high" : "auto"}
-              loading={
-                isFirstBanner
-                  ? "eager"
-                  : "lazy"
-              }
-              sizes="(max-width: 768px) 100vw, 1440px"
-              unoptimized={shouldDisableCmsImageOptimization(
-                imageSrc,
-              )}
+            {mobileImage && (
+              <source media={MOBILE_MEDIA_QUERY} srcSet={mobileImage.srcSet ?? mobileImage.src} sizes={mobileImage.sizes} />
+            )}
+            <img
+              key={`${activeBanner.id}-${imageSrc}-${mobileImage?.src ?? ""}`}
+              {...desktopImage}
+              alt={imageOptions.alt}
               className="object-cover object-right-center opacity-90"
-              onError={
-                handleImageError
-              }
+              ref={(image) => {
+                // El navegador puede terminar la carga antes de que React conecte onError.
+                if (image?.complete && image.naturalWidth === 0) handleImageError();
+              }}
+              onError={handleImageError}
             />
           </picture>
 
@@ -272,6 +280,7 @@ export default function HomeHero({
             ) : (
               <Link
                 href={bannerHref}
+                prefetch={false}
                 aria-label={`Abrir enlace del banner: ${activeBanner.imageAlt}`}
                 className="absolute inset-0 z-[5] block cursor-pointer"
               />
