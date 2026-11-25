@@ -82,7 +82,7 @@ export default function Header() {
   ] = useState("Mi cuenta");
 
   const [searchInput, setSearchInput] = useState("");
-  const lastExecutedSearch = useRef<string | null>(null);
+  const lastSearchDestination = useRef<string | null>(null);
   const searchTimeout = useRef<number | undefined>(undefined);
   const [isSearchPending, startSearchTransition] = useTransition();
 
@@ -218,18 +218,28 @@ export default function Header() {
 
     if (query && mobileOpen) closeMobileMenu();
 
-    const search = query ? `?search=${encodeURIComponent(query)}` : "";
-    const atDestination =
-      window.location.pathname === "/productos" &&
-      new URLSearchParams(window.location.search).toString() ===
-        new URLSearchParams(search).toString();
+    const onCatalog = window.location.pathname === "/productos";
+    const params = new URLSearchParams(onCatalog ? window.location.search : "");
+    const currentParams = params.toString();
+    const changesSearch = query ? params.get("search") !== query : params.has("search");
 
-    if (isSearchPending ? lastExecutedSearch.current === query : atDestination) {
+    if (query) params.set("search", query);
+    else params.delete("search");
+
+    if (onCatalog && (changesSearch || (query && params.has("page")))) {
+      params.set("page", "1");
+    }
+
+    const nextParams = params.toString();
+    const destination = nextParams ? `/productos?${nextParams}` : "/productos";
+    const atDestination = onCatalog && nextParams === currentParams;
+
+    if (isSearchPending ? lastSearchDestination.current === destination : atDestination) {
       return;
     }
 
-    lastExecutedSearch.current = query;
-    startSearchTransition(() => router.push(`/productos${search}`));
+    lastSearchDestination.current = destination;
+    startSearchTransition(() => router.push(destination));
   };
 
   const updateSearch = (input: string) => {

@@ -98,7 +98,7 @@ export default function ProductFilters({
     const query = buildProductQuery(next, { page: 1, limit: PRODUCTS_PER_PAGE });
     startTransition(() => {
       setFilters(next);
-      router.replace(`/productos?${query}`, { scroll: false });
+      router.push(`/productos?${query}`, { scroll: false });
     });
   }
 
