@@ -181,8 +181,8 @@ export default function InventoryTable({ inventory }: InventoryTableProps) {
                         <table className="w-full table-fixed border-collapse">
                           <thead>
                             <tr className="h-9 text-xs font-medium text-[#333232]">
-                              <th className="w-[20%] px-7 text-left">Talla</th>
-                              <th className="w-[24%] px-7 text-left">SKU</th>
+                              <th className="w-[25%] px-4 text-left">Variante</th>
+                              <th className="w-[19%] px-4 text-left">SKU</th>
                               <th className="w-[18%] px-7 text-left">STOCK</th>
                               <th className="w-[20%] px-7 text-left">Costo uni.</th>
                               <th className="w-[18%] px-7 text-center">Estado</th>
@@ -195,8 +195,14 @@ export default function InventoryTable({ inventory }: InventoryTableProps) {
                                   key={variant.id}
                                   className="h-9 border-t border-white/70 text-xs"
                                 >
-                                  <td className="px-7">{variant.size}</td>
-                                  <td className="truncate px-7" title={variant.sku}>
+                                  <td className="wrap-anywhere px-4 py-2">
+                                    {variant.material && <p>Material: {variant.material}</p>}
+                                    {variant.colorBase && <p>Color base: {variant.colorBase}</p>}
+                                    {variant.colorDetail && <p>Color detalle: {variant.colorDetail}</p>}
+                                    {variant.size && <p>Talla: {variant.size}</p>}
+                                    {variant.color && <p>Color: {variant.color}</p>}
+                                  </td>
+                                  <td className="truncate px-4" title={variant.sku}>
                                     {variant.sku}
                                   </td>
                                   <td className="px-7">{variant.stock}</td>

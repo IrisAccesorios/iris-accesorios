@@ -1,4 +1,5 @@
 import type { PaginationMetadata } from "@/types/pagination.types";
+import type { VariantAttributes } from "@/types/variant-attributes.types";
 
 
 export type PaginationMetaDto = Readonly<PaginationMetadata>;
@@ -56,9 +57,7 @@ export interface ResponsibleUserRefDto {
 }
 
 /** Referencia mínima a la variante (inventory_detail) afectada por un movimiento. */
-export interface MovementInventoryDetailRefDto {
+export interface MovementInventoryDetailRefDto extends Readonly<VariantAttributes> {
   readonly id: string;
   readonly sku: string;
-  readonly size: string;
-  readonly color: string;
 }

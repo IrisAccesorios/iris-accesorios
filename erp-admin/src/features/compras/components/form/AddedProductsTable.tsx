@@ -2,9 +2,10 @@
 
 import { Trash2 } from "lucide-react";
 
-import type { PurchaseVariantValue } from "../../types/purchase-variant.types";
+import type { PurchaseCatalog, PurchaseVariantValue } from "../../types/purchase-variant.types";
 import type { RestockSize } from "./RestockTable";
 import type { ProductGender } from "../../types/purchases.types";
+import type { PurchaseRowErrors } from "../../utils/purchase-row-errors";
 
 export type AddedProduct = {
   id: string;
@@ -12,7 +13,13 @@ export type AddedProduct = {
   name: string;
   sku: string;
   invoiceFile: File | null;
+  invoiceUrl?: string;
+  supplierId: string;
+  purchaseDate: string;
   variants: PurchaseVariantValue[];
+  catalogContext: PurchaseCatalog;
+  rowErrors?: PurchaseRowErrors;
+  error?: string;
   quantity: number;
   unitCost: number;
   total: number;
@@ -94,6 +101,7 @@ export function AddedProductsTable({
                       className="w-full cursor-pointer px-4 py-3 text-left font-medium focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand-primary"
                     >
                       {product.name}
+                      {product.error && <span className="mt-1 block text-xs text-red-600">{product.error}</span>}
                     </button>
                   </td>
                   <td className="px-4 py-3">{product.sku}</td>

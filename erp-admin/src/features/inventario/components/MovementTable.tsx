@@ -303,7 +303,12 @@ if (error && items.length === 0) {
                   className="h-16 border-b border-gray-100 text-center text-sm text-gray-700"
                 >
                   <td className="text-gray-700">{new Date(item.createdAt).toLocaleDateString()}</td>
-                  <td className="text-gray-700">{item.inventoryName}</td>
+                  <td className="text-gray-700">
+                    {item.inventoryName}
+                    {item.inventoryDetail?.material && <span className="block text-xs">Material: {item.inventoryDetail.material}</span>}
+                    {item.inventoryDetail?.colorBase && <span className="block text-xs">Color base: {item.inventoryDetail.colorBase}</span>}
+                    {item.inventoryDetail?.colorDetail && <span className="block text-xs">Color detalle: {item.inventoryDetail.colorDetail}</span>}
+                  </td>
                   <td>
                     <span
                       className={`inline-flex items-center gap-1 rounded-md px-3 py-1 text-xs font-medium ${

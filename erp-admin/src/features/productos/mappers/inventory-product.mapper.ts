@@ -43,10 +43,10 @@ export function mapInventoryToProductView(
             detail.sku,
 
           size:
-            detail.size,
+            detail.size ?? "",
 
           color:
-            detail.color,
+            detail.color ?? "",
 
           stock:
             detail.stock,

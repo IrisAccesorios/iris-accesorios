@@ -1,16 +1,18 @@
 "use client";
 
 import { Plus } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { getRestockInventoryOptions, getRestockPreview } from "../../services/purchases.service";
 import type { RestockInventoryOption, RestockPreviewResponse } from "../../types/purchases.types";
+import type { PurchaseCatalog, PurchaseVariantErrors, PurchaseVariantField } from "../../types/purchase-variant.types";
+import { resolvePurchaseCatalog, toRestockRow } from "../../utils/purchase-variants";
 import { getInventoryById } from "@/features/inventario/services/inventory.service";
 import { SearchBar } from "../SearchBar";
 import { RestockTable, type RestockSize } from "./RestockTable";
 
-export type RestockDraft = { search: string; selectedProductId: string; sizes: RestockSize[] };
-export type RestockFormErrors = { selectedProductId?: string; sizes?: Record<string, string | undefined>; sizesGeneral?: string };
+export type RestockDraft = { search: string; selectedProductId: string; catalogContext: PurchaseCatalog; sizes: RestockSize[] };
+export type RestockFormErrors = { selectedProductId?: string; sizes?: Record<string, PurchaseVariantErrors>; sizesGeneral?: string };
 type Props = {
   value: RestockDraft;
   onChange: (value: RestockDraft) => void;
@@ -18,9 +20,9 @@ type Props = {
   errors?: RestockFormErrors;
 };
 
-export function createInitialRestockDraft(): RestockDraft { return { search: "", selectedProductId: "", sizes: [] }; }
+export function createInitialRestockDraft(): RestockDraft { return { search: "", selectedProductId: "", catalogContext: "a", sizes: [] }; }
 export const INITIAL_RESTOCK_DRAFT = createInitialRestockDraft();
-function createNewRow(): RestockSize { return { id: `new-${crypto.randomUUID()}`, size: "", color: "", currentStock: 0, quantity: "", unitCost: "", isNew: true }; }
+function createNewRow(): RestockSize { return { id: `new-${crypto.randomUUID()}`, quantity: "", unitCost: "", isNew: true }; }
 
 export function RestockProductForm({
   value,
@@ -29,9 +31,11 @@ export function RestockProductForm({
   errors,
 }: Props) {
   const [options, setOptions] = useState<RestockInventoryOption[]>([]);
-  const [preview, setPreview] = useState<RestockPreviewResponse | null>(null);
+  const [loadedPreview, setPreview] = useState<RestockPreviewResponse | null>(null);
+  const preview = loadedPreview?.inventory.id === value.selectedProductId ? loadedPreview : null;
   const [loading, setLoading] = useState(false);
   const [requestError, setRequestError] = useState("");
+  const selection = useRef(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -42,12 +46,14 @@ export function RestockProductForm({
   }, [value.search]);
 
   const selectProduct = async (option: RestockInventoryOption) => {
+    const request = ++selection.current;
     setLoading(true); setRequestError("");
     try {
       const [result, inventoryResponse] = await Promise.all([
         getRestockPreview(option.id),
         getInventoryById(option.id),
       ]);
+      if (request !== selection.current) return;
 
       const supplierId = inventoryResponse.data.supplier?.id;
 
@@ -57,18 +63,24 @@ export function RestockProductForm({
 
       setPreview(result);
       onSupplierChange(supplierId);
-      onChange({ search: option.productName, selectedProductId: option.id, sizes: result.details.map((detail) => ({ id: detail.inventoryDetailId, size: detail.size, color: detail.color, currentStock: detail.currentStock, quantity: "", unitCost: String(detail.currentUnitCost) })) });
+      onChange({
+        search: option.productName,
+        selectedProductId: option.id,
+        catalogContext: resolvePurchaseCatalog(result.details),
+        sizes: result.details.map(toRestockRow),
+      });
     } catch (error) {
+      if (request !== selection.current) return;
       setRequestError(
         error instanceof Error
           ? error.message
           : "No se pudo cargar el detalle del producto.",
       );
-    } finally { setLoading(false); }
+    } finally { if (request === selection.current) setLoading(false); }
   };
 
   const total = value.sizes.reduce((sum, row) => sum + (Number(row.quantity) || 0), 0);
-  const updateRow = (id: string, field: "size" | "color" | "quantity" | "unitCost", fieldValue: string) => onChange({ ...value, sizes: value.sizes.map((row) => row.id === id ? { ...row, [field]: fieldValue } : row) });
+  const updateRow = (id: string, field: PurchaseVariantField, fieldValue: string) => onChange({ ...value, sizes: value.sizes.map((row) => row.id === id ? { ...row, [field]: fieldValue } : row) });
 
   return (
     <section aria-labelledby="restock-product-title" className="w-full pb-8">
@@ -78,8 +90,14 @@ export function RestockProductForm({
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
             <span className="text-sm font-medium">Buscar producto:</span>
             <SearchBar value={value.search} placeholder="Buscar en el inventario" 
-            ariaLabel="Buscar producto" onChange={(search) => { setPreview(null); onSupplierChange("");
-            onChange({ search, selectedProductId: "", sizes: [] }); }} className="w-full sm:w-[300px]" /></div>
+            ariaLabel="Buscar producto" onChange={(search) => {
+              selection.current++;
+              setPreview(null);
+              setLoading(false);
+              setRequestError("");
+              onSupplierChange("");
+              onChange({ ...createInitialRestockDraft(), search });
+            }} className="w-full sm:w-[300px]" /></div>
 
           {!preview && value.search.trim() && <div className="mt-2 max-h-44 overflow-y-auto rounded border
            bg-white">{options.map((option) => <button key={option.id} type="button" 
@@ -94,10 +112,10 @@ export function RestockProductForm({
         <p className="mt-2 border-b pb-2 text-sm">{preview?.inventory.category.name ?? "Sin seleccionar"}</p>
         {preview && <p className="mt-3 text-sm"><b>Marca:</b> {preview.inventory.brand}</p>}</div>
       </div>
-      {preview && <div className="mt-8"><div className="mb-3 flex gap-6 text-sm"><p><b>Producto:</b> 
-      {preview.inventory.productName}</p></div><RestockTable rows={value.sizes}
+      {preview && <div className="mt-8"><div className="mb-3 flex gap-6 text-sm"><p><b>Producto:</b>
+      {preview.inventory.productName}</p></div><RestockTable rows={value.sizes} catalogContext={value.catalogContext}
        errors={errors?.sizes} onChange={updateRow} onRemoveNew={(id) => onChange({ ...value, sizes: value.sizes.filter((row) => row.id !== id) })} /><button type="button" onClick={() => onChange({ ...value, sizes: [...value.sizes, createNewRow()] })} 
-       className="mt-3 inline-flex items-center gap-2 font-semibold text-brand-primary"><Plus aria-hidden="true" size={18} className="rounded-full border" />Agregar más talla
+       className="mt-3 inline-flex items-center gap-2 font-semibold text-brand-primary"><Plus aria-hidden="true" size={18} className="rounded-full border" />Agregar variante
        </button>{errors?.sizesGeneral && 
        <p role="alert" className="mt-2 text-xs text-red-600">{errors.sizesGeneral}</p>}
        <div className="mt-4 flex justify-end gap-3"><b>Total a reabastecer</b><output className="flex h-8 w-20 items-center justify-center rounded border bg-[#F7F7F8]">{total}</output></div></div>}

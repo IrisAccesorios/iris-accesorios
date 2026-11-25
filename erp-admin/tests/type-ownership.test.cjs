@@ -124,9 +124,12 @@ type CheckInventory = Expect<Equal<PaginationMetaDto, Readonly<Core>>>;
 type CheckOrders = Expect<Equal<AdminOrdersResponse['meta'], Core>>;
 type CheckNotifications = Expect<Equal<NotificationPaginationMeta, { page: number; limit: number; total: number; totalPages: number; unreadCount: number }>>;
 type CheckPageMeta = Expect<Equal<PageMeta, { page: number; limit: number; total: number; totalPages: number; hasNextPage: boolean; hasPreviousPage: boolean }>>;
-type CheckFields = Expect<Equal<PurchaseVariantField, 'size' | 'quantity' | 'unitCost' | 'color'>>;
-type CheckValues = Expect<Equal<PurchaseVariantValue, { id: string; size: string; quantity: string; unitCost: string; color: string }>>;
-type CheckErrors = Expect<Equal<PurchaseVariantErrors, { size?: string; quantity?: string; unitCost?: string; color?: string }>>;
+type CheckFields = Expect<Equal<PurchaseVariantField, 'size' | 'quantity' | 'unitCost' | 'color' | 'material' | 'colorBase' | 'colorDetail'>>;
+type CheckValues = Expect<Equal<{ [K in keyof PurchaseVariantValue]: PurchaseVariantValue[K] }, {
+  id: string; quantity: string; unitCost: string; catalogContext?: 'a' | 'b';
+  size?: string | null; color?: string | null; material?: string | null; colorBase?: string | null; colorDetail?: string | null;
+}>>;
+type CheckErrors = Expect<Equal<PurchaseVariantErrors, Partial<Record<PurchaseVariantField | 'row', string>>>>;
 `;
   // Compile an in-memory fixture without creating a file or altering tsconfig.
   const config = ts.readConfigFile(path.join(root, 'tsconfig.json'), ts.sys.readFile);

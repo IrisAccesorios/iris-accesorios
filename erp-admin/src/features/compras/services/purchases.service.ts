@@ -52,32 +52,35 @@ function normalizePaginated<T>(
 }
 
 export class PurchasesServiceError extends Error {
-  constructor(message: string, readonly status: number) {
+  constructor(message: string, readonly status: number, readonly fields: readonly PurchaseFieldError[] = []) {
     super(message);
     this.name = "PurchasesServiceError";
   }
 }
 
+export interface PurchaseFieldError {
+  field: string;
+  message: string;
+}
 
-
-function getMessage(body: unknown): string {
-  if (typeof body === "object" && body !== null) {
-    const record = body as Record<string, unknown>;
-    const container =
-      typeof record.error === "object" && record.error !== null
-        ? (record.error as Record<string, unknown>)
-        : record;
-    const message = container.message;
-    if (typeof message === "string") return message;
-    if (Array.isArray(message)) return message.filter((item): item is string => typeof item === "string").join(" ");
-  }
-  return "No se pudo completar la operación de compras.";
+function getError(body: unknown, status: number) {
+  const record = isRecord(body) ? body : {};
+  const error = isRecord(record.error) ? record.error : record;
+  const fields = Array.isArray(error.details) ? error.details.flatMap((detail): PurchaseFieldError[] =>
+    isRecord(detail) && typeof detail.field === "string" && typeof detail.message === "string"
+      ? [{ field: detail.field, message: detail.message }]
+      : [],
+  ) : [];
+  const message = typeof error.message === "string" ? error.message
+    : Array.isArray(error.message) ? error.message.filter((item): item is string => typeof item === "string").join(" ")
+    : "";
+  return new PurchasesServiceError(message || "No se pudo completar la operación de compras.", status, fields);
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`/api/purchases${path}`, { ...init, cache: "no-store" });
   const body = await readJson(response);
-  if (!response.ok) throw new PurchasesServiceError(getMessage(body), response.status);
+  if (!response.ok) throw getError(body, response.status);
   return body as T;
 }
 

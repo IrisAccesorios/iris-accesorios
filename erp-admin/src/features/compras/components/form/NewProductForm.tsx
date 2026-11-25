@@ -4,15 +4,17 @@ import { Plus } from "lucide-react";
 import { useState } from "react";
 
 import { VariantRow } from "./VariantRow";
-import type { PurchaseVariantErrors, PurchaseVariantField, PurchaseVariantValue } from "../../types/purchase-variant.types";
+import type { PurchaseCatalog, PurchaseVariantErrors, PurchaseVariantField, PurchaseVariantValue } from "../../types/purchase-variant.types";
 import type { PurchaseCategory } from "@/features/categorias/services/categories.service";
 import { CategoryManagerModal } from "@/features/categorias/components/CategoryManagerModal";
+import type { VariantAttributes } from "@/types/variant-attributes.types";
 
 export type NewProductDraft = {
 name: string;
 brand: string;
 category: string;
 gender: ProductGender;
+catalogContext: PurchaseCatalog;
 variants: PurchaseVariantValue[];
 };
 
@@ -27,6 +29,8 @@ categoriesError: string | null;
 onCategoriesChanged: () => Promise<void>;
 errors?: NewProductFormErrors;
 allowVariantRemoval?: boolean;
+lockCatalog?: boolean;
+inventoryVariants?: Readonly<Record<string, VariantAttributes>>;
 showStockTotal?: boolean;
 };
 
@@ -60,6 +64,7 @@ name: "",
 brand: "",
 category: "",
 gender: "",
+catalogContext: "a",
 variants: [createVariant()],
 };
 }
@@ -73,6 +78,8 @@ categoriesError,
 onCategoriesChanged,
 errors,
 allowVariantRemoval = false,
+lockCatalog = false,
+inventoryVariants,
 showStockTotal = false,
 }: NewProductFormProps) {
 const [categoryManagerOpen, setCategoryManagerOpen] = useState(false);
@@ -90,7 +97,6 @@ onChange({ ...value, variants: [...value.variants, createVariant()] });
 };
 
 const removeVariant = (id: string) => {
-if (value.variants.length === 1) return;
 onChange({
 ...value,
 variants: value.variants.filter((variant) => variant.id !== id),
@@ -187,6 +193,20 @@ Agregar o administrar categorías
 </div>
 </div>
 
+{!lockCatalog && (
+  <label className="mt-5 flex max-w-[275px] flex-col gap-1 text-sm font-medium">
+    Tipo de variante
+    <select
+      value={value.catalogContext}
+      onChange={(event) => onChange({ ...value, catalogContext: event.target.value === "b" ? "b" : "a" })}
+      className="h-10 rounded-[5px] border border-[#878A92] bg-white px-3 text-sm"
+    >
+      <option value="a">Talla y color</option>
+      <option value="b">Joyería Iris</option>
+    </select>
+  </label>
+)}
+
 <CategoryManagerModal
 open={categoryManagerOpen}
 categories={categories}
@@ -230,7 +250,7 @@ focus:border-brand-primary focus:ring-1 focus:ring-brand-primary sm:max-w-[430px
 </div>
 </div>
 
-<div className="min-w-0 lg:w-[210px]">
+{value.catalogContext === "a" && <div className="min-w-0 lg:w-[210px]">
 <label htmlFor="purchase-product-gender" className="sr-only">
 Género
 </label>
@@ -251,7 +271,7 @@ className="h-11 w-full rounded-[5px] border border-[#878A92] bg-white px-3 pr-8 
 <option value="UNISEX">Unisex</option>
 <option value="EMPTY">Vacío</option>
 </select>
-</div>
+</div>}
 </div>
 
 
@@ -259,24 +279,31 @@ className="h-11 w-full rounded-[5px] border border-[#878A92] bg-white px-3 pr-8 
 
 <fieldset className="mt-10">
 <legend className="mb-5 text-[15px] font-medium text-[#202124]">
-Ingreso de Stock por Talla
+{value.catalogContext === "b" ? "Ingreso de stock por variante" : "Ingreso de Stock por Talla"}
 </legend>
 <div>
 {value.variants.map((variant, index) => (
 <VariantRow
 key={variant.id}
 value={variant}
+catalogContext={variant.catalogContext ?? value.catalogContext}
+inventoryVariant={inventoryVariants?.[variant.id]}
 onChange={updateVariant}
 onAdd={addVariant}
 showAddButton={index === value.variants.length - 1}
 onRemove={
-allowVariantRemoval && value.variants.length > 1
+allowVariantRemoval && (lockCatalog || value.variants.length > 1)
 ? removeVariant
 : undefined
 }
 errors={errors?.variants?.[variant.id]}
 />
 ))}
+{value.variants.length === 0 && (
+  <button type="button" onClick={addVariant} className="text-sm font-semibold text-brand-primary">
+    Agregar variante
+  </button>
+)}
 </div>
 {errors?.variantsGeneral && (
 <p role="alert" className="mt-2 text-xs text-red-600">
