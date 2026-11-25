@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { Check } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { checkoutPuntoVenta, PuntoVentaRequestError } from "../services/punto-venta.service";
 import type { PosCheckoutRequest, PosCheckoutResult } from "../types/punto-venta.types";
@@ -161,7 +162,12 @@ export function CashPaymentModal({ total, items, discountPercentage, onClose, on
       <Modal
         isOpen
         title="Venta registrada"
-        size="md"
+        titleIcon={
+          <span aria-hidden="true" className="grid size-14 place-items-center rounded-full bg-brand-background/60 text-brand-primary sm:size-16">
+            <Check className="size-7 sm:size-8" strokeWidth={2.5} />
+          </span>
+        }
+        size="sm"
         dismissible={false}
         onClose={closeCashPayment}
         footer={(
@@ -169,25 +175,25 @@ export function CashPaymentModal({ total, items, discountPercentage, onClose, on
             ref={finishRef}
             type="button"
             onClick={onFinish}
-            className="min-h-11 w-full rounded-lg bg-brand-primary px-4 text-sm font-semibold text-white hover:bg-brand-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary"
+            className="min-h-12 w-full rounded-lg bg-brand-primary px-4 py-3 text-sm font-semibold text-white hover:bg-brand-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary"
           >
-            Finalizar
+            Finalizar / Nueva venta
           </button>
         )}
       >
-        <p className="mb-4 text-sm text-[#475467]">Venta {receipt.saleNumber || receipt.id}</p>
-        <dl className="space-y-3 text-sm text-[#344054]">
-          <div className="flex justify-between gap-3 font-semibold">
-            <dt>Total definitivo</dt>
-            <dd>${definitiveTotal}</dd>
+        <p className="sr-only">Venta {receipt.saleNumber || receipt.id}</p>
+        <dl className="text-sm text-[#344054]">
+          <div className="flex items-baseline justify-between gap-3 border-b border-gray-100 py-3">
+            <dt className="font-medium">Total de la venta</dt>
+            <dd className="min-w-0 text-right text-base font-semibold text-brand-text-oscuro tabular-nums wrap-anywhere">${definitiveTotal}</dd>
           </div>
-          <div className="flex justify-between gap-3">
-            <dt>Efectivo recibido</dt>
-            <dd>${receipt.amountReceived.toFixed(2)}</dd>
+          <div className="flex items-baseline justify-between gap-3 py-3">
+            <dt className="font-medium">Efectivo recibido</dt>
+            <dd className="min-w-0 text-right text-base font-semibold text-brand-text-oscuro tabular-nums wrap-anywhere">${receipt.amountReceived.toFixed(2)}</dd>
           </div>
-          <div className="flex justify-between gap-3 rounded-lg bg-[#F2F4F7] px-3 py-3 font-bold">
-            <dt>Cambio a devolver</dt>
-            <dd>${receipt.change.toFixed(2)}</dd>
+          <div className="mt-3 rounded-xl bg-brand-background/60 px-4 py-4 text-center">
+            <dt className="text-xs font-medium">Cambio a entregar</dt>
+            <dd className="mt-1 text-3xl leading-tight font-bold text-brand-primary tabular-nums wrap-anywhere sm:text-4xl">${receipt.change.toFixed(2)}</dd>
           </div>
         </dl>
         {attempt.totalText !== definitiveTotal && (

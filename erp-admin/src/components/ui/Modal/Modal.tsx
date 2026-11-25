@@ -7,6 +7,7 @@ import { useDialogFocus } from "./useDialogFocus";
 import { ModalProps } from "./Modal.types";
 
 const SIZE_CLASSES: Record<NonNullable<ModalProps["size"]>, string> = {
+  sm: "max-w-sm",
   md: "max-w-md",
   lg: "max-w-xl",
   xl: "max-w-2xl",
@@ -17,6 +18,7 @@ export function Modal({
   isOpen,
   onClose,
   title,
+  titleIcon,
   fields,
   footer,
   children,
@@ -52,8 +54,9 @@ export function Modal({
         onClick={(event) => event.stopPropagation()}
         className={`max-h-[calc(100dvh-2rem)] w-full overflow-y-auto ${SIZE_CLASSES[size]} rounded-2xl bg-white p-4 shadow-xl sm:p-6`}
       >
-        <div className={`mb-2 flex items-center justify-between pb-4 ${headerDivider ? "border-b border-gray-300" : ""}`}>
-          <h2 id={titleId} className="pr-3 text-lg font-bold text-gray-900 sm:text-xl">
+        <div className={`mb-2 flex items-center pb-4 ${titleIcon ? "flex-col gap-3 text-center" : "justify-between"} ${headerDivider ? (titleIcon ? "border-b border-gray-200" : "border-b border-gray-300") : ""}`}>
+          {titleIcon}
+          <h2 id={titleId} className={titleIcon ? "text-xl font-semibold text-brand-text-oscuro sm:text-2xl" : "pr-3 text-lg font-bold text-gray-900 sm:text-xl"}>
             {title}
           </h2>
           {dismissible && (
