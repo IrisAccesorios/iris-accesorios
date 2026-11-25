@@ -102,6 +102,19 @@ function normalizeAuthTokens(body: unknown): AuthTokenPair | null {
   };
 }
 
+function hasDashboardScope(profile: Record<string, unknown>): boolean {
+  const roles = Array.isArray(profile.roles) ? profile.roles : [];
+  if ([profile.rol, ...roles].some((role) => role === "ADMIN" || role === "SUPERADMIN")) {
+    return true;
+  }
+
+  // El Dashboard consulta la primera sucursal del perfil cuando no se envía branchId.
+  const branches = Array.isArray(profile.branchIds) ? profile.branchIds : [];
+  const branchId = [profile.branchId, profile.assignedBranchId, profile.branch_id, ...branches].find(Boolean);
+  return typeof branchId === "string" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(branchId);
+}
+
 function normalizeAuthUser(value: unknown): AuthUser | null {
   if (!isRecord(value)) {
     return null;
@@ -131,20 +144,14 @@ function normalizeAuthUser(value: unknown): AuthUser | null {
       )
     : undefined;
 
-  return nombre
-    ? {
-        id,
-        nombre,
-        email,
-        rol,
-        ...(permissions ? { permissions } : {}),
-      }
-    : {
-        id,
-        email,
-        rol,
-        ...(permissions ? { permissions } : {}),
-      };
+  return {
+    id,
+    email,
+    rol,
+    ...(nombre ? { nombre } : {}),
+    ...(permissions ? { permissions } : {}),
+    hasDashboardScope: hasDashboardScope(value),
+  };
 }
 
 function normalizeProfileUser(responseBody: unknown) {

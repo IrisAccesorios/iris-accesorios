@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { canAccessRoute, getRouteAccess } from "@/constants/route-permissions";
 import { useAuth } from "@/contexts/AuthContext";
 
 const contentSections = [
@@ -23,11 +24,17 @@ const contentSections = [
     description: "Cómo recopilamos y usamos tus datos.",
     href: "/contenido/politicas-privacidad",
   },
+  {
+    title: "Sucursales y retiro en tienda",
+    description: "Administra los locales donde tus clientes pueden recoger sus pedidos",
+    href: "/contenido/sucursales",
+  },
 ] as const;
 
 export default function ContentManagementPage() {
   const { user } = useAuth();
-  const canReadBranches = user?.permissions?.includes("branches:read") ?? false;
+  const routeAccess = getRouteAccess(user);
+  const sections = contentSections.filter(({ href }) => canAccessRoute(href, routeAccess));
   return (
     <main className="mx-auto w-full max-w-6xl" aria-labelledby="content-title">
       <header className="border-b border-[#B7BBC4] pb-5">
@@ -40,7 +47,7 @@ export default function ContentManagementPage() {
       </header>
 
       <section className="mt-5 space-y-5" aria-label="Secciones de Gestión de Contenido">
-        {contentSections.map((section) => (
+        {sections.map((section) => (
           <article
             key={section.href}
             className="flex flex-col gap-5 bg-[#F7F7F8] px-6 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-8"
@@ -63,25 +70,6 @@ export default function ContentManagementPage() {
             </Link>
           </article>
         ))}
-        {canReadBranches && (
-          <article className="flex flex-col gap-5 bg-[#F7F7F8] px-6 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-8">
-            <div>
-              <h2 className="text-base font-semibold text-brand-text-oscuro sm:text-lg">
-                Sucursales y retiro en tienda
-              </h2>
-              <p className="mt-1 text-sm text-[#2F2F2F] sm:text-base">
-                Administra los locales donde tus clientes pueden recoger sus pedidos
-              </p>
-            </div>
-            <Link
-              href="/contenido/sucursales"
-              aria-label="Editar Sucursales y retiro en tienda"
-              className="inline-flex h-11 w-full shrink-0 items-center justify-center rounded border border-brand-primary bg-white px-7 font-medium text-brand-text-oscuro transition-colors hover:bg-brand-primary hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary sm:w-auto"
-            >
-              Editar
-            </Link>
-          </article>
-        )}
       </section>
     </main>
   );

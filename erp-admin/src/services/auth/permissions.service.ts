@@ -15,41 +15,22 @@ const PORTAL_PERMISSION_CODES: PermissionCode[] = [
   "purchases:read",
   "CONTENT_READ",
   "CONTENT_WRITE",
+  "notifications.read",
   "branches:read",
   "branches:create",
   "branches:update",
 ];
 
-const KNOWN_PERMISSION_CODES =
-  new Set<PermissionCode>([
-    ...PORTAL_PERMISSION_CODES,
-  ]);
-
-function isPermissionCode(
-  value: string,
-): value is PermissionCode {
-  return KNOWN_PERMISSION_CODES.has(
-    value as PermissionCode,
-  );
-}
-
-function normalizePermissionCodes(
-  permissions: readonly string[],
+export function normalizePermissionCodes(
+  permissions: readonly string[] = [],
 ): PermissionCode[] {
-  const normalizedPermissions = permissions.map((permission) => {
-    if (permission === "content:read") {
-      return "CONTENT_READ";
-    }
+  const granted = new Set(permissions);
 
-    return permission;
-  });
-
-  return Array.from(
-    new Set(
-      normalizedPermissions.filter(
-        isPermissionCode,
-      ),
-    ),
+  // El guard de Backend compara variantes del permiso requerido, no transforma los valores recibidos.
+  return PORTAL_PERMISSION_CODES.filter((required) =>
+    granted.has(required) ||
+    granted.has(required.toLowerCase().replace(/_/g, ":")) ||
+    granted.has(required.toUpperCase().replace(/:/g, "_")),
   );
 }
 
@@ -62,16 +43,7 @@ export async function getUserPermissions(
   _role: string,
   grantedPermissions?: readonly string[],
 ): Promise<UserPermissions> {
-  if (grantedPermissions) {
-    return {
-      permissions:
-        normalizePermissionCodes(
-          grantedPermissions,
-        ),
-    };
-  }
-
   return {
-    permissions: [],
+    permissions: normalizePermissionCodes(grantedPermissions),
   };
 }

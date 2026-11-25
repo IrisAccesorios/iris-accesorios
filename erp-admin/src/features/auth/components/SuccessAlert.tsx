@@ -10,7 +10,7 @@ import { Check, LoaderCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 import { useAuth } from "@/contexts/AuthContext";
-import { getFirstAllowedRoute } from "@/constants/route-permissions";
+import { getFirstAllowedRoute, getRouteAccess } from "@/constants/route-permissions";
 
 interface SuccessAlertProps {
   open: boolean;
@@ -57,7 +57,7 @@ export default function SuccessAlert({
         return;
       }
 
-      const destination = getFirstAllowedRoute(session.user.permissions) ?? "/dashboard";
+      const destination = getFirstAllowedRoute(getRouteAccess(session.user)) ?? "/";
 
       router.replace(destination);
 

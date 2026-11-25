@@ -8,7 +8,7 @@ import {
   useState,
 } from "react";
 
-import { useAuth } from "@/contexts/AuthContext";
+import { canAccessRoute, type RouteAccess } from "@/constants/route-permissions";
 import { useNotificationCount } from "@/features/notificaciones/hooks/useNotificationCount";
 import {
   getUnreadNotifications,
@@ -29,19 +29,19 @@ interface TopbarProps {
    * Nombre del usuario obtenido por el Layout.
    */
   userName: string;
+  routeAccess: RouteAccess;
+  isSidebarOpen: boolean;
   onMenuClick: () => void;
 }
 
 export default function Topbar({
   userName,
+  routeAccess,
+  isSidebarOpen,
   onMenuClick,
 }: TopbarProps) {
   const router = useRouter();
-  const { user } = useAuth();
-  const canReadNotifications =
-    user?.rol === "ADMIN" ||
-    user?.rol === "SUPERADMIN" ||
-    user?.permissions?.includes("notifications.read") === true;
+  const canReadNotifications = canAccessRoute("/notificaciones", routeAccess);
 
   const { unreadCount, setUnreadCount } =
     useNotificationCount(canReadNotifications);
@@ -311,10 +311,12 @@ async function handleNotificationClick(
     <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between border-b border-gray-100 bg-white px-4 sm:h-20 sm:px-6 lg:px-8">
       <div className="flex min-w-0 items-center gap-2 sm:gap-4">
         <button
+          id="erp-sidebar-toggle"
           type="button"
           onClick={onMenuClick}
           aria-label="Abrir menú de navegación"
           aria-controls="erp-sidebar"
+          aria-expanded={isSidebarOpen}
           className="flex size-10 shrink-0 items-center justify-center rounded-md text-gray-700 hover:bg-gray-100 lg:hidden"
         >
           <Menu
@@ -324,7 +326,7 @@ async function handleNotificationClick(
         </button>
 
         <div className="hidden min-w-0 sm:block">
-          <Breadcrumb />
+          <Breadcrumb routeAccess={routeAccess} />
         </div>
       </div>
 

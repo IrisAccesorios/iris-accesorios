@@ -12,6 +12,7 @@ export type PermissionCode =
   | "purchases:read"
   | "CONTENT_READ"
   | "CONTENT_WRITE"
+  | "notifications.read"
   | "branches:read"
   | "branches:create"
   | "branches:update";

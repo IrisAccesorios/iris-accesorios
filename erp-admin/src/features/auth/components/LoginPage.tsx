@@ -24,7 +24,7 @@ import Input from "@/components/ui/Input";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLogin } from "@/features/auth/hooks/useLogin";
 import { clearTemporaryLoginPassword, storeTemporaryLoginPassword } from "@/features/auth/lib/temporary-login-password";
-import { getFirstAllowedRoute } from "@/constants/route-permissions";
+import { getFirstAllowedRoute, getRouteAccess } from "@/constants/route-permissions";
 
 const INVALID_CREDENTIALS_MESSAGE =
   "Usuario o contraseña incorrectos.";
@@ -255,7 +255,7 @@ export default function LoginPage() {
         return;
       }
 
-      const destination = getFirstAllowedRoute(session.user.permissions) ?? "/dashboard";
+      const destination = getFirstAllowedRoute(getRouteAccess(session.user)) ?? "/";
 
       router.replace(destination);
       router.refresh();
