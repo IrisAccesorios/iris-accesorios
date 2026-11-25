@@ -3,7 +3,8 @@ import ProductGallery from "@/components/products/ProductGallery";
 import ProductOptions from "@/components/products/ProductOptions";
 import Breadcrumbs from "@/components/ui/Breadcrumbs";
 import { API_BASE_URL } from "@/config/api";
-import type { Product, ProductImage, ProductVariant } from "@/types/products/product.types";
+import { normalizeProductVariants } from "@/lib/product-variants";
+import type { Product, ProductImage } from "@/types/products/product.types";
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 
@@ -161,29 +162,7 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
   // primaryImage, y como último recurso el campo legacy "imagenUrl"
   const images: ProductImage[] = backendImages.length ? backendImages : (primaryImage ? [primaryImage] : (product.imagenUrl ? [{ id: "primary", url: product.imagenUrl, alt: name }] : []));
 
-  // Variantes "crudas" del producto (talla/color/stock) tal como vienen del backend
-  const rawVariants = (product.variants ?? []) as unknown as Array<{ id?: string; sku?: string; size?: string; color?: string | { name?: string; hex?: string }; stock?: string | number; available?: boolean; stockStatus?: string }>;
-
-  // Normaliza cada variante a la forma ProductVariant que espera el componente,
-  // descartando las que no tengan talla o color (hex) válidos
-  const variants: ProductVariant[] = rawVariants.flatMap((variant, index) => {
-    const size = String(variant.size ?? "").trim();
-    const rawColor = variant.color;
-    const hex = typeof rawColor === "string" ? rawColor.trim() : String(rawColor?.hex ?? "").trim();
-    const colorName = typeof rawColor === "string" ? rawColor : String(rawColor?.name ?? hex);
-    const variantStock = Number(variant.stock ?? 0);
-    if (!size || !hex) return []; // variante inválida -> se omite
-    return [{
-      id: String(variant.id ?? index),
-      sku: String(variant.sku ?? variant.id ?? index),
-      size,
-      color: { name: colorName, hex },
-      stock: variantStock,
-      // disponible si el flag "available" viene explícito, o si no está
-      // marcada como OUT_OF_STOCK y tiene stock > 0
-      available: variant.available ?? (variant.stockStatus !== "OUT_OF_STOCK" && variantStock > 0)
-    }];
-  });
+  const variants = normalizeProductVariants(product.variants);
 
 // --- Render de la página ---
   return (

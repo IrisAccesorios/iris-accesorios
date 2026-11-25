@@ -9,6 +9,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { useCart } from "@/hooks/cart/useCart";
 import { saveBuyNowSelection } from "@/lib/buy-now";
 import { apiRequest } from "@/lib/api-client";
+import { normalizeProductVariants, usesVariantCombinations } from "@/lib/product-variants";
 import { AUTH_SESSION_CHANGED_EVENT, hasActiveSession, readAuthSessionIdentity } from "@/lib/auth-session";
 import {
   addFavorite,
@@ -105,81 +106,6 @@ function unwrapProductDetail(
   }
 
   return null;
-}
-
-function normalizeProductVariants(
-  product: Product,
-): ProductVariant[] {
-  const rawVariants = (
-    product.variants ?? []
-  ) as unknown as Array<{
-    id?: string;
-    sku?: string;
-    size?: string;
-    color?:
-      | string
-      | {
-          name?: string;
-          hex?: string;
-        };
-    stock?: number | string;
-    available?: boolean;
-    stockStatus?: string;
-  }>;
-
-  return rawVariants.flatMap(
-    (variant, index) => {
-      const rawColor = variant.color;
-
-      const hex =
-        typeof rawColor === "string"
-          ? rawColor.trim()
-          : String(rawColor?.hex ?? "").trim();
-
-      const size = String(
-        variant.size ?? "",
-      ).trim();
-
-      const variantStock = Number(
-        variant.stock ?? 0,
-      );
-
-      if (
-        !variant.id ||
-        !size ||
-        !hex ||
-        variantStock <= 0 ||
-        variant.stockStatus === "OUT_OF_STOCK" ||
-        variant.available === false
-      ) {
-        return [];
-      }
-
-      return [
-        {
-          id: String(variant.id),
-          sku: String(
-            variant.sku ??
-              variant.id ??
-              index,
-          ),
-          size,
-          color: {
-            name:
-              typeof rawColor === "string"
-                ? rawColor
-                : String(
-                    rawColor?.name ??
-                      hex,
-                  ),
-            hex,
-          },
-          stock: variantStock,
-          available: true,
-        },
-      ];
-    },
-  );
 }
 
 export default function ProductCard({
@@ -357,7 +283,7 @@ export default function ProductCard({
     `/producto/${product.id}`;
 
   const availableVariants =
-    normalizeProductVariants(product);
+    normalizeProductVariants(product.variants).filter((variant) => variant.available);
 
   const isFavoriteControlled =
     isFavorite !== undefined;
@@ -482,9 +408,7 @@ export default function ProductCard({
         }
 
         const detailedVariants =
-          normalizeProductVariants(
-            detailedProduct,
-          );
+          normalizeProductVariants(detailedProduct.variants).filter((variant) => variant.available);
 
         if (
           detailedVariants.length === 0
@@ -975,7 +899,7 @@ export default function ProductCard({
         <BuyNowVariantModal
           productName={name}
           variants={cartVariants}
-          title="Selecciona talla y color"
+          title={usesVariantCombinations(cartVariants) ? "Selecciona una variante" : "Selecciona talla y color"}
           confirmLabel="Añadir al carrito"
           pendingLabel="Agregando..."
           isConfirming={isAdding}
