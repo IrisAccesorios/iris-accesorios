@@ -48,6 +48,27 @@ export class PublicProductVariantResponseDto {
   })
   color!: string | null;
 
+  @ApiPropertyOptional({
+    example: 'Oro',
+    description: 'Material de la variante',
+    nullable: true,
+  })
+  material!: string | null;
+
+  @ApiPropertyOptional({
+    example: 'Dorado',
+    description: 'Color base de la variante',
+    nullable: true,
+  })
+  colorBase!: string | null;
+
+  @ApiPropertyOptional({
+    example: 'Rojo',
+    description: 'Color detalle de la variante',
+    nullable: true,
+  })
+  colorDetail!: string | null;
+
   @ApiProperty({
     example: 15,
     description: 'Cantidad en stock disponible',
@@ -117,6 +138,27 @@ export class PublicProductDetailVariantDto {
     nullable: true,
   })
   color!: string | null;
+
+  @ApiPropertyOptional({
+    example: 'Oro',
+    description: 'Material de la variante',
+    nullable: true,
+  })
+  material!: string | null;
+
+  @ApiPropertyOptional({
+    example: 'Dorado',
+    description: 'Color base de la variante',
+    nullable: true,
+  })
+  colorBase!: string | null;
+
+  @ApiPropertyOptional({
+    example: 'Rojo',
+    description: 'Color detalle de la variante',
+    nullable: true,
+  })
+  colorDetail!: string | null;
 
   @ApiProperty({
     example: 8,
@@ -475,11 +517,22 @@ export class PublicProductResponseDto {
           : rawStock;
       const minStock = Number(detail.minStock ?? config?.minStock ?? 0);
 
-      // Clave de unicidad: agrupar por atributos físicos (talla + color)
+      // Clave de unicidad: agrupar por atributos físicos (talla + color + material + colorBase + colorDetail)
       // para consolidar existencias entre diferentes sucursales, o por variantId.
-      const hasAttributes = detail.size || detail.color;
+      const hasAttributes =
+        detail.size ||
+        detail.color ||
+        detail.material ||
+        detail.colorBase ||
+        detail.colorDetail;
       const deduplicationKey = hasAttributes
-        ? `${(detail.size ?? '').trim().toUpperCase()}_${(detail.color ?? '').trim().toUpperCase()}`
+        ? [
+            (detail.size ?? '').trim().toUpperCase(),
+            (detail.color ?? '').trim().toUpperCase(),
+            (detail.material ?? '').trim().toUpperCase(),
+            (detail.colorBase ?? '').trim().toUpperCase(),
+            (detail.colorDetail ?? '').trim().toUpperCase(),
+          ].join('_')
         : variantId;
 
       // Pertenencia a la sucursal seleccionada
@@ -532,6 +585,9 @@ export class PublicProductResponseDto {
             sku: detail.sku ?? null,
             size: detail.size ?? null,
             color: detail.color ?? null,
+            material: detail.material ?? null,
+            colorBase: detail.colorBase ?? null,
+            colorDetail: detail.colorDetail ?? null,
             stock: branchStock,
             stockStatus,
             branchId: hasBranchFilter
@@ -783,9 +839,20 @@ export class PublicProductDetailResponseDto {
             )
           : rawStock;
 
-      const hasAttributes = detail.size || detail.color;
+      const hasAttributes =
+        detail.size ||
+        detail.color ||
+        detail.material ||
+        detail.colorBase ||
+        detail.colorDetail;
       const deduplicationKey = hasAttributes
-        ? `${(detail.size ?? '').trim().toUpperCase()}_${(detail.color ?? '').trim().toUpperCase()}`
+        ? [
+            (detail.size ?? '').trim().toUpperCase(),
+            (detail.color ?? '').trim().toUpperCase(),
+            (detail.material ?? '').trim().toUpperCase(),
+            (detail.colorBase ?? '').trim().toUpperCase(),
+            (detail.colorDetail ?? '').trim().toUpperCase(),
+          ].join('_')
         : variantId;
 
       const existing = detailVariantMap.get(deduplicationKey);
@@ -798,6 +865,9 @@ export class PublicProductDetailResponseDto {
           sku: detail.sku ?? null,
           size: detail.size ?? null,
           color: detail.color ?? null,
+          material: detail.material ?? null,
+          colorBase: detail.colorBase ?? null,
+          colorDetail: detail.colorDetail ?? null,
           stock,
           available: stock > 0,
         });

@@ -231,4 +231,46 @@ describe('EcommerceProductsController', () => {
     expect(result.groups[2].key).toBe('price');
     expect(service.getEcommerceFilterOptions).toHaveBeenCalledWith(query);
   });
+
+  it('FIX-IRIS-VARIANTS: getFilterOptions debe declararse antes de findOne (:id) y responder opciones reales para catálogo B', async () => {
+    const methods = Object.getOwnPropertyNames(
+      EcommerceProductsController.prototype,
+    );
+    expect(methods.indexOf('getFilterOptions')).toBeGreaterThan(-1);
+    expect(methods.indexOf('findOne')).toBeGreaterThan(-1);
+    expect(methods.indexOf('getFilterOptions')).toBeLessThan(
+      methods.indexOf('findOne'),
+    );
+
+    (service.getEcommerceFilterOptions as jest.Mock).mockResolvedValueOnce({
+      groups: [
+        {
+          key: 'material',
+          label: 'Material',
+          order: 1,
+          enabled: true,
+          values: [{ code: 'Oro', label: 'Oro' }],
+        },
+        {
+          key: 'color_base',
+          label: 'Color Base',
+          order: 2,
+          enabled: true,
+          values: [{ code: 'Dorado', label: 'Dorado' }],
+        },
+        {
+          key: 'color_detail',
+          label: 'Color Detalle',
+          order: 3,
+          enabled: true,
+          values: [{ code: 'Rojo', label: 'Rojo' }],
+        },
+      ],
+      data: [],
+    });
+
+    const result = await controller.getFilterOptions({ catalogContext: 'b' });
+    expect(result.groups.every((g) => g.enabled === true)).toBe(true);
+    expect(result.groups[0].values).toEqual([{ code: 'Oro', label: 'Oro' }]);
+  });
 });

@@ -192,6 +192,9 @@ export class PurchasesService {
               id.sku,
               id.size,
               id.color,
+              id.material,
+              id.color_base AS "colorBase",
+              id.color_detail AS "colorDetail",
               id.stock AS "physicalStock",
               id.stock AS "currentStock",
               id.unit_cost AS "currentUnitCost",
@@ -232,8 +235,11 @@ export class PurchasesService {
           return {
             inventoryDetailId: d.inventoryDetailId,
             sku: d.sku,
-            size: d.size,
-            color: d.color,
+            size: d.size ?? null,
+            color: d.color ?? null,
+            material: d.material ?? null,
+            colorBase: d.colorBase ?? null,
+            colorDetail: d.colorDetail ?? null,
             currentStock: physical,
             physicalStock: physical,
             reservedStock: reserved,
@@ -349,15 +355,16 @@ export class PurchasesService {
 
       // ── Paso 2: INSERT supplier_purchase_items ─────────────────────────────
       const items = dto.variants.map((v, i) => {
-        const variantSize = v.size ?? v.material ?? '';
-        const variantColor = v.color ?? v.colorBase ?? '';
         const qty = Number(v.quantity);
         const cost = Number(v.unitCost);
         return qr.manager.create(SupplierPurchaseItem, {
           purchaseId: savedPurchase.id,
           sku: skus[i],
-          size: variantSize,
-          color: variantColor,
+          size: v.size ?? null,
+          color: v.color ?? null,
+          material: v.material ?? null,
+          colorBase: v.colorBase ?? null,
+          colorDetail: v.colorDetail ?? null,
           quantity: qty,
           unitCost: cost,
           subtotal: Number((qty * cost).toFixed(2)),
@@ -390,22 +397,23 @@ export class PurchasesService {
 
       for (let i = 0; i < dto.variants.length; i++) {
         const v = dto.variants[i];
-        const variantSize = v.size ?? v.material ?? '';
-        const variantColor = v.color ?? v.colorBase ?? '';
         const qty = Number(v.quantity);
         const cost = Number(v.unitCost);
 
         const [detail] = await qr.query(
           `INSERT INTO inventory_details
-             (inventory_id, purchase_item_id, sku, size, color, stock, unit_cost, min_stock)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,0)
+             (inventory_id, purchase_item_id, sku, size, color, material, color_base, color_detail, stock, unit_cost, min_stock)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,0)
            RETURNING *`,
           [
             inventory.id,
             savedItems[i].id,
             skus[i],
-            variantSize,
-            variantColor,
+            v.size ?? null,
+            v.color ?? null,
+            v.material ?? null,
+            v.colorBase ?? null,
+            v.colorDetail ?? null,
             qty,
             cost,
           ],
@@ -606,14 +614,17 @@ export class PurchasesService {
 
         await qr.query(
           `INSERT INTO supplier_purchase_items
-             (purchase_id, sku, size, color, quantity, unit_cost, subtotal, inventory_detail_id)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+             (purchase_id, sku, size, color, material, color_base, color_detail, quantity, unit_cost, subtotal, inventory_detail_id)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
            RETURNING *`,
           [
             savedPurchase.id,
             detail.sku,
-            detail.size,
-            detail.color,
+            detail.size ?? null,
+            detail.color ?? null,
+            detail.material ?? null,
+            detail.color_base ?? null,
+            detail.color_detail ?? null,
             v.quantity,
             v.unitCost,
             subtotal,
@@ -650,27 +661,38 @@ export class PurchasesService {
 
         for (let i = 0; i < newVariants.length; i++) {
           const v = newVariants[i];
-          const variantSize = v.size ?? v.material ?? '';
-          const variantColor = v.color ?? v.colorBase ?? '';
           const subtotal = Number((Number(v.quantity) * Number(v.unitCost)).toFixed(2));
 
           const [detail] = await qr.query(
             `INSERT INTO inventory_details
-               (inventory_id, sku, size, color, stock, unit_cost, min_stock)
-             VALUES ($1,$2,$3,$4,$5,$6,0)
+               (inventory_id, sku, size, color, material, color_base, color_detail, stock, unit_cost, min_stock)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,0)
              RETURNING *`,
-            [dto.inventoryId, skus[i], variantSize, variantColor, v.quantity, v.unitCost],
+            [
+              dto.inventoryId,
+              skus[i],
+              v.size ?? null,
+              v.color ?? null,
+              v.material ?? null,
+              v.colorBase ?? null,
+              v.colorDetail ?? null,
+              v.quantity,
+              v.unitCost,
+            ],
           );
 
           await qr.query(
             `INSERT INTO supplier_purchase_items
-               (purchase_id, sku, size, color, quantity, unit_cost, subtotal, inventory_detail_id)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+               (purchase_id, sku, size, color, material, color_base, color_detail, quantity, unit_cost, subtotal, inventory_detail_id)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
             [
               savedPurchase.id,
               skus[i],
-              variantSize,
-              variantColor,
+              v.size ?? null,
+              v.color ?? null,
+              v.material ?? null,
+              v.colorBase ?? null,
+              v.colorDetail ?? null,
               v.quantity,
               v.unitCost,
               subtotal,
@@ -1071,11 +1093,29 @@ export class PurchasesService {
         const activeVariants = dto.variants.filter(
           (v) => !v.id || !explicitRemovalIds.has(v.id),
         );
+        const hasCatalogBAttrs = activeVariants.some((v) => {
+          const item = v.id ? existing.items.find((i) => i.id === v.id) : null;
+          return Boolean(
+            v.material ??
+              v.colorBase ??
+              v.colorDetail ??
+              item?.material ??
+              item?.colorBase ??
+              item?.colorDetail,
+          );
+        });
         this.validateDuplicateVariants(
-          activeVariants.map((v) => ({
-            size: v.size ?? v.material ?? '',
-            color: v.color ?? v.colorBase ?? '',
-          })),
+          activeVariants.map((v) => {
+            const item = v.id ? existing.items.find((i) => i.id === v.id) : null;
+            return {
+              size: v.size ?? item?.size ?? undefined,
+              color: v.color ?? item?.color ?? undefined,
+              material: v.material ?? item?.material ?? undefined,
+              colorBase: v.colorBase ?? item?.colorBase ?? undefined,
+              colorDetail: v.colorDetail ?? item?.colorDetail ?? undefined,
+            };
+          }),
+          hasCatalogBAttrs ? 'b' : 'a',
         );
 
         // 3b. Variantes con id deben pertenecer a la compra
@@ -1092,16 +1132,17 @@ export class PurchasesService {
         // 3c. Variantes nuevas requieren campos básicos
         const newVariants = dto.variants.filter((v) => !v.id && !v.remove);
         for (const v of newVariants) {
-          const hasSizeOrMat = v.size || v.material;
-          const hasColorOrBase = v.color || v.colorBase;
+          const hasApparelAttrs = Boolean(v.size && v.color);
+          const hasIrisAttrs = Boolean(
+            v.material || v.colorBase || v.colorDetail,
+          );
           if (
-            !hasSizeOrMat ||
-            !hasColorOrBase ||
+            (!hasApparelAttrs && !hasIrisAttrs) ||
             v.quantity === undefined ||
             v.unitCost === undefined
           ) {
             throw new UnprocessableEntityException(
-              'Las variantes nuevas deben incluir talla/material, color, quantity y unitCost',
+              'Las variantes nuevas deben incluir talla/color o atributos de material/colorBase, además de quantity y unitCost',
             );
           }
         }
@@ -1279,38 +1320,66 @@ export class PurchasesService {
 
           const newQty = v.quantity !== undefined ? Number(v.quantity) : Number(item.quantity);
           const newUnitCost = v.unitCost !== undefined ? Number(v.unitCost) : Number(item.unitCost);
-          const newSize = v.size ?? v.material ?? item.size;
-          const newColor = v.color ?? v.colorBase ?? item.color;
+          const newSize = v.size !== undefined ? v.size : (item.size ?? null);
+          const newColor = v.color !== undefined ? v.color : (item.color ?? null);
+          const newMaterial = v.material !== undefined ? v.material : (item.material ?? null);
+          const newColorBase = v.colorBase !== undefined ? v.colorBase : (item.colorBase ?? null);
+          const newColorDetail = v.colorDetail !== undefined ? v.colorDetail : (item.colorDetail ?? null);
           const newSubtotal = Number((newQty * newUnitCost).toFixed(2));
 
           // Verificar colisión de atributos en catálogo si cambiaron
           if (
             inventoryId &&
             item.inventoryDetailId &&
-            (newSize !== item.size || newColor !== item.color)
+            (newSize !== (item.size ?? null) ||
+              newColor !== (item.color ?? null) ||
+              newMaterial !== (item.material ?? null) ||
+              newColorBase !== (item.colorBase ?? null) ||
+              newColorDetail !== (item.colorDetail ?? null))
           ) {
             const [collision] = await qr.query(
               `SELECT id FROM inventory_details
                WHERE inventory_id = $1
                  AND id != $2
-                 AND LOWER(size) = LOWER($3)
-                 AND LOWER(color) = LOWER($4)
+                 AND LOWER(COALESCE(size, '')) = LOWER(COALESCE($3, ''))
+                 AND LOWER(COALESCE(color, '')) = LOWER(COALESCE($4, ''))
+                 AND LOWER(COALESCE(material, '')) = LOWER(COALESCE($5, ''))
+                 AND LOWER(COALESCE(color_base, '')) = LOWER(COALESCE($6, ''))
+                 AND LOWER(COALESCE(color_detail, '')) = LOWER(COALESCE($7, ''))
                LIMIT 1`,
-              [inventoryId, item.inventoryDetailId, newSize, newColor],
+              [
+                inventoryId,
+                item.inventoryDetailId,
+                newSize ?? '',
+                newColor ?? '',
+                newMaterial ?? '',
+                newColorBase ?? '',
+                newColorDetail ?? '',
+              ],
             );
             if (collision) {
               throw new ConflictException(
-                `Ya existe una variante con talla/material "${newSize}" y color "${newColor}" en este inventario`,
+                `Ya existe una variante con esos atributos en este inventario`,
               );
             }
           }
 
           await qr.query(
             `UPDATE supplier_purchase_items
-             SET size = $1, color = $2, quantity = $3,
-                 unit_cost = $4, subtotal = $5
-             WHERE id = $6`,
-            [newSize, newColor, newQty, newUnitCost, newSubtotal, v.id],
+             SET size = $1, color = $2, material = $3, color_base = $4, color_detail = $5,
+                 quantity = $6, unit_cost = $7, subtotal = $8
+             WHERE id = $9`,
+            [
+              newSize,
+              newColor,
+              newMaterial,
+              newColorBase,
+              newColorDetail,
+              newQty,
+              newUnitCost,
+              newSubtotal,
+              v.id,
+            ],
           );
 
           if (item.inventoryDetailId) {
@@ -1325,11 +1394,15 @@ export class PurchasesService {
 
               await qr.query(
                 `UPDATE inventory_details
-                 SET size = $1, color = $2, unit_cost = $3, stock = $4
-                 WHERE id = $5`,
+                 SET size = $1, color = $2, material = $3, color_base = $4, color_detail = $5,
+                     unit_cost = $6, stock = $7
+                 WHERE id = $8`,
                 [
                   newSize,
                   newColor,
+                  newMaterial,
+                  newColorBase,
+                  newColorDetail,
                   newUnitCost,
                   stockAfter,
                   item.inventoryDetailId,
@@ -1379,8 +1452,6 @@ export class PurchasesService {
 
           for (let i = 0; i < newVariants.length; i++) {
             const v = newVariants[i];
-            const variantSize = v.size ?? v.material ?? '';
-            const variantColor = v.color ?? v.colorBase ?? '';
             const qty = Number(v.quantity);
             const cost = Number(v.unitCost);
             const subtotal = Number((qty * cost).toFixed(2));
@@ -1388,19 +1459,41 @@ export class PurchasesService {
             // INSERT supplier_purchase_item
             const [newItem] = await qr.query(
               `INSERT INTO supplier_purchase_items
-                 (purchase_id, sku, size, color, quantity, unit_cost, subtotal, inventory_detail_id)
-               VALUES ($1,$2,$3,$4,$5,$6,$7,NULL)
+                 (purchase_id, sku, size, color, material, color_base, color_detail, quantity, unit_cost, subtotal, inventory_detail_id)
+               VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,NULL)
                RETURNING *`,
-              [id, skus[i], variantSize, variantColor, qty, cost, subtotal],
+              [
+                id,
+                skus[i],
+                v.size ?? null,
+                v.color ?? null,
+                v.material ?? null,
+                v.colorBase ?? null,
+                v.colorDetail ?? null,
+                qty,
+                cost,
+                subtotal,
+              ],
             );
 
             // INSERT inventory_detail vinculado al inventario
             const [newDetail] = await qr.query(
               `INSERT INTO inventory_details
-                 (inventory_id, purchase_item_id, sku, size, color, stock, unit_cost, min_stock)
-               VALUES ($1,$2,$3,$4,$5,$6,$7,0)
+                 (inventory_id, purchase_item_id, sku, size, color, material, color_base, color_detail, stock, unit_cost, min_stock)
+               VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,0)
                RETURNING *`,
-              [inventoryId, newItem.id, skus[i], variantSize, variantColor, qty, cost],
+              [
+                inventoryId,
+                newItem.id,
+                skus[i],
+                v.size ?? null,
+                v.color ?? null,
+                v.material ?? null,
+                v.colorBase ?? null,
+                v.colorDetail ?? null,
+                qty,
+                cost,
+              ],
             );
 
             // Enlazar item ↔ detail
@@ -1583,7 +1676,7 @@ export class PurchasesService {
             'El atributo género no aplica para el catálogo de joyería',
           );
         }
-        if (!v.material && !v.colorBase && !v.size) {
+        if (!v.material && !v.colorBase && !v.colorDetail) {
           throw new UnprocessableEntityException(
             'Material o color base es obligatorio para el catálogo de joyería',
           );
@@ -1632,9 +1725,9 @@ export class PurchasesService {
       }
 
       let key: string;
-      if (isCatalogB) {
-        const mat = (v.material || v.size || '').trim().toLowerCase();
-        const base = (v.colorBase || v.color || '').trim().toLowerCase();
+      if (isCatalogB || v.material || v.colorBase || v.colorDetail) {
+        const mat = (v.material || '').trim().toLowerCase();
+        const base = (v.colorBase || '').trim().toLowerCase();
         const detail = (v.colorDetail || '').trim().toLowerCase();
         key = `${mat}|${base}|${detail}`;
       } else {
@@ -1656,23 +1749,34 @@ export class PurchasesService {
   private async validateNewVariantsDontExist(
     qr: QueryRunner,
     inventoryId: string,
-    variants: Array<{ size?: string; color?: string; material?: string; colorBase?: string }>,
+    variants: Array<{
+      size?: string;
+      color?: string;
+      material?: string;
+      colorBase?: string;
+      colorDetail?: string;
+    }>,
   ): Promise<void> {
     for (const v of variants) {
-      const size = (v.size ?? v.material ?? '').trim();
-      const color = (v.color ?? v.colorBase ?? '').trim();
+      const size = (v.size ?? '').trim();
+      const color = (v.color ?? '').trim();
+      const material = (v.material ?? '').trim();
+      const colorBase = (v.colorBase ?? '').trim();
+      const colorDetail = (v.colorDetail ?? '').trim();
       const [existing] = await qr.query(
         `SELECT id FROM inventory_details
          WHERE inventory_id = $1
-           AND LOWER(size) = LOWER($2)
-           AND LOWER(color) = LOWER($3)
+           AND LOWER(COALESCE(size, '')) = LOWER($2)
+           AND LOWER(COALESCE(color, '')) = LOWER($3)
+           AND LOWER(COALESCE(material, '')) = LOWER($4)
+           AND LOWER(COALESCE(color_base, '')) = LOWER($5)
+           AND LOWER(COALESCE(color_detail, '')) = LOWER($6)
          LIMIT 1`,
-        [inventoryId, size, color],
+        [inventoryId, size, color, material, colorBase, colorDetail],
       );
       if (existing) {
         throw new ConflictException(
-          `La variante talla "${size}" / color "${color}" ya existe en este inventario. ` +
-            `Usa existingVariants para reabastecerla.`,
+          `La variante ya existe en este inventario. Usa existingVariants para reabastecerla.`,
         );
       }
     }
@@ -1843,12 +1947,15 @@ export class PurchasesService {
       const i = new PurchaseItemResponseDto();
       i.id = item.id;
       i.sku = item.sku;
-      i.size = item.size;
-      i.color = item.color;
+      i.size = item.size ?? null;
+      i.color = item.color ?? null;
+      i.material = item.material ?? null;
+      i.colorBase = item.colorBase ?? null;
+      i.colorDetail = item.colorDetail ?? null;
       i.quantity = Number(item.quantity);
       i.unitCost = Number(item.unitCost);
       i.subtotal = Number(item.subtotal);
-      i.inventoryDetailId = item.inventoryDetailId ?? null; // ← FIX
+      i.inventoryDetailId = item.inventoryDetailId ?? null;
       return i;
     });
 

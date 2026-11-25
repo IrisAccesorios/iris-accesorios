@@ -1486,20 +1486,41 @@ describe('ProductsService', () => {
       expect(service.resolveCatalogType('marca_precio')).toBe('c');
     });
 
-    it('debe retornar grupos material/color_base/color_detail deshabilitados para catálogo B sin consultar BD', async () => {
+    it('debe retornar grupos material/color_base/color_detail habilitados con valores reales para catálogo B', async () => {
+      (dataSourceMock.query as jest.Mock).mockImplementation((sql: string) => {
+        if (sql.includes('TRIM(idt.material)')) {
+          return Promise.resolve([{ material: 'Oro' }, { material: 'Plata' }]);
+        }
+        if (sql.includes('TRIM(idt.color_base)')) {
+          return Promise.resolve([{ color_base: 'Dorado' }]);
+        }
+        if (sql.includes('TRIM(idt.color_detail)')) {
+          return Promise.resolve([{ color_detail: 'Rojo' }, { color_detail: 'Azul' }]);
+        }
+        return Promise.resolve([]);
+      });
+
       const result = await service.getEcommerceFilterOptions({
         catalogContext: 'b',
       });
 
-      expect(dataSourceMock.query).not.toHaveBeenCalled();
+      expect(dataSourceMock.query).toHaveBeenCalledTimes(3);
       expect(result.groups).toHaveLength(3);
       expect(result.groups.map((g) => g.key)).toEqual([
         'material',
         'color_base',
         'color_detail',
       ]);
-      expect(result.groups.every((g) => g.enabled === false)).toBe(true);
-      expect(result.groups.every((g) => g.values.length === 0)).toBe(true);
+      expect(result.groups.every((g) => g.enabled === true)).toBe(true);
+      expect(result.groups[0].values).toEqual([
+        { code: 'Oro', label: 'Oro' },
+        { code: 'Plata', label: 'Plata' },
+      ]);
+      expect(result.groups[1].values).toEqual([{ code: 'Dorado', label: 'Dorado' }]);
+      expect(result.groups[2].values).toEqual([
+        { code: 'Rojo', label: 'Rojo' },
+        { code: 'Azul', label: 'Azul' },
+      ]);
     });
 
     it('debe retornar grupos marca/color/precio para catálogo A aplicando agregación SQL y límites de precio', async () => {
@@ -1749,6 +1770,98 @@ describe('ProductsService', () => {
       expect(createQueryBuilderMock.andWhere).toHaveBeenCalledWith(
         'p.is_published = :isPublished',
         { isPublished: true },
+      );
+    });
+  });
+
+  describe('FIX-IRIS-VARIANTS: filtros reales y DTOs públicos con material, colorBase y colorDetail', () => {
+    it('PublicProductResponseDto debe exponer material, colorBase y colorDetail y distinguir Oro/Dorado/Rojo vs Oro/Dorado/Azul', () => {
+      const irisProduct = Object.assign(new Product(), {
+        ...mockProduct,
+        inventory: {
+          ...mockProduct.inventory,
+          details: [
+            {
+              id: 'det-1',
+              sku: 'IRIS-1',
+              size: null,
+              color: null,
+              material: 'Oro',
+              colorBase: 'Dorado',
+              colorDetail: 'Rojo',
+              stock: 5,
+              minStock: 1,
+            },
+            {
+              id: 'det-2',
+              sku: 'IRIS-2',
+              size: null,
+              color: null,
+              material: 'Oro',
+              colorBase: 'Dorado',
+              colorDetail: 'Azul',
+              stock: 7,
+              minStock: 1,
+            },
+          ],
+        },
+        variantConfigs: [],
+      });
+
+      const dto = PublicProductResponseDto.fromEntity(irisProduct, 35);
+      expect(dto.variants).toHaveLength(2);
+      expect(dto.variants[0]).toMatchObject({
+        material: 'Oro',
+        colorBase: 'Dorado',
+        colorDetail: 'Rojo',
+        stock: 5,
+      });
+      expect(dto.variants[1]).toMatchObject({
+        material: 'Oro',
+        colorBase: 'Dorado',
+        colorDetail: 'Azul',
+        stock: 7,
+      });
+    });
+
+    it('findEcommerceProducts debe aplicar OR intra-grupo y AND correlacionado sobre material, color_base y color_detail', async () => {
+      const varA = {
+        material: 'Oro',
+        colorBase: 'Dorado',
+        colorDetail: 'Rojo',
+        stock: 5,
+      };
+      const varB = {
+        material: 'Oro',
+        colorBase: 'Plateado',
+        colorDetail: 'Azul',
+        stock: 5,
+      };
+      expect(
+        ProductSpecification.hasMatchingVariant(
+          [varA, varB],
+          undefined,
+          undefined,
+          ['Oro', 'Plata'],
+          ['Dorado'],
+          ['Azul'],
+        ),
+      ).toBe(false);
+
+      createQueryBuilderMock.getManyAndCount.mockResolvedValue([[], 0]);
+      await service.findEcommerceProducts({
+        materials: ['Oro', 'Plata'],
+        colorBase: 'Dorado',
+        colorDetail: 'Azul',
+      });
+
+      expect(createQueryBuilderMock.andWhere).toHaveBeenCalledWith(
+        expect.stringContaining('UPPER(TRIM(idt.material)) IN (:...vMaterials)'),
+        expect.objectContaining({
+          vMaterials: ['ORO', 'PLATA'],
+          vColorBase: 'Dorado',
+          vColorDetail: 'Azul',
+        }),
       );
     });
   });

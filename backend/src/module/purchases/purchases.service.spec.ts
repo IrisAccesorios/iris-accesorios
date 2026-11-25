@@ -371,6 +371,9 @@ describe('PurchasesService', () => {
         sku: 'REM-001',
         size: 'M',
         color: '#FFFFFF',
+        material: null,
+        colorBase: null,
+        colorDetail: null,
         physicalStock: 10,
         currentStock: 10,
         reservedStock: 3,
@@ -1034,6 +1037,159 @@ describe('PurchasesService', () => {
       expect(mockQR.query).toHaveBeenCalledWith(
         expect.stringMatching(/INSERT INTO inventory_movements/),
         expect.anything(),
+      );
+    });
+  });
+
+  describe('FIX-IRIS-VARIANTS: material, colorBase y colorDetail reales e identidad de variante', () => {
+    it('createNuevoProducto debe crear Oro/Dorado/Rojo y Oro/Dorado/Azul como dos variantes independientes sin reutilizar size/color', async () => {
+      mockQR.query.mockImplementation(async (query: string) => {
+        if (query.includes('FROM suppliers')) return [{ id: 'sup-1' }];
+        if (query.includes('FROM categories')) return [{ id: 2 }];
+        if (query.includes('FROM supplier_purchases')) return [];
+        if (query.includes('INSERT INTO inventories')) {
+          return [{ id: 'inv-iris-1' }];
+        }
+        if (query.includes('INSERT INTO inventory_details')) {
+          return [{ id: `det-${Math.random()}` }];
+        }
+        if (query.includes('FROM supplier_purchase_items WHERE purchase_id = $1')) {
+          return [{ total_quantity: 13, total_amount: 406 }];
+        }
+        return [];
+      });
+
+      const createdItems: any[] = [];
+      mockQR.manager.create.mockImplementation((_cls: any, obj: any) => obj);
+      mockQR.manager.save.mockImplementation(async (_cls: any, entity: any) => {
+        if (Array.isArray(entity)) {
+          const saved = entity.map((e, idx) => ({ ...e, id: `item-${idx + 1}` }));
+          createdItems.push(...saved);
+          return saved;
+        }
+        return { ...entity, id: 'purchase-iris-1' };
+      });
+      mockPurchaseRepo.findOne.mockImplementation(async () => ({
+        id: 'purchase-iris-1',
+        reference: 'CP-0099',
+        type: 'NUEVO_PRODUCTO',
+        productName: 'Aretes Iris',
+        brand: 'Iris',
+        categoryId: 2,
+        gender: null,
+        purchaseDate: '2026-11-24',
+        totalAmount: 406,
+        totalQuantity: 13,
+        invoiceUrl: null,
+        status: 'COMPLETED',
+        inventoryId: 'inv-iris-1',
+        supplierId: 'sup-1',
+        createdBy: 'user-1',
+        createdAt: new Date(),
+        deletedAt: null,
+        items: createdItems.map((ci, idx) => ({
+          ...ci,
+          inventoryDetailId: `det-${idx + 1}`,
+        })),
+      }));
+
+      const dto: any = {
+        supplierId: 'sup-1',
+        purchaseDate: '2026-11-24',
+        productName: 'Aretes Iris',
+        categoryId: 2,
+        brand: 'Iris',
+        catalogContext: 'b',
+        variants: [
+          {
+            material: 'Oro',
+            colorBase: 'Dorado',
+            colorDetail: 'Rojo',
+            quantity: 5,
+            unitCost: 30,
+          },
+          {
+            material: 'Oro',
+            colorBase: 'Dorado',
+            colorDetail: 'Azul',
+            quantity: 8,
+            unitCost: 32,
+          },
+        ],
+      };
+
+      const res = await service.createNuevoProducto(dto, 'user-1');
+
+      expect(res.items).toHaveLength(2);
+      expect(res.items[0]).toMatchObject({
+        size: null,
+        color: null,
+        material: 'Oro',
+        colorBase: 'Dorado',
+        colorDetail: 'Rojo',
+      });
+      expect(res.items[1]).toMatchObject({
+        size: null,
+        color: null,
+        material: 'Oro',
+        colorBase: 'Dorado',
+        colorDetail: 'Azul',
+      });
+    });
+
+    it('updatePurchase debe conservar material, colorBase y colorDetail al editar una variante', async () => {
+      mockPurchaseRepo.findOne.mockResolvedValue({
+        id: 'p-iris-1',
+        reference: 'CP-0099',
+        type: 'NUEVO_PRODUCTO',
+        status: 'COMPLETED',
+        productName: 'Aretes Iris',
+        brand: 'Iris',
+        categoryId: 2,
+        gender: null,
+        purchaseDate: '2026-11-24',
+        supplierId: 'sup-1',
+        inventoryId: 'inv-iris-1',
+        items: [
+          {
+            id: 'item-1',
+            sku: 'ARE-1',
+            size: null,
+            color: null,
+            material: 'Oro',
+            colorBase: 'Dorado',
+            colorDetail: 'Rojo',
+            quantity: 5,
+            unitCost: 30,
+            subtotal: 150,
+            inventoryDetailId: 'det-1',
+          },
+        ],
+      } as any);
+
+      mockQR.query.mockImplementation(async (query: string) => {
+        if (query.includes('FROM inventory_details WHERE id = $1 FOR UPDATE')) {
+          return [{ id: 'det-1', stock: 5 }];
+        }
+        if (query.includes('FROM supplier_purchase_items WHERE purchase_id = $1')) {
+          return [{ total_quantity: 5, total_amount: 175 }];
+        }
+        return [];
+      });
+
+      await service.updatePurchase(
+        'p-iris-1',
+        { variants: [{ id: 'item-1', unitCost: 35 }] } as any,
+        'user-1',
+      );
+
+      expect(mockQR.query).toHaveBeenCalledWith(
+        expect.stringMatching(/UPDATE supplier_purchase_items/),
+        [null, null, 'Oro', 'Dorado', 'Rojo', 5, 35, 175, 'item-1'],
+      );
+      expect(mockQR.query).toHaveBeenCalledWith(
+        expect.stringMatching(/UPDATE inventory_details/),
+        [null, null, 'Oro', 'Dorado', 'Rojo', 35, 5, 'det-1'],
       );
     });
   });

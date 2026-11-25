@@ -1229,16 +1229,25 @@ export class ProductsService {
     const targetSizes = this.extractFilterList(
       filterDto.sizes,
       filterDto.size,
-      filterDto.materials,
-      filterDto.material,
-      filterDto.baseColors,
-      filterDto.colorBase,
-      (filterDto as any).color_base,
     );
 
     const targetColors = this.extractFilterList(
       filterDto.colors,
       filterDto.color,
+    );
+
+    const targetMaterials = this.extractFilterList(
+      filterDto.materials,
+      filterDto.material,
+    );
+
+    const targetColorBases = this.extractFilterList(
+      filterDto.baseColors,
+      filterDto.colorBase,
+      (filterDto as any).color_base,
+    );
+
+    const targetColorDetails = this.extractFilterList(
       filterDto.detailColors,
       filterDto.colorDetail,
       (filterDto as any).color_detail,
@@ -1264,6 +1273,52 @@ export class ProductsService {
       } else {
         variantConditions.push('UPPER(TRIM(idt.color)) IN (:...vColors)');
         variantParams.vColors = targetColors.map((c) => c.toUpperCase().trim());
+      }
+    }
+
+    if (targetMaterials.length > 0) {
+      if (targetMaterials.length === 1) {
+        variantConditions.push(
+          'UPPER(TRIM(idt.material)) = UPPER(TRIM(:vMaterial))',
+        );
+        variantParams.vMaterial = targetMaterials[0];
+      } else {
+        variantConditions.push('UPPER(TRIM(idt.material)) IN (:...vMaterials)');
+        variantParams.vMaterials = targetMaterials.map((m) =>
+          m.toUpperCase().trim(),
+        );
+      }
+    }
+
+    if (targetColorBases.length > 0) {
+      if (targetColorBases.length === 1) {
+        variantConditions.push(
+          'UPPER(TRIM(idt.color_base)) = UPPER(TRIM(:vColorBase))',
+        );
+        variantParams.vColorBase = targetColorBases[0];
+      } else {
+        variantConditions.push(
+          'UPPER(TRIM(idt.color_base)) IN (:...vColorBases)',
+        );
+        variantParams.vColorBases = targetColorBases.map((b) =>
+          b.toUpperCase().trim(),
+        );
+      }
+    }
+
+    if (targetColorDetails.length > 0) {
+      if (targetColorDetails.length === 1) {
+        variantConditions.push(
+          'UPPER(TRIM(idt.color_detail)) = UPPER(TRIM(:vColorDetail))',
+        );
+        variantParams.vColorDetail = targetColorDetails[0];
+      } else {
+        variantConditions.push(
+          'UPPER(TRIM(idt.color_detail)) IN (:...vColorDetails)',
+        );
+        variantParams.vColorDetails = targetColorDetails.map((d) =>
+          d.toUpperCase().trim(),
+        );
       }
     }
 
@@ -1782,14 +1837,18 @@ export class ProductsService {
       };
 
       mappedVariants.sort((a, b) => {
-        const sizeCompare = compareSizes(a.size, b.size);
+        const sizeCompare = compareSizes(a.size ?? '', b.size ?? '');
         if (sizeCompare !== 0) return sizeCompare;
-        const colorCompare = a.color.localeCompare(b.color);
+        const colorCompare = (a.color ?? '').localeCompare(b.color ?? '');
         if (colorCompare !== 0) return colorCompare;
         return a.sku.localeCompare(b.sku);
       });
 
-      dto.variants = mappedVariants;
+      dto.variants = mappedVariants.map((v) => ({
+        ...v,
+        size: v.size ?? '',
+        color: v.color ?? '',
+      }));
       dto.totalStock = mappedVariants.reduce((sum, v) => sum + v.stock, 0);
     } else if (inventoryDetails.length > 0) {
       dto.hasVariants = true;
@@ -1846,14 +1905,18 @@ export class ProductsService {
       };
 
       mappedVariants.sort((a, b) => {
-        const sizeCompare = compareSizes(a.size, b.size);
+        const sizeCompare = compareSizes(a.size ?? '', b.size ?? '');
         if (sizeCompare !== 0) return sizeCompare;
-        const colorCompare = a.color.localeCompare(b.color);
+        const colorCompare = (a.color ?? '').localeCompare(b.color ?? '');
         if (colorCompare !== 0) return colorCompare;
         return a.sku.localeCompare(b.sku);
       });
 
-      dto.variants = mappedVariants;
+      dto.variants = mappedVariants.map((v) => ({
+        ...v,
+        size: v.size ?? '',
+        color: v.color ?? '',
+      }));
       dto.totalStock = mappedVariants.reduce((sum, v) => sum + v.stock, 0);
     } else {
       dto.hasVariants = false;
@@ -1898,33 +1961,6 @@ export class ProductsService {
   ): Promise<PublicProductFilterOptionsResponseDto> {
     const catalogType = this.resolveCatalogType(queryDto?.catalogContext);
 
-    if (catalogType === 'b') {
-      const groups: FilterGroupDto[] = [
-        {
-          key: 'material',
-          label: 'Material',
-          order: 1,
-          enabled: false,
-          values: [],
-        },
-        {
-          key: 'color_base',
-          label: 'Color Base',
-          order: 2,
-          enabled: false,
-          values: [],
-        },
-        {
-          key: 'color_detail',
-          label: 'Color Detalle',
-          order: 3,
-          enabled: false,
-          values: [],
-        },
-      ];
-      return { groups, data: groups };
-    }
-
     const whereClauses: string[] = [
       'p.deleted_at IS NULL',
       "p.status = 'ACTIVE'",
@@ -1950,6 +1986,70 @@ export class ProductsService {
     }
 
     const whereSql = whereClauses.join(' AND ');
+
+    if (catalogType === 'b') {
+      const buildIrisAttrQuery = (column: string, alias: string) => `
+        SELECT DISTINCT TRIM(idt.${column}) AS ${alias}
+        FROM inventory_details idt
+        INNER JOIN inventories inventory ON inventory.id = idt.inventory_id
+        INNER JOIN products p ON p.inventory_id = inventory.id
+        LEFT JOIN product_variant_configs pvc ON pvc.product_id = p.id AND pvc.inventory_detail_id = idt.id
+        WHERE ${whereSql}
+          AND idt.stock > 0
+          AND idt.${column} IS NOT NULL
+          AND TRIM(idt.${column}) != ''
+          AND (
+            NOT EXISTS (SELECT 1 FROM product_variant_configs pvc2 WHERE pvc2.product_id = p.id)
+            OR pvc.id IS NOT NULL
+          )
+        ORDER BY ${alias} ASC
+      `;
+
+      const [materialRows, colorBaseRows, colorDetailRows] = await Promise.all([
+        this.dataSource.query(buildIrisAttrQuery('material', 'material'), params),
+        this.dataSource.query(
+          buildIrisAttrQuery('color_base', 'color_base'),
+          params,
+        ),
+        this.dataSource.query(
+          buildIrisAttrQuery('color_detail', 'color_detail'),
+          params,
+        ),
+      ]);
+
+      const toOptions = (rows: any[], field: string): FilterOptionValueDto[] =>
+        (rows || [])
+          .map((r: any) => ({
+            code: String(r[field] || '').trim(),
+            label: String(r[field] || '').trim(),
+          }))
+          .filter((item: FilterOptionValueDto) => item.code.length > 0);
+
+      const groups: FilterGroupDto[] = [
+        {
+          key: 'material',
+          label: 'Material',
+          order: 1,
+          enabled: true,
+          values: toOptions(materialRows, 'material'),
+        },
+        {
+          key: 'color_base',
+          label: 'Color Base',
+          order: 2,
+          enabled: true,
+          values: toOptions(colorBaseRows, 'color_base'),
+        },
+        {
+          key: 'color_detail',
+          label: 'Color Detalle',
+          order: 3,
+          enabled: true,
+          values: toOptions(colorDetailRows, 'color_detail'),
+        },
+      ];
+      return { groups, data: groups };
+    }
 
     const brandQuery = `
       SELECT DISTINCT TRIM(inventory.brand) AS brand
