@@ -1,7 +1,7 @@
 export const IRIS_FILTER_GROUPS = [
   { key: "material", param: "materials", aliases: ["material"], label: "Material" },
   { key: "color_base", param: "baseColors", aliases: ["colorBase", "color_base"], label: "Color base" },
-  { key: "color_detail", param: "detailColors", aliases: ["colorDetail", "color_detail"], label: "Color detalle" },
+  { key: "color_detail", param: "detailColors", aliases: ["colorDetail", "color_detail"], label: "Color de pieza o detalle" },
 ] as const;
 
 export type IrisFilterKey = (typeof IRIS_FILTER_GROUPS)[number]["key"];

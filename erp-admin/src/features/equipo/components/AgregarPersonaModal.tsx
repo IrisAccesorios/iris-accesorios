@@ -19,7 +19,7 @@ import {
 } from "@/features/equipo/schemas/equipo.schema";
 
 import { FormField, formInputClass } from "./formPrimitives";
-import { ModulePermissionsField } from "./ModulePermissionsField";
+import { ModulePermissionsField, withoutDashboardModule } from "./ModulePermissionsField";
 
 import { listModulePermissions } from "../services/module-permissions.service";
 import type { ModulePermissionOption } from "../types/module-permissions.types";
@@ -177,7 +177,7 @@ export function AgregarPersonaModal({
 
         // Los permisos se envían únicamente para Empleado
         ...(isEmployee
-          ? { modulePermissions: selectedModules }
+          ? { modulePermissions: withoutDashboardModule(selectedModules) }
           : {}),
       });
 

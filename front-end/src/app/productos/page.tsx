@@ -258,11 +258,9 @@ type FilterOptionsPayload = {
   groups?: { key: string; enabled: boolean; values?: IrisFilterOption[] }[];
 };
 
-async function getIrisFilterOptions({ search, categoryId }: ProductFilterValues): Promise<IrisOptionsResult> {
+async function getIrisFilterOptions(): Promise<IrisOptionsResult> {
   try {
     const query = new URLSearchParams({ catalogContext: "b" });
-    if (search) query.set("search", search);
-    if (categoryId) query.set("categoryId", categoryId);
 
     const response = await fetch(`${API_BASE_URL}/ecommerce/products/filter-options?${query}`, {
       cache: "no-store",
@@ -297,7 +295,7 @@ export default async function ProductosPage({ searchParams }: ProductosPageProps
   const pagination = readProductPagination(resolvedSearchParams);
 
   const filtersAreActive = Boolean(filters.search) || hasProductFilters(filters);
-  const irisOptions = getIrisFilterOptions(filters);
+  const irisOptions = getIrisFilterOptions();
   const productsResult = await getProducts(filters, pagination);
 
   const { products, total, page, limit, errorMessage } = productsResult;

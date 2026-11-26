@@ -83,11 +83,15 @@ test("Nueva compra Iris envía catálogo b y dos variantes completas con talla y
   assert.equal(response.reference, "CP-MOCK");
 });
 
-test("Iris exige los tres atributos al crear y mantiene talla/color legacy en el catálogo a", () => {
-  for (const field of ["material", "colorBase", "colorDetail"]) {
+test("Iris requiere material y color base, admite detalle vacío y conserva talla/color en el catálogo a", () => {
+  for (const field of ["material", "colorBase"]) {
     const result = newProductSchema.safeParse({ ...product, variants: [{ ...red, [field]: null }] });
     assert.ok(result.error.issues.some(({ path }) => String(path) === `variants,0,${field}`));
   }
+  const withoutDetail = { ...red, colorDetail: " " };
+  assert.equal(newProductSchema.safeParse({ ...product, variants: [withoutDetail] }).success, true);
+  assert.equal(toPurchaseVariantRequest(withoutDetail, "b").colorDetail, null);
+  assert.equal(newProductSchema.safeParse({ ...product, variants: [{ ...red, colorDetail: "a".repeat(51) }] }).success, false);
   assert.equal(newProductSchema.safeParse({ ...product, catalogContext: "a", variants: [legacy] }).success, true);
   assert.equal(newProductSchema.safeParse({ ...product, catalogContext: "a", variants: [{ ...legacy, size: null }] }).success, false);
   assert.deepEqual(plain(toPurchaseVariantRequest(legacy, "a")), { size: "M", color: "#AA0000", quantity: 2, unitCost: 3 });
@@ -172,6 +176,20 @@ test("Reabastecimiento usa inventoryDetailId y muestra el stock físico, reserva
   assert.match(view, /Material: Oro[\s\S]*Color detalle: Rojo[\s\S]*>12<.*>3<.*>9</);
   assert.match(view, /Color detalle: Azul/);
   assert.doesNotMatch(view, />null<|>undefined</);
+});
+
+test("Nueva compra Iris muestra el material fuera de la fila y permite agregar variantes", () => {
+  const view = renderToStaticMarkup(React.createElement(VariantRow, {
+    value: red,
+    catalogContext: "b",
+    sharedMaterial: true,
+    showAddButton: true,
+    onChange() {},
+    onAdd() {},
+  }));
+  assert.doesNotMatch(view, /Material:|Talla:/);
+  assert.match(view, /Color base:[\s\S]*Color de pieza o detalle[\s\S]*Cantidad:[\s\S]*Costo Unitario:/);
+  assert.match(view, />Agregar variante<\/button>/);
 });
 
 test("la fila Iris muestra el atributo vigente que difiere del valor histórico", () => {

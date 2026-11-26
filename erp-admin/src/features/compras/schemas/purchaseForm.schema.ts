@@ -40,8 +40,11 @@ function validateAttributes(row: VariantAttributes, catalog: PurchaseCatalog, ad
   if (catalog === "b") {
     for (const field of IRIS_ATTRIBUTES) {
       const value = row[field];
-      if (!value?.trim()) addIssue(field, `*Ingresa ${irisLabels[field]}.`);
-      else if (value.length > (field === "material" ? 100 : 50)) addIssue(field, `*${irisLabels[field]} excede el límite de caracteres.`);
+      if (!value?.trim()) {
+        if (field !== "colorDetail") addIssue(field, `*Ingresa ${irisLabels[field]}.`);
+      } else if (value.length > (field === "material" ? 100 : 50)) {
+        addIssue(field, `*${irisLabels[field]} excede el límite de caracteres.`);
+      }
     }
     return;
   }

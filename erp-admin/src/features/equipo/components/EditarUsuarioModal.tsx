@@ -8,7 +8,7 @@ import { Modal } from "@/components/ui/Modal";
 import { Select } from "@/components/ui/Select";
 import { useRoles } from "@/features/equipo/hooks/useRoles";
 import { useUpdateUser } from "@/features/equipo/hooks/useUpdateUser";
-import { ModulePermissionsField } from "./ModulePermissionsField";
+import { ModulePermissionsField, withoutDashboardModule } from "./ModulePermissionsField";
 import {
   getUserModulePermissions,
   updateUserModulePermissions,
@@ -141,7 +141,7 @@ export function EditarUsuarioModal({
         label: module.label,
         description: module.description,
       })));
-      setSelectedModules(result.assignedModules);
+      setSelectedModules(withoutDashboardModule(result.assignedModules));
       setServerRoleNames(result.visualRoles);
     } catch (error) {
       if (signal?.aborted) return;
@@ -239,7 +239,7 @@ export function EditarUsuarioModal({
     if (isEmployee) {
       try {
         await updateUserModulePermissions(colaborador.id, {
-          modulePermissions: selectedModules,
+          modulePermissions: withoutDashboardModule(selectedModules),
         });
         // Reconsultar después de guardar, para confirmar el estado real.
         await loadPermissions();

@@ -20,14 +20,19 @@ export const PAYMENT_FIELDS = {
 
 export const EMAIL_REQUIRED = "Ingresa tu correo electrónico.";
 export const EMAIL_INVALID = "Revisa tu correo. Escríbelo como nombre@dominio.com.";
+export const EMAIL_GMAIL_INVALID = "Si tu correo es de Gmail, el dominio debe ser gmail.com.";
 export const PHONE_REQUIRED = "Ingresa tu número de teléfono para continuar.";
-export const PHONE_INVALID = "Revisa tu número de teléfono. Si es de El Salvador, escríbelo con 8 dígitos, por ejemplo, 71234567.";
+export const PHONE_INVALID = "Escribe un número de teléfono de 8 dígitos, por ejemplo, 71234567.";
 export const BRANCH_REQUIRED = "Elige la sucursal donde quieres retirar tu pedido.";
 export const INCOMPATIBLE_PAYMENT = "Para pagar en el local, selecciona Retiro en tienda.";
 export const PAYMENT_REQUIRED = "Selecciona una forma de pago para continuar.";
 
-const EMAIL_FORMAT = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+const EMAIL_FORMAT = /^[a-z0-9_!#$%&'*+/=?^`{|}~+-]+(?:\.[a-z0-9_!#$%&'*+/=?^`{|}~+-]+)*@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i;
 const PHONE_FORMAT = /^(?:\+503[1-9]\d{7}|[1-9]\d{3} \d{4}|[1-9]\d{7})$/;
+
+export function formatCheckoutPhoneInput(value: string): string {
+  return value.trimStart().replace(/^\+503/, "").replace(/\D/g, "").slice(0, 8);
+}
 
 export function normalizeContact(contact: ContactData): ContactData {
   return { ...contact, email: contact.email.trim(), phone: contact.phone.trim() };
@@ -39,7 +44,11 @@ export function validateContact(data: ContactData): Partial<Record<keyof Contact
 
   if (!fullName.trim()) errors.fullName = "Ingresa tu nombre completo";
   if (!email) errors.email = EMAIL_REQUIRED;
-  else if (!EMAIL_FORMAT.test(email)) errors.email = EMAIL_INVALID;
+  else if (email.length > 254 || email.indexOf("@") > 64 || !EMAIL_FORMAT.test(email)) errors.email = EMAIL_INVALID;
+  else {
+    const domain = email.slice(email.lastIndexOf("@") + 1).toLowerCase();
+    if (domain.startsWith("gmail.") && domain !== "gmail.com") errors.email = EMAIL_GMAIL_INVALID;
+  }
   if (!isValidDui(dui)) {
     errors.dui = dui.length === 9 ? "El DUI ingresado no es válido" : "Ingresa los 9 dígitos de tu DUI";
   }

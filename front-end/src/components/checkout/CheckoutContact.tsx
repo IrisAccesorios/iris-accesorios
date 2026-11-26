@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { ContactData } from "./Checkout.types";
-import { CONTACT_FIELDS, validateContact } from "./Checkout.validation";
+import { CONTACT_FIELDS, formatCheckoutPhoneInput, validateContact } from "./Checkout.validation";
 
 export default function CheckoutContact({
   data,
@@ -21,18 +21,18 @@ export default function CheckoutContact({
   }
 
   function update(field: keyof ContactData, value: string) {
-    onDataChange({
-      ...data,
-      [field]: field === "dui" ? value.replace(/\D/g, "").slice(0, 9) : value,
-    });
-    if (field === "phone") markTouched(field);
+    let nextValue = value;
+    if (field === "dui") nextValue = value.replace(/\D/g, "").slice(0, 9);
+    if (field === "phone") nextValue = formatCheckoutPhoneInput(value);
+    onDataChange({ ...data, [field]: nextValue });
+    if (field === "phone" || field === "email") markTouched(field);
   }
 
   const fields = [
     { field: "fullName", label: "Nombre Completo", autoComplete: "name" },
     { field: "email", label: "Correo electrónico", type: "email", autoComplete: "email" },
     { field: "dui", label: "Ingresa un número de identificación", inputMode: "numeric", maxLength: 9 },
-    { field: "phone", label: "Ingresa tu número de teléfono", type: "tel", autoComplete: "tel" },
+    { field: "phone", label: "Ingresa tu número de teléfono", type: "tel", inputMode: "numeric", autoComplete: "tel-national" },
   ] as const;
 
   return (

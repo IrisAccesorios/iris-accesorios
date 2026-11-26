@@ -251,6 +251,8 @@ export default function Header() {
         () => executeSearch(input),
         SEARCH_DEBOUNCE_MS,
       );
+    } else if (window.location.pathname === "/productos") {
+      executeSearch(input);
     }
   };
 

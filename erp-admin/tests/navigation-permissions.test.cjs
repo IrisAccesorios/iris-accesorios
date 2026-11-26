@@ -57,6 +57,24 @@ const Link = ({ children, ...props }) => React.createElement('a', props, childre
 const icon = (props) => React.createElement('svg', props);
 const icons = new Proxy({}, { get: () => icon });
 const { sidebarItems } = load('src/components/layout/sidebar/sidebar-items.ts', { 'lucide-react': icons });
+const { ModulePermissionsField, withoutDashboardModule } = load('src/features/equipo/components/ModulePermissionsField.tsx');
+
+test('employee module selection disables Dashboard and drops existing assignments from the payload', () => {
+  const selectedModules = ['dashboard', 'suppliers'];
+  const html = renderToStaticMarkup(React.createElement(ModulePermissionsField, {
+    options: [
+      { code: 'dashboard', label: 'Dashboard', description: '' },
+      { code: 'suppliers', label: 'Proveedores', description: '' },
+    ],
+    selectedModules,
+    onChange() {},
+  }));
+  const dashboardInput = html.match(/<input[^>]*value="dashboard"[^>]*>/)?.[0];
+  assert.match(dashboardInput, /disabled/);
+  assert.doesNotMatch(dashboardInput, /checked/);
+  assert.match(html, /Solo los administradores tienen acceso al Dashboard/);
+  assert.deepEqual(Array.from(withoutDashboardModule(selectedModules)), ['suppliers']);
+});
 const item = load('src/components/layout/sidebar/SidebarItem.tsx', { 'next/link': { default: Link } });
 let pathname = '/dashboard';
 let auth = {};

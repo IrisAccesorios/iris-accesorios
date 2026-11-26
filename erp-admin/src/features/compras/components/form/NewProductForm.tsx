@@ -1,7 +1,6 @@
 "use client";
 
-import { Plus } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { VariantRow } from "./VariantRow";
 import type { PurchaseCatalog, PurchaseVariantErrors, PurchaseVariantField, PurchaseVariantValue } from "../../types/purchase-variant.types";
@@ -19,6 +18,8 @@ variants: PurchaseVariantValue[];
 };
 
 export type ProductGender = "FEMALE" | "MALE" | "UNISEX" | "EMPTY" | "";
+
+const MANAGE_CATEGORIES_OPTION = "manage-categories";
 
 type NewProductFormProps = {
 value: NewProductDraft;
@@ -61,10 +62,10 @@ color: "",
 export function createInitialNewProductDraft(): NewProductDraft {
 return {
 name: "",
-brand: "",
+brand: "Sin marca",
 category: "",
 gender: "",
-catalogContext: "a",
+catalogContext: "b",
 variants: [createVariant()],
 };
 }
@@ -82,7 +83,11 @@ lockCatalog = false,
 inventoryVariants,
 showStockTotal = false,
 }: NewProductFormProps) {
+const isIrisCreation = !lockCatalog && value.catalogContext === "b";
+const material = value.variants[0]?.material ?? "";
+const materialError = errors?.variants?.[value.variants[0]?.id]?.material;
 const [categoryManagerOpen, setCategoryManagerOpen] = useState(false);
+const categorySelectRef = useRef<HTMLSelectElement>(null);
 const updateVariant = (id: string, field: PurchaseVariantField, fieldValue: string) => {
 onChange({
 ...value,
@@ -93,7 +98,8 @@ variant.id === id ? { ...variant, [field]: fieldValue } : variant,
 };
 
 const addVariant = () => {
-onChange({ ...value, variants: [...value.variants, createVariant()] });
+const variant = createVariant();
+onChange({ ...value, variants: [...value.variants, isIrisCreation ? { ...variant, material } : variant] });
 };
 
 const removeVariant = (id: string) => {
@@ -117,28 +123,27 @@ Añadir Compra
 </h2>
 
 {/* Nombre del Producto */}
-<div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,535px)_210px] lg:items-start lg:gap-12">
+<div className={isIrisCreation ? "mt-3 grid gap-4 sm:max-w-[650px] sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] sm:items-start" : "mt-8 grid gap-6 lg:grid-cols-[minmax(0,535px)_210px] lg:items-start lg:gap-12"}>
 <div className="min-w-0">
-<div className="flex min-w-0 flex-col gap-2 lg:flex-row lg:items-center lg:gap-4">
+<div className={isIrisCreation ? "flex min-w-0 flex-col gap-1" : "flex min-w-0 flex-col gap-2 lg:flex-row lg:items-center lg:gap-4"}>
 <label
 htmlFor="purchase-product-name"
-className="shrink-0 text-sm font-medium lg:w-[89px]"
+className={isIrisCreation ? "text-sm font-medium" : "shrink-0 text-sm font-medium lg:w-[89px]"}
 >
-Nombre del
-<br />
-producto:
+Nombre del producto
 </label>
 <input
 id="purchase-product-name"
 type="text"
 value={value.name}
+placeholder={isIrisCreation ? "Ej. Anillo Solitario Plata 925" : undefined}
 aria-invalid={errors?.name ? true : undefined}
 aria-describedby={errors?.name ? "purchase-product-name-error" : undefined}
 onChange={(event) => onChange({ ...value, name: event.target.value })}
 className="h-11 w-full min-w-0 rounded-[5px] border border-[#878A92] bg-white px-3 text-sm outline-none focus:border-brand-primary focus:ring-1 focus:ring-brand-primary lg:max-w-[430px]"
 />
 </div>
-<div className="min-h-6 pt-1 lg:pl-[105px]">
+<div className={isIrisCreation ? "" : "min-h-6 pt-1 lg:pl-[105px]"}>
 {errors?.name && (
 <p id="purchase-product-name-error" role="alert" className="text-xs text-red-600">
 {errors.name}
@@ -149,16 +154,24 @@ className="h-11 w-full min-w-0 rounded-[5px] border border-[#878A92] bg-white px
 
 {/*  Categoría */}
 
-<div className="min-w-0 lg:w-[210px]">
+<div className={isIrisCreation ? "flex min-w-0 flex-col gap-1" : "min-w-0 lg:w-[210px]"}>
+{isIrisCreation && <label htmlFor="purchase-category" className="text-sm font-medium">Categoría</label>}
 <select
+ref={categorySelectRef}
 id="purchase-category"
-aria-label="Categorías"
+aria-label={isIrisCreation ? undefined : "Categorías"}
 value={value.category}
 aria-invalid={errors?.category ? true : undefined}
-aria-describedby={errors?.category ? "purchase-category-error" : undefined}
-onChange={(event) => onChange({ ...value, category: event.target.value })}
-disabled={categoriesLoading || Boolean(categoriesError)}
-className="h-9 w-full border-0 border-b border-[#B7BAC2] bg-white px-1 pr-8 text-sm outline-none focus:border-brand-primary focus:ring-0"
+aria-describedby={errors?.category || categoriesError ? "purchase-category-error" : undefined}
+onChange={(event) => {
+  const category = event.target.value;
+  if (category === MANAGE_CATEGORIES_OPTION) {
+    setCategoryManagerOpen(true);
+    return;
+  }
+  onChange({ ...value, category });
+}}
+className={isIrisCreation ? "h-11 w-full min-w-0 truncate rounded-lg border border-slate-300 bg-white px-3 text-sm" : "h-9 w-full min-w-0 truncate border-0 border-b border-[#B7BAC2] bg-white px-1 pr-8 text-sm outline-none focus:border-brand-primary focus:ring-0"}
 >
 <option value="">
 {categoriesLoading
@@ -170,19 +183,12 @@ className="h-9 w-full border-0 border-b border-[#B7BAC2] bg-white px-1 pr-8 text
 : "Categorías"}
 </option>
 {categories.map((category) => (
-<option key={category.id} value={String(category.id)}>
+<option key={category.id} value={String(category.id)} disabled={categoriesLoading || Boolean(categoriesError)}>
 {category.name}
 </option>
 ))}
+<option value={MANAGE_CATEGORIES_OPTION}>+ Agregar o administrar categorías</option>
 </select>
-<button
-type="button"
-onClick={() => setCategoryManagerOpen(true)}
-className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-brand-primary hover:underline"
->
-<Plus className="h-3.5 w-3.5" />
-Agregar o administrar categorías
-</button>
 <div className="min-h-6 pt-1">
 {(errors?.category || categoriesError) && (
 <p id="purchase-category-error" role="alert" className="text-xs text-red-600">
@@ -193,24 +199,13 @@ Agregar o administrar categorías
 </div>
 </div>
 
-{!lockCatalog && (
-  <label className="mt-5 flex max-w-[275px] flex-col gap-1 text-sm font-medium">
-    Tipo de variante
-    <select
-      value={value.catalogContext}
-      onChange={(event) => onChange({ ...value, catalogContext: event.target.value === "b" ? "b" : "a" })}
-      className="h-10 rounded-[5px] border border-[#878A92] bg-white px-3 text-sm"
-    >
-      <option value="a">Talla y color</option>
-      <option value="b">Joyería Iris</option>
-    </select>
-  </label>
-)}
-
 <CategoryManagerModal
 open={categoryManagerOpen}
 categories={categories}
-onClose={() => setCategoryManagerOpen(false)}
+onClose={() => {
+  setCategoryManagerOpen(false);
+  categorySelectRef.current?.focus();
+}}
 onChanged={onCategoriesChanged}
 onCreated={(category) =>
 onChange({ ...value, category: String(category.id) })
@@ -222,8 +217,24 @@ onChange({ ...value, category: "" });
 }}
 />
 
-{/* MARCA */}
-
+{isIrisCreation ? (
+  <div className="mt-3 max-w-64">
+    <label htmlFor="purchase-product-material" className="block text-sm font-semibold">Material</label>
+    <input
+      id="purchase-product-material"
+      value={material}
+      placeholder="Acero inoxidable"
+      aria-invalid={Boolean(materialError)}
+      aria-describedby={materialError ? "purchase-product-material-error" : undefined}
+      onChange={(event) => onChange({
+        ...value,
+        variants: value.variants.map((variant) => ({ ...variant, material: event.target.value })),
+      })}
+      className="mt-1 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
+    />
+    {materialError && <p id="purchase-product-material-error" role="alert" className="mt-1 text-xs text-red-600">{materialError}</p>}
+  </div>
+) : (
 <div className="mt-2 grid gap-6 lg:grid-cols-[minmax(0,535px)_210px] lg:items-start lg:gap-12">
 <div className="max-w-[535px]">
 <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
@@ -273,11 +284,9 @@ className="h-11 w-full rounded-[5px] border border-[#878A92] bg-white px-3 pr-8 
 </select>
 </div>}
 </div>
+)}
 
-
-{/* Tallas */}
-
-<fieldset className="mt-10">
+<fieldset className={isIrisCreation ? "mt-4" : "mt-10"}>
 <legend className="mb-5 text-[15px] font-medium text-[#202124]">
 {value.catalogContext === "b" ? "Ingreso de stock por variante" : "Ingreso de Stock por Talla"}
 </legend>
@@ -287,6 +296,7 @@ className="h-11 w-full rounded-[5px] border border-[#878A92] bg-white px-3 pr-8 
 key={variant.id}
 value={variant}
 catalogContext={variant.catalogContext ?? value.catalogContext}
+sharedMaterial={isIrisCreation}
 inventoryVariant={inventoryVariants?.[variant.id]}
 onChange={updateVariant}
 onAdd={addVariant}

@@ -106,11 +106,13 @@ test("Header keeps repeated Iris filters, legacy filters and sort when searching
   assert.equal(url.searchParams.get("page"), "1");
 });
 
-test("submitting an empty search removes search and keeps the selected filters", () => {
+test("clearing the input removes the search immediately and keeps the selected filters", () => {
   const header = setupHeader("/productos?search=anillo&materials=Oro&baseColors=Dorado&detailColors=Azul&brand=Iris&page=2");
   header.type("anillo");
+  assert.equal(header.pendingTimers(), 1);
   header.type(" ");
-  header.submit();
+  assert.equal(header.pendingTimers(), 0);
+  assert.equal(header.calls.length, 1);
   const [url] = header.calls;
   assert.deepEqual(Object.fromEntries(url.searchParams), {
     materials: "Oro", baseColors: "Dorado", detailColors: "Azul", brand: "Iris", page: "1",
@@ -132,6 +134,10 @@ test("the debounce preserves the catalog filters current when it runs", () => {
 
 test("searching outside the catalog starts a fresh query", () => {
   const header = setupHeader("/cuenta?categoryId=7&page=2");
+  header.type("anillo");
+  header.type("");
+  assert.equal(header.pendingTimers(), 0);
+  assert.equal(header.calls.length, 0);
   header.type("anillo");
   header.submit();
   assert.equal(header.calls[0].pathname + header.calls[0].search, "/productos?search=anillo");
@@ -201,6 +207,13 @@ test("filter changes push page 1 and checkboxes reflect each URL restored from h
     return option.props.children[0].props;
   }
   const checked = () => ["Oro", "Dorado", "Azul"].filter((label) => checkbox(label).checked);
+
+  assert.equal(findElement(panel(), ({ type }) => type === "fieldset"), undefined);
+  const fields = findElement(panel(), ({ props }) => props.request === irisOptions);
+  assert.deepEqual(
+    Array.from(fields.type(fields.props).props.children[1], ({ props }) => props.children[0].props.children),
+    ["Material", "Color base", "Color de pieza o detalle"],
+  );
 
   checkbox("Dorado").onChange();
   checkbox("Azul").onChange();

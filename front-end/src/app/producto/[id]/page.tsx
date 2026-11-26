@@ -211,8 +211,8 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
           {/* Descripción (solo si existe) */}
           {description && (
             <section className="mt-4">
-              <h2 className="text-sm font-bold text-black">Descripción</h2>
-              <p className="mt-1 text-sm leading-relaxed text-slate-600">{description}</p>
+              <h2 className="text-base font-bold text-black">Descripción</h2>
+              <p className="mt-1 text-base leading-relaxed text-slate-800">{description}</p>
             </section>
           )}
 

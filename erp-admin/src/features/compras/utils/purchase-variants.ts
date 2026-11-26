@@ -26,7 +26,7 @@ export function toPurchaseVariantRequest(variant: PurchaseVariantValue, catalog:
       color: null,
       material: variant.material ?? null,
       colorBase: variant.colorBase ?? null,
-      colorDetail: variant.colorDetail ?? null,
+      colorDetail: variant.colorDetail?.trim() ? variant.colorDetail : null,
       quantity,
       unitCost,
     };

@@ -14,7 +14,7 @@ export default function VariantCombinationOptions({
 }) {
   return (
     <fieldset className="min-w-0" disabled={disabled}>
-      <legend className="mb-3 text-sm font-semibold">Variante</legend>
+      <legend className="sr-only">Variante</legend>
       <div className="flex flex-wrap gap-2">
         {variants.map((variant) => (
           <button

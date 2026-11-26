@@ -31,6 +31,12 @@ const contact = { fullName: "Cliente de prueba", email: "prueba@example.com", du
 test("validates empty email separately and sends trimmed contact values", () => {
   assert.equal(validation.validateContact({ ...contact, email: "  " }).email, validation.EMAIL_REQUIRED);
   assert.equal(validation.validateContact({ ...contact, email: "test@test" }).email, validation.EMAIL_INVALID);
+  for (const email of ["a..b@example.com", ".a@example.com", "a@-example.com", "a@example..com", "a@@example.com"]) {
+    assert.equal(validation.validateContact({ ...contact, email }).email, validation.EMAIL_INVALID, email);
+  }
+  assert.equal(validation.validateContact({ ...contact, email: "nombre+compras@correo.com.sv" }).email, undefined);
+  assert.equal(validation.validateContact({ ...contact, email: "cliente@gmail.boooon" }).email, validation.EMAIL_GMAIL_INVALID);
+  assert.equal(validation.validateContact({ ...contact, email: "cliente+compras@GMAIL.COM" }).email, undefined);
   assert.equal(validation.validateContact({ ...contact, email: " test@example.com " }).email, undefined);
 
   const normalized = validation.normalizeContact({ ...contact, email: " test@example.com ", phone: " 7123 4567 " });
@@ -39,6 +45,8 @@ test("validates empty email separately and sends trimmed contact values", () => 
 });
 
 test("validates the current Salvadoran checkout phone formats", () => {
+  assert.equal(validation.formatCheckoutPhoneInput("4444444444444"), "44444444");
+  assert.equal(validation.formatCheckoutPhoneInput("+503 7123-4567"), "71234567");
   assert.equal(validation.validateContact({ ...contact, phone: " " }).phone, validation.PHONE_REQUIRED);
   for (const phone of ["71234567", "7123 4567", "+50371234567"]) {
     assert.equal(validation.validateContact({ ...contact, phone }).phone, undefined, phone);

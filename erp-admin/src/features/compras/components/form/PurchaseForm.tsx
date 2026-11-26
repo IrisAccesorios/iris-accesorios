@@ -791,7 +791,7 @@ export function PurchaseForm({
 
           <div
             className={`px-5 py-5 sm:px-7 sm:py-6 ${
-              isEdit
+              isEdit || activeTab === "new-product"
                 ? "flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between"
                 : ""
             }`}
@@ -815,7 +815,7 @@ export function PurchaseForm({
 
           <div
             className={`flex flex-col-reverse justify-end gap-3 sm:flex-row sm:gap-4 ${
-              isEdit ? "" : "mt-6"
+              isEdit || activeTab === "new-product" ? "" : "mt-6"
             }`}
           >
             <button
