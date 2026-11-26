@@ -1318,34 +1318,115 @@ export class PurchasesService {
 
           const item = existing.items.find((i) => i.id === v.id)!;
 
-          const newQty = v.quantity !== undefined ? Number(v.quantity) : Number(item.quantity);
-          const newUnitCost = v.unitCost !== undefined ? Number(v.unitCost) : Number(item.unitCost);
-          const newSize = v.size !== undefined ? v.size : (item.size ?? null);
-          const newColor = v.color !== undefined ? v.color : (item.color ?? null);
-          const newMaterial = v.material !== undefined ? v.material : (item.material ?? null);
-          const newColorBase = v.colorBase !== undefined ? v.colorBase : (item.colorBase ?? null);
-          const newColorDetail = v.colorDetail !== undefined ? v.colorDetail : (item.colorDetail ?? null);
+          const newQty =
+            v.quantity !== undefined ? Number(v.quantity) : Number(item.quantity);
+          const newUnitCost =
+            v.unitCost !== undefined ? Number(v.unitCost) : Number(item.unitCost);
           const newSubtotal = Number((newQty * newUnitCost).toFixed(2));
 
-          // Verificar colisión de atributos en catálogo si cambiaron
+          const hasExplicitAttrChange =
+            v.size !== undefined ||
+            v.color !== undefined ||
+            v.material !== undefined ||
+            v.colorBase !== undefined ||
+            v.colorDetail !== undefined;
+
+          if (!hasExplicitAttrChange) {
+            await qr.query(
+              `UPDATE supplier_purchase_items
+               SET quantity = $1, unit_cost = $2, subtotal = $3
+               WHERE id = $4`,
+              [newQty, newUnitCost, newSubtotal, v.id],
+            );
+
+            if (item.inventoryDetailId) {
+              const [detail] = await qr.query(
+                `SELECT stock FROM inventory_details WHERE id = $1 FOR UPDATE`,
+                [item.inventoryDetailId],
+              );
+              if (detail) {
+                const stockBefore = Number(detail.stock);
+                const diff = newQty - Number(item.quantity);
+                const stockAfter = stockBefore + diff;
+
+                await qr.query(
+                  `UPDATE inventory_details
+                   SET unit_cost = $1, stock = $2
+                   WHERE id = $3`,
+                  [newUnitCost, stockAfter, item.inventoryDetailId],
+                );
+
+                if (diff !== 0) {
+                  const movType = diff > 0 ? 'Entrada' : 'Ajuste';
+                  const movQty = Math.abs(diff);
+                  const movNotes =
+                    diff > 0
+                      ? 'Ajuste por edición de compra — aumento de cantidad'
+                      : 'Ajuste por edición de compra — reducción de cantidad';
+
+                  await qr.query(
+                    `INSERT INTO inventory_movements
+                       (inventory_detail_id, type, quantity,
+                        stock_before, stock_after,
+                        notes, reference_id, channel, created_by)
+                     VALUES ($1,$2,$3,$4,$5,$6,$7,'TIENDA_FISICA',$8)`,
+                    [
+                      item.inventoryDetailId,
+                      movType,
+                      movQty,
+                      stockBefore,
+                      stockAfter,
+                      movNotes,
+                      id,
+                      userId,
+                    ],
+                  );
+                }
+              }
+            }
+            continue;
+          }
+
+          let lockedDetail: any = null;
+          if (item.inventoryDetailId) {
+            const [detailRow] = await qr.query(
+              `SELECT stock, size, color, material, color_base, color_detail
+               FROM inventory_details WHERE id = $1 FOR UPDATE`,
+              [item.inventoryDetailId],
+            );
+            lockedDetail = detailRow ?? null;
+          }
+
+          const currentSize = lockedDetail ? (lockedDetail.size ?? null) : (item.size ?? null);
+          const currentColor = lockedDetail ? (lockedDetail.color ?? null) : (item.color ?? null);
+          const currentMaterial = lockedDetail ? (lockedDetail.material ?? null) : (item.material ?? null);
+          const currentColorBase = lockedDetail ? (lockedDetail.color_base ?? null) : (item.colorBase ?? null);
+          const currentColorDetail = lockedDetail ? (lockedDetail.color_detail ?? null) : (item.colorDetail ?? null);
+
+          const newSize = v.size !== undefined ? v.size : currentSize;
+          const newColor = v.color !== undefined ? v.color : currentColor;
+          const newMaterial = v.material !== undefined ? v.material : currentMaterial;
+          const newColorBase = v.colorBase !== undefined ? v.colorBase : currentColorBase;
+          const newColorDetail = v.colorDetail !== undefined ? v.colorDetail : currentColorDetail;
+
           if (
             inventoryId &&
             item.inventoryDetailId &&
-            (newSize !== (item.size ?? null) ||
-              newColor !== (item.color ?? null) ||
-              newMaterial !== (item.material ?? null) ||
-              newColorBase !== (item.colorBase ?? null) ||
-              newColorDetail !== (item.colorDetail ?? null))
+            (newSize !== currentSize ||
+              newColor !== currentColor ||
+              newMaterial !== currentMaterial ||
+              newColorBase !== currentColorBase ||
+              newColorDetail !== currentColorDetail)
           ) {
             const [collision] = await qr.query(
               `SELECT id FROM inventory_details
                WHERE inventory_id = $1
                  AND id != $2
-                 AND LOWER(COALESCE(size, '')) = LOWER(COALESCE($3, ''))
-                 AND LOWER(COALESCE(color, '')) = LOWER(COALESCE($4, ''))
-                 AND LOWER(COALESCE(material, '')) = LOWER(COALESCE($5, ''))
-                 AND LOWER(COALESCE(color_base, '')) = LOWER(COALESCE($6, ''))
-                 AND LOWER(COALESCE(color_detail, '')) = LOWER(COALESCE($7, ''))
+                 AND LOWER(TRIM(COALESCE(size, ''))) = LOWER(TRIM(COALESCE($3, '')))
+                 AND LOWER(TRIM(COALESCE(color, ''))) = LOWER(TRIM(COALESCE($4, '')))
+                 AND LOWER(TRIM(COALESCE(material, ''))) = LOWER(TRIM(COALESCE($5, '')))
+                 AND LOWER(TRIM(COALESCE(color_base, ''))) = LOWER(TRIM(COALESCE($6, '')))
+                 AND LOWER(TRIM(COALESCE(color_detail, ''))) = LOWER(TRIM(COALESCE($7, '')))
                LIMIT 1`,
               [
                 inventoryId,
@@ -1382,60 +1463,54 @@ export class PurchasesService {
             ],
           );
 
-          if (item.inventoryDetailId) {
-            const [detail] = await qr.query(
-              `SELECT stock FROM inventory_details WHERE id = $1 FOR UPDATE`,
-              [item.inventoryDetailId],
+          if (item.inventoryDetailId && lockedDetail) {
+            const stockBefore = Number(lockedDetail.stock);
+            const diff = newQty - Number(item.quantity);
+            const stockAfter = stockBefore + diff;
+
+            await qr.query(
+              `UPDATE inventory_details
+               SET size = $1, color = $2, material = $3, color_base = $4, color_detail = $5,
+                   unit_cost = $6, stock = $7
+               WHERE id = $8`,
+              [
+                newSize,
+                newColor,
+                newMaterial,
+                newColorBase,
+                newColorDetail,
+                newUnitCost,
+                stockAfter,
+                item.inventoryDetailId,
+              ],
             );
-            if (detail) {
-              const stockBefore = Number(detail.stock);
-              const diff = newQty - Number(item.quantity);
-              const stockAfter = stockBefore + diff;
+
+            // QA-09 & QA-11: solo insertar movimiento si la cantidad cambió (diff !== 0)
+            if (diff !== 0) {
+              const movType = diff > 0 ? 'Entrada' : 'Ajuste';
+              const movQty = Math.abs(diff); // Cantidad = delta (ej. +3, no 13)
+              const movNotes =
+                diff > 0
+                  ? 'Ajuste por edición de compra — aumento de cantidad'
+                  : 'Ajuste por edición de compra — reducción de cantidad';
 
               await qr.query(
-                `UPDATE inventory_details
-                 SET size = $1, color = $2, material = $3, color_base = $4, color_detail = $5,
-                     unit_cost = $6, stock = $7
-                 WHERE id = $8`,
+                `INSERT INTO inventory_movements
+                   (inventory_detail_id, type, quantity,
+                    stock_before, stock_after,
+                    notes, reference_id, channel, created_by)
+                 VALUES ($1,$2,$3,$4,$5,$6,$7,'TIENDA_FISICA',$8)`,
                 [
-                  newSize,
-                  newColor,
-                  newMaterial,
-                  newColorBase,
-                  newColorDetail,
-                  newUnitCost,
-                  stockAfter,
                   item.inventoryDetailId,
+                  movType,
+                  movQty,
+                  stockBefore,
+                  stockAfter,
+                  movNotes,
+                  id,
+                  userId,
                 ],
               );
-
-              // QA-09 & QA-11: solo insertar movimiento si la cantidad cambió (diff !== 0)
-              if (diff !== 0) {
-                const movType = diff > 0 ? 'Entrada' : 'Ajuste';
-                const movQty = Math.abs(diff); // Cantidad = delta (ej. +3, no 13)
-                const movNotes =
-                  diff > 0
-                    ? 'Ajuste por edición de compra — aumento de cantidad'
-                    : 'Ajuste por edición de compra — reducción de cantidad';
-
-                await qr.query(
-                  `INSERT INTO inventory_movements
-                     (inventory_detail_id, type, quantity,
-                      stock_before, stock_after,
-                      notes, reference_id, channel, created_by)
-                   VALUES ($1,$2,$3,$4,$5,$6,$7,'TIENDA_FISICA',$8)`,
-                  [
-                    item.inventoryDetailId,
-                    movType,
-                    movQty,
-                    stockBefore,
-                    stockAfter,
-                    movNotes,
-                    id,
-                    userId,
-                  ],
-                );
-              }
             }
           }
         }
@@ -1444,6 +1519,7 @@ export class PurchasesService {
         const newVariants = dto.variants.filter((v) => !v.id && !v.remove);
 
         if (newVariants.length > 0 && inventoryId) {
+          await this.validateNewVariantsDontExist(qr, inventoryId, newVariants);
           const skus = await this.generateSkusForVariants(
             qr,
             existing.productName,
@@ -1766,11 +1842,11 @@ export class PurchasesService {
       const [existing] = await qr.query(
         `SELECT id FROM inventory_details
          WHERE inventory_id = $1
-           AND LOWER(COALESCE(size, '')) = LOWER($2)
-           AND LOWER(COALESCE(color, '')) = LOWER($3)
-           AND LOWER(COALESCE(material, '')) = LOWER($4)
-           AND LOWER(COALESCE(color_base, '')) = LOWER($5)
-           AND LOWER(COALESCE(color_detail, '')) = LOWER($6)
+           AND LOWER(TRIM(COALESCE(size, ''))) = LOWER(TRIM($2))
+           AND LOWER(TRIM(COALESCE(color, ''))) = LOWER(TRIM($3))
+           AND LOWER(TRIM(COALESCE(material, ''))) = LOWER(TRIM($4))
+           AND LOWER(TRIM(COALESCE(color_base, ''))) = LOWER(TRIM($5))
+           AND LOWER(TRIM(COALESCE(color_detail, ''))) = LOWER(TRIM($6))
          LIMIT 1`,
         [inventoryId, size, color, material, colorBase, colorDetail],
       );

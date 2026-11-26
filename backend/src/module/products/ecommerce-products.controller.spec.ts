@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ValidationPipe } from '@nestjs/common';
+import request from 'supertest';
 import { EcommerceProductsController } from './ecommerce-products.controller';
 import { ProductsService } from './products.service';
 import {
@@ -272,5 +273,35 @@ describe('EcommerceProductsController', () => {
     const result = await controller.getFilterOptions({ catalogContext: 'b' });
     expect(result.groups.every((g) => g.enabled === true)).toBe(true);
     expect(result.groups[0].values).toEqual([{ code: 'Oro', label: 'Oro' }]);
+  });
+
+  it('HTTP GET /api/v1/ecommerce/products/filter-options responde 200 y no cae en :id (400 uuid expected)', async () => {
+    const moduleRef: TestingModule = await Test.createTestingModule({
+      controllers: [EcommerceProductsController],
+      providers: [{ provide: ProductsService, useValue: mockProductsService }],
+    }).compile();
+
+    const app = moduleRef.createNestApplication();
+    app.setGlobalPrefix('api/v1');
+    app.useGlobalPipes(
+      new ValidationPipe({
+        whitelist: true,
+        forbidNonWhitelisted: true,
+        transform: true,
+      }),
+    );
+    await app.init();
+
+    try {
+      jest.clearAllMocks();
+      const res = await request(app.getHttpServer())
+        .get('/api/v1/ecommerce/products/filter-options?catalogContext=b')
+        .expect(200);
+
+      expect(res.body.groups).toBeDefined();
+      expect(mockProductsService.findEcommerceProductById).not.toHaveBeenCalled();
+    } finally {
+      await app.close();
+    }
   });
 });

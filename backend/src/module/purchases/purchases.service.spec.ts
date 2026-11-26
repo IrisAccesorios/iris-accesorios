@@ -1137,7 +1137,7 @@ describe('PurchasesService', () => {
       });
     });
 
-    it('updatePurchase debe conservar material, colorBase y colorDetail al editar una variante', async () => {
+    it('updatePurchase modificando solo unitCost actualiza costo/totales y conserva intactos los atributos actuales de inventory_details frente a datos históricos de supplier_purchase_items', async () => {
       mockPurchaseRepo.findOne.mockResolvedValue({
         id: 'p-iris-1',
         reference: 'CP-0099',
@@ -1154,11 +1154,12 @@ describe('PurchasesService', () => {
           {
             id: 'item-1',
             sku: 'ARE-1',
-            size: null,
-            color: null,
-            material: 'Oro',
-            colorBase: 'Dorado',
-            colorDetail: 'Rojo',
+            // Datos históricos legados en supplier_purchase_items que no deben sobrescribir inventory_details
+            size: 'Gold',
+            color: '#FFD700',
+            material: null,
+            colorBase: null,
+            colorDetail: null,
             quantity: 5,
             unitCost: 30,
             subtotal: 150,
@@ -1184,12 +1185,78 @@ describe('PurchasesService', () => {
       );
 
       expect(mockQR.query).toHaveBeenCalledWith(
-        expect.stringMatching(/UPDATE supplier_purchase_items/),
-        [null, null, 'Oro', 'Dorado', 'Rojo', 5, 35, 175, 'item-1'],
+        expect.stringMatching(/UPDATE supplier_purchase_items\s+SET quantity = \$1, unit_cost = \$2, subtotal = \$3/i),
+        [5, 35, 175, 'item-1'],
       );
       expect(mockQR.query).toHaveBeenCalledWith(
-        expect.stringMatching(/UPDATE inventory_details/),
-        [null, null, 'Oro', 'Dorado', 'Rojo', 35, 5, 'det-1'],
+        expect.stringMatching(/UPDATE inventory_details\s+SET unit_cost = \$1, stock = \$2/i),
+        [35, 5, 'det-1'],
+      );
+      expect(mockQR.query).not.toHaveBeenCalledWith(
+        expect.stringMatching(/UPDATE inventory_details[\s\S]*SET[\s\S]*(size|color|material|color_base|color_detail)/i),
+        expect.anything(),
+      );
+    });
+
+    it('updatePurchase impide crear variante duplicada cuando la combinación material + colorBase + colorDetail ya existe en inventory_details', async () => {
+      mockPurchaseRepo.findOne.mockResolvedValue({
+        id: 'p-iris-2',
+        reference: 'CP-0100',
+        type: 'NUEVO_PRODUCTO',
+        status: 'COMPLETED',
+        productName: 'Pulsera Iris',
+        brand: 'Iris',
+        categoryId: 2,
+        gender: null,
+        purchaseDate: '2026-11-24',
+        supplierId: 'sup-1',
+        inventoryId: 'inv-iris-2',
+        items: [
+          {
+            id: 'item-1',
+            sku: 'PUL-1',
+            size: null,
+            color: null,
+            material: 'Oro',
+            colorBase: 'Dorado',
+            colorDetail: 'Rojo',
+            quantity: 5,
+            unitCost: 30,
+            subtotal: 150,
+            inventoryDetailId: 'det-1',
+          },
+        ],
+      } as any);
+
+      mockQR.query.mockImplementation(async (query: string) => {
+        if (query.includes('FROM inventory_details') && query.includes('LOWER(TRIM(COALESCE(material')) {
+          return [{ id: 'det-existing' }];
+        }
+        return [];
+      });
+
+      await expect(
+        service.updatePurchase(
+          'p-iris-2',
+          {
+            variants: [
+              { id: 'item-1', quantity: 5, unitCost: 30 },
+              {
+                material: ' oro ',
+                colorBase: 'Dorado',
+                colorDetail: 'Azul',
+                quantity: 3,
+                unitCost: 25,
+              },
+            ],
+          } as any,
+          'user-1',
+        ),
+      ).rejects.toThrow(ConflictException);
+
+      expect(mockQR.query).not.toHaveBeenCalledWith(
+        expect.stringMatching(/INSERT INTO inventory_details/i),
+        expect.anything(),
       );
     });
   });

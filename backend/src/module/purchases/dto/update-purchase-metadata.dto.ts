@@ -46,16 +46,19 @@ export class UpdatePurchaseVariantDto {
   @ApiPropertyOptional({ example: 'Oro 18k' })
   @IsOptional()
   @IsString()
+  @MaxLength(100)
   material?: string;
 
   @ApiPropertyOptional({ example: '#FFD700' })
   @IsOptional()
   @IsString()
+  @MaxLength(50)
   colorBase?: string;
 
   @ApiPropertyOptional({ example: '#FFFFFF' })
   @IsOptional()
   @IsString()
+  @MaxLength(50)
   colorDetail?: string;
 
   /** RN-008: entero positivo */
