@@ -4,6 +4,7 @@ import { MovementChannel, MovementDirection } from "../types";
 import { unwrapApiSuccess } from "@/lib/api-response";
 
 import type {
+  MovementInventoryDetailRefDto,
   MovementListItem,
   MovementQueryDto,
   PaginatedResponseDto,
@@ -18,6 +19,7 @@ interface BackendMovementDto {
   readonly channel?: string | null;
   readonly productName?: string | null;
   readonly inventoryName?: string;
+  readonly inventoryDetail?: MovementInventoryDetailRefDto | null;
   readonly product?: {
     readonly commercialName?: string | null;
     readonly nombre?: string | null;
@@ -59,6 +61,7 @@ function toMovementListItem(item: BackendMovementDto): MovementListItem {
       item.inventoryName ??
       item.product?.nombre ??
       "—",
+    inventoryDetail: item.inventoryDetail ?? null,
     responsibleUser: item.responsibleUser ?? item.createdBy ?? null,
     createdAt: item.createdAt,
   };

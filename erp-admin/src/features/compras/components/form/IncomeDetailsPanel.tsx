@@ -1,16 +1,19 @@
 "use client";
 
-import { Trash2, X } from "lucide-react";
+import { X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import type { AddedProduct } from "./AddedProductsTable";
-import type { PurchaseVariantField, PurchaseVariantValue } from "../../types/purchase-variant.types";
-import { ColorHexInput } from "./ColorHexInput";
+import type { PurchaseVariantField, PurchaseVariantValue, RestockSize } from "../../types/purchase-variant.types";
+import { purchaseVariantsSchema, restockRowsSchema } from "../../schemas/purchaseForm.schema";
+import { addPurchaseRowError, type PurchaseRowErrors } from "../../utils/purchase-row-errors";
+import { RestockTable } from "./RestockTable";
+import { VariantRow } from "./VariantRow";
 
 type IncomeDetailsPanelProps = {
   product: AddedProduct;
   onClose: () => void;
-  onSave: (variants: PurchaseVariantValue[]) => void;
+  onSave: (variants: PurchaseVariantValue[], restockRows?: RestockSize[]) => void;
 };
 
 const FOCUSABLE_SELECTOR =
@@ -24,13 +27,15 @@ export function IncomeDetailsPanel({
   const [variants, setVariants] = useState<PurchaseVariantValue[]>(() =>
     product.variants.map((variant) => ({ ...variant })),
   );
+  const [restockRows, setRestockRows] = useState(() => product.restockRows?.map((row) => ({ ...row })));
+  const [errors, setErrors] = useState<PurchaseRowErrors>(product.rowErrors ?? {});
+  const [generalError, setGeneralError] = useState("");
   const dialogRef = useRef<HTMLDivElement>(null);
-  const firstInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    window.requestAnimationFrame(() => firstInputRef.current?.focus());
+    const focusFrame = window.requestAnimationFrame(() => dialogRef.current?.querySelector<HTMLInputElement>("input")?.focus());
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
@@ -56,6 +61,7 @@ export function IncomeDetailsPanel({
 
     document.addEventListener("keydown", handleKeyDown);
     return () => {
+      window.cancelAnimationFrame(focusFrame);
       document.removeEventListener("keydown", handleKeyDown);
       document.body.style.overflow = previousOverflow;
     };
@@ -66,17 +72,37 @@ export function IncomeDetailsPanel({
     field: PurchaseVariantField,
     value: string,
   ) => {
-    setVariants((current) =>
-      current.map((variant) =>
-        variant.id === id ? { ...variant, [field]: value } : variant,
-      ),
-    );
+    const update = <T extends PurchaseVariantValue,>(rows: T[]) =>
+      rows.map((variant) => variant.id === id ? { ...variant, [field]: value } : variant);
+    if (restockRows) setRestockRows(update(restockRows));
+    else setVariants(update(variants));
+    setErrors((current) => ({ ...current, [id]: {} }));
   };
 
-  const stockTotal = variants.reduce((sum, variant) => {
+  const rows = restockRows ?? variants;
+  const stockTotal = rows.reduce((sum, variant) => {
     const quantity = Number(variant.quantity);
     return Number.isFinite(quantity) && quantity >= 0 ? sum + quantity : sum;
   }, 0);
+
+  function save() {
+    const validation = restockRows
+      ? restockRowsSchema(product.catalogContext).safeParse(restockRows)
+      : purchaseVariantsSchema(product.catalogContext).safeParse(variants);
+    if (validation.success) {
+      onSave(rows, restockRows);
+      return;
+    }
+    const fieldErrors: PurchaseRowErrors = {};
+    const otherMessages: string[] = [];
+    for (const { path: [index, field], message } of validation.error.issues) {
+      const row = typeof index === "number" ? rows[index] : undefined;
+      if (row) addPurchaseRowError(fieldErrors, row.id, field, message);
+      else otherMessages.push(message);
+    }
+    setErrors(fieldErrors);
+    setGeneralError(otherMessages.join(" "));
+  }
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4">
@@ -86,7 +112,7 @@ export function IncomeDetailsPanel({
         aria-modal="true"
         aria-labelledby="income-details-title"
         aria-describedby="income-details-product"
-        className="relative w-full max-w-[760px] rounded-[8px] bg-[#F5F7FA] px-5 py-5 shadow-xl"
+        className="relative max-h-[calc(100dvh-2rem)] w-full max-w-[860px] overflow-y-auto rounded-[8px] bg-[#F5F7FA] px-5 py-5 shadow-xl"
       >
         <button
           type="button"
@@ -104,63 +130,26 @@ export function IncomeDetailsPanel({
         </p>
 
         <div className="mx-auto mt-4 w-full space-y-3">
-          {variants.map((variant, index) => (
-            <div
+          {restockRows ? (
+            <RestockTable
+              rows={restockRows}
+              catalogContext={product.catalogContext}
+              onChange={updateVariant}
+              onRemoveNew={(id) => setRestockRows(restockRows.filter((row) => row.id !== id))}
+              errors={errors}
+            />
+          ) : variants.map((variant) => (
+            <VariantRow
               key={variant.id}
-              className="grid grid-cols-1 items-center gap-y-3 lg:grid-cols-[minmax(130px,1fr)_minmax(150px,1fr)_minmax(160px,1fr)_minmax(190px,1fr)_32px] lg:gap-x-5"
-            >
-              {(["size", "color", "quantity", "unitCost"] as const).map((field) => (
-                <label
-                  key={field}
-                  className="flex min-w-0 flex-col gap-1 text-xs font-medium text-[#4A4A4A] sm:flex-row sm:items-center sm:gap-2"
-                >
-                  {field === "size"
-                    ? "Talla"
-                    : field === "color"
-                      ? "Color"
-                    : field === "quantity"
-                      ? "Cantidad"
-                      : "Costo Unitario"}
-                  {field === "color" ? (
-                    <ColorHexInput
-                      value={variant.color}
-                      ariaLabel={`Color de variante ${index + 1}`}
-                      onChange={(color) => updateVariant(variant.id, "color", color)}
-                      className="w-full lg:w-[118px]"
-                    />
-                  ) : (
-                    <input
-                      ref={index === 0 && field === "size" ? firstInputRef : undefined}
-                      type="text"
-                      value={variant[field]}
-                      onChange={(event) =>
-                        updateVariant(variant.id, field, event.target.value)
-                      }
-                      className={`h-8 w-full rounded-[4px] border border-[#878A92] bg-white px-2 text-sm outline-none focus:border-brand-primary focus:ring-1 focus:ring-brand-primary ${
-                        field === "unitCost" ? "lg:w-[84px]" : "lg:w-[70px]"
-                      }`}
-                    />
-                  )}
-                </label>
-              ))}
-              <button
-                type="button"
-                aria-label={`Eliminar variante ${index + 1} de ${product.name}`}
-                disabled={variants.length === 1}
-                onClick={() =>
-                  setVariants((current) =>
-                    current.length > 1
-                      ? current.filter((item) => item.id !== variant.id)
-                      : current,
-                  )
-                }
-                className="mb-0.5 inline-flex size-8 items-center justify-center rounded text-red-600 disabled:cursor-not-allowed disabled:opacity-35 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
-              >
-                <Trash2 aria-hidden="true" size={18} />
-              </button>
-            </div>
+              value={variant}
+              catalogContext={product.catalogContext}
+              onChange={updateVariant}
+              onRemove={variants.length > 1 ? (id) => setVariants(variants.filter((row) => row.id !== id)) : undefined}
+              errors={errors[variant.id]}
+            />
           ))}
         </div>
+        {generalError && <p role="alert" className="mt-2 text-sm text-red-600">{generalError}</p>}
 
         <div className="mt-4 text-center">
           <p className="text-sm font-semibold">STOCK TOTAL</p>
@@ -171,7 +160,7 @@ export function IncomeDetailsPanel({
         <div className="mt-4 flex justify-end">
           <button
             type="button"
-            onClick={() => onSave(variants.map((variant) => ({ ...variant })))}
+            onClick={save}
             className="h-9 rounded-[5px] bg-brand-primary px-6 text-sm font-semibold text-brand-text-claro transition-colors hover:bg-brand-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary"
           >
             Guardar

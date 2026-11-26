@@ -28,14 +28,26 @@ export class SupplierPurchaseItem {
   sku!: string;
 
   /** RN-004 */
-  @ApiProperty({ example: 'L' })
-  @Column({ type: 'varchar', length: 50 })
-  size!: string;
+  @ApiPropertyOptional({ example: 'L', nullable: true })
+  @Column({ type: 'varchar', length: 50, nullable: true })
+  size!: string | null;
 
   /** RN-004: formato #RRGGBB */
-  @ApiProperty({ example: '#FFFFFF' })
-  @Column({ type: 'varchar', length: 7 })
-  color!: string;
+  @ApiPropertyOptional({ example: '#FFFFFF', nullable: true })
+  @Column({ type: 'varchar', length: 7, nullable: true })
+  color!: string | null;
+
+  @ApiPropertyOptional({ example: 'Oro', nullable: true })
+  @Column({ type: 'varchar', length: 100, nullable: true })
+  material!: string | null;
+
+  @ApiPropertyOptional({ example: 'Dorado', nullable: true })
+  @Column({ name: 'color_base', type: 'varchar', length: 50, nullable: true })
+  colorBase!: string | null;
+
+  @ApiPropertyOptional({ example: 'Rojo', nullable: true })
+  @Column({ name: 'color_detail', type: 'varchar', length: 50, nullable: true })
+  colorDetail!: string | null;
 
   /** RN-008: entero positivo */
   @ApiProperty({ example: 10 })

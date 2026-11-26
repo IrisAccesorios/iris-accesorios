@@ -4,6 +4,12 @@
 import type { ModulePermissionOption } from
   "@/features/equipo/types/module-permissions.types";
 
+const DASHBOARD_MODULE = "dashboard";
+
+export function withoutDashboardModule(modules: string[]): string[] {
+  return modules.filter((code) => code !== DASHBOARD_MODULE);
+}
+
 interface ModulePermissionsFieldProps {
   options: ModulePermissionOption[];
   selectedModules: string[];
@@ -25,12 +31,13 @@ export function ModulePermissionsField({
   error = null,
   onRetry,
 }: ModulePermissionsFieldProps) {
+  const assignableSelection = withoutDashboardModule(selectedModules);
   const toggleModule = (code: string) => {
-    if (disabled || isPrivileged) return;
+    if (disabled || isPrivileged || code === DASHBOARD_MODULE) return;
 
-    const updated = selectedModules.includes(code)
-      ? selectedModules.filter((item) => item !== code)
-      : [...selectedModules, code];
+    const updated = assignableSelection.includes(code)
+      ? assignableSelection.filter((item) => item !== code)
+      : [...assignableSelection, code];
 
     onChange(updated);
   };
@@ -83,14 +90,14 @@ export function ModulePermissionsField({
                 {options.map((module) => (
                   <label
                     key={module.code}
-                    className="flex cursor-pointer items-start gap-3 rounded-md border border-gray-200 p-3 hover:bg-gray-50"
+                    className={`flex items-start gap-3 rounded-md border border-gray-200 p-3 ${module.code === DASHBOARD_MODULE ? "cursor-not-allowed bg-gray-50" : "cursor-pointer hover:bg-gray-50"}`}
                   >
                     <input
                       type="checkbox"
                       value={module.code}
-                      checked={selectedModules.includes(module.code)}
+                      checked={assignableSelection.includes(module.code)}
                       onChange={() => toggleModule(module.code)}
-                      disabled={disabled}
+                      disabled={disabled || module.code === DASHBOARD_MODULE}
                       className="mt-1 h-4 w-4 accent-brand-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary"
                     />
 
@@ -99,7 +106,9 @@ export function ModulePermissionsField({
                         {module.label}
                       </span>
                       <span className="block text-xs text-gray-500">
-                        {module.description}
+                        {module.code === DASHBOARD_MODULE
+                          ? "Solo los administradores tienen acceso al Dashboard."
+                          : module.description}
                       </span>
                     </span>
                   </label>
@@ -110,7 +119,7 @@ export function ModulePermissionsField({
                 className="text-xs text-gray-500"
                 aria-live="polite"
               >
-                {selectedModules.length} módulos seleccionados
+                {assignableSelection.length} módulos seleccionados
               </p>
             </>
           )}

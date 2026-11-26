@@ -188,10 +188,27 @@ export class PurchasesService {
       throw new NotFoundException(`Inventario ${inventoryId} no encontrado`);
 
     const details = await this.dataSource.query(
-      `SELECT id AS "inventoryDetailId", sku, size, color,
-              stock AS "currentStock", unit_cost AS "currentUnitCost"
-       FROM inventory_details
-       WHERE inventory_id = $1`,
+      `SELECT id.id AS "inventoryDetailId",
+              id.sku,
+              id.size,
+              id.color,
+              id.material,
+              id.color_base AS "colorBase",
+              id.color_detail AS "colorDetail",
+              id.stock AS "physicalStock",
+              id.stock AS "currentStock",
+              id.unit_cost AS "currentUnitCost",
+              COALESCE(res.total_reserved, 0) AS "reservedStock",
+              GREATEST(0, id.stock - COALESCE(res.total_reserved, 0)) AS "availableStock"
+       FROM inventory_details id
+       LEFT JOIN (
+         SELECT inventory_detail_id, SUM(quantity) AS total_reserved
+         FROM inventory_reservations
+         WHERE status = 'ACTIVE' AND expires_at > NOW()
+         GROUP BY inventory_detail_id
+       ) res ON res.inventory_detail_id = id.id
+       WHERE id.inventory_id = $1
+       ORDER BY id.sku ASC`,
       [inventoryId],
     );
 
@@ -207,14 +224,29 @@ export class PurchasesService {
             name: inventory.categoryName,
           },
         },
-        details: details.map((d: any) => ({
-          inventoryDetailId: d.inventoryDetailId,
-          sku: d.sku,
-          size: d.size,
-          color: d.color,
-          currentStock: Number(d.currentStock),
-          currentUnitCost: Number(d.currentUnitCost),
-        })),
+        details: details.map((d: any) => {
+          const physical = Number(d.physicalStock ?? d.currentStock ?? 0);
+          const reserved = Number(d.reservedStock ?? 0);
+          const available = Number(
+            d.availableStock !== undefined
+              ? d.availableStock
+              : Math.max(0, physical - reserved),
+          );
+          return {
+            inventoryDetailId: d.inventoryDetailId,
+            sku: d.sku,
+            size: d.size ?? null,
+            color: d.color ?? null,
+            material: d.material ?? null,
+            colorBase: d.colorBase ?? null,
+            colorDetail: d.colorDetail ?? null,
+            currentStock: physical,
+            physicalStock: physical,
+            reservedStock: reserved,
+            availableStock: available,
+            currentUnitCost: Number(d.currentUnitCost ?? 0),
+          };
+        }),
       },
     };
   }
@@ -275,12 +307,17 @@ export class PurchasesService {
     try {
       await this.validateActiveSupplier(qr, dto.supplierId);
       await this.validateCategory(qr, dto.categoryId);
-      this.validateDuplicateVariants(dto.variants);
+      this.validateCatalogAttributes(dto);
+      this.validateDuplicateVariants(dto.variants, dto.catalogContext);
 
-      const totalQuantity = dto.variants.reduce((s, v) => s + v.quantity, 0);
-      const totalAmount = dto.variants.reduce(
-        (s, v) => s + v.quantity * v.unitCost,
+      const totalQuantity = dto.variants.reduce(
+        (s, v) => s + Number(v.quantity),
         0,
+      );
+      const totalAmount = Number(
+        dto.variants
+          .reduce((s, v) => s + Number(v.quantity) * Number(v.unitCost), 0)
+          .toFixed(2),
       );
 
       await this.checkDuplicatePurchase(
@@ -317,18 +354,23 @@ export class PurchasesService {
       const savedPurchase = await qr.manager.save(SupplierPurchase, purchase);
 
       // ── Paso 2: INSERT supplier_purchase_items ─────────────────────────────
-      const items = dto.variants.map((v, i) =>
-        qr.manager.create(SupplierPurchaseItem, {
+      const items = dto.variants.map((v, i) => {
+        const qty = Number(v.quantity);
+        const cost = Number(v.unitCost);
+        return qr.manager.create(SupplierPurchaseItem, {
           purchaseId: savedPurchase.id,
           sku: skus[i],
-          size: v.size,
-          color: v.color,
-          quantity: v.quantity,
-          unitCost: v.unitCost,
-          subtotal: v.quantity * v.unitCost,
+          size: v.size ?? null,
+          color: v.color ?? null,
+          material: v.material ?? null,
+          colorBase: v.colorBase ?? null,
+          colorDetail: v.colorDetail ?? null,
+          quantity: qty,
+          unitCost: cost,
+          subtotal: Number((qty * cost).toFixed(2)),
           inventoryDetailId: null,
-        }),
-      );
+        });
+      });
       const savedItems = await qr.manager.save(SupplierPurchaseItem, items);
 
       // ── Paso 3: INSERT inventories ─────────────────────────────────────────
@@ -355,19 +397,25 @@ export class PurchasesService {
 
       for (let i = 0; i < dto.variants.length; i++) {
         const v = dto.variants[i];
+        const qty = Number(v.quantity);
+        const cost = Number(v.unitCost);
+
         const [detail] = await qr.query(
           `INSERT INTO inventory_details
-             (inventory_id, purchase_item_id, sku, size, color, stock, unit_cost, min_stock)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,0)
+             (inventory_id, purchase_item_id, sku, size, color, material, color_base, color_detail, stock, unit_cost, min_stock)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,0)
            RETURNING *`,
           [
             inventory.id,
             savedItems[i].id,
             skus[i],
-            v.size,
-            v.color,
-            v.quantity,
-            v.unitCost,
+            v.size ?? null,
+            v.color ?? null,
+            v.material ?? null,
+            v.colorBase ?? null,
+            v.colorDetail ?? null,
+            qty,
+            cost,
           ],
         );
         inventoryDetailIds.push(detail.id);
@@ -380,7 +428,7 @@ export class PurchasesService {
            VALUES ($1,'Entrada',$2, 0,$3,
                    'Ingreso por compra de producto nuevo',
                    $4,'TIENDA_FISICA',$5)`,
-          [detail.id, v.quantity, v.quantity, savedPurchase.id, userId],
+          [detail.id, qty, qty, savedPurchase.id, userId],
         );
       }
 
@@ -393,6 +441,24 @@ export class PurchasesService {
           inventoryDetailId: inventoryDetailIds[i],
         });
       }
+
+      // Recalcular totalQuantity y totalAmount desde las filas persistidas
+      const [persistedTotals] = (await qr.query(
+        `SELECT
+           COALESCE(SUM(quantity), 0)            AS total_quantity,
+           COALESCE(SUM(quantity * unit_cost), 0) AS total_amount
+         FROM supplier_purchase_items
+         WHERE purchase_id = $1`,
+        [savedPurchase.id],
+      )) ?? [];
+      const finalQuantity = Number(persistedTotals?.total_quantity ?? totalQuantity);
+      const finalAmount = Number(Number(persistedTotals?.total_amount ?? totalAmount).toFixed(2));
+      await qr.query(
+        `UPDATE supplier_purchases
+         SET total_quantity = $1, total_amount = $2
+         WHERE id = $3`,
+        [finalQuantity, finalAmount, savedPurchase.id],
+      );
 
       // ── Paso 7: actualizar purchase con inventoryId ────────────────────────
       await qr.manager.update(SupplierPurchase, savedPurchase.id, {
@@ -423,6 +489,40 @@ export class PurchasesService {
       );
     }
 
+    const seenExisting = new Set<string>();
+    for (const v of existingVariants) {
+      if (!v.inventoryDetailId) {
+        throw new UnprocessableEntityException(
+          'Cada variante existente debe incluir inventoryDetailId',
+        );
+      }
+      if (seenExisting.has(v.inventoryDetailId)) {
+        throw new UnprocessableEntityException(
+          `Detalle de inventario duplicado en el payload: ${v.inventoryDetailId}`,
+        );
+      }
+      seenExisting.add(v.inventoryDetailId);
+      if (!Number.isInteger(Number(v.quantity)) || Number(v.quantity) <= 0) {
+        throw new UnprocessableEntityException(
+          `La cantidad debe ser un entero positivo mayor a 0 (recibido: ${v.quantity})`,
+        );
+      }
+      if (Number(v.unitCost) < 0 || isNaN(Number(v.unitCost))) {
+        throw new UnprocessableEntityException(
+          `El costo unitario no puede ser negativo (recibido: ${v.unitCost})`,
+        );
+      }
+    }
+
+    if (newVariants.length > 0) {
+      if (dto.allowNewVariants === false) {
+        throw new BadRequestException(
+          'La creación de nuevas variantes no está permitida en este reabastecimiento',
+        );
+      }
+      this.validateDuplicateVariants(newVariants, dto.catalogContext);
+    }
+
     const qr = this.dataSource.createQueryRunner();
     await qr.connect();
     await qr.startTransaction();
@@ -441,11 +541,14 @@ export class PurchasesService {
       }
 
       const totalQuantity =
-        existingVariants.reduce((s, v) => s + v.quantity, 0) +
-        newVariants.reduce((s, v) => s + v.quantity, 0);
-      const totalAmount =
-        existingVariants.reduce((s, v) => s + v.quantity * v.unitCost, 0) +
-        newVariants.reduce((s, v) => s + v.quantity * v.unitCost, 0);
+        existingVariants.reduce((s, v) => s + Number(v.quantity), 0) +
+        newVariants.reduce((s, v) => s + Number(v.quantity), 0);
+      const totalAmount = Number(
+        (
+          existingVariants.reduce((s, v) => s + Number(v.quantity) * Number(v.unitCost), 0) +
+          newVariants.reduce((s, v) => s + Number(v.quantity) * Number(v.unitCost), 0)
+        ).toFixed(2),
+      );
 
       await this.checkDuplicatePurchase(
         qr,
@@ -467,7 +570,6 @@ export class PurchasesService {
           : [];
 
       if (newVariants.length > 0) {
-        this.validateDuplicateVariants(newVariants);
         await this.validateNewVariantsDontExist(
           qr,
           dto.inventoryId,
@@ -500,7 +602,8 @@ export class PurchasesService {
       for (const v of existingVariants) {
         const detail = lockedDetails.find((d) => d.id === v.inventoryDetailId)!;
         const stockBefore = Number(detail.stock);
-        const stockAfter = stockBefore + v.quantity;
+        const stockAfter = stockBefore + Number(v.quantity);
+        const subtotal = Number((Number(v.quantity) * Number(v.unitCost)).toFixed(2));
 
         await qr.query(
           `UPDATE inventory_details
@@ -511,17 +614,20 @@ export class PurchasesService {
 
         await qr.query(
           `INSERT INTO supplier_purchase_items
-             (purchase_id, sku, size, color, quantity, unit_cost, subtotal, inventory_detail_id)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+             (purchase_id, sku, size, color, material, color_base, color_detail, quantity, unit_cost, subtotal, inventory_detail_id)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
            RETURNING *`,
           [
             savedPurchase.id,
             detail.sku,
-            detail.size,
-            detail.color,
+            detail.size ?? null,
+            detail.color ?? null,
+            detail.material ?? null,
+            detail.color_base ?? null,
+            detail.color_detail ?? null,
             v.quantity,
             v.unitCost,
-            v.quantity * v.unitCost,
+            subtotal,
             v.inventoryDetailId,
           ],
         );
@@ -555,27 +661,41 @@ export class PurchasesService {
 
         for (let i = 0; i < newVariants.length; i++) {
           const v = newVariants[i];
+          const subtotal = Number((Number(v.quantity) * Number(v.unitCost)).toFixed(2));
 
           const [detail] = await qr.query(
             `INSERT INTO inventory_details
-               (inventory_id, sku, size, color, stock, unit_cost, min_stock)
-             VALUES ($1,$2,$3,$4,$5,$6,0)
+               (inventory_id, sku, size, color, material, color_base, color_detail, stock, unit_cost, min_stock)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,0)
              RETURNING *`,
-            [dto.inventoryId, skus[i], v.size, v.color, v.quantity, v.unitCost],
+            [
+              dto.inventoryId,
+              skus[i],
+              v.size ?? null,
+              v.color ?? null,
+              v.material ?? null,
+              v.colorBase ?? null,
+              v.colorDetail ?? null,
+              v.quantity,
+              v.unitCost,
+            ],
           );
 
           await qr.query(
             `INSERT INTO supplier_purchase_items
-               (purchase_id, sku, size, color, quantity, unit_cost, subtotal, inventory_detail_id)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+               (purchase_id, sku, size, color, material, color_base, color_detail, quantity, unit_cost, subtotal, inventory_detail_id)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
             [
               savedPurchase.id,
               skus[i],
-              v.size,
-              v.color,
+              v.size ?? null,
+              v.color ?? null,
+              v.material ?? null,
+              v.colorBase ?? null,
+              v.colorDetail ?? null,
               v.quantity,
               v.unitCost,
-              v.quantity * v.unitCost,
+              subtotal,
               detail.id,
             ],
           );
@@ -604,6 +724,24 @@ export class PurchasesService {
       // ── Paso 3: sincronizar variantes públicas + stock/estado ─────────────
       await this.ensureProductVariantConfigs(qr, dto.inventoryId);
       await syncInventoryStockAndProduct(dto.inventoryId, qr.manager);
+
+      // Recalcular totalQuantity y totalAmount desde las filas persistidas
+      const [persistedTotals] = (await qr.query(
+        `SELECT
+           COALESCE(SUM(quantity), 0)            AS total_quantity,
+           COALESCE(SUM(quantity * unit_cost), 0) AS total_amount
+         FROM supplier_purchase_items
+         WHERE purchase_id = $1`,
+        [savedPurchase.id],
+      )) ?? [];
+      const finalQuantity = Number(persistedTotals?.total_quantity ?? totalQuantity);
+      const finalAmount = Number(Number(persistedTotals?.total_amount ?? totalAmount).toFixed(2));
+      await qr.query(
+        `UPDATE supplier_purchases
+         SET total_quantity = $1, total_amount = $2
+         WHERE id = $3`,
+        [finalQuantity, finalAmount, savedPurchase.id],
+      );
 
       await qr.commitTransaction();
       return this.findOneDto(savedPurchase.id);
@@ -852,18 +990,77 @@ export class PurchasesService {
     dto: UpdatePurchaseMetadataDto,
     userId: string,
   ): Promise<PurchaseResponseDto> {
-    // ── 0. Verificar existencia fuera de transacción ──────────────────────
+    // ── 0. Validar inmutabilidad y existencia ─────────────────────────────
+    const anyDto = dto as any;
+    if (
+      anyDto.type !== undefined ||
+      anyDto.reference !== undefined ||
+      anyDto.status !== undefined
+    ) {
+      throw new BadRequestException(
+        'Los campos type, reference y status son inmutables y no pueden modificarse',
+      );
+    }
+    if (
+      anyDto.destination !== undefined ||
+      anyDto.invoiceNumber !== undefined ||
+      anyDto.expirationDate !== undefined
+    ) {
+      throw new UnprocessableEntityException(
+        'Atributos no aprobados (destino, N.º factura o vencimiento) no están permitidos',
+      );
+    }
+
     const existing = await this.purchaseRepo.findOne({
       where: { id },
       relations: ['items'],
     });
     if (!existing) throw new NotFoundException(`Compra ${id} no encontrada`);
 
+    if (dto.variants) {
+      for (const v of dto.variants) {
+        const anyV = v as any;
+        if (
+          anyV.destination !== undefined ||
+          anyV.invoiceNumber !== undefined ||
+          anyV.expirationDate !== undefined
+        ) {
+          throw new UnprocessableEntityException(
+            'Atributos no aprobados (destino, N.º factura o vencimiento) no están permitidos',
+          );
+        }
+        if (v.id) {
+          const item = existing.items.find((i) => i.id === v.id);
+          if (item && anyV.sku !== undefined && anyV.sku !== item.sku) {
+            throw new BadRequestException(
+              `El SKU es inmutable (SKU original: ${item.sku})`,
+            );
+          }
+        }
+      }
+    }
+
+    const explicitRemovalIds = new Set<string>(dto.removedItemIds ?? []);
+    if (dto.variants) {
+      for (const v of dto.variants) {
+        if (v.id && v.remove) {
+          explicitRemovalIds.add(v.id);
+        }
+      }
+    }
+
     const qr = this.dataSource.createQueryRunner();
     await qr.connect();
     await qr.startTransaction();
 
     try {
+      if (existing.inventoryId) {
+        await qr.query(
+          `SELECT id FROM inventories WHERE id = $1 FOR UPDATE`,
+          [existing.inventoryId],
+        );
+      }
+
       // ── 1. Validar proveedor si cambia ──────────────────────────────────
       if (dto.supplierId && dto.supplierId !== existing.supplierId) {
         const [supplier] = await qr.query(
@@ -890,17 +1087,38 @@ export class PurchasesService {
           );
       }
 
-      // ── 3. Validar y procesar variantes ─────────────────────────────────
+      // ── 3. Validar variantes y reservas ─────────────────────────────────
       if (dto.variants && dto.variants.length > 0) {
-        // 3a. Verificar combinaciones talla+color duplicadas
+        // 3a. Duplicados entre variantes que no se retiran
+        const activeVariants = dto.variants.filter(
+          (v) => !v.id || !explicitRemovalIds.has(v.id),
+        );
+        const hasCatalogBAttrs = activeVariants.some((v) => {
+          const item = v.id ? existing.items.find((i) => i.id === v.id) : null;
+          return Boolean(
+            v.material ??
+              v.colorBase ??
+              v.colorDetail ??
+              item?.material ??
+              item?.colorBase ??
+              item?.colorDetail,
+          );
+        });
         this.validateDuplicateVariants(
-          dto.variants.map((v) => ({
-            size: v.size ?? '',
-            color: v.color ?? '',
-          })),
+          activeVariants.map((v) => {
+            const item = v.id ? existing.items.find((i) => i.id === v.id) : null;
+            return {
+              size: v.size ?? item?.size ?? undefined,
+              color: v.color ?? item?.color ?? undefined,
+              material: v.material ?? item?.material ?? undefined,
+              colorBase: v.colorBase ?? item?.colorBase ?? undefined,
+              colorDetail: v.colorDetail ?? item?.colorDetail ?? undefined,
+            };
+          }),
+          hasCatalogBAttrs ? 'b' : 'a',
         );
 
-        // 3b. Para variantes CON id: validar que pertenecen a esta compra
+        // 3b. Variantes con id deben pertenecer a la compra
         for (const v of dto.variants) {
           if (!v.id) continue;
           const belongs = existing.items.some((i) => i.id === v.id);
@@ -911,44 +1129,96 @@ export class PurchasesService {
           }
         }
 
-        // 3c. Para variantes NUEVAS (sin id): validar campos requeridos
-        const newVariants = dto.variants.filter((v) => !v.id);
+        // 3c. Variantes nuevas requieren campos básicos
+        const newVariants = dto.variants.filter((v) => !v.id && !v.remove);
         for (const v of newVariants) {
+          const hasApparelAttrs = Boolean(v.size && v.color);
+          const hasIrisAttrs = Boolean(
+            v.material || v.colorBase || v.colorDetail,
+          );
           if (
-            !v.size ||
-            !v.color ||
+            (!hasApparelAttrs && !hasIrisAttrs) ||
             v.quantity === undefined ||
             v.unitCost === undefined
           ) {
             throw new UnprocessableEntityException(
-              'Las variantes nuevas deben incluir size, color, quantity y unitCost',
+              'Las variantes nuevas deben incluir talla/color o atributos de material/colorBase, además de quantity y unitCost',
             );
           }
         }
 
-        // 3d. Pre-validar stock negativo en variantes existentes
+        // 3d. Pre-validar reducciones de stock y reservas activas (QA-10)
         for (const v of dto.variants) {
-          if (!v.id || v.quantity === undefined) continue;
+          if (!v.id || v.quantity === undefined || explicitRemovalIds.has(v.id)) continue;
 
           const item = existing.items.find((i) => i.id === v.id)!;
           if (!item.inventoryDetailId) continue;
 
-          const [detail] = await qr.query(
-            `SELECT stock FROM inventory_details WHERE id = $1 FOR UPDATE`,
-            [item.inventoryDetailId],
-          );
-          if (!detail) continue;
-
-          const diff = v.quantity - Number(item.quantity);
-          if (Number(detail.stock) + diff < 0) {
-            throw new UnprocessableEntityException(
-              `La variante SKU ${item.sku} quedaría con stock negativo (stock actual: ${detail.stock}, diferencia: ${diff})`,
+          const diff = Number(v.quantity) - Number(item.quantity);
+          if (diff < 0) {
+            const [detail] = await qr.query(
+              `SELECT stock FROM inventory_details WHERE id = $1 FOR UPDATE`,
+              [item.inventoryDetailId],
             );
+            if (detail) {
+              const physicalStock = Number(detail.stock);
+              const stockAfter = physicalStock + diff;
+              const [resRow] = await qr.query(
+                `SELECT COALESCE(SUM(quantity), 0) AS total_reserved
+                 FROM inventory_reservations
+                 WHERE inventory_detail_id = $1
+                   AND status = 'ACTIVE'
+                   AND expires_at > NOW()`,
+                [item.inventoryDetailId],
+              );
+              const reservedStock = Number(resRow?.total_reserved ?? 0);
+              if (stockAfter < 0 || stockAfter < reservedStock) {
+                throw new ConflictException(
+                  `No se puede reducir la cantidad de la variante SKU ${item.sku}: ` +
+                    `stock físico resultante (${stockAfter}) menor a 0 o compromete las reservas activas (${reservedStock}).`,
+                );
+              }
+            }
           }
         }
       }
 
-      // ── 4. Actualizar supplier_purchases ────────────────────────────────
+      // Validar reservas para retiros explícitos (QA-10)
+      for (const removeId of explicitRemovalIds) {
+        const item = existing.items.find((i) => i.id === removeId);
+        if (!item) {
+          throw new ConflictException(
+            `La variante ${removeId} no pertenece a la compra ${id}`,
+          );
+        }
+        if (item.inventoryDetailId) {
+          const [detail] = await qr.query(
+            `SELECT stock FROM inventory_details WHERE id = $1 FOR UPDATE`,
+            [item.inventoryDetailId],
+          );
+          if (detail) {
+            const physicalStock = Number(detail.stock);
+            const stockAfter = physicalStock - Number(item.quantity);
+            const [resRow] = await qr.query(
+              `SELECT COALESCE(SUM(quantity), 0) AS total_reserved
+               FROM inventory_reservations
+               WHERE inventory_detail_id = $1
+                 AND status = 'ACTIVE'
+                 AND expires_at > NOW()`,
+              [item.inventoryDetailId],
+            );
+            const reservedStock = Number(resRow?.total_reserved ?? 0);
+            if (stockAfter < 0 || stockAfter < reservedStock) {
+              throw new ConflictException(
+                `No se puede retirar la variante SKU ${item.sku}: ` +
+                  `stock físico resultante (${stockAfter}) menor a 0 o compromete las reservas activas (${reservedStock}).`,
+              );
+            }
+          }
+        }
+      }
+
+      // ── 4. Actualizar supplier_purchases (QA-12) ─────────────────────────
       const purchaseChanges: Record<string, unknown> = {};
       if (dto.supplierId !== undefined)
         purchaseChanges['supplier_id'] = dto.supplierId;
@@ -960,8 +1230,9 @@ export class PurchasesService {
         purchaseChanges['category_id'] = dto.categoryId;
       if (dto.brand !== undefined) purchaseChanges['brand'] = dto.brand;
       if (dto.gender !== undefined) purchaseChanges['gender'] = dto.gender;
-      if ('invoiceUrl' in dto)
-        purchaseChanges['invoice_url'] = dto.invoiceUrl ?? null;
+      if (dto.invoiceUrl !== undefined) {
+        purchaseChanges['invoice_url'] = dto.invoiceUrl;
+      }
 
       if (Object.keys(purchaseChanges).length > 0) {
         const setClauses = Object.keys(purchaseChanges)
@@ -997,87 +1268,258 @@ export class PurchasesService {
         }
       }
 
-      // ── 6. Procesar variantes ────────────────────────────────────────────
+      // ── 6. Procesar retiros explícitos ──────────────────────────────────
+      for (const removeId of explicitRemovalIds) {
+        const item = existing.items.find((i) => i.id === removeId)!;
+        if (item.inventoryDetailId) {
+          const [detail] = await qr.query(
+            `SELECT stock FROM inventory_details WHERE id = $1 FOR UPDATE`,
+            [item.inventoryDetailId],
+          );
+          if (detail) {
+            const physicalStock = Number(detail.stock);
+            const stockAfter = physicalStock - Number(item.quantity);
+
+            await qr.query(
+              `UPDATE inventory_details SET stock = $1 WHERE id = $2`,
+              [stockAfter, item.inventoryDetailId],
+            );
+
+            await qr.query(
+              `INSERT INTO inventory_movements
+                 (inventory_detail_id, type, quantity,
+                  stock_before, stock_after,
+                  notes, reference_id, channel, created_by)
+               VALUES ($1,'Ajuste',$2,$3,$4,
+                       'Ajuste por retiro explícito de variante en edición de compra',
+                       $5,'TIENDA_FISICA',$6)`,
+              [
+                item.inventoryDetailId,
+                Number(item.quantity),
+                physicalStock,
+                stockAfter,
+                id,
+                userId,
+              ],
+            );
+          }
+        }
+        await qr.query(
+          `DELETE FROM supplier_purchase_items WHERE id = $1`,
+          [item.id],
+        );
+      }
+
+      // ── 7. Procesar variantes ────────────────────────────────────────────
       if (dto.variants && dto.variants.length > 0) {
-        // ── 6a. Variantes EXISTENTES (con id) ──────────────────────────────
+        // ── 7a. Variantes EXISTENTES (con id y no retiradas) ───────────────
         for (const v of dto.variants) {
-          if (!v.id) continue;
+          if (!v.id || explicitRemovalIds.has(v.id)) continue;
 
           const item = existing.items.find((i) => i.id === v.id)!;
 
-          const newQty = v.quantity ?? Number(item.quantity);
-          const newUnitCost = v.unitCost ?? Number(item.unitCost);
-          const newSize = v.size ?? item.size;
-          const newColor = v.color ?? item.color;
-          const newSubtotal = newQty * newUnitCost;
+          const newQty =
+            v.quantity !== undefined ? Number(v.quantity) : Number(item.quantity);
+          const newUnitCost =
+            v.unitCost !== undefined ? Number(v.unitCost) : Number(item.unitCost);
+          const newSubtotal = Number((newQty * newUnitCost).toFixed(2));
+
+          const hasExplicitAttrChange =
+            v.size !== undefined ||
+            v.color !== undefined ||
+            v.material !== undefined ||
+            v.colorBase !== undefined ||
+            v.colorDetail !== undefined;
+
+          if (!hasExplicitAttrChange) {
+            await qr.query(
+              `UPDATE supplier_purchase_items
+               SET quantity = $1, unit_cost = $2, subtotal = $3
+               WHERE id = $4`,
+              [newQty, newUnitCost, newSubtotal, v.id],
+            );
+
+            if (item.inventoryDetailId) {
+              const [detail] = await qr.query(
+                `SELECT stock FROM inventory_details WHERE id = $1 FOR UPDATE`,
+                [item.inventoryDetailId],
+              );
+              if (detail) {
+                const stockBefore = Number(detail.stock);
+                const diff = newQty - Number(item.quantity);
+                const stockAfter = stockBefore + diff;
+
+                await qr.query(
+                  `UPDATE inventory_details
+                   SET unit_cost = $1, stock = $2
+                   WHERE id = $3`,
+                  [newUnitCost, stockAfter, item.inventoryDetailId],
+                );
+
+                if (diff !== 0) {
+                  const movType = diff > 0 ? 'Entrada' : 'Ajuste';
+                  const movQty = Math.abs(diff);
+                  const movNotes =
+                    diff > 0
+                      ? 'Ajuste por edición de compra — aumento de cantidad'
+                      : 'Ajuste por edición de compra — reducción de cantidad';
+
+                  await qr.query(
+                    `INSERT INTO inventory_movements
+                       (inventory_detail_id, type, quantity,
+                        stock_before, stock_after,
+                        notes, reference_id, channel, created_by)
+                     VALUES ($1,$2,$3,$4,$5,$6,$7,'TIENDA_FISICA',$8)`,
+                    [
+                      item.inventoryDetailId,
+                      movType,
+                      movQty,
+                      stockBefore,
+                      stockAfter,
+                      movNotes,
+                      id,
+                      userId,
+                    ],
+                  );
+                }
+              }
+            }
+            continue;
+          }
+
+          let lockedDetail: any = null;
+          if (item.inventoryDetailId) {
+            const [detailRow] = await qr.query(
+              `SELECT stock, size, color, material, color_base, color_detail
+               FROM inventory_details WHERE id = $1 FOR UPDATE`,
+              [item.inventoryDetailId],
+            );
+            lockedDetail = detailRow ?? null;
+          }
+
+          const currentSize = lockedDetail ? (lockedDetail.size ?? null) : (item.size ?? null);
+          const currentColor = lockedDetail ? (lockedDetail.color ?? null) : (item.color ?? null);
+          const currentMaterial = lockedDetail ? (lockedDetail.material ?? null) : (item.material ?? null);
+          const currentColorBase = lockedDetail ? (lockedDetail.color_base ?? null) : (item.colorBase ?? null);
+          const currentColorDetail = lockedDetail ? (lockedDetail.color_detail ?? null) : (item.colorDetail ?? null);
+
+          const newSize = v.size !== undefined ? v.size : currentSize;
+          const newColor = v.color !== undefined ? v.color : currentColor;
+          const newMaterial = v.material !== undefined ? v.material : currentMaterial;
+          const newColorBase = v.colorBase !== undefined ? v.colorBase : currentColorBase;
+          const newColorDetail = v.colorDetail !== undefined ? v.colorDetail : currentColorDetail;
+
+          if (
+            inventoryId &&
+            item.inventoryDetailId &&
+            (newSize !== currentSize ||
+              newColor !== currentColor ||
+              newMaterial !== currentMaterial ||
+              newColorBase !== currentColorBase ||
+              newColorDetail !== currentColorDetail)
+          ) {
+            const [collision] = await qr.query(
+              `SELECT id FROM inventory_details
+               WHERE inventory_id = $1
+                 AND id != $2
+                 AND LOWER(TRIM(COALESCE(size, ''))) = LOWER(TRIM(COALESCE($3, '')))
+                 AND LOWER(TRIM(COALESCE(color, ''))) = LOWER(TRIM(COALESCE($4, '')))
+                 AND LOWER(TRIM(COALESCE(material, ''))) = LOWER(TRIM(COALESCE($5, '')))
+                 AND LOWER(TRIM(COALESCE(color_base, ''))) = LOWER(TRIM(COALESCE($6, '')))
+                 AND LOWER(TRIM(COALESCE(color_detail, ''))) = LOWER(TRIM(COALESCE($7, '')))
+               LIMIT 1`,
+              [
+                inventoryId,
+                item.inventoryDetailId,
+                newSize ?? '',
+                newColor ?? '',
+                newMaterial ?? '',
+                newColorBase ?? '',
+                newColorDetail ?? '',
+              ],
+            );
+            if (collision) {
+              throw new ConflictException(
+                `Ya existe una variante con esos atributos en este inventario`,
+              );
+            }
+          }
 
           await qr.query(
             `UPDATE supplier_purchase_items
-             SET size = $1, color = $2, quantity = $3,
-                 unit_cost = $4, subtotal = $5
-             WHERE id = $6`,
-            [newSize, newColor, newQty, newUnitCost, newSubtotal, v.id],
+             SET size = $1, color = $2, material = $3, color_base = $4, color_detail = $5,
+                 quantity = $6, unit_cost = $7, subtotal = $8
+             WHERE id = $9`,
+            [
+              newSize,
+              newColor,
+              newMaterial,
+              newColorBase,
+              newColorDetail,
+              newQty,
+              newUnitCost,
+              newSubtotal,
+              v.id,
+            ],
           );
 
-          if (item.inventoryDetailId) {
-            const [detail] = await qr.query(
-              `SELECT stock FROM inventory_details WHERE id = $1`,
-              [item.inventoryDetailId],
+          if (item.inventoryDetailId && lockedDetail) {
+            const stockBefore = Number(lockedDetail.stock);
+            const diff = newQty - Number(item.quantity);
+            const stockAfter = stockBefore + diff;
+
+            await qr.query(
+              `UPDATE inventory_details
+               SET size = $1, color = $2, material = $3, color_base = $4, color_detail = $5,
+                   unit_cost = $6, stock = $7
+               WHERE id = $8`,
+              [
+                newSize,
+                newColor,
+                newMaterial,
+                newColorBase,
+                newColorDetail,
+                newUnitCost,
+                stockAfter,
+                item.inventoryDetailId,
+              ],
             );
-            if (detail) {
-              const stockBefore = Number(detail.stock);
-              const diff = newQty - Number(item.quantity);
-              const stockAfter = stockBefore + diff;
+
+            // QA-09 & QA-11: solo insertar movimiento si la cantidad cambió (diff !== 0)
+            if (diff !== 0) {
+              const movType = diff > 0 ? 'Entrada' : 'Ajuste';
+              const movQty = Math.abs(diff); // Cantidad = delta (ej. +3, no 13)
+              const movNotes =
+                diff > 0
+                  ? 'Ajuste por edición de compra — aumento de cantidad'
+                  : 'Ajuste por edición de compra — reducción de cantidad';
 
               await qr.query(
-                `UPDATE inventory_details
-                 SET size = $1, color = $2, unit_cost = $3, stock = $4
-                 WHERE id = $5`,
+                `INSERT INTO inventory_movements
+                   (inventory_detail_id, type, quantity,
+                    stock_before, stock_after,
+                    notes, reference_id, channel, created_by)
+                 VALUES ($1,$2,$3,$4,$5,$6,$7,'TIENDA_FISICA',$8)`,
                 [
-                  newSize,
-                  newColor,
-                  newUnitCost,
-                  stockAfter,
                   item.inventoryDetailId,
+                  movType,
+                  movQty,
+                  stockBefore,
+                  stockAfter,
+                  movNotes,
+                  id,
+                  userId,
                 ],
               );
-
-              if (diff !== 0) {
-                const movType = diff > 0 ? 'Entrada' : 'Ajuste';
-                const movQty = Math.abs(diff);
-                const movNotes =
-                  diff > 0
-                    ? 'Ajuste por edición de compra — aumento de cantidad'
-                    : 'Ajuste por edición de compra — reducción de cantidad';
-
-                await qr.query(
-                  `INSERT INTO inventory_movements
-                     (inventory_detail_id, type, quantity,
-                      stock_before, stock_after,
-                      notes, reference_id, channel, created_by)
-                   VALUES ($1,$2,$3,$4,$5,$6,$7,'TIENDA_FISICA',$8)`,
-                  [
-                    item.inventoryDetailId,
-                    movType,
-                    movQty,
-                    stockBefore,
-                    stockAfter,
-                    movNotes,
-                    id,
-                    userId,
-                  ],
-                );
-              }
             }
           }
         }
 
-        // ── 6b. Variantes NUEVAS (sin id) ──────────────────────────────────
-        // FIX: antes se ignoraban; ahora se persisten completas con su
-        // inventory_detail y movimiento de Entrada correspondiente.
-        const newVariants = dto.variants.filter((v) => !v.id);
+        // ── 7b. Variantes NUEVAS (sin id y no retiradas) ───────────────────
+        const newVariants = dto.variants.filter((v) => !v.id && !v.remove);
 
         if (newVariants.length > 0 && inventoryId) {
+          await this.validateNewVariantsDontExist(qr, inventoryId, newVariants);
           const skus = await this.generateSkusForVariants(
             qr,
             existing.productName,
@@ -1086,49 +1528,47 @@ export class PurchasesService {
 
           for (let i = 0; i < newVariants.length; i++) {
             const v = newVariants[i];
-
-            if (
-              !v.size ||
-              !v.color ||
-              v.quantity === undefined ||
-              v.unitCost === undefined
-            ) {
-              throw new UnprocessableEntityException(
-                'Las variantes nuevas deben incluir size, color, quantity y unitCost',
-              );
-            }
+            const qty = Number(v.quantity);
+            const cost = Number(v.unitCost);
+            const subtotal = Number((qty * cost).toFixed(2));
 
             // INSERT supplier_purchase_item
             const [newItem] = await qr.query(
               `INSERT INTO supplier_purchase_items
-                 (purchase_id, sku, size, color, quantity, unit_cost, subtotal, inventory_detail_id)
-               VALUES ($1,$2,$3,$4,$5,$6,$7,NULL)
+                 (purchase_id, sku, size, color, material, color_base, color_detail, quantity, unit_cost, subtotal, inventory_detail_id)
+               VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,NULL)
                RETURNING *`,
               [
                 id,
                 skus[i],
-                v.size,
-                v.color,
-                v.quantity,
-                v.unitCost,
-                v.quantity * v.unitCost,
+                v.size ?? null,
+                v.color ?? null,
+                v.material ?? null,
+                v.colorBase ?? null,
+                v.colorDetail ?? null,
+                qty,
+                cost,
+                subtotal,
               ],
             );
 
-            // INSERT inventory_detail vinculado al inventory existente
+            // INSERT inventory_detail vinculado al inventario
             const [newDetail] = await qr.query(
               `INSERT INTO inventory_details
-                 (inventory_id, purchase_item_id, sku, size, color, stock, unit_cost, min_stock)
-               VALUES ($1,$2,$3,$4,$5,$6,$7,0)
+                 (inventory_id, purchase_item_id, sku, size, color, material, color_base, color_detail, stock, unit_cost, min_stock)
+               VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,0)
                RETURNING *`,
               [
                 inventoryId,
                 newItem.id,
                 skus[i],
-                v.size,
-                v.color,
-                v.quantity,
-                v.unitCost,
+                v.size ?? null,
+                v.color ?? null,
+                v.material ?? null,
+                v.colorBase ?? null,
+                v.colorDetail ?? null,
+                qty,
+                cost,
               ],
             );
 
@@ -1138,7 +1578,7 @@ export class PurchasesService {
               [newDetail.id, newItem.id],
             );
 
-            // Movimiento ENTRADA por la cantidad incorporada
+            // Movimiento Entrada
             await qr.query(
               `INSERT INTO inventory_movements
                  (inventory_detail_id, type, quantity,
@@ -1147,20 +1587,20 @@ export class PurchasesService {
                VALUES ($1,'Entrada',$2, 0,$3,
                        'Ingreso por edición de compra — variante nueva',
                        $4,'TIENDA_FISICA',$5)`,
-              [newDetail.id, v.quantity, v.quantity, id, userId],
+              [newDetail.id, qty, qty, id, userId],
             );
           }
         }
-
-        // ── 6c. Sincronizar variantes públicas + stock/estado ───────────────
-        if (inventoryId) {
-          await this.ensureProductVariantConfigs(qr, inventoryId);
-          await syncInventoryStockAndProduct(inventoryId, qr.manager);
-        }
       }
 
-      // ── 7. Recalcular totalAmount y totalQuantity de la compra ──────────
-      const [totals] = await qr.query(
+      // ── 8. Sincronizar variantes públicas + stock/estado ─────────────────
+      if (inventoryId) {
+        await this.ensureProductVariantConfigs(qr, inventoryId);
+        await syncInventoryStockAndProduct(inventoryId, qr.manager);
+      }
+
+      // ── 9. Recalcular totalAmount y totalQuantity de la compra ───────────
+      const totalRows = await qr.query(
         `SELECT
            COALESCE(SUM(quantity), 0)            AS total_quantity,
            COALESCE(SUM(quantity * unit_cost), 0) AS total_amount
@@ -1168,11 +1608,14 @@ export class PurchasesService {
          WHERE purchase_id = $1`,
         [id],
       );
+      const totals = totalRows?.[0] ?? { total_quantity: 0, total_amount: 0 };
+      const totalQuantity = Number(totals.total_quantity ?? 0);
+      const roundedAmount = Number(Number(totals.total_amount ?? 0).toFixed(2));
       await qr.query(
         `UPDATE supplier_purchases
          SET total_quantity = $1, total_amount = $2
          WHERE id = $3`,
-        [totals.total_quantity, totals.total_amount, id],
+        [totalQuantity, roundedAmount, id],
       );
 
       await qr.commitTransaction();
@@ -1273,16 +1716,105 @@ export class PurchasesService {
     }
   }
 
-  /** Variantes con misma talla+color en el mismo arreglo */
+  private validateCatalogAttributes(dto: CreateNewProductPurchaseDto): void {
+    const rawContext = (dto.catalogContext || 'a').trim().toLowerCase();
+    const isCatalogB = [
+      'b',
+      'jewelry',
+      'joyeria',
+      'joyería',
+      'material_colors',
+    ].includes(rawContext);
+    const isCatalogC = ['c', 'general', 'marca_precio'].includes(rawContext);
+    const isCatalogA = !isCatalogB && !isCatalogC;
+
+    for (const v of dto.variants) {
+      if (v.destination || v.invoiceNumber || v.expirationDate) {
+        throw new UnprocessableEntityException(
+          'Atributos no aprobados (destino, N.º factura o vencimiento) no están permitidos en esta versión',
+        );
+      }
+
+      if (isCatalogA) {
+        if (v.material || v.colorBase || v.colorDetail) {
+          throw new UnprocessableEntityException(
+            `Atributos de joyería/material no permitidos para catálogo ${dto.catalogContext || 'A'}`,
+          );
+        }
+        if (!v.size || !v.color) {
+          throw new UnprocessableEntityException(
+            'Talla y color son obligatorios para el catálogo de indumentaria/calzado',
+          );
+        }
+      } else if (isCatalogB) {
+        if (dto.gender) {
+          throw new UnprocessableEntityException(
+            'El atributo género no aplica para el catálogo de joyería',
+          );
+        }
+        if (!v.material && !v.colorBase && !v.colorDetail) {
+          throw new UnprocessableEntityException(
+            'Material o color base es obligatorio para el catálogo de joyería',
+          );
+        }
+      }
+    }
+  }
+
+  /** Variantes con misma clave de identidad en el mismo arreglo */
   private validateDuplicateVariants(
-    variants: Array<{ size: string; color: string }>,
+    variants: Array<{
+      size?: string;
+      color?: string;
+      quantity?: number;
+      unitCost?: number;
+      material?: string;
+      colorBase?: string;
+      colorDetail?: string;
+    }>,
+    catalogContext?: string,
   ): void {
+    const rawContext = (catalogContext || 'a').trim().toLowerCase();
+    const isCatalogB = [
+      'b',
+      'jewelry',
+      'joyeria',
+      'joyería',
+      'material_colors',
+    ].includes(rawContext);
+
     const seen = new Set<string>();
     for (const v of variants) {
-      const key = `${v.size.toLowerCase()}-${v.color.toLowerCase()}`;
+      if (v.quantity !== undefined) {
+        if (!Number.isInteger(Number(v.quantity)) || Number(v.quantity) <= 0) {
+          throw new UnprocessableEntityException(
+            `La cantidad de la variante debe ser un entero positivo mayor a 0 (recibido: ${v.quantity})`,
+          );
+        }
+      }
+      if (v.unitCost !== undefined) {
+        if (Number(v.unitCost) < 0 || isNaN(Number(v.unitCost))) {
+          throw new UnprocessableEntityException(
+            `El costo unitario de la variante no puede ser negativo (recibido: ${v.unitCost})`,
+          );
+        }
+      }
+
+      let key: string;
+      if (isCatalogB || v.material || v.colorBase || v.colorDetail) {
+        const mat = (v.material || '').trim().toLowerCase();
+        const base = (v.colorBase || '').trim().toLowerCase();
+        const detail = (v.colorDetail || '').trim().toLowerCase();
+        key = `${mat}|${base}|${detail}`;
+      } else {
+        const size = (v.size || '').trim().toLowerCase();
+        const color = (v.color || '').trim().toLowerCase();
+        key = `${size}|${color}`;
+      }
+
       if (seen.has(key)) {
         throw new UnprocessableEntityException(
-          `Variante duplicada: talla "${v.size}" y color "${v.color}" aparecen más de una vez`,
+          `Variante duplicada: "${key}" aparece más de una vez en el payload`,
         );
       }
       seen.add(key);
@@ -1293,21 +1825,34 @@ export class PurchasesService {
   private async validateNewVariantsDontExist(
     qr: QueryRunner,
     inventoryId: string,
-    variants: Array<{ size: string; color: string }>,
+    variants: Array<{
+      size?: string;
+      color?: string;
+      material?: string;
+      colorBase?: string;
+      colorDetail?: string;
+    }>,
   ): Promise<void> {
     for (const v of variants) {
+      const size = (v.size ?? '').trim();
+      const color = (v.color ?? '').trim();
+      const material = (v.material ?? '').trim();
+      const colorBase = (v.colorBase ?? '').trim();
+      const colorDetail = (v.colorDetail ?? '').trim();
       const [existing] = await qr.query(
         `SELECT id FROM inventory_details
          WHERE inventory_id = $1
-           AND LOWER(size) = LOWER($2)
-           AND LOWER(color) = LOWER($3)
+           AND LOWER(TRIM(COALESCE(size, ''))) = LOWER(TRIM($2))
+           AND LOWER(TRIM(COALESCE(color, ''))) = LOWER(TRIM($3))
+           AND LOWER(TRIM(COALESCE(material, ''))) = LOWER(TRIM($4))
+           AND LOWER(TRIM(COALESCE(color_base, ''))) = LOWER(TRIM($5))
+           AND LOWER(TRIM(COALESCE(color_detail, ''))) = LOWER(TRIM($6))
          LIMIT 1`,
-        [inventoryId, v.size, v.color],
+        [inventoryId, size, color, material, colorBase, colorDetail],
       );
       if (existing) {
         throw new ConflictException(
-          `La variante talla "${v.size}" / color "${v.color}" ya existe en este inventario. ` +
-            `Usa existingVariants para reabastecerla.`,
+          `La variante ya existe en este inventario. Usa existingVariants para reabastecerla.`,
         );
       }
     }
@@ -1398,7 +1943,18 @@ export class PurchasesService {
   ): Promise<any[]> {
     const details: any[] = [];
 
-    for (const detailId of detailIds) {
+    // Bloqueo canónico de inventario padre primero
+    await qr.query(
+      `SELECT id FROM inventories WHERE id = $1 FOR UPDATE`,
+      [inventoryId],
+    );
+
+    // Ordenamiento canónico determinista ASC para prevenir deadlocks
+    const sortedDetailIds = [...new Set(detailIds)].sort((a, b) =>
+      a.localeCompare(b),
+    );
+
+    for (const detailId of sortedDetailIds) {
       const [detail] = await qr.query(
         `SELECT * FROM inventory_details WHERE id = $1 FOR UPDATE`,
         [detailId],
@@ -1438,6 +1994,7 @@ export class PurchasesService {
     dto.invoiceUrl = p.invoiceUrl;
     dto.status = p.status;
     dto.inventoryId = p.inventoryId;
+    dto.catalogContext = (p as any).catalogContext ?? (p.gender ? 'a' : 'b');
     dto.createdAt = p.createdAt;
     dto.deletedAt = p.deletedAt;
 
@@ -1466,12 +2023,15 @@ export class PurchasesService {
       const i = new PurchaseItemResponseDto();
       i.id = item.id;
       i.sku = item.sku;
-      i.size = item.size;
-      i.color = item.color;
+      i.size = item.size ?? null;
+      i.color = item.color ?? null;
+      i.material = item.material ?? null;
+      i.colorBase = item.colorBase ?? null;
+      i.colorDetail = item.colorDetail ?? null;
       i.quantity = Number(item.quantity);
       i.unitCost = Number(item.unitCost);
       i.subtotal = Number(item.subtotal);
-      i.inventoryDetailId = item.inventoryDetailId ?? null; // ← FIX
+      i.inventoryDetailId = item.inventoryDetailId ?? null;
       return i;
     });
 

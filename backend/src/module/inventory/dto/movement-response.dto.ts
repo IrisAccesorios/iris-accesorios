@@ -28,11 +28,20 @@ export class MovementInventoryDetailDto {
   @ApiProperty({ example: 'CAMISA-NEGRA-M' })
   sku!: string;
 
-  @ApiProperty({ example: 'M' })
-  size!: string;
+  @ApiPropertyOptional({ example: 'M', nullable: true })
+  size!: string | null;
 
-  @ApiProperty({ example: '#000000' })
-  color!: string;
+  @ApiPropertyOptional({ example: '#000000', nullable: true })
+  color!: string | null;
+
+  @ApiPropertyOptional({ example: 'Oro', nullable: true })
+  material?: string | null;
+
+  @ApiPropertyOptional({ example: 'Dorado', nullable: true })
+  colorBase?: string | null;
+
+  @ApiPropertyOptional({ example: 'Rojo', nullable: true })
+  colorDetail?: string | null;
 }
 
 export class MovementResponseDto {

@@ -1,13 +1,16 @@
 ﻿"use client";
 
 import { Trash2, UserRound } from "lucide-react";
+import { useState } from "react";
 import ModuleHeader from "@/components/ui/ModuleHeader";
 import type { PurchaseCategory } from "@/features/categorias/services/categories.service";
 
 import type {
   CartLine,
   PaymentMethod,
+  PosCheckoutRequest,
 } from "../types/punto-venta.types";
+import { CashPaymentModal } from "./CashPaymentModal";
 
 interface PuntoVentaHeaderProps {
   readonly cartCount: number;
@@ -136,6 +139,7 @@ export function PuntoVentaSearch({
 
 interface CurrentSaleProps {
   readonly cart: readonly CartLine[];
+  readonly checkoutItems: PosCheckoutRequest["items"];
   readonly mobileOpen: boolean;
   readonly onCloseMobile: () => void;
   readonly onQuantityChange: (
@@ -150,6 +154,7 @@ interface CurrentSaleProps {
   readonly checkoutError: string | null;
   readonly checkoutLoading: boolean;
   readonly onCheckout: () => void;
+  readonly onCashSaleFinished: () => void;
   readonly discountPercentage: number;
   readonly onDiscountChange: (percentage: number) => void;
   readonly onCancel: () => void;
@@ -175,6 +180,7 @@ const paymentOptions: readonly {
 
 export function CurrentSale({
   cart,
+  checkoutItems,
   mobileOpen,
   onCloseMobile,
   onQuantityChange,
@@ -184,10 +190,12 @@ export function CurrentSale({
   checkoutError,
   checkoutLoading,
   onCheckout,
+  onCashSaleFinished,
   discountPercentage,
   onDiscountChange,
   onCancel,
 }: CurrentSaleProps) {
+  const [cashOpen, setCashOpen] = useState(false);
   const subtotal = cart.reduce(
     (sum, line) => sum + line.subtotal,
     0,
@@ -207,6 +215,18 @@ export function CurrentSale({
         mobileOpen ? "translate-x-0" : "translate-x-full",
       ].join(" ")}
     >
+      {cashOpen && (
+        <CashPaymentModal
+          total={total}
+          items={checkoutItems}
+          discountPercentage={discountPercentage}
+          onClose={() => setCashOpen(false)}
+          onFinish={() => {
+            setCashOpen(false);
+            onCashSaleFinished();
+          }}
+        />
+      )}
       <div className="flex shrink-0 items-center justify-between border-b border-[#EAECF0] px-5 py-5">
         <h2 className="text-xl font-bold text-[#101828]">
           Venta actual
@@ -416,6 +436,7 @@ export function CurrentSale({
 
           <div className="grid grid-cols-3 gap-2">
             {paymentOptions.map((option) => {
+              const isCash = option.value === "CASH";
               const selected =
                 paymentMethod === option.value;
 
@@ -423,16 +444,23 @@ export function CurrentSale({
                 <button
                   key={option.value}
                   type="button"
-                  onClick={() =>
-                    onPaymentMethodChange(option.value)
-                  }
+                  onClick={(event) => {
+                    if (isCash) {
+                      event.currentTarget.focus({ preventScroll: true });
+                      setCashOpen(true);
+                      return;
+                    }
+                    onPaymentMethodChange(option.value);
+                  }}
                   className={[
                     "min-h-11 rounded-lg border px-2 py-2 text-xs font-medium transition-colors",
                     selected
                       ? "border-brand-primary bg-brand-primary-soft text-brand-primary"
                       : "border-[#D0D5DD] bg-white text-[#475467] hover:border-[#98A2B3]",
                   ].join(" ")}
-                  aria-pressed={selected}
+                  aria-haspopup={isCash ? "dialog" : undefined}
+                  aria-pressed={isCash ? undefined : selected}
+                  disabled={isCash && checkoutLoading}
                 >
                   {option.label}
                 </button>

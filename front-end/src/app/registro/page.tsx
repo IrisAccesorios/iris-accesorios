@@ -5,7 +5,8 @@ import { AuthIllustrationPanel } from "@/components/auth/AuthIllustrationPanel";
 import { normalizeAuthError } from "@/lib/auth-error";
 import { ApiRequestError } from "@/lib/api-client";
 import LegalAcceptanceFields from "@/features/legal-acceptance/LegalAcceptanceFields";
-import { LEGAL_DOCUMENT_TYPES } from "@/features/legal-acceptance/legal-acceptance";
+import { LEGAL_DOCUMENT_TYPES, type AcceptedLegalVersions } from "@/features/legal-acceptance/legal-acceptance";
+import { createLegalDraft } from "@/features/legal-acceptance/legal-navigation";
 import { useLegalAcceptances } from "@/features/legal-acceptance/useLegalAcceptances";
 import { hasActiveSession, saveAuthSession } from "@/lib/auth-session";
 import {
@@ -43,6 +44,15 @@ const initialValues: RegisterFormValues = {
   addressLine: "",
 };
 
+type RegistrationDetails = Omit<RegisterFormValues, "password" | "dui">;
+type RegistrationDraft = { step: number; details: RegistrationDetails; accepted: AcceptedLegalVersions };
+const legalDraft = createLegalDraft<RegistrationDraft>();
+
+function getRegistrationDetails(values: RegisterFormValues): RegistrationDetails {
+  const { fullName, phone, email, departmentId, districtId, city, addressLine } = values;
+  return { fullName, phone, email, departmentId, districtId, city, addressLine };
+}
+
 const inputClass =
   "h-12 w-full rounded-lg border border-slate-200 bg-brand-surface-muted px-4 text-sm text-brand-text-oscuro outline-none transition placeholder:text-[#8d8d93] focus:border-brand-primary focus:bg-white focus:ring-4 focus:ring-brand-primary/10 aria-invalid:border-red-500";
 const buttonClass =
@@ -58,15 +68,29 @@ function ErrorText({ message }: { message?: string }) {
 }
 
 export default function RegistroPage() {
+  const [initial, setInitial] = useState<{ draft?: RegistrationDraft }>();
+  useEffect(() => {
+    let active = true;
+    queueMicrotask(() => {
+      if (active) setInitial({ draft: legalDraft.take("registro") });
+    });
+    return () => { active = false; };
+  }, []);
+
+  return initial ? <RegistrationForm draft={initial.draft} /> : <section className="min-h-screen bg-brand-background" aria-busy="true" />;
+}
+
+function RegistrationForm({ draft }: { draft?: RegistrationDraft }) {
   const router = useRouter();
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(draft?.step ?? 0);
   const [showPassword, setShowPassword] = useState(false);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [districts, setDistricts] = useState<District[]>([]);
   const [catalogError, setCatalogError] = useState("");
   const [submitError, setSubmitError] = useState("");
-  const [reviewData, setReviewData] = useState<RegisterFormValues | null>(null);
-  const legal = useLegalAcceptances(LEGAL_DOCUMENT_TYPES, reviewData !== null);
+  const [reviewData, setReviewData] = useState<RegistrationDetails | null>(draft?.details ?? null);
+  const [needsCredentials, setNeedsCredentials] = useState(Boolean(draft));
+  const legal = useLegalAcceptances(LEGAL_DOCUMENT_TYPES, reviewData !== null, draft?.accepted);
 
   const {
     control,
@@ -79,13 +103,14 @@ export default function RegistroPage() {
     formState: { errors, isSubmitting },
   } = useForm<RegisterFormValues>({
     resolver: zodResolver(registerFormSchema),
-    defaultValues: initialValues,
+    defaultValues: { ...initialValues, ...draft?.details },
     mode: "onSubmit",
     reValidateMode: "onChange",
   });
 
   const departmentId = useWatch({ control, name: "departmentId" });
   const password = useWatch({ control, name: "password" }) ?? "";
+  const dui = useWatch({ control, name: "dui" });
 
   useEffect(() => {
     const controller = new AbortController();
@@ -106,7 +131,6 @@ export default function RegistroPage() {
 
   useEffect(() => {
     setDistricts([]);
-    setValue("districtId", null);
     if (!departmentId) return;
 
     const controller = new AbortController();
@@ -123,7 +147,7 @@ export default function RegistroPage() {
         }
       });
     return () => controller.abort();
-  }, [departmentId, setValue]);
+  }, [departmentId]);
 
   const advance = async () => {
     const valid = await trigger(stepFields[step], { shouldFocus: true });
@@ -135,7 +159,7 @@ export default function RegistroPage() {
 
     if (valid) {
       setSubmitError("");
-      setReviewData(getValues());
+      setReviewData(getRegistrationDetails(getValues()));
     }
   };
 
@@ -216,7 +240,7 @@ export default function RegistroPage() {
           <dl className="mt-7 divide-y divide-brand-border overflow-hidden rounded-xl border border-brand-border bg-brand-surface-muted">
             {[
               ["Nombre completo", reviewData.fullName],
-              ["DUI", reviewData.dui],
+              ["DUI", dui || "Pendiente de ingresar"],
               ["Teléfono", reviewData.phone],
               ["Correo electrónico", reviewData.email],
               ["Departamento", reviewDepartment ?? "No disponible"],
@@ -236,8 +260,33 @@ export default function RegistroPage() {
             ))}
           </dl>
 
+          {needsCredentials && (
+            <div className="mt-5 space-y-3">
+              <p className="text-sm text-brand-text-muted">Vuelve a ingresar tu DUI y contraseña para confirmar el registro.</p>
+              <Controller
+                name="dui"
+                control={control}
+                render={({ field }) => (
+                  <input {...field} onChange={(event) => field.onChange(formatDui(event.target.value))} className={inputClass} placeholder="DUI (12345678-9)" aria-label="DUI" inputMode="numeric" maxLength={10} />
+                )}
+              />
+              <ErrorText message={errors.dui?.message} />
+              <input {...register("password")} className={inputClass} placeholder="Contraseña" aria-label="Contraseña" type="password" autoComplete="new-password" />
+              <ErrorText message={errors.password?.message} />
+            </div>
+          )}
+
           <div className="mt-5">
-            <LegalAcceptanceFields legal={legal} disabled={isSubmitting} />
+            <LegalAcceptanceFields
+              legal={legal}
+              disabled={isSubmitting}
+              origin="registro"
+              onOpenDocument={() => legalDraft.save("registro", {
+                step,
+                details: getRegistrationDetails(getValues()),
+                accepted: legal.accepted,
+              })}
+            />
           </div>
 
           {submitError && (
@@ -251,6 +300,7 @@ export default function RegistroPage() {
               type="button"
               onClick={() => {
                 setReviewData(null);
+                setNeedsCredentials(false);
                 setStep(0);
                 setSubmitError("");
               }}
@@ -382,7 +432,10 @@ export default function RegistroPage() {
             {step === 2 && (
               <div className="mt-7 space-y-4">
                 <Controller name="departmentId" control={control} render={({ field }) => (
-                  <select {...field} value={field.value ?? ""} onChange={(event) => field.onChange(event.target.value ? Number(event.target.value) : null)} className={inputClass}>
+                  <select {...field} value={field.value ?? ""} onChange={(event) => {
+                    field.onChange(event.target.value ? Number(event.target.value) : null);
+                    setValue("districtId", null);
+                  }} className={inputClass}>
                     <option value="">Selecciona un departamento</option>
                     {departments.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
                   </select>

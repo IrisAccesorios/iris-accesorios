@@ -258,4 +258,80 @@ describe('AuthController', () => {
       });
     });
   });
+
+  describe('Alcance de sucursal en login y refresh (no ADMIN vs ADMIN)', () => {
+    it('login y refresh devuelven branchId/branchIds/branch para usuario no ADMIN y mantienen contrato intacto para ADMIN', async () => {
+      const branchId = '22222222-2222-4222-8222-222222222222';
+      authService.resolveUserBranchScope = jest.fn(async (u: any) => {
+        const isPriv = u.roles?.some((r: any) => r.name === 'ADMIN');
+        if (isPriv) {
+          return {
+            isPrivileged: true,
+            branchId: null,
+            assignedBranchId: null,
+            branchIds: [],
+            branch: null,
+          };
+        }
+        return {
+          isPrivileged: false,
+          branchId,
+          assignedBranchId: branchId,
+          branchIds: [branchId],
+          branch: { id: branchId, code: 'SUC-01', name: 'Sucursal Central' },
+        };
+      });
+      authService.isPrivilegedUser = jest.fn((u: any) =>
+        u.roles?.some((r: any) => r.name === 'ADMIN'),
+      );
+
+      const empUser = {
+        ...mockUser,
+        id: 'emp-uuid-1',
+        roles: [{ id: 'r-emp', name: 'EMPLEADO' }],
+      };
+      const empLogin = await controller.login({ user: empUser }, {
+        username: 'emp',
+        password: '123',
+      } as any);
+      expect(empLogin.user.branchId).toBe(branchId);
+      expect(empLogin.user.branchIds).toEqual([branchId]);
+      expect(empLogin.user.branch).toEqual({
+        id: branchId,
+        code: 'SUC-01',
+        name: 'Sucursal Central',
+      });
+
+      const adminUser = {
+        ...mockUser,
+        id: 'adm-uuid-1',
+        roles: [{ id: 'r-adm', name: 'ADMIN' }],
+      };
+      const adminLogin = await controller.login({ user: adminUser }, {
+        username: 'admin',
+        password: '123',
+      } as any);
+      expect(adminLogin.user.branchId).toBeUndefined();
+      expect(adminLogin.user.branchIds).toBeUndefined();
+
+      authService.validateAndRotate.mockResolvedValueOnce({
+        access_token: 'emp_access',
+        refresh_token: 'emp_refresh',
+        branchId,
+        assignedBranchId: branchId,
+        branchIds: [branchId],
+        branch: { id: branchId, code: 'SUC-01', name: 'Sucursal Central' },
+        user: {
+          id: 'emp-uuid-1',
+          rol: 'EMPLEADO',
+          branchId,
+          branchIds: [branchId],
+        },
+      });
+      const empRefresh = await controller.refresh({ refreshToken: 'rt' });
+      expect(empRefresh.branchId).toBe(branchId);
+      expect(empRefresh.branchIds).toEqual([branchId]);
+      expect(empRefresh.user.branchId).toBe(branchId);
+    });
+  });
 });

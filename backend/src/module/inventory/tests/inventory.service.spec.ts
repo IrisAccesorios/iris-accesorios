@@ -749,6 +749,9 @@ describe('InventoryService', () => {
         sku: 'CAMISA-NEGRA-M',
         size: 'M',
         color: '#000000',
+        material: null,
+        colorBase: null,
+        colorDetail: null,
       });
       expect(mockQb.andWhere).toHaveBeenCalledWith(
         '(product.commercialName ILIKE :search OR inventory.productName ILIKE :search)',
@@ -1045,6 +1048,39 @@ describe('InventoryService', () => {
       );
 
       expect(mockManager.createQueryBuilder).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('FIX-IRIS-VARIANTS: atributos reales material, colorBase y colorDetail', () => {
+    it('findDetails y findOne deben conservar intactos material, colorBase y colorDetail', async () => {
+      const irisDetail = {
+        id: 'det-iris-1',
+        sku: 'ANILLO-001',
+        size: null,
+        color: null,
+        material: 'Oro',
+        colorBase: 'Dorado',
+        colorDetail: 'Rojo',
+        stock: 15,
+        unitCost: 40,
+        minStock: 2,
+      };
+      inventoryRepository.findOne.mockResolvedValue({
+        id: 'inv-iris-1',
+        productName: 'Anillo Iris',
+      });
+      inventoryDetailRepository.findByInventoryId.mockResolvedValue([irisDetail]);
+
+      const details = await service.findDetails('inv-iris-1');
+      expect(details).toHaveLength(1);
+      expect(details[0]).toMatchObject({
+        id: 'det-iris-1',
+        size: null,
+        color: null,
+        material: 'Oro',
+        colorBase: 'Dorado',
+        colorDetail: 'Rojo',
+      });
     });
   });
 });

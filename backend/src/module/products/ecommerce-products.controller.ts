@@ -7,6 +7,10 @@ import {
   PublicProductResponseDto,
   PublicProductDetailResponseDto,
 } from './dto/public-product-response.dto';
+import {
+  PublicProductFilterOptionsQueryDto,
+  PublicProductFilterOptionsResponseDto,
+} from './dto/public-product-filter-options.dto';
 import { SingleResponse } from '../../common/interfaces/api-response.interface';
 import { PaginatedResponseDto } from '../../common/dto/paginated-response.dto';
 
@@ -18,7 +22,14 @@ export class EcommerceProductsController {
   @Get()
   @ApiOperation({
     summary:
-      'Obtener catálogo público de productos para e-commerce v1.2 (Filtros por búsqueda, categoría, marca, género, talla, precios efectivos, disponibilidad y descuentos vigentes)',
+      'Obtener catálogo público de productos para e-commerce v1.2',
+    description:
+      'Permite búsqueda y filtros combinados por catálogo (A: indumentaria, B: joyería, C: general).\n' +
+      '• Semántica OR intra-grupo: multiples valores en el mismo filtro (ej. brands=Nike,Adidas o colors=Negro,Blanco) aplican operador OR.\n' +
+      '• Semántica AND entre grupos: filtros de grupos distintos (ej. brands=Nike & sizes=M & minPrice=20) aplican operador AND.\n' +
+      '• Correlación estricta de atributos: filtros de variante en el mismo producto (ej. Caso Joyería: materials=Gold & detailColors=rojo) ' +
+      'exigen que ambos atributos coexistan en una misma variante física (EXISTS correlacionado).\n' +
+      '• Precios efectivos: minPrice y maxPrice evalúan el precio final con descuentos activos.',
   })
   @ApiResponse({
     status: 200,
@@ -35,6 +46,27 @@ export class EcommerceProductsController {
     @Query() filterDto: PublicProductFilterDto,
   ): Promise<PaginatedResponseDto<PublicProductResponseDto>> {
     return this.productsService.findEcommerceProducts(filterDto);
+  }
+
+  @Get('filter-options')
+  @ApiOperation({
+    summary:
+      'Obtener opciones de filtros disponibles para el catálogo e-commerce según contexto de catálogo',
+  })
+  @ApiResponse({
+    status: 200,
+    description:
+      'Opciones de filtros disponibles agrupadas uniformemente por catálogo',
+    type: PublicProductFilterOptionsResponseDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Parámetros de consulta no válidos',
+  })
+  async getFilterOptions(
+    @Query() queryDto: PublicProductFilterOptionsQueryDto,
+  ): Promise<PublicProductFilterOptionsResponseDto> {
+    return this.productsService.getEcommerceFilterOptions(queryDto);
   }
 
   @Get(':id')

@@ -9,6 +9,7 @@ export interface AuthUser {
   email: string;
   rol: string;
   permissions?: string[];
+  hasDashboardScope?: boolean;
 }
 
 export interface PublicAuthSession {

@@ -63,11 +63,48 @@ export class PurchasesController {
   @Post('new-product')
   @RequirePermissions('purchases:create')
   @ApiOperation({
-    summary: 'Confirmar compra de nuevo producto — transacción atómica T1',
+    summary:
+      'Confirmar compra de nuevo producto por catálogo — transacción atómica T1',
     description:
-      'Crea supplier_purchase + items + inventories + inventory_details + inventory_movements.',
+      'Crea supplier_purchase + items + inventories + inventory_details + inventory_movements con soporte de atributos por catálogo.',
   })
-  @ApiBody({ type: CreateNewProductPurchaseDto })
+  @ApiBody({
+    type: CreateNewProductPurchaseDto,
+    examples: {
+      apparel: {
+        summary: 'Compra catálogo A (Indumentaria/Calzado)',
+        value: {
+          supplierId: 'a1b2c3d4-e5f6-4000-a000-ef1234567890',
+          purchaseDate: '2026-08-16',
+          productName: 'Camisa Oxford Manga Larga',
+          categoryId: 1,
+          brand: 'Zara',
+          gender: 'MALE',
+          catalogContext: 'a',
+          invoiceUrl: 'https://cdn.erp.com/invoices/inv-001.pdf',
+          variants: [
+            { size: 'M', color: '#FFFFFF', quantity: 10, unitCost: 15.5 },
+            { size: 'L', color: '#000000', quantity: 5, unitCost: 16.0 },
+          ],
+        },
+      },
+      jewelry: {
+        summary: 'Compra catálogo B (Joyería/Accesorios)',
+        value: {
+          supplierId: 'a1b2c3d4-e5f6-4000-a000-ef1234567890',
+          purchaseDate: '2026-08-16',
+          productName: 'Collar de Perlas Doradas',
+          categoryId: 2,
+          brand: 'Iris Joyas',
+          catalogContext: 'b',
+          invoiceUrl: null,
+          variants: [
+            { material: 'Gold', colorBase: '#FFD700', quantity: 8, unitCost: 45.0 },
+          ],
+        },
+      },
+    },
+  })
   @ApiResponse({ status: 201, type: PurchaseResponseDto })
   @ApiResponse({
     status: 404,
@@ -76,7 +113,8 @@ export class PurchasesController {
   @ApiResponse({ status: 409, description: 'Doble envío detectado (RN-029)' })
   @ApiResponse({
     status: 422,
-    description: 'Variantes duplicadas u otras validaciones',
+    description:
+      'Variantes duplicadas o atributos incompatibles con el catálogo seleccionado',
   })
   @ApiResponse({
     status: 500,
@@ -97,7 +135,35 @@ export class PurchasesController {
     description:
       'Crea supplier_purchase + items, actualiza stock en inventory_details, inserta inventory_movements.',
   })
-  @ApiBody({ type: CreateRestockPurchaseDto })
+  @ApiBody({
+    type: CreateRestockPurchaseDto,
+    examples: {
+      mixedRestock: {
+        summary: 'Reabastecimiento mixto (existentes + nuevas)',
+        value: {
+          supplierId: 'a1b2c3d4-e5f6-4000-a000-ef1234567890',
+          purchaseDate: '2026-08-16',
+          inventoryId: 'b2c3d4e5-f6a7-4000-b000-0123456789ab',
+          allowNewVariants: true,
+          existingVariants: [
+            {
+              inventoryDetailId: 'c3d4e5f6-a7b8-4000-c000-123456789abc',
+              quantity: 5,
+              unitCost: 10.5,
+            },
+          ],
+          newVariants: [
+            {
+              size: 'XL',
+              color: '#000000',
+              quantity: 3,
+              unitCost: 12.0,
+            },
+          ],
+        },
+      },
+    },
+  })
   @ApiResponse({ status: 201, type: PurchaseResponseDto })
   @ApiResponse({
     status: 404,
@@ -181,7 +247,7 @@ export class PurchasesController {
   @ApiResponse({ status: 200, type: PurchaseResponseDto })
   @ApiResponse({ status: 404, description: 'Compra no encontrada o eliminada' })
   findOne(@Param('id', ParseUUIDPipe) id: string) {
-    return this.purchasesService.findOne(id);
+    return this.purchasesService.findOneDto(id);
   }
 
   // PATCH /purchases/:id ───────────────────────────────────────────────────
@@ -198,7 +264,38 @@ export class PurchasesController {
       'Requiere confirmación en el Frontend antes de enviar. ' +
       'Campos inmutables: type, reference, status, sku.',
   })
-  @ApiBody({ type: UpdatePurchaseMetadataDto })
+  @ApiBody({
+    type: UpdatePurchaseMetadataDto,
+    examples: {
+      partialEditAndRetire: {
+        summary: 'Edición parcial con retiro explícito y reemplazo de factura',
+        value: {
+          brand: 'Zara Men',
+          invoiceUrl: 'https://cdn.erp.com/invoices/new-invoice.pdf',
+          variants: [
+            { id: 'c3d4e5f6-a7b8-4000-c000-123456789abc', quantity: 13, unitCost: 16.0 },
+          ],
+          removedItemIds: ['d4e5f6a7-b8c9-4000-d000-23456789abcd'],
+        },
+      },
+      invoiceStates: {
+        summary: 'Estados de factura (omitido = conserva, string = reemplaza, null = retira)',
+        value: {
+          invoiceUrl: null,
+        },
+      },
+      invalidImmutableFields: {
+        summary: 'Intento inválido de editar campos inmutables (rechazado con HTTP 400)',
+        value: {
+          type: 'REABASTECIMIENTO',
+          reference: 'CP-9999',
+          variants: [
+            { id: 'c3d4e5f6-a7b8-4000-c000-123456789abc', sku: 'SKU-MODIFICADO' },
+          ],
+        },
+      },
+    },
+  })
   @ApiResponse({ status: 200, type: PurchaseResponseDto })
   @ApiResponse({ status: 400, description: 'Payload inválido' })
   @ApiResponse({

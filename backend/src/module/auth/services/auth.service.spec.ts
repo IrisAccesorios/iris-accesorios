@@ -631,4 +631,79 @@ describe('AuthService (Pruebas Unitarias de Seguridad)', () => {
       ).rejects.toThrow('DB Disk Write Failure');
     });
   });
+
+  describe('Alcance de sucursal en login/refresh para no ADMIN vs ADMIN', () => {
+    it('issueAccessToken y validateAndRotate incluyen branchId/branchIds en JWT y respuesta para EMPLEADO sin romper ADMIN', async () => {
+      const branchId = '11111111-1111-4111-8111-111111111111';
+      const empUser: any = {
+        ...mockUser,
+        id: 'emp-1',
+        email: 'empleado@erp.local',
+        username: 'empleado',
+        roles: [{ id: 'role-emp', name: 'EMPLEADO' }],
+        branchId,
+        branchIds: [branchId],
+      };
+
+      jwtService.signAsync.mockResolvedValue('signed.jwt.token');
+      await service.issueAccessToken(empUser);
+      expect(jwtService.signAsync).toHaveBeenCalledWith(
+        expect.objectContaining({
+          sub: 'emp-1',
+          rol: 'EMPLEADO',
+          branchId,
+          assignedBranchId: branchId,
+          branchIds: [branchId],
+        }),
+        expect.any(Object),
+      );
+
+      jwtService.verifyAsync.mockResolvedValue({ sub: 'emp-1', type: 'refresh' });
+      refreshTokenRepository.findOneBy.mockResolvedValue({
+        id: 'rt-1',
+        userId: 'emp-1',
+        tokenHash: service.hashToken('raw-rt'),
+        expiresAt: new Date(Date.now() + 60000),
+        revoked: false,
+      });
+      userRepository.findOne.mockResolvedValue(empUser);
+
+      const rotatedEmp = await service.validateAndRotate('raw-rt');
+      expect(rotatedEmp.branchId).toBe(branchId);
+      expect(rotatedEmp.branchIds).toEqual([branchId]);
+      expect(rotatedEmp.user).toMatchObject({
+        id: 'emp-1',
+        rol: 'EMPLEADO',
+        branchId,
+        branchIds: [branchId],
+      });
+
+      const adminUser: any = {
+        ...mockUser,
+        id: 'admin-1',
+        email: 'admin@erp.local',
+        roles: [{ id: 'role-adm', name: 'ADMIN' }],
+      };
+      jwtService.signAsync.mockClear();
+      await service.issueAccessToken(adminUser);
+      const adminPayload = jwtService.signAsync.mock.calls[0][0] as Record<string, any>;
+      expect(adminPayload.branchId).toBeUndefined();
+      expect(adminPayload.branchIds).toBeUndefined();
+
+      userRepository.findOne.mockResolvedValue(adminUser);
+      refreshTokenRepository.findOneBy.mockResolvedValue({
+        id: 'rt-2',
+        userId: 'admin-1',
+        tokenHash: service.hashToken('raw-rt-admin'),
+        expiresAt: new Date(Date.now() + 60000),
+        revoked: false,
+      });
+      jwtService.verifyAsync.mockResolvedValue({ sub: 'admin-1', type: 'refresh' });
+      const rotatedAdmin = await service.validateAndRotate('raw-rt-admin');
+      expect(rotatedAdmin).toEqual({
+        access_token: 'signed.jwt.token',
+        refresh_token: 'signed.jwt.token',
+      });
+    });
+  });
 });

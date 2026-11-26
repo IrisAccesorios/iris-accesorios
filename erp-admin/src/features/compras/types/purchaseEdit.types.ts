@@ -1,4 +1,4 @@
-import type { PurchaseVariantValue } from "./purchase-variant.types";
+import type { PurchaseCatalog, PurchaseVariantValue } from "./purchase-variant.types";
 import type { ProductGender } from "./purchases.types";
 
 export type ExistingInvoice = {
@@ -19,6 +19,7 @@ export type EditablePurchase = {
     category: string;
     brand?: string;
     gender?: ProductGender | null;
+    catalogContext: PurchaseCatalog;
     variants: PurchaseVariantValue[];
   };
   existingInvoice: ExistingInvoice | null;

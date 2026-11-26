@@ -22,6 +22,7 @@ import {
   PublicProductResponseDto,
   PublicProductDetailResponseDto,
 } from './dto/public-product-response.dto';
+import { ProductSpecification } from './helpers/product-specification.helper';
 
 describe('ProductsService', () => {
   let service: ProductsService;
@@ -128,6 +129,7 @@ describe('ProductsService', () => {
     getOne: jest.fn().mockResolvedValue(mockProduct),
     getManyAndCount: jest.fn().mockResolvedValue([[mockProduct], 1]),
     orderBy: jest.fn().mockReturnThis(),
+    addOrderBy: jest.fn().mockReturnThis(),
     take: jest.fn().mockReturnThis(),
     skip: jest.fn().mockReturnThis(),
     leftJoinAndSelect: jest.fn().mockReturnThis(),
@@ -184,6 +186,7 @@ describe('ProductsService', () => {
       getRepository: jest.fn().mockReturnValue({
         findOne: jest.fn().mockResolvedValue(mockInventory),
       }),
+      query: jest.fn().mockResolvedValue([]),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -1466,6 +1469,404 @@ describe('ProductsService', () => {
       expect(dto.variants[0].size).toBe('L');
       expect(dto.variants[0].stock).toBe(15);
       expect(dto.variants[0].available).toBe(true);
+    });
+  });
+
+  describe('getEcommerceFilterOptions (Filtros comunes por catálogo)', () => {
+    it('resolveCatalogType debe clasificar correctamente los contextos solicitados', () => {
+      expect(service.resolveCatalogType(undefined)).toBe('a');
+      expect(service.resolveCatalogType('APPAREL')).toBe('a');
+      expect(service.resolveCatalogType('ropa')).toBe('a');
+      expect(service.resolveCatalogType('b')).toBe('b');
+      expect(service.resolveCatalogType('jewelry')).toBe('b');
+      expect(service.resolveCatalogType('joyeria')).toBe('b');
+      expect(service.resolveCatalogType('material_colors')).toBe('b');
+      expect(service.resolveCatalogType('c')).toBe('c');
+      expect(service.resolveCatalogType('general')).toBe('c');
+      expect(service.resolveCatalogType('marca_precio')).toBe('c');
+    });
+
+    it('debe retornar grupos material/color_base/color_detail habilitados con valores reales para catálogo B', async () => {
+      (dataSourceMock.query as jest.Mock).mockImplementation((sql: string) => {
+        if (sql.includes('TRIM(idt.material)')) {
+          return Promise.resolve([{ material: 'Oro' }, { material: 'Plata' }]);
+        }
+        if (sql.includes('TRIM(idt.color_base)')) {
+          return Promise.resolve([{ color_base: 'Dorado' }]);
+        }
+        if (sql.includes('TRIM(idt.color_detail)')) {
+          return Promise.resolve([{ color_detail: 'Rojo' }, { color_detail: 'Azul' }]);
+        }
+        return Promise.resolve([]);
+      });
+
+      const result = await service.getEcommerceFilterOptions({
+        catalogContext: 'b',
+      });
+
+      expect(dataSourceMock.query).toHaveBeenCalledTimes(3);
+      expect(result.groups).toHaveLength(3);
+      expect(result.groups.map((g) => g.key)).toEqual([
+        'material',
+        'color_base',
+        'color_detail',
+      ]);
+      expect(result.groups.every((g) => g.enabled === true)).toBe(true);
+      expect(result.groups[0].values).toEqual([
+        { code: 'Oro', label: 'Oro' },
+        { code: 'Plata', label: 'Plata' },
+      ]);
+      expect(result.groups[1].values).toEqual([{ code: 'Dorado', label: 'Dorado' }]);
+      expect(result.groups[2].values).toEqual([
+        { code: 'Rojo', label: 'Rojo' },
+        { code: 'Azul', label: 'Azul' },
+      ]);
+    });
+
+    it('debe retornar grupos marca/color/precio para catálogo A aplicando agregación SQL y límites de precio', async () => {
+      (dataSourceMock.query as jest.Mock).mockImplementation((sql: string) => {
+        if (sql.includes('TRIM(inventory.brand)')) {
+          return Promise.resolve([
+            { brand: 'Adidas' },
+            { brand: 'Nike' },
+            { brand: '  ' },
+          ]);
+        }
+        if (sql.includes('TRIM(idt.color)')) {
+          return Promise.resolve([
+            { color: '#000000' },
+            { color: '#FFFFFF' },
+          ]);
+        }
+        if (sql.includes('MIN(')) {
+          return Promise.resolve([{ min_price: '29.99', max_price: '199.50' }]);
+        }
+        return Promise.resolve([]);
+      });
+
+      const result = await service.getEcommerceFilterOptions({
+        catalogContext: 'a',
+        search: 'tenis',
+        categoryId: 5,
+      });
+
+      expect(result.groups).toHaveLength(3);
+
+      const brandGroup = result.groups.find((g) => g.key === 'brand')!;
+      expect(brandGroup.label).toBe('Marca');
+      expect(brandGroup.order).toBe(1);
+      expect(brandGroup.enabled).toBe(true);
+      expect(brandGroup.values).toEqual([
+        { code: 'Adidas', label: 'Adidas' },
+        { code: 'Nike', label: 'Nike' },
+      ]);
+
+      const colorGroup = result.groups.find((g) => g.key === 'color')!;
+      expect(colorGroup.label).toBe('Color');
+      expect(colorGroup.order).toBe(2);
+      expect(colorGroup.enabled).toBe(true);
+      expect(colorGroup.values).toEqual([
+        { code: '#000000', label: '#000000' },
+        { code: '#FFFFFF', label: '#FFFFFF' },
+      ]);
+
+      const priceGroup = result.groups.find((g) => g.key === 'price')!;
+      expect(priceGroup.label).toBe('Precio');
+      expect(priceGroup.order).toBe(3);
+      expect(priceGroup.enabled).toBe(true);
+      expect(priceGroup.minPrice).toBe(29.99);
+      expect(priceGroup.maxPrice).toBe(199.5);
+    });
+
+    it('debe retornar grupos marca/precio para catálogo C omitiendo color', async () => {
+      (dataSourceMock.query as jest.Mock).mockImplementation((sql: string) => {
+        if (sql.includes('TRIM(inventory.brand)')) {
+          return Promise.resolve([{ brand: 'Puma' }]);
+        }
+        if (sql.includes('MIN(')) {
+          return Promise.resolve([{ min_price: '15.00', max_price: '45.00' }]);
+        }
+        return Promise.resolve([]);
+      });
+
+      const result = await service.getEcommerceFilterOptions({
+        catalogContext: 'c',
+      });
+
+      expect(result.groups).toHaveLength(2);
+      expect(result.groups.map((g) => g.key)).toEqual(['brand', 'price']);
+      expect(result.groups[0].values).toEqual([{ code: 'Puma', label: 'Puma' }]);
+      expect(result.groups[1].minPrice).toBe(15);
+      expect(result.groups[1].maxPrice).toBe(45);
+    });
+
+    it('debe manejar precios nulos cuando no hay productos coincidentes', async () => {
+      (dataSourceMock.query as jest.Mock).mockImplementation((sql: string) => {
+        if (sql.includes('MIN(')) {
+          return Promise.resolve([{ min_price: null, max_price: null }]);
+        }
+        return Promise.resolve([]);
+      });
+
+      const result = await service.getEcommerceFilterOptions({
+        catalogContext: 'a',
+      });
+
+      const priceGroup = result.groups.find((g) => g.key === 'price')!;
+      expect(priceGroup.minPrice).toBe(0);
+      expect(priceGroup.maxPrice).toBe(0);
+      expect(priceGroup.enabled).toBe(false);
+    });
+  });
+
+  describe('findEcommerceProducts (Catálogo público: QA-01 a QA-05)', () => {
+    it('QA-01: Variante A (Gold + blanco) y Variante B (Blanco + rojo) con filtro Gold + rojo debe excluir el producto', async () => {
+      const varA = { size: 'Gold', color: 'blanco', stock: 10 };
+      const varB = { size: 'Blanco', color: 'rojo', stock: 10 };
+
+      const matches = ProductSpecification.hasMatchingVariant(
+        [varA, varB],
+        ['Gold'],
+        ['rojo'],
+      );
+      expect(matches).toBe(false);
+
+      createQueryBuilderMock.getManyAndCount.mockResolvedValue([[], 0]);
+
+      const result = await service.findEcommerceProducts({
+        sizes: ['Gold'],
+        colors: ['rojo'],
+      });
+
+      expect(createQueryBuilderMock.andWhere).toHaveBeenCalledWith(
+        expect.stringContaining('EXISTS'),
+        expect.objectContaining({
+          vSize: 'Gold',
+          vColor: 'rojo',
+        }),
+      );
+      expect(result.data).toHaveLength(0);
+      expect(result.meta.total).toBe(0);
+    });
+
+    it('QA-02: Múltiples valores en grupo (Gold o Blanco + detalle rojo en una misma variante real) debe incluir el producto', async () => {
+      const varA = { size: 'Gold', color: 'blanco', stock: 10 };
+      const varB = { size: 'Blanco', color: 'rojo', stock: 10 };
+
+      const matches = ProductSpecification.hasMatchingVariant(
+        [varA, varB],
+        ['Gold', 'Blanco'],
+        ['rojo'],
+      );
+      expect(matches).toBe(true);
+
+      createQueryBuilderMock.getManyAndCount.mockResolvedValue([
+        [mockProduct],
+        1,
+      ]);
+
+      const result = await service.findEcommerceProducts({
+        sizes: ['Gold', 'Blanco'],
+        colors: ['rojo'],
+      });
+
+      expect(createQueryBuilderMock.andWhere).toHaveBeenCalledWith(
+        expect.stringContaining('EXISTS'),
+        expect.objectContaining({
+          vSizes: ['GOLD', 'BLANCO'],
+          vColor: 'rojo',
+        }),
+      );
+      expect(result.data).toHaveLength(1);
+      expect(result.meta.total).toBe(1);
+    });
+
+    it('QA-03: Rango de precio con descuento activo + search + categoryId debe coincidir con precio efectivo mostrado', async () => {
+      createQueryBuilderMock.getManyAndCount.mockResolvedValue([
+        [mockProduct],
+        1,
+      ]);
+
+      const result = await service.findEcommerceProducts({
+        search: 'Sony',
+        categoryId: 1,
+        minPrice: 150,
+        maxPrice: 190,
+        hasDiscount: true,
+      });
+
+      expect(createQueryBuilderMock.andWhere).toHaveBeenCalledWith(
+        '(p.commercial_name ILIKE :q OR p.description ILIKE :q)',
+        { q: '%Sony%' },
+      );
+      expect(createQueryBuilderMock.andWhere).toHaveBeenCalledWith(
+        'inventory.category_id = :categoryId',
+        { categoryId: 1 },
+      );
+      expect(createQueryBuilderMock.andWhere).toHaveBeenCalledWith(
+        expect.stringContaining('>= :minPrice'),
+        { minPrice: 150 },
+      );
+      expect(createQueryBuilderMock.andWhere).toHaveBeenCalledWith(
+        expect.stringContaining('<= :maxPrice'),
+        { maxPrice: 190 },
+      );
+
+      expect(result.data[0].salePrice).toBe('200.00');
+      expect(result.data[0].effectivePrice).toBe('180.00');
+      expect(result.data[0].finalPrice).toBe('180.00');
+      expect(Number(result.data[0].effectivePrice)).toBeGreaterThanOrEqual(150);
+      expect(Number(result.data[0].effectivePrice)).toBeLessThanOrEqual(190);
+    });
+
+    it('QA-05: 20 coincidencias, page=2, limit=10 debe retornar meta.total=20 y 10 productos válidos', async () => {
+      const tenProducts = Array.from({ length: 10 }, (_, i) =>
+        Object.assign(new Product(), {
+          ...mockProduct,
+          id: `prod-uuid-${i + 1}`,
+          commercialName: `Producto ${i + 1}`,
+        }),
+      );
+
+      createQueryBuilderMock.getManyAndCount.mockResolvedValue([tenProducts, 20]);
+
+      const result = await service.findEcommerceProducts({
+        page: 2,
+        limit: 10,
+      });
+
+      expect(createQueryBuilderMock.skip).toHaveBeenCalledWith(10);
+      expect(createQueryBuilderMock.take).toHaveBeenCalledWith(10);
+      expect(result.data).toHaveLength(10);
+      expect(result.meta).toEqual({
+        total: 20,
+        page: 2,
+        limit: 10,
+        totalPages: 2,
+      });
+    });
+
+    it('debe rechazar con BadRequestException si minPrice > maxPrice', async () => {
+      await expect(
+        service.findEcommerceProducts({ minPrice: 100, maxPrice: 50 }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('debe excluir productos no publicados y no activos aplicando filtros en SQL', async () => {
+      createQueryBuilderMock.getManyAndCount.mockResolvedValue([
+        [mockProduct],
+        1,
+      ]);
+
+      await service.findEcommerceProducts({});
+
+      expect(createQueryBuilderMock.where).toHaveBeenCalledWith(
+        'p.deleted_at IS NULL',
+      );
+      expect(createQueryBuilderMock.andWhere).toHaveBeenCalledWith(
+        'p.status = :activeStatus',
+        { activeStatus: ProductStatus.ACTIVE },
+      );
+      expect(createQueryBuilderMock.andWhere).toHaveBeenCalledWith(
+        'p.is_published = :isPublished',
+        { isPublished: true },
+      );
+      expect(createQueryBuilderMock.andWhere).not.toHaveBeenCalledWith(
+        expect.stringContaining('inventory.available'),
+        expect.anything(),
+      );
+    });
+  });
+
+  describe('FIX-IRIS-VARIANTS: filtros reales y DTOs públicos con material, colorBase y colorDetail', () => {
+    it('PublicProductResponseDto debe exponer material, colorBase y colorDetail y distinguir Oro/Dorado/Rojo vs Oro/Dorado/Azul', () => {
+      const irisProduct = Object.assign(new Product(), {
+        ...mockProduct,
+        inventory: {
+          ...mockProduct.inventory,
+          details: [
+            {
+              id: 'det-1',
+              sku: 'IRIS-1',
+              size: null,
+              color: null,
+              material: 'Oro',
+              colorBase: 'Dorado',
+              colorDetail: 'Rojo',
+              stock: 5,
+              minStock: 1,
+            },
+            {
+              id: 'det-2',
+              sku: 'IRIS-2',
+              size: null,
+              color: null,
+              material: 'Oro',
+              colorBase: 'Dorado',
+              colorDetail: 'Azul',
+              stock: 7,
+              minStock: 1,
+            },
+          ],
+        },
+        variantConfigs: [],
+      });
+
+      const dto = PublicProductResponseDto.fromEntity(irisProduct, 35);
+      expect(dto.variants).toHaveLength(2);
+      expect(dto.variants[0]).toMatchObject({
+        material: 'Oro',
+        colorBase: 'Dorado',
+        colorDetail: 'Rojo',
+        stock: 5,
+      });
+      expect(dto.variants[1]).toMatchObject({
+        material: 'Oro',
+        colorBase: 'Dorado',
+        colorDetail: 'Azul',
+        stock: 7,
+      });
+    });
+
+    it('findEcommerceProducts debe aplicar OR intra-grupo y AND correlacionado sobre material, color_base y color_detail', async () => {
+      const varA = {
+        material: 'Oro',
+        colorBase: 'Dorado',
+        colorDetail: 'Rojo',
+        stock: 5,
+      };
+      const varB = {
+        material: 'Oro',
+        colorBase: 'Plateado',
+        colorDetail: 'Azul',
+        stock: 5,
+      };
+      expect(
+        ProductSpecification.hasMatchingVariant(
+          [varA, varB],
+          undefined,
+          undefined,
+          ['Oro', 'Plata'],
+          ['Dorado'],
+          ['Azul'],
+        ),
+      ).toBe(false);
+
+      createQueryBuilderMock.getManyAndCount.mockResolvedValue([[], 0]);
+      await service.findEcommerceProducts({
+        materials: ['Oro', 'Plata'],
+        colorBase: 'Dorado',
+        colorDetail: 'Azul',
+      });
+
+      expect(createQueryBuilderMock.andWhere).toHaveBeenCalledWith(
+        expect.stringContaining('UPPER(TRIM(idt.material)) IN (:...vMaterials)'),
+        expect.objectContaining({
+          vMaterials: ['ORO', 'PLATA'],
+          vColorBase: 'Dorado',
+          vColorDetail: 'Azul',
+        }),
+      );
     });
   });
 });

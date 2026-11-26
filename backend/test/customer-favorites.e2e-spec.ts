@@ -42,6 +42,10 @@ describe('Customer Favorites End-to-End Contracts (e2e)', () => {
   let productReserved: Product;
   let productVariantsPositive: Product;
 
+  let inv1Id: string;
+  let inv2Id: string;
+  let inv3Id: string;
+
   let favoriteAId: string;
 
   beforeAll(async () => {
@@ -116,6 +120,7 @@ describe('Customer Favorites End-to-End Contracts (e2e)', () => {
         status: InventoryStatus.ACTIVE,
       }),
     );
+    inv1Id = inv1.id;
     productOutOfStock = await productRepo.save(
       productRepo.create({
         commercialName: `Zapato Agotado ${timestamp}`,
@@ -136,6 +141,7 @@ describe('Customer Favorites End-to-End Contracts (e2e)', () => {
         status: InventoryStatus.ACTIVE,
       }),
     );
+    inv2Id = inv2.id;
     productReserved = await productRepo.save(
       productRepo.create({
         commercialName: `Zapato Reservado ${timestamp}`,
@@ -157,6 +163,7 @@ describe('Customer Favorites End-to-End Contracts (e2e)', () => {
         status: InventoryStatus.ACTIVE,
       }),
     );
+    inv3Id = inv3.id;
     await inventoryDetailRepo.save(
       inventoryDetailRepo.create({
         inventoryId: inv3.id,
@@ -189,6 +196,10 @@ describe('Customer Favorites End-to-End Contracts (e2e)', () => {
       if (productOutOfStock) await productRepo.delete(productOutOfStock.id);
       if (productReserved) await productRepo.delete(productReserved.id);
       if (productVariantsPositive) await productRepo.delete(productVariantsPositive.id);
+      for (const invId of [inv1Id, inv2Id, inv3Id].filter(Boolean)) {
+        await inventoryDetailRepo.delete({ inventoryId: invId });
+        await inventoryRepo.delete(invId);
+      }
       if (customerA) await customerRepo.delete(customerA.id);
       if (customerB) await customerRepo.delete(customerB.id);
     } catch {

@@ -5,8 +5,11 @@ import { ProductGender } from '../enums/product-gender.enum';
 export class PurchaseItemResponseDto {
   @ApiProperty() id!: string;
   @ApiProperty() sku!: string;
-  @ApiProperty() size!: string;
-  @ApiProperty() color!: string;
+  @ApiPropertyOptional({ nullable: true }) size!: string | null;
+  @ApiPropertyOptional({ nullable: true }) color!: string | null;
+  @ApiPropertyOptional({ nullable: true }) material?: string | null;
+  @ApiPropertyOptional({ nullable: true }) colorBase?: string | null;
+  @ApiPropertyOptional({ nullable: true }) colorDetail?: string | null;
   @ApiProperty() quantity!: number;
   @ApiProperty() unitCost!: number;
   @ApiProperty() subtotal!: number;
@@ -54,6 +57,7 @@ export class PurchaseResponseDto {
   @ApiProperty() status!: string;
 
   @ApiPropertyOptional({ format: 'uuid' }) inventoryId!: string | null;
+  @ApiPropertyOptional({ example: 'a' }) catalogContext?: string | null;
 
   @ApiProperty({ type: () => SupplierSummaryDto })
   supplier!: SupplierSummaryDto;

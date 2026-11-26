@@ -63,6 +63,72 @@ export class ProductSpecification {
     return Number(effective.toFixed(2));
   }
 
+  static buildEffectivePriceSql(alias = 'p'): string {
+    return `(
+      CASE
+        WHEN ${alias}.discount IS NOT NULL AND ${alias}.discount > 0
+         AND (${alias}.discount_starts_at IS NULL OR ${alias}.discount_starts_at <= NOW())
+         AND (${alias}.discount_ends_at IS NULL OR ${alias}.discount_ends_at >= NOW())
+        THEN ROUND(${alias}.sale_price * (1 - ${alias}.discount / 100.0), 2)
+        ELSE ${alias}.sale_price
+      END
+    )`;
+  }
+
+  static hasMatchingVariant(
+    variants: Array<{
+      size?: string | null;
+      color?: string | null;
+      material?: string | null;
+      colorBase?: string | null;
+      colorDetail?: string | null;
+      stock?: number;
+    }>,
+    sizes?: string[],
+    colors?: string[],
+    materials?: string[],
+    colorBases?: string[],
+    colorDetails?: string[],
+  ): boolean {
+    if (!variants || variants.length === 0) return false;
+    const normSizes =
+      sizes && sizes.length > 0
+        ? sizes.map((s) => s.trim().toUpperCase())
+        : null;
+    const normColors =
+      colors && colors.length > 0
+        ? colors.map((c) => c.trim().toUpperCase())
+        : null;
+    const normMaterials =
+      materials && materials.length > 0
+        ? materials.map((m) => m.trim().toUpperCase())
+        : null;
+    const normColorBases =
+      colorBases && colorBases.length > 0
+        ? colorBases.map((b) => b.trim().toUpperCase())
+        : null;
+    const normColorDetails =
+      colorDetails && colorDetails.length > 0
+        ? colorDetails.map((d) => d.trim().toUpperCase())
+        : null;
+
+    return variants.some((v) => {
+      if (Number(v.stock ?? 0) <= 0) return false;
+      const vSize = (v.size || '').trim().toUpperCase();
+      const vColor = (v.color || '').trim().toUpperCase();
+      const vMaterial = (v.material || '').trim().toUpperCase();
+      const vColorBase = (v.colorBase || '').trim().toUpperCase();
+      const vColorDetail = (v.colorDetail || '').trim().toUpperCase();
+
+      if (normSizes && !normSizes.includes(vSize)) return false;
+      if (normColors && !normColors.includes(vColor)) return false;
+      if (normMaterials && !normMaterials.includes(vMaterial)) return false;
+      if (normColorBases && !normColorBases.includes(vColorBase)) return false;
+      if (normColorDetails && !normColorDetails.includes(vColorDetail)) return false;
+      return true;
+    });
+  }
+
   /**
    * Determina si un producto cumple con las 4 condiciones canónicas para ser
    * visible y comercializable en el e-commerce:

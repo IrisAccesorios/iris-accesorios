@@ -26,7 +26,7 @@ export interface MovementResponseDto {
   readonly referenceType: ReferenceType | null;
   readonly referenceId: string | null;
   readonly responsibleUser: ResponsibleUserRefDto | null;
-  readonly inventoryDetail: MovementInventoryDetailRefDto;
+  readonly inventoryDetail: MovementInventoryDetailRefDto | null;
   readonly inventoryName: string;
   readonly createdAt: string;
 }
@@ -64,6 +64,7 @@ export interface MovementListItem {
   readonly quantity: number;
   readonly channel: MovementChannel | null;
   readonly inventoryName: string;
+  readonly inventoryDetail: MovementInventoryDetailRefDto | null;
   readonly responsibleUser: ResponsibleUserRefDto | null;
   readonly createdAt: string;
 }

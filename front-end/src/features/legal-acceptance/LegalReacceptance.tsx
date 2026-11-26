@@ -8,11 +8,19 @@ import {
   LEGAL_ACCEPTANCE_REQUIRED_EVENT,
   submitLegalAcceptances,
   type PendingLegalDocument,
+  type AcceptedLegalVersions,
 } from "./legal-acceptance";
+import type { LegalReturn } from "./legal-navigation";
 import { useLegalAcceptances } from "./useLegalAcceptances";
 
-export default function LegalReacceptance() {
-  const [pending, setPending] = useState<PendingLegalDocument[]>([]);
+type LegalNavigation = {
+  origin?: LegalReturn;
+  onOpenDocument?: (accepted: AcceptedLegalVersions) => void;
+  initialAccepted?: AcceptedLegalVersions;
+};
+
+export default function LegalReacceptance(navigation: LegalNavigation) {
+  const [documents, setDocuments] = useState<PendingLegalDocument[]>([]);
   const [revision, setRevision] = useState(0);
   const [loadedRevision, setLoadedRevision] = useState<number | null>(null);
   const [statusError, setStatusError] = useState(false);
@@ -31,7 +39,7 @@ export default function LegalReacceptance() {
 
     getLegalAcceptanceStatus(controller.signal).then((status) => {
       if (controller.signal.aborted) return;
-      setPending(status.requiresAcceptance ? status.documents.filter(({ accepted }) => !accepted) : []);
+      setDocuments(status.requiresAcceptance ? status.documents : []);
       setStatusError(false);
       setLoadedRevision(revision);
     }).catch(() => {
@@ -54,20 +62,34 @@ export default function LegalReacceptance() {
     );
   }
 
+  const pending = documents.filter(({ accepted }) => !accepted);
   if (pending.length === 0) return null;
 
-  return <PendingAcceptances key={revision} pending={pending} onRefresh={refresh} />;
+  return (
+    <PendingAcceptances
+      key={revision}
+      pending={pending}
+      previouslyAccepted={documents.filter(({ accepted }) => accepted)}
+      onRefresh={refresh}
+      {...navigation}
+    />
+  );
 }
 
 function PendingAcceptances({
   pending,
+  previouslyAccepted,
   onRefresh,
-}: {
+  origin,
+  onOpenDocument,
+  initialAccepted,
+}: LegalNavigation & {
   pending: PendingLegalDocument[];
+  previouslyAccepted: PendingLegalDocument[];
   onRefresh: () => void;
 }) {
   const types = useMemo(() => pending.map(({ type }) => type), [pending]);
-  const legal = useLegalAcceptances(types, true);
+  const legal = useLegalAcceptances(types, true, initialAccepted);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const versionsChanged = legal.documents.some(({ type, document }) =>
@@ -79,7 +101,10 @@ function PendingAcceptances({
     setSubmitting(true);
     setError(null);
     try {
-      await submitLegalAcceptances(legal.acceptances);
+      await submitLegalAcceptances([
+        ...previouslyAccepted.map(({ type, currentVersionId }) => ({ type, versionId: currentVersionId, accepted: true as const })),
+        ...legal.acceptances,
+      ]);
       onRefresh();
     } catch (requestError) {
       if (requestError instanceof ApiRequestError && requestError.code === "LEGAL_DOCUMENT_VERSION_CHANGED") {
@@ -100,7 +125,12 @@ function PendingAcceptances({
     <section aria-labelledby="legal-reacceptance-title" className="mx-auto my-4 max-w-3xl space-y-3 rounded-lg border border-brand-border bg-brand-surface p-4">
       <h2 id="legal-reacceptance-title" className="font-semibold">Actualización de documentos legales</h2>
       <p className="text-sm">Revisa y acepta los documentos pendientes para poder finalizar tus compras.</p>
-      <LegalAcceptanceFields legal={legal} disabled={submitting || versionsChanged} />
+      <LegalAcceptanceFields
+        legal={legal}
+        disabled={submitting || versionsChanged}
+        origin={origin}
+        onOpenDocument={() => onOpenDocument?.(legal.accepted)}
+      />
       {versionsChanged && (
         <p role="status" className="text-sm">
           Los documentos cambiaron.{" "}

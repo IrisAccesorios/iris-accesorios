@@ -9,6 +9,8 @@ import {
 import { Building2, MapPin, Phone, Store, Truck } from "lucide-react";
 import { useAddresses } from "@/hooks/addresses/useAddresses";
 import { hasActiveSession } from "@/lib/auth-session";
+import type { ShippingData } from "./Checkout.types";
+import type { DeliveryType } from "@/types/checkout/checkout.types";
 import {
   getDepartments,
   getDistricts,
@@ -17,21 +19,12 @@ import {
   type CheckoutCatalogOption,
 } from "@/services/checkout/checkout-catalog.service";
 
-type DeliveryType = "HOME_DELIVERY" | "STORE_PICKUP";
-
 interface CheckoutShippingProps {
   deliveryType: DeliveryType;
   onDeliveryTypeChange: (value: DeliveryType) => void;
   onDataChange?: (data: ShippingData) => void;
-}
-
-export interface ShippingData {
-  departmentId: string;
-  districtId: string;
-  addressLine: string;
-  city: string;
-  branchId: string;
-  saveInfo: boolean;
+  initialData?: ShippingData;
+  branchError?: string;
 }
 
 interface SavedShippingInfo {
@@ -51,16 +44,18 @@ export default function CheckoutShipping({
   deliveryType,
   onDeliveryTypeChange,
   onDataChange,
+  initialData,
+  branchError,
 }: CheckoutShippingProps) {
-  const hasUserEditedShippingRef = useRef(false);
+  const hasUserEditedShippingRef = useRef(Boolean(initialData));
   const hasPrefilledPrimaryAddressRef = useRef(false);
 
-  const [departmentId, setDepartmentId] = useState("");
-  const [districtId, setDistrictId] = useState("");
-  const [addressLine, setAddressLine] = useState("");
-  const [city, setCity] = useState("");
-  const [saveInfo, setSaveInfo] = useState(false);
-  const [branchId, setBranchId] = useState("");
+  const [departmentId, setDepartmentId] = useState(initialData?.departmentId ?? "");
+  const [districtId, setDistrictId] = useState(initialData?.districtId ?? "");
+  const [addressLine, setAddressLine] = useState(initialData?.addressLine ?? "");
+  const [city, setCity] = useState(initialData?.city ?? "");
+  const [saveInfo, setSaveInfo] = useState(initialData?.saveInfo ?? false);
+  const [branchId, setBranchId] = useState(initialData?.branchId ?? "");
   const [departments, setDepartments] = useState<CheckoutCatalogOption[]>([]);
   const [districts, setDistricts] = useState<CheckoutCatalogOption[]>([]);
   const [branches, setBranches] = useState<CheckoutBranchOption[]>([]);
@@ -247,7 +242,7 @@ export default function CheckoutShipping({
    * marca "Guardar mi información".
    */
   useEffect(() => {
-    if (!saveInfo) return;
+    if (!saveInfo || deliveryType !== "HOME_DELIVERY") return;
 
     const shippingInfo: SavedShippingInfo = {
       departmentId,
@@ -256,10 +251,7 @@ export default function CheckoutShipping({
       city,
     };
 
-    /*
-     * Solo guardamos cuando hay información.
-     * No se envía nada al Backend.
-     */
+    // Conserva la dirección en este navegador si se activa el guardado.
     if (
       departmentId ||
       districtId ||
@@ -273,6 +265,7 @@ export default function CheckoutShipping({
     }
   }, [
     saveInfo,
+    deliveryType,
     departmentId,
     districtId,
     addressLine,
@@ -373,6 +366,7 @@ export default function CheckoutShipping({
 
         <button
           type="button"
+          id="checkout-store-pickup"
           onClick={() =>
             handleDeliveryTypeChange(
               "STORE_PICKUP",
@@ -556,6 +550,8 @@ export default function CheckoutShipping({
               id="branchId"
               name="branchId"
               value={branchId}
+              aria-invalid={Boolean(branchError && !branchId)}
+              aria-describedby={branchError && !branchId ? "checkout-branch-error" : undefined}
               onChange={(event) => handleBranchChange(event.target.value)}
               className="w-full appearance-none rounded-md border border-gray-300 bg-white py-2.5 pl-10 pr-3 text-sm text-gray-700 outline-none focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/15"
             >
@@ -575,6 +571,10 @@ export default function CheckoutShipping({
               )}
             </select>
           </div>
+
+          {branchError && !branchId && (
+            <p id="checkout-branch-error" className="mt-1 text-xs text-red-500">{branchError}</p>
+          )}
 
           {selectedBranch && (
             <div className="mt-4 rounded-lg border border-blue-100 bg-blue-50/60 p-4 text-sm text-slate-700">

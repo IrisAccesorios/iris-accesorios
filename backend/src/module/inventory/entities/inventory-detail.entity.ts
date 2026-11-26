@@ -16,10 +16,11 @@ import { SupplierPurchaseItem } from '../../purchases/entities/supplier-purchase
 
 @Entity('inventory_details')
 @Index(['inventoryId', 'size', 'color'])
+@Index(['inventoryId', 'material', 'colorBase', 'colorDetail'])
 @Check('stock_non_negative', 'stock >= 0')
 @Check('unit_cost_non_negative', 'unit_cost >= 0')
 @Check('min_stock_non_negative', 'min_stock >= 0')
-@Check('color_hex_format', "color ~ '^#[0-9a-fA-F]{6}$'")
+@Check('color_hex_format', "color IS NULL OR color ~ '^#[0-9a-fA-F]{6}$'")
 export class InventoryDetail {
   @ApiProperty()
   @PrimaryGeneratedColumn('uuid')
@@ -30,13 +31,25 @@ export class InventoryDetail {
   @Column({ type: 'varchar', length: 100, unique: true, nullable: false })
   sku!: string;
 
-  @ApiProperty({ example: 'M' })
-  @Column({ type: 'varchar', length: 50, nullable: false })
-  size!: string;
+  @ApiPropertyOptional({ example: 'M', nullable: true })
+  @Column({ type: 'varchar', length: 50, nullable: true })
+  size!: string | null;
 
-  @ApiProperty({ example: '#FF0000' })
-  @Column({ type: 'varchar', length: 7, nullable: false })
-  color!: string;
+  @ApiPropertyOptional({ example: '#FF0000', nullable: true })
+  @Column({ type: 'varchar', length: 7, nullable: true })
+  color!: string | null;
+
+  @ApiPropertyOptional({ example: 'Oro', nullable: true })
+  @Column({ type: 'varchar', length: 100, nullable: true })
+  material!: string | null;
+
+  @ApiPropertyOptional({ example: 'Dorado', nullable: true })
+  @Column({ name: 'color_base', type: 'varchar', length: 50, nullable: true })
+  colorBase!: string | null;
+
+  @ApiPropertyOptional({ example: 'Rojo', nullable: true })
+  @Column({ name: 'color_detail', type: 'varchar', length: 50, nullable: true })
+  colorDetail!: string | null;
 
   @ApiProperty({ example: 100 })
   @Column({ type: 'integer', nullable: false, default: 0 })
@@ -57,6 +70,18 @@ export class InventoryDetail {
   @ApiProperty({ example: 10 })
   @Column({ name: 'min_stock', type: 'integer', nullable: false, default: 0 })
   minStock!: number;
+
+  @ApiPropertyOptional({
+    example: 2,
+    description: 'Stock reservado por pedidos activos',
+  })
+  reservedStock?: number;
+
+  @ApiPropertyOptional({
+    example: 98,
+    description: 'Stock disponible real para venta (físico - reservado)',
+  })
+  availableStock?: number;
 
   // --- Relaciones ---
 

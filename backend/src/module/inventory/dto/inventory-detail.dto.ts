@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { StockStatus } from '../enums/stock-status.enum';
 
 export class InventoryDetailDto {
@@ -8,11 +8,20 @@ export class InventoryDetailDto {
   @ApiProperty({ example: 'SKU-SONY-WH1000-BLK' })
   sku!: string;
 
-  @ApiProperty({ example: 'M' })
-  size!: string;
+  @ApiPropertyOptional({ example: 'M', nullable: true })
+  size!: string | null;
 
-  @ApiProperty({ example: '#000000' })
-  color!: string;
+  @ApiPropertyOptional({ example: '#000000', nullable: true })
+  color!: string | null;
+
+  @ApiPropertyOptional({ example: 'Oro', nullable: true })
+  material?: string | null;
+
+  @ApiPropertyOptional({ example: 'Dorado', nullable: true })
+  colorBase?: string | null;
+
+  @ApiPropertyOptional({ example: 'Rojo', nullable: true })
+  colorDetail?: string | null;
 
   @ApiProperty({ example: 50 })
   stock!: number;

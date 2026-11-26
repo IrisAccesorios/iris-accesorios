@@ -3,6 +3,8 @@
 import { Minus, Plus, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
+import VariantCombinationOptions from "@/components/products/VariantCombinationOptions";
+import { usesVariantCombinations } from "@/lib/product-variants";
 import type { ProductVariant } from "@/types/products/product.types";
 
 interface BuyNowVariantModalProps {
@@ -38,6 +40,7 @@ export default function BuyNowVariantModal({
       ),
     [variants],
   );
+  const showCombinations = usesVariantCombinations(availableVariants);
 
   const colors = useMemo(
     () =>
@@ -62,7 +65,7 @@ export default function BuyNowVariantModal({
   );
 
   const [variantId, setVariantId] = useState(
-    sizes[0]?.id ?? "",
+    (showCombinations ? availableVariants : sizes)[0]?.id ?? "",
   );
 
   const selectedVariant =
@@ -123,7 +126,7 @@ export default function BuyNowVariantModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="variant-modal-title"
-        className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl"
+        className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl"
         onClick={(event) =>
           event.stopPropagation()
         }
@@ -153,7 +156,21 @@ export default function BuyNowVariantModal({
           </button>
         </div>
 
-        {colors.length > 0 ? (
+        {showCombinations && (
+          <div className="mt-6">
+            <VariantCombinationOptions
+              variants={availableVariants}
+              selectedId={variantId}
+              onSelect={(id) => {
+                setVariantId(id);
+                setQuantity(1);
+              }}
+              disabled={isConfirming}
+            />
+          </div>
+        )}
+
+        {!showCombinations && colors.length > 0 ? (
           <div className="mt-6">
             <p className="mb-3 text-sm font-semibold">
               Color
@@ -191,7 +208,7 @@ export default function BuyNowVariantModal({
           </div>
         ) : null}
 
-        <div className="mt-6">
+        {!showCombinations && <div className="mt-6">
           <p className="mb-3 text-sm font-semibold">
             Talla
           </p>
@@ -219,7 +236,7 @@ export default function BuyNowVariantModal({
               </button>
             ))}
           </div>
-        </div>
+        </div>}
 
         <div className="mt-6">
           <p className="mb-3 text-sm font-semibold">

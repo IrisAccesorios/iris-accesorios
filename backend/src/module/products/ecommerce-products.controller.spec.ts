@@ -1,4 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { BadRequestException, ValidationPipe } from '@nestjs/common';
+import request from 'supertest';
 import { EcommerceProductsController } from './ecommerce-products.controller';
 import { ProductsService } from './products.service';
 import {
@@ -102,6 +104,34 @@ describe('EcommerceProductsController', () => {
       .fn()
       .mockResolvedValue(mockPublicDetailProduct),
     findRelatedProducts: jest.fn().mockResolvedValue([mockPublicProduct]),
+    getEcommerceFilterOptions: jest.fn().mockResolvedValue({
+      groups: [
+        {
+          key: 'brand',
+          label: 'Marca',
+          order: 1,
+          enabled: true,
+          values: [{ code: 'Nike', label: 'Nike' }],
+        },
+        {
+          key: 'color',
+          label: 'Color',
+          order: 2,
+          enabled: true,
+          values: [{ code: '#FF0000', label: '#FF0000' }],
+        },
+        {
+          key: 'price',
+          label: 'Precio',
+          order: 3,
+          enabled: true,
+          values: [],
+          minPrice: 10,
+          maxPrice: 100,
+        },
+      ],
+      data: [],
+    }),
   };
 
   beforeEach(async () => {
@@ -152,6 +182,29 @@ describe('EcommerceProductsController', () => {
     expect(service.findEcommerceProducts).toHaveBeenCalledWith(filterDto);
   });
 
+  it('findAll should pass multi-value filters and propagate validation exceptions', async () => {
+    const multiFilterDto: PublicProductFilterDto = {
+      brands: ['Nike', 'Adidas'],
+      colors: ['Negro', 'Blanco'],
+      sizes: ['M', 'L'],
+      page: 1,
+      limit: 10,
+    };
+    const result = await controller.findAll(multiFilterDto);
+    expect(result).toEqual(mockPaginatedResponse);
+    expect(service.findEcommerceProducts).toHaveBeenCalledWith(multiFilterDto);
+
+    (service.findEcommerceProducts as jest.Mock).mockRejectedValueOnce(
+      new BadRequestException({
+        code: 'INVALID_PRICE_RANGE',
+        message: 'minPrice no puede ser mayor que maxPrice',
+      }),
+    );
+    await expect(
+      controller.findAll({ minPrice: 100, maxPrice: 50 }),
+    ).rejects.toThrow(BadRequestException);
+  });
+
   it('findOne should return single public detail product', async () => {
     const result = await controller.findOne('prod-uuid-1');
     expect(result).toEqual({ data: mockPublicDetailProduct });
@@ -168,5 +221,87 @@ describe('EcommerceProductsController', () => {
       'prod-uuid-1',
       queryDto,
     );
+  });
+
+  it('getFilterOptions should return uniform filter groups from service', async () => {
+    const query = { catalogContext: 'a', search: 'zapato', categoryId: 2 };
+    const result = await controller.getFilterOptions(query);
+    expect(result.groups).toHaveLength(3);
+    expect(result.groups[0].key).toBe('brand');
+    expect(result.groups[1].key).toBe('color');
+    expect(result.groups[2].key).toBe('price');
+    expect(service.getEcommerceFilterOptions).toHaveBeenCalledWith(query);
+  });
+
+  it('FIX-IRIS-VARIANTS: getFilterOptions debe declararse antes de findOne (:id) y responder opciones reales para catálogo B', async () => {
+    const methods = Object.getOwnPropertyNames(
+      EcommerceProductsController.prototype,
+    );
+    expect(methods.indexOf('getFilterOptions')).toBeGreaterThan(-1);
+    expect(methods.indexOf('findOne')).toBeGreaterThan(-1);
+    expect(methods.indexOf('getFilterOptions')).toBeLessThan(
+      methods.indexOf('findOne'),
+    );
+
+    (service.getEcommerceFilterOptions as jest.Mock).mockResolvedValueOnce({
+      groups: [
+        {
+          key: 'material',
+          label: 'Material',
+          order: 1,
+          enabled: true,
+          values: [{ code: 'Oro', label: 'Oro' }],
+        },
+        {
+          key: 'color_base',
+          label: 'Color Base',
+          order: 2,
+          enabled: true,
+          values: [{ code: 'Dorado', label: 'Dorado' }],
+        },
+        {
+          key: 'color_detail',
+          label: 'Color Detalle',
+          order: 3,
+          enabled: true,
+          values: [{ code: 'Rojo', label: 'Rojo' }],
+        },
+      ],
+      data: [],
+    });
+
+    const result = await controller.getFilterOptions({ catalogContext: 'b' });
+    expect(result.groups.every((g) => g.enabled === true)).toBe(true);
+    expect(result.groups[0].values).toEqual([{ code: 'Oro', label: 'Oro' }]);
+  });
+
+  it('HTTP GET /api/v1/ecommerce/products/filter-options responde 200 y no cae en :id (400 uuid expected)', async () => {
+    const moduleRef: TestingModule = await Test.createTestingModule({
+      controllers: [EcommerceProductsController],
+      providers: [{ provide: ProductsService, useValue: mockProductsService }],
+    }).compile();
+
+    const app = moduleRef.createNestApplication();
+    app.setGlobalPrefix('api/v1');
+    app.useGlobalPipes(
+      new ValidationPipe({
+        whitelist: true,
+        forbidNonWhitelisted: true,
+        transform: true,
+      }),
+    );
+    await app.init();
+
+    try {
+      jest.clearAllMocks();
+      const res = await request(app.getHttpServer())
+        .get('/api/v1/ecommerce/products/filter-options?catalogContext=b')
+        .expect(200);
+
+      expect(res.body.groups).toBeDefined();
+      expect(mockProductsService.findEcommerceProductById).not.toHaveBeenCalled();
+    } finally {
+      await app.close();
+    }
   });
 });

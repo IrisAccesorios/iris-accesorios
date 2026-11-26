@@ -37,6 +37,12 @@ import {
   PublicProductResponseDto,
   PublicProductDetailResponseDto,
 } from './dto/public-product-response.dto';
+import {
+  PublicProductFilterOptionsQueryDto,
+  PublicProductFilterOptionsResponseDto,
+  FilterGroupDto,
+  FilterOptionValueDto,
+} from './dto/public-product-filter-options.dto';
 import { UploadImageResponseDto } from './dto/upload-image-response.dto';
 import { GetPosProductsQueryDto } from './dto/get-pos-products-query.dto';
 import { PosProductResponseDto } from './dto/pos-product-response.dto';
@@ -1063,6 +1069,31 @@ export class ProductsService {
     );
   }
 
+  extractFilterList(
+    ...inputs: Array<string | string[] | undefined | null>
+  ): string[] {
+    const result = new Set<string>();
+    for (const input of inputs) {
+      if (!input) continue;
+      if (Array.isArray(input)) {
+        for (const item of input) {
+          if (typeof item === 'string') {
+            for (const part of item.split(',')) {
+              const trimmed = part.trim();
+              if (trimmed.length > 0) result.add(trimmed);
+            }
+          }
+        }
+      } else if (typeof input === 'string') {
+        for (const part of input.split(',')) {
+          const trimmed = part.trim();
+          if (trimmed.length > 0) result.add(trimmed);
+        }
+      }
+    }
+    return Array.from(result);
+  }
+
   async findEcommerceProducts(
     filterDto: PublicProductFilterDto,
   ): Promise<PaginatedResponseDto<PublicProductResponseDto>> {
@@ -1071,9 +1102,6 @@ export class ProductsService {
       page = 1,
       search,
       categoryId,
-      brand,
-      gender,
-      size,
       minPrice,
       maxPrice,
       availability,
@@ -1081,6 +1109,17 @@ export class ProductsService {
       sortBy = 'createdAt',
       order = SortOrder.DESC,
     } = filterDto;
+
+    if (
+      minPrice !== undefined &&
+      maxPrice !== undefined &&
+      Number(minPrice) > Number(maxPrice)
+    ) {
+      throw new BadRequestException({
+        code: 'INVALID_PRICE_RANGE',
+        message: 'minPrice no puede ser mayor que maxPrice',
+      });
+    }
 
     const safeLimit = Math.min(Math.max(Number(limit) || 10, 1), 100);
     const safePage = Math.max(Number(page) || 1, 1);
@@ -1109,43 +1148,195 @@ export class ProductsService {
         {
           outOfStock: InventoryStatus.OUT_OF_STOCK,
         },
+      )
+      .andWhere(
+        `(
+          inventory.id IS NULL
+          OR (
+            (COALESCE(inventory.stock, 0) > 0 AND COALESCE(inventory.stock, 0) - COALESCE(inventory.reserved, 0) > 0)
+            OR EXISTS (
+              SELECT 1
+              FROM inventory_details idt_stk
+              WHERE idt_stk.inventory_id = p.inventory_id
+                AND idt_stk.stock > 0
+            )
+          )
+        )`,
       );
 
-    if (search) {
+    if (search && search.trim()) {
       query.andWhere('(p.commercial_name ILIKE :q OR p.description ILIKE :q)', {
-        q: `%${search}%`,
+        q: `%${search.trim()}%`,
       });
     }
 
-    if (categoryId !== undefined) {
-      query.andWhere('inventory.category_id = :categoryId', { categoryId });
+    if (categoryId !== undefined && !isNaN(Number(categoryId))) {
+      query.andWhere('inventory.category_id = :categoryId', {
+        categoryId: Number(categoryId),
+      });
     }
 
-    if (brand) {
-      query.andWhere('inventory.brand ILIKE :brand', { brand: `%${brand}%` });
-    }
-
-    if (gender) {
-      let dbGender: ProductGender | string | null = null;
-      if (gender === PublicGender.MEN) dbGender = ProductGender.MALE;
-      else if (gender === PublicGender.WOMEN) dbGender = ProductGender.FEMALE;
-      else if (gender === PublicGender.UNISEX) dbGender = ProductGender.UNISEX;
-
-      if (dbGender) {
-        query.andWhere('inventory.gender = :gender', { gender: dbGender });
+    const targetBrands = this.extractFilterList(
+      filterDto.brands,
+      filterDto.brand,
+    );
+    if (targetBrands.length > 0) {
+      if (targetBrands.length === 1) {
+        query.andWhere('LOWER(TRIM(inventory.brand)) = LOWER(TRIM(:brand))', {
+          brand: targetBrands[0],
+        });
+      } else {
+        query.andWhere('LOWER(TRIM(inventory.brand)) IN (:...brands)', {
+          brands: targetBrands.map((b) => b.toLowerCase().trim()),
+        });
       }
     }
 
-    if (size) {
+    const rawGenders = this.extractFilterList(
+      filterDto.genders,
+      filterDto.gender,
+    );
+    if (rawGenders.length > 0) {
+      const dbGenders: string[] = [];
+      for (const g of rawGenders) {
+        const up = g.toUpperCase();
+        if (up === PublicGender.MEN || up === 'MALE' || up === 'HOMBRE') {
+          dbGenders.push(ProductGender.MALE);
+        } else if (
+          up === PublicGender.WOMEN ||
+          up === 'FEMALE' ||
+          up === 'MUJER'
+        ) {
+          dbGenders.push(ProductGender.FEMALE);
+        } else if (up === PublicGender.UNISEX) {
+          dbGenders.push(ProductGender.UNISEX);
+        }
+      }
+      if (dbGenders.length > 0) {
+        const uniqueGenders = Array.from(new Set(dbGenders));
+        if (uniqueGenders.length === 1) {
+          query.andWhere('inventory.gender = :gender', {
+            gender: uniqueGenders[0],
+          });
+        } else {
+          query.andWhere('inventory.gender IN (:...genders)', {
+            genders: uniqueGenders,
+          });
+        }
+      }
+    }
+
+    const targetSizes = this.extractFilterList(
+      filterDto.sizes,
+      filterDto.size,
+    );
+
+    const targetColors = this.extractFilterList(
+      filterDto.colors,
+      filterDto.color,
+    );
+
+    const targetMaterials = this.extractFilterList(
+      filterDto.materials,
+      filterDto.material,
+    );
+
+    const targetColorBases = this.extractFilterList(
+      filterDto.baseColors,
+      filterDto.colorBase,
+      (filterDto as any).color_base,
+    );
+
+    const targetColorDetails = this.extractFilterList(
+      filterDto.detailColors,
+      filterDto.colorDetail,
+      (filterDto as any).color_detail,
+    );
+
+    const variantConditions: string[] = [];
+    const variantParams: Record<string, any> = {};
+
+    if (targetSizes.length > 0) {
+      if (targetSizes.length === 1) {
+        variantConditions.push('UPPER(TRIM(idt.size)) = UPPER(TRIM(:vSize))');
+        variantParams.vSize = targetSizes[0];
+      } else {
+        variantConditions.push('UPPER(TRIM(idt.size)) IN (:...vSizes)');
+        variantParams.vSizes = targetSizes.map((s) => s.toUpperCase().trim());
+      }
+    }
+
+    if (targetColors.length > 0) {
+      if (targetColors.length === 1) {
+        variantConditions.push('UPPER(TRIM(idt.color)) = UPPER(TRIM(:vColor))');
+        variantParams.vColor = targetColors[0];
+      } else {
+        variantConditions.push('UPPER(TRIM(idt.color)) IN (:...vColors)');
+        variantParams.vColors = targetColors.map((c) => c.toUpperCase().trim());
+      }
+    }
+
+    if (targetMaterials.length > 0) {
+      if (targetMaterials.length === 1) {
+        variantConditions.push(
+          'UPPER(TRIM(idt.material)) = UPPER(TRIM(:vMaterial))',
+        );
+        variantParams.vMaterial = targetMaterials[0];
+      } else {
+        variantConditions.push('UPPER(TRIM(idt.material)) IN (:...vMaterials)');
+        variantParams.vMaterials = targetMaterials.map((m) =>
+          m.toUpperCase().trim(),
+        );
+      }
+    }
+
+    if (targetColorBases.length > 0) {
+      if (targetColorBases.length === 1) {
+        variantConditions.push(
+          'UPPER(TRIM(idt.color_base)) = UPPER(TRIM(:vColorBase))',
+        );
+        variantParams.vColorBase = targetColorBases[0];
+      } else {
+        variantConditions.push(
+          'UPPER(TRIM(idt.color_base)) IN (:...vColorBases)',
+        );
+        variantParams.vColorBases = targetColorBases.map((b) =>
+          b.toUpperCase().trim(),
+        );
+      }
+    }
+
+    if (targetColorDetails.length > 0) {
+      if (targetColorDetails.length === 1) {
+        variantConditions.push(
+          'UPPER(TRIM(idt.color_detail)) = UPPER(TRIM(:vColorDetail))',
+        );
+        variantParams.vColorDetail = targetColorDetails[0];
+      } else {
+        variantConditions.push(
+          'UPPER(TRIM(idt.color_detail)) IN (:...vColorDetails)',
+        );
+        variantParams.vColorDetails = targetColorDetails.map((d) =>
+          d.toUpperCase().trim(),
+        );
+      }
+    }
+
+    if (variantConditions.length > 0) {
       query.andWhere(
         `EXISTS (
           SELECT 1
           FROM inventory_details idt
+          LEFT JOIN product_variant_configs pvc ON pvc.product_id = p.id AND pvc.inventory_detail_id = idt.id
           WHERE idt.inventory_id = p.inventory_id
-            AND UPPER(TRIM(idt.size)) = UPPER(TRIM(:size))
             AND idt.stock > 0
+            AND (
+              NOT EXISTS (SELECT 1 FROM product_variant_configs pvc2 WHERE pvc2.product_id = p.id)
+              OR pvc.id IS NOT NULL
+            )
+            AND ${variantConditions.join(' AND ')}
         )`,
-        { size },
+        variantParams,
       );
     }
 
@@ -1168,27 +1359,25 @@ export class ProductsService {
       query.andWhere(`NOT (${activeDiscountCondition})`);
     }
 
-    const effectivePriceExpression = `(
-      CASE
-        WHEN p.discount IS NOT NULL AND p.discount > 0
-         AND (p.discount_starts_at IS NULL OR p.discount_starts_at <= NOW())
-         AND (p.discount_ends_at IS NULL OR p.discount_ends_at >= NOW())
-        THEN ROUND(p.sale_price * (1 - p.discount / 100.0), 2)
-        ELSE p.sale_price
-      END
-    )`;
+    const effectivePriceExpression =
+      ProductSpecification.buildEffectivePriceSql('p');
 
     if (minPrice !== undefined) {
-      query.andWhere(`${effectivePriceExpression} >= :minPrice`, { minPrice });
+      query.andWhere(`${effectivePriceExpression} >= :minPrice`, {
+        minPrice: Number(minPrice),
+      });
     }
 
     if (maxPrice !== undefined) {
-      query.andWhere(`${effectivePriceExpression} <= :maxPrice`, { maxPrice });
+      query.andWhere(`${effectivePriceExpression} <= :maxPrice`, {
+        maxPrice: Number(maxPrice),
+      });
     }
 
     const sortFieldMap: Record<string, string> = {
       createdAt: 'p.createdAt',
-      salePrice: 'p.salePrice',
+      salePrice: effectivePriceExpression,
+      effectivePrice: effectivePriceExpression,
       commercialName: 'p.commercialName',
     };
 
@@ -1196,7 +1385,9 @@ export class ProductsService {
     const sortDirection = order === SortOrder.ASC ? 'ASC' : 'DESC';
 
     query.orderBy(sortColumn, sortDirection);
-    query.addOrderBy('p.id', 'ASC');
+    if (typeof (query as any).addOrderBy === 'function') {
+      query.addOrderBy('p.id', 'ASC');
+    }
     query.skip(skip).take(safeLimit);
 
     const [products, total] = await query.getManyAndCount();
@@ -1225,7 +1416,12 @@ export class ProductsService {
         const inStock = p.inventory
           ? p.inventory.status !== InventoryStatus.OUT_OF_STOCK
           : true;
-        return PublicProductResponseDto.fromEntity(p, effPrice, inStock, netStockMap);
+        return PublicProductResponseDto.fromEntity(
+          p,
+          effPrice,
+          inStock,
+          netStockMap,
+        );
       });
 
     return createPaginatedResponse(data, total, safePage, safeLimit);
@@ -1641,14 +1837,18 @@ export class ProductsService {
       };
 
       mappedVariants.sort((a, b) => {
-        const sizeCompare = compareSizes(a.size, b.size);
+        const sizeCompare = compareSizes(a.size ?? '', b.size ?? '');
         if (sizeCompare !== 0) return sizeCompare;
-        const colorCompare = a.color.localeCompare(b.color);
+        const colorCompare = (a.color ?? '').localeCompare(b.color ?? '');
         if (colorCompare !== 0) return colorCompare;
         return a.sku.localeCompare(b.sku);
       });
 
-      dto.variants = mappedVariants;
+      dto.variants = mappedVariants.map((v) => ({
+        ...v,
+        size: v.size ?? '',
+        color: v.color ?? '',
+      }));
       dto.totalStock = mappedVariants.reduce((sum, v) => sum + v.stock, 0);
     } else if (inventoryDetails.length > 0) {
       dto.hasVariants = true;
@@ -1705,14 +1905,18 @@ export class ProductsService {
       };
 
       mappedVariants.sort((a, b) => {
-        const sizeCompare = compareSizes(a.size, b.size);
+        const sizeCompare = compareSizes(a.size ?? '', b.size ?? '');
         if (sizeCompare !== 0) return sizeCompare;
-        const colorCompare = a.color.localeCompare(b.color);
+        const colorCompare = (a.color ?? '').localeCompare(b.color ?? '');
         if (colorCompare !== 0) return colorCompare;
         return a.sku.localeCompare(b.sku);
       });
 
-      dto.variants = mappedVariants;
+      dto.variants = mappedVariants.map((v) => ({
+        ...v,
+        size: v.size ?? '',
+        color: v.color ?? '',
+      }));
       dto.totalStock = mappedVariants.reduce((sum, v) => sum + v.stock, 0);
     } else {
       dto.hasVariants = false;
@@ -1721,5 +1925,273 @@ export class ProductsService {
     }
 
     return dto;
+  }
+
+  resolveCatalogType(context?: string): 'a' | 'b' | 'c' {
+    if (!context) return 'a';
+    const normalized = context.trim().toLowerCase();
+    if (
+      [
+        'b',
+        'jewelry',
+        'joyeria',
+        'joyería',
+        'material_colors',
+        'material_color_base_color_detalle',
+        'material',
+      ].includes(normalized)
+    ) {
+      return 'b';
+    }
+    if (
+      [
+        'c',
+        'general',
+        'marca_precio',
+        'brand_price',
+      ].includes(normalized)
+    ) {
+      return 'c';
+    }
+    return 'a';
+  }
+
+  async getEcommerceFilterOptions(
+    queryDto: PublicProductFilterOptionsQueryDto,
+  ): Promise<PublicProductFilterOptionsResponseDto> {
+    const catalogType = this.resolveCatalogType(queryDto?.catalogContext);
+
+    const whereClauses: string[] = [
+      'p.deleted_at IS NULL',
+      "p.status = 'ACTIVE'",
+      'p.is_published = true',
+      "(inventory.status IS NULL OR inventory.status != 'OUT_OF_STOCK')",
+    ];
+    const params: any[] = [];
+
+    if (queryDto?.search && queryDto.search.trim()) {
+      params.push(`%${queryDto.search.trim()}%`);
+      const pIdx = params.length;
+      whereClauses.push(
+        `(p.commercial_name ILIKE $${pIdx} OR p.description ILIKE $${pIdx})`,
+      );
+    }
+
+    if (
+      queryDto?.categoryId !== undefined &&
+      !isNaN(Number(queryDto.categoryId))
+    ) {
+      params.push(Number(queryDto.categoryId));
+      whereClauses.push(`inventory.category_id = $${params.length}`);
+    }
+
+    const whereSql = whereClauses.join(' AND ');
+
+    if (catalogType === 'b') {
+      const buildIrisAttrQuery = (column: string, alias: string) => `
+        SELECT DISTINCT TRIM(idt.${column}) AS ${alias}
+        FROM inventory_details idt
+        INNER JOIN inventories inventory ON inventory.id = idt.inventory_id
+        INNER JOIN products p ON p.inventory_id = inventory.id
+        LEFT JOIN product_variant_configs pvc ON pvc.product_id = p.id AND pvc.inventory_detail_id = idt.id
+        WHERE ${whereSql}
+          AND idt.stock > 0
+          AND idt.${column} IS NOT NULL
+          AND TRIM(idt.${column}) != ''
+          AND (
+            NOT EXISTS (SELECT 1 FROM product_variant_configs pvc2 WHERE pvc2.product_id = p.id)
+            OR pvc.id IS NOT NULL
+          )
+        ORDER BY ${alias} ASC
+      `;
+
+      const [materialRows, colorBaseRows, colorDetailRows] = await Promise.all([
+        this.dataSource.query(buildIrisAttrQuery('material', 'material'), params),
+        this.dataSource.query(
+          buildIrisAttrQuery('color_base', 'color_base'),
+          params,
+        ),
+        this.dataSource.query(
+          buildIrisAttrQuery('color_detail', 'color_detail'),
+          params,
+        ),
+      ]);
+
+      const toOptions = (rows: any[], field: string): FilterOptionValueDto[] =>
+        (rows || [])
+          .map((r: any) => ({
+            code: String(r[field] || '').trim(),
+            label: String(r[field] || '').trim(),
+          }))
+          .filter((item: FilterOptionValueDto) => item.code.length > 0);
+
+      const groups: FilterGroupDto[] = [
+        {
+          key: 'material',
+          label: 'Material',
+          order: 1,
+          enabled: true,
+          values: toOptions(materialRows, 'material'),
+        },
+        {
+          key: 'color_base',
+          label: 'Color Base',
+          order: 2,
+          enabled: true,
+          values: toOptions(colorBaseRows, 'color_base'),
+        },
+        {
+          key: 'color_detail',
+          label: 'Color Detalle',
+          order: 3,
+          enabled: true,
+          values: toOptions(colorDetailRows, 'color_detail'),
+        },
+      ];
+      return { groups, data: groups };
+    }
+
+    const brandQuery = `
+      SELECT DISTINCT TRIM(inventory.brand) AS brand
+      FROM products p
+      INNER JOIN inventories inventory ON inventory.id = p.inventory_id
+      WHERE ${whereSql}
+        AND inventory.brand IS NOT NULL
+        AND TRIM(inventory.brand) != ''
+      ORDER BY brand ASC
+    `;
+
+    const colorQuery = `
+      SELECT DISTINCT TRIM(idt.color) AS color
+      FROM inventory_details idt
+      INNER JOIN inventories inventory ON inventory.id = idt.inventory_id
+      INNER JOIN products p ON p.inventory_id = inventory.id
+      LEFT JOIN product_variant_configs pvc ON pvc.product_id = p.id AND pvc.inventory_detail_id = idt.id
+      WHERE ${whereSql}
+        AND idt.stock > 0
+        AND idt.color IS NOT NULL
+        AND TRIM(idt.color) != ''
+        AND (
+          NOT EXISTS (SELECT 1 FROM product_variant_configs pvc2 WHERE pvc2.product_id = p.id)
+          OR pvc.id IS NOT NULL
+        )
+      ORDER BY color ASC
+    `;
+
+    const priceQuery = `
+      SELECT
+        MIN(
+          CASE
+            WHEN p.discount IS NOT NULL AND p.discount > 0
+             AND (p.discount_starts_at IS NULL OR p.discount_starts_at <= NOW())
+             AND (p.discount_ends_at IS NULL OR p.discount_ends_at >= NOW())
+            THEN ROUND(p.sale_price * (1 - p.discount / 100.0), 2)
+            ELSE p.sale_price
+          END
+        ) AS min_price,
+        MAX(
+          CASE
+            WHEN p.discount IS NOT NULL AND p.discount > 0
+             AND (p.discount_starts_at IS NULL OR p.discount_starts_at <= NOW())
+             AND (p.discount_ends_at IS NULL OR p.discount_ends_at >= NOW())
+            THEN ROUND(p.sale_price * (1 - p.discount / 100.0), 2)
+            ELSE p.sale_price
+          END
+        ) AS max_price
+      FROM products p
+      INNER JOIN inventories inventory ON inventory.id = p.inventory_id
+      WHERE ${whereSql}
+    `;
+
+    let brandRows: any[] = [];
+    let colorRows: any[] = [];
+    let priceRows: any[] = [];
+
+    if (catalogType === 'a') {
+      [brandRows, colorRows, priceRows] = await Promise.all([
+        this.dataSource.query(brandQuery, params),
+        this.dataSource.query(colorQuery, params),
+        this.dataSource.query(priceQuery, params),
+      ]);
+    } else {
+      [brandRows, priceRows] = await Promise.all([
+        this.dataSource.query(brandQuery, params),
+        this.dataSource.query(priceQuery, params),
+      ]);
+    }
+
+    const brandValues: FilterOptionValueDto[] = (brandRows || [])
+      .map((r: any) => ({
+        code: String(r.brand || '').trim(),
+        label: String(r.brand || '').trim(),
+      }))
+      .filter((item: FilterOptionValueDto) => item.code.length > 0);
+
+    const priceRow = priceRows?.[0] || {};
+    const minPrice =
+      priceRow.min_price != null
+        ? Number(Number(priceRow.min_price).toFixed(2))
+        : 0;
+    const maxPrice =
+      priceRow.max_price != null
+        ? Number(Number(priceRow.max_price).toFixed(2))
+        : 0;
+
+    const groups: FilterGroupDto[] = [];
+
+    if (catalogType === 'a') {
+      const colorValues: FilterOptionValueDto[] = (colorRows || [])
+        .map((r: any) => ({
+          code: String(r.color || '').trim(),
+          label: String(r.color || '').trim(),
+        }))
+        .filter((item: FilterOptionValueDto) => item.code.length > 0);
+
+      groups.push({
+        key: 'brand',
+        label: 'Marca',
+        order: 1,
+        enabled: brandValues.length > 0,
+        values: brandValues,
+      });
+
+      groups.push({
+        key: 'color',
+        label: 'Color',
+        order: 2,
+        enabled: colorValues.length > 0,
+        values: colorValues,
+      });
+
+      groups.push({
+        key: 'price',
+        label: 'Precio',
+        order: 3,
+        enabled: maxPrice > 0 || minPrice > 0,
+        values: [],
+        minPrice,
+        maxPrice,
+      });
+    } else if (catalogType === 'c') {
+      groups.push({
+        key: 'brand',
+        label: 'Marca',
+        order: 1,
+        enabled: brandValues.length > 0,
+        values: brandValues,
+      });
+
+      groups.push({
+        key: 'price',
+        label: 'Precio',
+        order: 2,
+        enabled: maxPrice > 0 || minPrice > 0,
+        values: [],
+        minPrice,
+        maxPrice,
+      });
+    }
+
+    return { groups, data: groups };
   }
 }

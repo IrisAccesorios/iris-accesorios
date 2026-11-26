@@ -141,8 +141,8 @@ export class PosProductResponseDto {
         return {
           id: d.id,
           sku: d.sku,
-          size: d.size,
-          color: d.color,
+          size: d.size ?? '',
+          color: d.color ?? '',
           stock,
           minStock: Number(d.minStock),
         };

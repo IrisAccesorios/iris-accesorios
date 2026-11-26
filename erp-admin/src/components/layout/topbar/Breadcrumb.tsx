@@ -4,6 +4,7 @@ import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+import { canAccessRoute, isRouteOrChild, type RouteAccess } from "@/constants/route-permissions";
 import { sidebarItems } from "../sidebar/sidebar-items";
 
 type BreadcrumbItem = {
@@ -49,9 +50,7 @@ function getContentBreadcrumbs(pathname: string): BreadcrumbItem[] {
 
 function getDefaultBreadcrumbs(pathname: string): BreadcrumbItem[] {
   const activeItem = sidebarItems.find(
-    (item) =>
-      pathname === item.href ||
-      pathname.startsWith(`${item.href}/`),
+    (item) => isRouteOrChild(pathname, item.href),
   );
   const currentLabel =
     activeItem?.label ?? getLabelFromPathname(pathname);
@@ -64,9 +63,9 @@ function getDefaultBreadcrumbs(pathname: string): BreadcrumbItem[] {
   ];
 }
 
-export default function Breadcrumb() {
+export default function Breadcrumb({ routeAccess }: { routeAccess: RouteAccess }) {
   const pathname = usePathname();
-  const items = pathname.startsWith("/contenido")
+  const items = isRouteOrChild(pathname, "/contenido")
     ? getContentBreadcrumbs(pathname)
     : getDefaultBreadcrumbs(pathname);
 
@@ -89,7 +88,7 @@ export default function Breadcrumb() {
                 />
               ) : null}
 
-              {item.href && !isCurrentPage ? (
+              {item.href && !isCurrentPage && canAccessRoute(item.href, routeAccess) ? (
                 <Link
                   href={item.href}
                   className="whitespace-nowrap text-gray-500 transition-colors hover:text-brand-primary"

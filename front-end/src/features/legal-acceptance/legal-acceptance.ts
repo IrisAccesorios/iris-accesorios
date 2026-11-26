@@ -8,6 +8,7 @@ export const LEGAL_DOCUMENTS = {
 };
 
 export type LegalDocumentType = keyof typeof LEGAL_DOCUMENTS;
+export type AcceptedLegalVersions = Partial<Record<LegalDocumentType, string>>;
 export const LEGAL_DOCUMENT_TYPES: readonly LegalDocumentType[] = ["TERMS", "PRIVACY"];
 export const LEGAL_ACCEPTANCE_REQUIRED_EVENT = "legal-acceptance-required";
 

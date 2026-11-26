@@ -4,6 +4,7 @@ import { CalendarDays, ChevronLeft } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useRef, useState } from "react";
 import type { ZodIssue } from "zod";
+import type { VariantAttributes } from "@/types/variant-attributes.types";
 
 import {
   invoiceSchema,
@@ -37,6 +38,9 @@ import {
   getPurchaseChanges,
   type PurchaseEditSnapshot,
 } from "../../utils/getPurchaseChanges";
+import { addPurchaseRowError, mapPurchaseRowErrors, type PurchaseRowErrors } from "../../utils/purchase-row-errors";
+import { getRestockVariants, toPurchaseVariantRequest } from "../../utils/purchase-variants";
+import type { RestockSize } from "../../types/purchase-variant.types";
 import { DeletePurchaseConfirmModal } from "../DeletePurchaseConfirmModal";
 import { DeletePurchaseSuccessModal } from "../DeletePurchaseSuccessModal";
 import { usePurchaseSuppliers } from "../../hooks/usePurchaseSuppliers";
@@ -44,6 +48,7 @@ import { usePurchaseCategories } from "@/features/categorias/hooks/usePurchaseCa
 import {
   createNewProductPurchase,
   createRestockPurchase,
+  PurchasesServiceError,
   updatePurchase,
   uploadPurchaseInvoice,
 } from "../../services/purchases.service";
@@ -54,6 +59,7 @@ type PurchaseFormProps = {
   mode?: "create" | "edit";
   initialData?: EditablePurchase;
   reference?: string;
+  inventoryVariants?: Readonly<Record<string, VariantAttributes>>;
 };
 
 const PURCHASE_TABS: readonly TabItem<PurchaseTab>[] = [
@@ -87,12 +93,7 @@ function mapNewProductErrors(
       continue;
     }
     const variant = draft.variants[index];
-    if (!variant || typeof field !== "string") continue;
-    const variantErrors = errors.variants?.[variant.id] ?? {};
-    if (field === "size" || field === "quantity" || field === "unitCost" || field === "color") {
-      variantErrors[field] ??= issue.message;
-    }
-    if (errors.variants) errors.variants[variant.id] = variantErrors;
+    if (variant && errors.variants) addPurchaseRowError(errors.variants, variant.id, field, issue.message);
   }
   return errors;
 }
@@ -113,17 +114,23 @@ function mapRestockErrors(
       continue;
     }
     const row = draft.sizes[index];
-    if (row && errors.sizes && !errors.sizes[row.id]) {
-      errors.sizes[row.id] = issue.message;
-    }
+    if (row && errors.sizes) addPurchaseRowError(errors.sizes, row.id, issue.path[2], issue.message);
   }
   return errors;
+}
+
+function getFormError(error: unknown, ids: Parameters<typeof mapPurchaseRowErrors>[1]) {
+  const message = error instanceof Error ? error.message : "No se pudo completar la operación.";
+  if (!(error instanceof PurchasesServiceError)) return { message, rows: {} };
+  const { rows, otherMessages } = mapPurchaseRowErrors(error.fields, ids);
+  return { rows, message: [message, ...otherMessages].join(" ") };
 }
 
 export function PurchaseForm({
   mode = "create",
   initialData,
   reference,
+  inventoryVariants,
 }: PurchaseFormProps) {
   const isEdit = mode === "edit";
   const router = useRouter();
@@ -143,11 +150,11 @@ export function PurchaseForm({
       ? {
           date: initialData.date,
           supplierId: initialData.supplierId,
-          productId: initialData.product.id,
           productName: initialData.product.name,
           brand: initialData.product.brand ?? "",
           categoryId: initialData.product.category,
           gender: initialData.product.gender ?? null,
+          catalogContext: initialData.product.catalogContext,
           variants: initialData.product.variants.map((variant) => ({ ...variant })),
         }
       : null,
@@ -158,7 +165,10 @@ export function PurchaseForm({
   const [supplierValidationVisible, setSupplierValidationVisible] = useState(false);
   const [registerError, setRegisterError] = useState("");
   const [invoice, setInvoice] = useState<File | null>(null);
+  const [removeInvoice, setRemoveInvoice] = useState(false);
+  const uploadedInvoice = useRef<{ file: File; url: string } | null>(null);
   const [invoiceError, setInvoiceError] = useState("");
+  const [editRowErrors, setEditRowErrors] = useState<PurchaseRowErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [newProduct, setNewProduct] = useState<NewProductDraft>(() =>
     initialData
@@ -167,6 +177,7 @@ export function PurchaseForm({
           brand: initialData.product.brand ?? "",
           category: initialData.product.category,
           gender: initialData.product.gender ?? "EMPTY",
+          catalogContext: initialData.product.catalogContext,
           variants: initialData.product.variants.map((variant) => ({ ...variant })),
         }
       : createInitialNewProductDraft(),
@@ -176,25 +187,7 @@ export function PurchaseForm({
   const [restockInteracted, setRestockInteracted] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [purchaseNumber, setPurchaseNumber] = useState(reference ?? "");
-  const [addedProducts, setAddedProducts] = useState<AddedProduct[]>(() => {
-    if (!initialData) return [];
-    const variants = initialData.product.variants.map((variant) => ({ ...variant }));
-    const quantity = variants.reduce((sum, variant) => sum + Number(variant.quantity), 0);
-    const total = variants.reduce(
-      (sum, variant) => sum + Number(variant.quantity) * Number(variant.unitCost),
-      0,
-    );
-    return [{
-      id: initialData.product.id,
-      name: initialData.product.name,
-      sku: initialData.product.sku,
-      invoiceFile: null,
-      variants,
-      quantity,
-      unitCost: Number(variants[0]?.unitCost ?? 0),
-      total,
-    }];
-  });
+  const [addedProducts, setAddedProducts] = useState<AddedProduct[]>([]);
   const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
   const [editSubmitAttempted, setEditSubmitAttempted] = useState(false);
   const [productPendingDeleteId, setProductPendingDeleteId] =
@@ -222,80 +215,48 @@ export function PurchaseForm({
       return;
     }
     setInvoice(file);
+    setRemoveInvoice(false);
     setInvoiceError("");
   };
 
   const handleAddPurchase = async () => {
     setSupplierValidationVisible(true);
-    if (!supplierId) return;
+    if (!supplierId || isSubmitting) return;
 
     if (isEdit) {
       setEditSubmitAttempted(true);
-      const validation = editPurchaseSchema.safeParse({
-        date: purchaseDate,
-        supplierId,
-        productId: initialData?.product.id ?? "",
-        name: newProduct.name,
-        brand: newProduct.brand,
-        category: newProduct.category,
-        gender: newProduct.gender,
-        variants: newProduct.variants,
-        existingInvoice: initialData?.existingInvoice ?? null,
-        replacementInvoice: invoice,
-      });
-      if (!validation.success) {
+      if (!editValidation.success) {
         setNewProductInteracted(true);
-        const invoiceIssue = validation.error.issues.find(
+        const invoiceIssue = editValidation.error.issues.find(
           (issue) => issue.path[0] === "replacementInvoice",
         );
         setInvoiceError(invoiceIssue?.message ?? invoiceError);
         return;
       }
 
-      if (initialData) {
+      if (initialData && editChanges.hasChanges) {
         setIsSubmitting(true);
         setRegisterError("");
+        setEditRowErrors({});
         try {
-          const persistedVariantIds = new Set(
-            originalEditData?.variants.map((variant) => variant.id) ?? [],
-          );
-          const invoiceUrl = invoice
-            ? (await uploadPurchaseInvoice(invoice)).invoiceUrl
-            : initialData.existingInvoice?.url ?? "";
-          const updated = await updatePurchase(initialData.id, {
-            supplierId,
-            purchaseDate,
-            productName: newProduct.name.trim(),
-            categoryId: Number(newProduct.category),
-            brand: newProduct.brand.trim(),
-            gender:
-              newProduct.gender === "" || newProduct.gender === "EMPTY"
-                ? null
-                : newProduct.gender,
-            invoiceUrl,
-            variants: newProduct.variants.map((variant) => ({
-              ...(persistedVariantIds.has(variant.id)
-                ? { id: variant.id }
-                : {}),
-              size: variant.size.trim(),
-              color: variant.color.toUpperCase(),
-              quantity: Number(variant.quantity),
-              unitCost: Number(variant.unitCost),
-            })),
-          });
+          const patch = { ...editChanges.patch };
+          if (invoice) {
+            if (uploadedInvoice.current?.file !== invoice) {
+              uploadedInvoice.current = { file: invoice, url: (await uploadPurchaseInvoice(invoice)).invoiceUrl };
+            }
+            patch.invoiceUrl = uploadedInvoice.current.url;
+          }
+          const updated = await updatePurchase(initialData.id, patch);
           setPurchaseNumber(updated.reference);
+          setModalOpen(true);
         } catch (caught) {
-          setRegisterError(
-            caught instanceof Error
-              ? caught.message
-              : "No se pudo modificar la compra.",
-          );
-          return;
+          const failure = getFormError(caught, { variants: editChanges.variantIds });
+          setRegisterError(failure.message);
+          setEditRowErrors(failure.rows);
         } finally {
           setIsSubmitting(false);
         }
       }
-      setModalOpen(true);
       return;
     }
     if (activeTab === "new-product") {
@@ -334,6 +295,9 @@ export function PurchaseForm({
           name: newProduct.name.trim(),
           sku: `QA-LOCAL-${String(localSequence).padStart(4, "0")}`,
           invoiceFile: invoice,
+          supplierId,
+          purchaseDate,
+          catalogContext: newProduct.catalogContext,
           variants,
           quantity,
           unitCost: validCosts[0] ?? 0,
@@ -341,7 +305,7 @@ export function PurchaseForm({
           category: newProduct.category,
           brand: newProduct.brand.trim(),
           gender:
-            newProduct.gender === "" || newProduct.gender === "EMPTY"
+            newProduct.catalogContext === "b" || newProduct.gender === "" || newProduct.gender === "EMPTY"
               ? null
               : newProduct.gender,
         },
@@ -370,17 +334,12 @@ export function PurchaseForm({
           id: `qa-local-restock-${localSequence}`,
           reference: `CP-${String(sequenceRef.current).padStart(4, "0")}`,
           name: restock.search.trim(),
-          sku: restock.sizes.find((row) => !row.isNew)?.id ?? "NUEVA-VARIANTE",
+          sku: restock.sizes.find((row) => !row.isNew)?.sku ?? "NUEVA-VARIANTE",
           invoiceFile: invoice,
-          variants: restock.sizes.map((row) => {
-            return {
-              id: `restock-${localSequence}-${row.size}`,
-              size: row.size,
-              color: row.color,
-              quantity: row.quantity,
-              unitCost: row.unitCost,
-            };
-          }),
+          supplierId,
+          purchaseDate,
+          catalogContext: restock.catalogContext,
+          variants: restock.sizes.map((row) => ({ ...row })),
           quantity,
           unitCost: Number(restock.sizes[0]?.unitCost ?? 0),
           total: restock.sizes.reduce((sum, row) => {
@@ -403,13 +362,7 @@ export function PurchaseForm({
   };
 
   const handleRegisterPurchase = async () => {
-    setSupplierValidationVisible(true);
-
-    if (!supplierId) {
-      setRegisterError("Selecciona un proveedor antes de registrar la compra.");
-      return;
-    }
-
+    if (isSubmitting) return;
     if (addedProducts.length === 0) {
       setRegisterError("Añade al menos un producto antes de registrar la compra.");
       return;
@@ -420,34 +373,44 @@ export function PurchaseForm({
     try {
       let lastReference = "";
       for (const product of addedProducts) {
-        if (!product.invoiceFile) throw new Error("La factura es obligatoria.");
-        const invoice = await uploadPurchaseInvoice(product.invoiceFile);
-        const response = product.inventoryProductId
-          ? await createRestockPurchase({
-              supplierId,
-              inventoryId: product.inventoryProductId,
-              purchaseDate,
-              invoiceUrl: invoice.invoiceUrl,
-              existingVariants: (product.restockRows ?? []).filter((row) => !row.isNew && Number(row.quantity) > 0).map((row) => ({ inventoryDetailId: row.id, quantity: Number(row.quantity), unitCost: Number(row.unitCost) })),
-              newVariants: (product.restockRows ?? []).filter((row) => row.isNew && Number(row.quantity) > 0).map((row) => ({ size: row.size.trim(), color: row.color.toUpperCase(), quantity: Number(row.quantity), unitCost: Number(row.unitCost) })),
-            })
-          : await createNewProductPurchase({
-              supplierId,
-              purchaseDate,
-              productName: product.name,
-              categoryId: Number(product.category),
-              brand: product.brand ?? "",
-              gender: product.gender ?? null,
-              invoiceUrl: invoice.invoiceUrl,
-              variants: product.variants.map((variant) => ({ size: variant.size.trim(), color: variant.color.toUpperCase(), quantity: Number(variant.quantity), unitCost: Number(variant.unitCost) })),
-            });
-        lastReference = response.reference;
+        const restockPayload = product.inventoryProductId
+          ? getRestockVariants(product.restockRows ?? [], product.catalogContext)
+          : null;
+        try {
+          if (!product.invoiceFile) throw new Error("La factura es obligatoria.");
+          const invoiceUrl = product.invoiceUrl ?? (await uploadPurchaseInvoice(product.invoiceFile)).invoiceUrl;
+          setAddedProducts((current) => current.map((item) => item.id === product.id
+            ? { ...item, invoiceUrl, rowErrors: undefined, error: undefined } : item));
+          const common = {
+            supplierId: product.supplierId,
+            purchaseDate: product.purchaseDate,
+            catalogContext: product.catalogContext,
+            invoiceUrl,
+          };
+          const response = product.inventoryProductId && restockPayload
+            ? await createRestockPurchase({ ...common, inventoryId: product.inventoryProductId, ...restockPayload.variants })
+            : await createNewProductPurchase({
+                ...common,
+                productName: product.name,
+                categoryId: Number(product.category),
+                brand: product.brand ?? "",
+                gender: product.gender ?? null,
+                variants: product.variants.map((variant) => toPurchaseVariantRequest(variant, product.catalogContext)),
+              });
+          lastReference = response.reference;
+          setAddedProducts((current) => current.filter((item) => item.id !== product.id));
+        } catch (error) {
+          const failure = getFormError(error, restockPayload
+            ? { existingVariants: restockPayload.existingIds, newVariants: restockPayload.newIds }
+            : { variants: product.variants.map(({ id }) => id) });
+          setAddedProducts((current) => current.map((item) => item.id === product.id
+            ? { ...item, rowErrors: failure.rows, error: failure.message } : item));
+          setRegisterError(`${product.name}: ${failure.message}`);
+          return;
+        }
       }
       setPurchaseNumber(lastReference);
-      setAddedProducts([]);
       setModalOpen(true);
-    } catch (error) {
-      setRegisterError(error instanceof Error ? error.message : "No se pudo registrar la compra.");
     } finally {
       setIsSubmitting(false);
     }
@@ -456,7 +419,7 @@ export function PurchaseForm({
   const closeIncomeDetails = useCallback(() => {
     setSelectedProductId(null);
     window.requestAnimationFrame(() => detailTriggerRef.current?.focus());
-  }, []);
+  }, [setSelectedProductId]);
 
   const selectedProduct =
     addedProducts.find((product) => product.id === selectedProductId) ?? null;
@@ -466,7 +429,7 @@ export function PurchaseForm({
   const closeProductDeleteConfirmation = useCallback(() => {
     setDeleteConfirmOpen(false);
     setProductPendingDeleteId(null);
-  }, []);
+  }, [setDeleteConfirmOpen, setProductPendingDeleteId]);
 
   const confirmProductDelete = useCallback(() => {
     if (!productPendingDeleteId) return;
@@ -476,14 +439,14 @@ export function PurchaseForm({
     setDeleteConfirmOpen(false);
     setProductPendingDeleteId(null);
     setDeleteSuccessOpen(true);
-  }, [productPendingDeleteId]);
+  }, [productPendingDeleteId, setAddedProducts, setDeleteConfirmOpen, setProductPendingDeleteId, setDeleteSuccessOpen]);
 
   const closeProductDeleteSuccess = useCallback(() => {
     setDeleteSuccessOpen(false);
     setDeleteTrigger(null);
-  }, []);
+  }, [setDeleteSuccessOpen, setDeleteTrigger]);
 
-  const saveIncomeDetails = (variants: NewProductDraft["variants"]) => {
+  const saveIncomeDetails = (variants: NewProductDraft["variants"], restockRows?: RestockSize[]) => {
     if (!selectedProductId) return;
     setAddedProducts((current) =>
       current.map((product) => {
@@ -508,12 +471,16 @@ export function PurchaseForm({
         return {
           ...product,
           variants: variants.map((variant) => ({ ...variant })),
+          restockRows,
+          rowErrors: undefined,
+          error: undefined,
           quantity,
           unitCost: representativeCost ?? 0,
           total,
         };
       }),
     );
+    setRegisterError("");
     closeIncomeDetails();
   };
 
@@ -523,21 +490,15 @@ export function PurchaseForm({
   });
   const restockValidation = restockSchema.safeParse({ ...restock, invoice });
   const editValidation = editPurchaseSchema.safeParse({
+    ...newProduct,
     date: purchaseDate,
     supplierId,
-    productId: initialData?.product.id ?? "",
-    name: newProduct.name,
-    brand: newProduct.brand,
-    category: newProduct.category,
-    gender: newProduct.gender,
-    variants: newProduct.variants,
-    existingInvoice: initialData?.existingInvoice ?? null,
+    originalVariants: originalEditData?.variants ?? [],
     replacementInvoice: invoice,
   });
   const currentEditSnapshot: PurchaseEditSnapshot = {
     date: purchaseDate,
     supplierId,
-    productId: initialData?.product.id ?? "",
     productName: newProduct.name,
     brand: newProduct.brand,
     categoryId: newProduct.category,
@@ -546,11 +507,12 @@ export function PurchaseForm({
         ? null
         : newProduct.gender,
     variants: newProduct.variants,
+    catalogContext: newProduct.catalogContext,
   };
   const editChanges = originalEditData
-    ? getPurchaseChanges(originalEditData, currentEditSnapshot, invoice)
-    : { hasChanges: false, changedFields: {} };
-  const newProductErrors =
+    ? getPurchaseChanges(originalEditData, currentEditSnapshot, invoice, removeInvoice)
+    : { hasChanges: false, patch: {}, variantIds: [] };
+  const clientErrors =
     (newProductInteracted || editSubmitAttempted) &&
     !(isEdit ? editValidation : newProductValidation).success
       ? mapNewProductErrors(
@@ -563,6 +525,7 @@ export function PurchaseForm({
           newProduct,
         )
       : undefined;
+  const newProductErrors = { ...clientErrors, variants: { ...editRowErrors, ...clientErrors?.variants } };
   const restockErrors =
     restockInteracted && !restockValidation.success
       ? mapRestockErrors(restockValidation.error.issues, restock)
@@ -790,32 +753,13 @@ export function PurchaseForm({
                   setNewProduct(value);
                   setNewProductInteracted(true);
                   if (isEdit) {
-                    setAddedProducts((current) =>
-                      current.map((product) => {
-                        if (product.id !== initialData?.product.id) return product;
-                        const quantity = value.variants.reduce(
-                          (sum, variant) => sum + Number(variant.quantity || 0),
-                          0,
-                        );
-                        const total = value.variants.reduce(
-                          (sum, variant) =>
-                            sum +
-                            Number(variant.quantity || 0) *
-                              Number(variant.unitCost || 0),
-                          0,
-                        );
-                        return {
-                          ...product,
-                          name: value.name,
-                          variants: value.variants.map((variant) => ({ ...variant })),
-                          quantity,
-                          unitCost: Number(value.variants[0]?.unitCost ?? 0),
-                          total,
-                        };
-                      }),
-                    );
+                    setRegisterError("");
+                    setEditRowErrors({});
                   }
                 }}
+                lockCatalog={isEdit}
+                allowVariantRemoval
+                inventoryVariants={inventoryVariants}
                 errors={newProductErrors}
               />
             ) : (
@@ -847,27 +791,31 @@ export function PurchaseForm({
 
           <div
             className={`px-5 py-5 sm:px-7 sm:py-6 ${
-              isEdit
+              isEdit || activeTab === "new-product"
                 ? "flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between"
                 : ""
             }`}
           >
-            <FileUploadInput
-              id={`purchase-invoice-${activeTab}`}
-              label="Subir factura"
-              file={invoice}
-              onFileChange={handleInvoiceChange}
-              error={
-                isEdit && initialData?.existingInvoice
-                  ? invoiceError
-                  : displayedInvoiceError
-              }
-              existingInvoice={isEdit ? initialData?.existingInvoice : null}
-            />
+            <div>
+              <FileUploadInput
+                id={`purchase-invoice-${activeTab}`}
+                label="Subir factura"
+                file={invoice}
+                onFileChange={handleInvoiceChange}
+                disabled={isSubmitting}
+                error={isEdit ? invoiceError : displayedInvoiceError}
+                existingInvoice={isEdit && !removeInvoice ? initialData?.existingInvoice : null}
+              />
+              {isEdit && initialData?.existingInvoice && !invoice && (
+                <button type="button" disabled={isSubmitting} onClick={() => setRemoveInvoice(!removeInvoice)} className="mt-2 text-xs font-semibold text-brand-primary underline">
+                  {removeInvoice ? "Conservar factura vinculada" : "Desvincular factura"}
+                </button>
+              )}
+            </div>
 
           <div
             className={`flex flex-col-reverse justify-end gap-3 sm:flex-row sm:gap-4 ${
-              isEdit ? "" : "mt-6"
+              isEdit || activeTab === "new-product" ? "" : "mt-6"
             }`}
           >
             <button
@@ -883,7 +831,7 @@ export function PurchaseForm({
               disabled={
                 isEdit
                   ? isSubmitting || !editValidation.success || !editChanges.hasChanges
-                  : !supplierId || !activeValidation.success
+                  : isSubmitting || !supplierId || !activeValidation.success
               }
               className="h-11 rounded-[5px] bg-brand-primary px-7 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary sm:min-w-40"
             >
@@ -934,7 +882,7 @@ export function PurchaseForm({
           closeModal();
           router.push("/compras");
         }}
-        onClose={closeModal}
+        onClose={isEdit ? () => { closeModal(); router.push("/compras"); } : closeModal}
         title={isEdit ? "¡Modificado con éxito!" : undefined}
         description={isEdit ? "Se ha creado correctamente." : undefined}
       />

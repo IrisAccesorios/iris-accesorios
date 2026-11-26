@@ -12,7 +12,7 @@ import AuthImagePanel from "./AuthImagePanel";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import { useAuth } from "@/contexts/AuthContext";
-import { getFirstAllowedRoute } from "@/constants/route-permissions";
+import { getFirstAllowedRoute, getRouteAccess } from "@/constants/route-permissions";
 import { changePassword } from "@/features/auth/services/change-password.service";
 
 import SuccessAlert from "./SuccessAlert";
@@ -86,7 +86,7 @@ export default function ChangePasswordPage() {
     }
 
     if (!mustChangePassword) {
-      const destination = getFirstAllowedRoute(user.permissions) ?? "/dashboard";
+      const destination = getFirstAllowedRoute(getRouteAccess(user)) ?? "/";
 
       router.replace(destination);
     }

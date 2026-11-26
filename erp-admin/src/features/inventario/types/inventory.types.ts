@@ -1,5 +1,4 @@
-
-
+import type { VariantAttributes } from "@/types/variant-attributes.types";
 import { InventoryStatus, InventorySortBy, SortOrder, StockStatus } from './enums';
 import { NamedRefDto, PaginationQueryDto } from './common.types';
 
@@ -17,11 +16,9 @@ export interface InventoryResponseDto {
   readonly createdAt: string;
 }
 
-export interface InventoryDetailDto {
+export interface InventoryDetailDto extends Readonly<VariantAttributes> {
   readonly id: string;
   readonly sku: string;
-  readonly size: string;
-  readonly color: string;
   readonly stock: number;
   readonly unitCost: number;
   readonly minStock: number;

@@ -13,7 +13,10 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import { NeonStorageService } from './module/storage/neon-storage.service';
 import { createNeonUploadsMiddleware } from './module/storage/uploads.middleware';
 import { ResponseInterceptor } from './common/interceptors/response.interceptor';
-import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
+import {
+  AllExceptionsFilter,
+  formatValidationErrors,
+} from './common/filters/all-exceptions.filter';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
@@ -84,15 +87,7 @@ async function bootstrap() {
       transform: true,
       errorHttpStatusCode: HttpStatus.BAD_REQUEST,
       exceptionFactory: (errors) => {
-        const formattedErrors = errors.map((error) => {
-          const constraints = error.constraints
-            ? Object.values(error.constraints)
-            : [];
-          return {
-            field: error.property,
-            errors: constraints,
-          };
-        });
+        const formattedErrors = formatValidationErrors(errors);
 
         return new BadRequestException({
           code: 'VALIDATION_ERROR',

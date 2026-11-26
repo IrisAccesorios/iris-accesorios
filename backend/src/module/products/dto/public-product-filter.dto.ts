@@ -25,7 +25,12 @@ export enum PublicAvailability {
   LOW_STOCK = 'LOW_STOCK',
 }
 
-const ALLOWED_PUBLIC_SORT_FIELDS = ['createdAt', 'salePrice', 'commercialName'];
+const ALLOWED_PUBLIC_SORT_FIELDS = [
+  'createdAt',
+  'salePrice',
+  'effectivePrice',
+  'commercialName',
+];
 
 export class PublicProductFilterDto {
   @ApiPropertyOptional({
@@ -49,12 +54,21 @@ export class PublicProductFilterDto {
   categoryId?: number;
 
   @ApiPropertyOptional({
-    description: 'Filtrar por marca del producto',
+    description:
+      'Filtrar por marca del producto (valor único o lista separada por comas)',
     example: 'Nike',
   })
   @IsOptional()
   @IsString()
   brand?: string;
+
+  @ApiPropertyOptional({
+    description: 'Filtrar por múltiples marcas del producto',
+    example: ['Nike', 'Adidas'],
+    type: [String],
+  })
+  @IsOptional()
+  brands?: string[];
 
   @ApiPropertyOptional({
     enum: PublicGender,
@@ -69,12 +83,110 @@ export class PublicProductFilterDto {
   gender?: PublicGender;
 
   @ApiPropertyOptional({
-    description: 'Filtrar por talla o medida de variante (ej. S, M, L, XL, 42)',
+    description: 'Filtrar por múltiples géneros del producto',
+    example: ['MEN', 'WOMEN'],
+    type: [String],
+  })
+  @IsOptional()
+  genders?: string[];
+
+  @ApiPropertyOptional({
+    description:
+      'Filtrar por talla o medida de variante (ej. S, M, L, XL, 42 o lista separada por comas)',
     example: 'M',
   })
   @IsOptional()
   @IsString()
   size?: string;
+
+  @ApiPropertyOptional({
+    description: 'Filtrar por múltiples tallas o medidas de variante',
+    example: ['M', 'L'],
+    type: [String],
+  })
+  @IsOptional()
+  sizes?: string[];
+
+  @ApiPropertyOptional({
+    description:
+      'Filtrar por color de variante (ej. Negro, Blanco, #FF0000 o lista separada por comas)',
+    example: 'Negro',
+  })
+  @IsOptional()
+  @IsString()
+  color?: string;
+
+  @ApiPropertyOptional({
+    description: 'Filtrar por múltiples colores de variante',
+    example: ['Negro', 'Blanco'],
+    type: [String],
+  })
+  @IsOptional()
+  colors?: string[];
+
+  @ApiPropertyOptional({
+    description: 'Filtrar por material de variante',
+    example: 'Gold',
+  })
+  @IsOptional()
+  @IsString()
+  material?: string;
+
+  @ApiPropertyOptional({
+    description: 'Filtrar por múltiples materiales de variante',
+    example: ['Gold', 'Silver'],
+    type: [String],
+  })
+  @IsOptional()
+  materials?: string[];
+
+  @ApiPropertyOptional({
+    description: 'Filtrar por color base de variante',
+    example: 'Gold',
+  })
+  @IsOptional()
+  @IsString()
+  colorBase?: string;
+
+  @ApiPropertyOptional({
+    description: 'Filtrar por color base en snake_case',
+    example: 'Gold',
+  })
+  @IsOptional()
+  @IsString()
+  color_base?: string;
+
+  @ApiPropertyOptional({
+    description: 'Filtrar por múltiples colores base de variante',
+    example: ['Gold', 'Blanco'],
+    type: [String],
+  })
+  @IsOptional()
+  baseColors?: string[];
+
+  @ApiPropertyOptional({
+    description: 'Filtrar por color detalle de variante',
+    example: 'rojo',
+  })
+  @IsOptional()
+  @IsString()
+  colorDetail?: string;
+
+  @ApiPropertyOptional({
+    description: 'Filtrar por color detalle en snake_case',
+    example: 'rojo',
+  })
+  @IsOptional()
+  @IsString()
+  color_detail?: string;
+
+  @ApiPropertyOptional({
+    description: 'Filtrar por múltiples colores detalle de variante',
+    example: ['rojo'],
+    type: [String],
+  })
+  @IsOptional()
+  detailColors?: string[];
 
   @ApiPropertyOptional({
     description:

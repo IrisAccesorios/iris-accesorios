@@ -255,13 +255,6 @@ export default function LoginPage() {
                   {isSubmitting ? "Iniciando sesión..." : "Iniciar sesión"}
                 </button>
 
-                <p
-                  className="mt-7 text-center text-xs font-normal text-[#929292]"
-                  aria-hidden="true"
-                >
-                  - o -
-                </p>
-
                 <p className="mt-5 text-center text-xs text-[#8b8b8b]">
                   ¿No tienes una cuenta?{" "}
                   <Link
@@ -271,37 +264,6 @@ export default function LoginPage() {
                     Regístrate
                   </Link>
                 </p>
-
-                <button
-                  type="button"
-                  disabled
-                  aria-label="Continuar con Google"
-                  className="mx-auto mt-5 flex h-7 w-9 cursor-not-allowed items-center justify-center disabled:opacity-100"
-                >
-                  <svg
-                    viewBox="0 0 24 24"
-                    className="h-5 w-5"
-                    aria-hidden="true"
-                  >
-                    <path
-                      fill="#4285F4"
-                      d="M21.6 12.23c0-.71-.06-1.4-.18-2.07H12v3.91h5.38a4.6 4.6 0 0 1-2 3.02v2.54h3.24c1.9-1.75 2.98-4.33 2.98-7.4Z"
-                    />
-                    <path
-                      fill="#34A853"
-                      d="M12 22c2.7 0 4.97-.9 6.62-2.42l-3.24-2.5c-.9.6-2.04.96-3.38.96-2.61 0-4.82-1.76-5.61-4.13H3.05v2.58A10 10 0 0 0 12 22Z"
-                    />
-                    <path
-                      fill="#FBBC05"
-                      d="M6.39 13.91A6.01 6.01 0 0 1 6.08 12c0-.66.11-1.3.31-1.91V7.51H3.05A10 10 0 0 0 2 12c0 1.61.39 3.14 1.05 4.49l3.34-2.58Z"
-                    />
-                    <path
-                      fill="#EA4335"
-                      d="M12 5.96c1.47 0 2.79.51 3.83 1.5l2.87-2.88A9.64 9.64 0 0 0 12 2a10 10 0 0 0-8.95 5.51l3.34 2.58C7.18 7.72 9.39 5.96 12 5.96Z"
-                    />
-                  </svg>
-                  <span className="sr-only">Continuar con Google</span>
-                </button>
               </form>
             </div>
           </div>

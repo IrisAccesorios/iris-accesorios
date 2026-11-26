@@ -10,7 +10,30 @@ export type ProductGender = "MEN" | "WOMEN" | "UNISEX" | "KIDS";
 export type ProductAvailability = "IN_STOCK" | "LOW_STOCK" | "OUT_OF_STOCK";
 export interface ProductDiscount { percentage: number; isActive: boolean; startsAt?: string; endsAt?: string; }
 export interface ProductImage { id: string; url: string; alt: string; position?: number; }
-export interface ProductVariant { id: string; sku: string; size: string; color: { name: string; hex: string }; stock: number; available: boolean; }
+export interface ProductVariant {
+  id: string;
+  sku: string;
+  size: string;
+  color: { name: string; hex: string };
+  material?: string;
+  colorBase?: string;
+  colorDetail?: string;
+  stock: number;
+  available: boolean;
+}
+
+export interface PublicProductVariant {
+  id?: string;
+  sku?: string | null;
+  size?: string | null;
+  color?: string | { name?: string; hex?: string } | null;
+  material?: string | null;
+  colorBase?: string | null;
+  colorDetail?: string | null;
+  stock?: number | string;
+  available?: boolean;
+  stockStatus?: string;
+}
 
 export interface Product {
   id: number | string;
@@ -33,7 +56,7 @@ export interface Product {
   availability?: ProductAvailability;
   primaryImage?: string | ProductImage | null;
   images?: Array<string | ProductImage>;
-  variants?: ProductVariant[];
+  variants?: PublicProductVariant[];
   tags?: string[];
 }
 

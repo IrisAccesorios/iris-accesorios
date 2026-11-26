@@ -9,6 +9,7 @@ interface Props {
   preview: CheckoutPreviewResponse | null;
   items: CheckoutSummaryItem[];
   onContinue: () => void;
+  previewError?: string;
 }
 
 export interface CheckoutSummaryItem {
@@ -23,11 +24,12 @@ export default function CheckoutSummary({
   preview,
   items,
   onContinue,
+  previewError,
 }: Props) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
-    <aside className="h-fit rounded-lg border border-gray-200 bg-white lg:sticky lg:top-24">
+    <aside id="checkout-summary" tabIndex={-1} aria-label="Resumen del pedido" className="h-fit rounded-lg border border-gray-200 bg-white lg:sticky lg:top-24">
       <button
         type="button"
         onClick={() => setMobileOpen((value) => !value)}
@@ -128,6 +130,8 @@ export default function CheckoutSummary({
               Envío gratis aplicado
             </p>
           )}
+
+          {previewError && <p role="status" className="mt-2 text-xs text-red-600">{previewError}</p>}
 
           <button
             type="button"

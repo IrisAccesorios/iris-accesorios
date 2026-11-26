@@ -4,10 +4,19 @@ import ProductCard from "@/components/products/ProductCard";
 import ProductFilters from "@/components/products/ProductFilters";
 import ProductSort from "@/components/products/ProductSort";
 import Breadcrumbs from "@/components/ui/Breadcrumbs";
-import type { ProductFilterValues } from "@/components/products/ProductFilters";
 import { API_BASE_URL } from "@/config/api";
 import { PRODUCTS_PER_PAGE } from "@/constants/product-pagination";
-import type { Product, ProductCategory, ProductsResponse } from "@/types/products/product.types";
+import {
+  buildProductQuery,
+  hasProductFilters,
+  IRIS_FILTER_GROUPS,
+  readIrisSelections,
+  type IrisFilterOptions,
+  type IrisFilterOption,
+  type IrisOptionsResult,
+  type ProductFilterValues,
+} from "@/lib/product-filters";
+import type { Product, ProductsResponse } from "@/types/products/product.types";
 
 // Mensaje de error genérico cuando falla la carga de productos
 const PRODUCTS_ERROR_MESSAGE = "No se pudieron cargar los productos.";
@@ -107,6 +116,7 @@ function readProductFilters(searchParams: ProductSearchParams): ProductFilterVal
     hasDiscount: readParam(searchParams, "hasDiscount"),
     sortBy: readParam(searchParams, "sortBy") || "createdAt",
     order: readParam(searchParams, "order") || "DESC",
+    iris: readIrisSelections(searchParams),
   };
 
   // Validación cruzada: si minPrice > maxPrice, el rango es inválido
@@ -141,71 +151,13 @@ function readProductPagination(
   };
 }
 
-// Determina si el usuario tiene algún filtro activo (para mostrar el
-// mensaje de "no se encontraron coincidencias" en vez de "no hay productos")
-function hasActiveFilters(filters: ProductFilterValues) {
-  return Boolean(
-    filters.search || filters.categoryId || filters.brand || filters.gender || filters.size || filters.minPrice || filters.maxPrice || filters.availability || filters.hasDiscount,
-  );
-}
-
-// ---------- HELPERS PARA CONSTRUIR URLS ----------
-
-// Agrega todos los filtros + paginación como query params a un
-// URLSearchParams existente (mutando "queryParams" por referencia)
-function appendProductQueryParams(
-  queryParams: URLSearchParams,
-  filters: ProductFilterValues,
-  pagination: ProductPaginationValues,
-) {
-  if (filters.search) {
-    queryParams.set("search", filters.search);
-  }
-
-  if (filters.categoryId) {
-    queryParams.set("categoryId", filters.categoryId);
-  }
-
-  // Recorre el resto de filtros "simples" (string) y los agrega si tienen valor
-  for (const key of ["brand", "gender", "size", "availability", "hasDiscount", "sortBy", "order"] as const) {
-    if (filters[key]) queryParams.set(key, filters[key]);
-  }
-
-  if (filters.minPrice) {
-    queryParams.set("minPrice", filters.minPrice);
-  }
-
-  if (filters.maxPrice) {
-    queryParams.set("maxPrice", filters.maxPrice);
-  }
-
-  queryParams.set("page", String(pagination.page));
-  queryParams.set("limit", String(pagination.limit));
-}
-
-// Construye la URL completa hacia la API del backend (con filtros + paginación)
-function buildProductsUrl(
-  filters: ProductFilterValues,
-  pagination: ProductPaginationValues,
-) {
-  const productsUrl = new URL(`${API_BASE_URL}/ecommerce/products`);
-
-  appendProductQueryParams(productsUrl.searchParams, filters, pagination);
-
-  return productsUrl;
-}
-
 // Construye el href relativo hacia la propia página "/productos" (para los
 // links de paginación, orden, etc., manteniendo los filtros actuales)
 function buildProductsPageHref(
   filters: ProductFilterValues,
   pagination: ProductPaginationValues,
 ) {
-  const queryParams = new URLSearchParams();
-
-  appendProductQueryParams(queryParams, filters, pagination);
-
-  return `/productos?${queryParams.toString()}`;
+  return `/productos?${buildProductQuery(filters, pagination)}`;
 }
 
 // ---------- HELPER DE UI: PAGINADOR ----------
@@ -233,7 +185,8 @@ async function getProducts(
   pagination: ProductPaginationValues,
 ) {
   try {
-    const response = await fetch(buildProductsUrl(filters, pagination), {
+    const query = buildProductQuery(filters, pagination);
+    const response = await fetch(`${API_BASE_URL}/ecommerce/products?${query}`, {
       cache: "no-store",
     });
 
@@ -301,57 +254,49 @@ async function getProducts(
   }
 }
 
-// Obtiene las categorías publicadas para mostrarlas en el filtro lateral.
-// Normaliza el campo de nombre (nombre/name) y silencia errores devolviendo []
-async function getCategories() {
+type FilterOptionsPayload = {
+  groups?: { key: string; enabled: boolean; values?: IrisFilterOption[] }[];
+};
+
+async function getIrisFilterOptions(): Promise<IrisOptionsResult> {
   try {
-    const response = await fetch(`${API_BASE_URL}/categories?publishedOnly=true`, {
+    const query = new URLSearchParams({ catalogContext: "b" });
+
+    const response = await fetch(`${API_BASE_URL}/ecommerce/products/filter-options?${query}`, {
       cache: "no-store",
     });
+    if (!response.ok) return { options: {}, hasError: true };
 
-    if (!response.ok) {
-      return [];
+    const raw = await response.json() as FilterOptionsPayload & { data?: FilterOptionsPayload };
+    const groups = raw.data?.groups ?? raw.groups;
+    if (!Array.isArray(groups)) return { options: {}, hasError: true };
+
+    const options: IrisFilterOptions = {};
+    for (const { key } of IRIS_FILTER_GROUPS) {
+      const group = groups.find((candidate) => candidate.key === key && candidate.enabled);
+      if (Array.isArray(group?.values)) {
+        options[key] = group.values.filter(({ code, label }) => Boolean(code && label));
+      }
     }
-
-    const payload = (await response.json()) as ProductCategory[] | { data?: ProductCategory[] };
-    const categories = Array.isArray(payload) ? payload : payload.data;
-    return Array.isArray(categories) ? categories.map(category => ({ ...category, nombre: category.nombre ?? category.name ?? "" })) : [];
+    return { options, hasError: false };
   } catch {
-    return [];
+    return { options: {}, hasError: true };
   }
 }
 
 // ---------- COMPONENTE DE PÁGINA ----------
 
 // Página de listado de productos (Server Component). Lee filtros y
-// paginación desde la URL, pide productos y categorías en paralelo,
+// paginación desde la URL, pide productos y facetas en paralelo,
 // y renderiza filtros + grilla de productos + paginación
 export default async function ProductosPage({ searchParams }: ProductosPageProps) {
   const resolvedSearchParams = await searchParams;
   const filters = readProductFilters(resolvedSearchParams);
   const pagination = readProductPagination(resolvedSearchParams);
 
-  // Key única basada en los filtros: se usa para forzar que
-  // <ProductFilters> se re-monte cuando cambian los filtros (reset de estado interno)
-  const filtersKey = [
-    filters.search,
-    filters.categoryId,
-    filters.brand,
-    filters.gender,
-    filters.size,
-    filters.minPrice,
-    filters.maxPrice,
-    filters.availability,
-    filters.hasDiscount,
-  ].join("-");
-
-  const filtersAreActive = hasActiveFilters(filters);
-
-  // Carga productos y categorías EN PARALELO (mejor rendimiento que secuencial)
-  const [productsResult, categories] = await Promise.all([
-    getProducts(filters, pagination),
-    getCategories(),
-  ]);
+  const filtersAreActive = Boolean(filters.search) || hasProductFilters(filters);
+  const irisOptions = getIrisFilterOptions();
+  const productsResult = await getProducts(filters, pagination);
 
   const { products, total, page, limit, errorMessage } = productsResult;
 
@@ -389,8 +334,7 @@ export default async function ProductosPage({ searchParams }: ProductosPageProps
         {/* Layout de 2 columnas: filtros a la izquierda, contenido a la derecha */}
         <div className="mt-6 grid gap-8 lg:grid-cols-[220px_minmax(0,1fr)]">
 
-          {/* Panel de filtros (categoría, marca, precio, etc.) */}
-          <ProductFilters key={filtersKey} categories={categories} initialFilters={filters} />
+          <ProductFilters initialFilters={filters} irisOptions={irisOptions} />
 
           <div className="min-w-0">
 
@@ -441,7 +385,7 @@ export default async function ProductosPage({ searchParams }: ProductosPageProps
             {shouldShowPagination ? (
               <nav
                 aria-label="Paginacion de productos"
-                className="mx-auto mt-12 flex w-fit items-center gap-1 rounded border border-[#edf0f4] bg-white p-2"
+                className="mx-auto mt-12 flex w-fit max-w-full flex-wrap items-center justify-center gap-1 rounded border border-[#edf0f4] bg-white p-2"
               >
                 {/* Botón "anterior": link activo o span deshabilitado si estamos en la página 1 */}
                 {hasPreviousPage?<Link href={previousPageHref} aria-label="Página anterior" className="flex h-10 w-10 items-center justify-center"><ChevronLeft className="h-5 w-5"/></Link>:<span aria-disabled="true" className="flex h-10 w-10 items-center justify-center text-slate-300"><ChevronLeft className="h-5 w-5"/></span>}

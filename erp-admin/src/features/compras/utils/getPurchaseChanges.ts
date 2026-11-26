@@ -1,109 +1,62 @@
-import type { PurchaseVariantValue } from "../types/purchase-variant.types";
-import type { ProductGender } from "../types/purchases.types";
+import type { PurchaseCatalog, PurchaseVariantValue } from "../types/purchase-variant.types";
+import type { ProductGender, UpdatePurchaseRequest, UpdatePurchaseVariantRequest } from "../types/purchases.types";
+import { IRIS_ATTRIBUTES, LEGACY_ATTRIBUTES, toPurchaseVariantRequest } from "./purchase-variants";
 
 export type PurchaseEditSnapshot = {
   date: string;
   supplierId: string;
-  productId: string;
   productName: string;
   brand: string;
   categoryId: string;
   gender: ProductGender | null;
+  catalogContext: PurchaseCatalog;
   variants: PurchaseVariantValue[];
 };
-
-export type VariantChanges = {
-  added: PurchaseVariantValue[];
-  updated: PurchaseVariantValue[];
-  removed: string[];
-};
-
-export type PurchaseChangedFields = {
-  date?: string;
-  supplierId?: string;
-  productId?: string;
-  productName?: string;
-  brand?: string;
-  categoryId?: string;
-  gender?: ProductGender | null;
-  variants?: VariantChanges;
-  replacementInvoice?: File;
-};
-
-export type PurchaseChanges = {
-  hasChanges: boolean;
-  changedFields: PurchaseChangedFields;
-};
-
-function variantValuesDiffer(
-  original: PurchaseVariantValue,
-  current: PurchaseVariantValue,
-): boolean {
-  return (
-    original.size.trim() !== current.size.trim() ||
-    original.color.trim().toUpperCase() !== current.color.trim().toUpperCase() ||
-    original.quantity.trim() !== current.quantity.trim() ||
-    original.unitCost.trim() !== current.unitCost.trim()
-  );
-}
 
 export function getPurchaseChanges(
   original: PurchaseEditSnapshot,
   current: PurchaseEditSnapshot,
   replacementInvoice: File | null,
-): PurchaseChanges {
-  const changedFields: PurchaseChangedFields = {};
+  removeInvoice: boolean,
+) {
+  const patch: UpdatePurchaseRequest = {};
+  if (original.date !== current.date) patch.purchaseDate = current.date;
+  if (original.supplierId !== current.supplierId) patch.supplierId = current.supplierId;
+  if (original.productName.trim() !== current.productName.trim()) patch.productName = current.productName.trim();
+  if (original.brand.trim() !== current.brand.trim()) patch.brand = current.brand.trim();
+  if (original.categoryId !== current.categoryId) patch.categoryId = Number(current.categoryId);
+  if (original.gender !== current.gender) patch.gender = current.gender;
+  if (removeInvoice && !replacementInvoice) patch.invoiceUrl = null;
 
-  if (original.date !== current.date) changedFields.date = current.date;
-  if (original.supplierId !== current.supplierId) {
-    changedFields.supplierId = current.supplierId;
-  }
-  if (original.productId !== current.productId) {
-    changedFields.productId = current.productId;
-  }
-  if (original.productName.trim() !== current.productName.trim()) {
-    changedFields.productName = current.productName.trim();
-  }
-  if (original.brand.trim() !== current.brand.trim()) {
-    changedFields.brand = current.brand.trim();
-  }
-  if (original.categoryId !== current.categoryId) {
-    changedFields.categoryId = current.categoryId;
-  }
-  if (original.gender !== current.gender) {
-    changedFields.gender = current.gender;
-  }
+  const remainingIds = new Set(current.variants.map(({ id }) => id));
+  const removed = original.variants.filter(({ id }) => !remainingIds.has(id)).map(({ id }) => id);
+  if (removed.length) patch.removedItemIds = removed;
 
-  const originalById = new Map(
-    original.variants.map((variant) => [variant.id, variant]),
-  );
-  const currentById = new Map(
-    current.variants.map((variant) => [variant.id, variant]),
-  );
-  const added = current.variants
-    .filter((variant) => !originalById.has(variant.id))
-    .map((variant) => ({ ...variant }));
-  const removed = original.variants
-    .filter((variant) => !currentById.has(variant.id))
-    .map((variant) => variant.id);
-  const updated = current.variants
-    .filter((variant) => {
-      const originalVariant = originalById.get(variant.id);
-      return originalVariant
-        ? variantValuesDiffer(originalVariant, variant)
-        : false;
-    })
-    .map((variant) => ({ ...variant }));
-
-  if (added.length > 0 || updated.length > 0 || removed.length > 0) {
-    changedFields.variants = { added, updated, removed };
+  const originalById = new Map(original.variants.map((variant) => [variant.id, variant]));
+  const variants: UpdatePurchaseVariantRequest[] = [];
+  const variantIds: string[] = [];
+  for (const variant of current.variants) {
+    const previous = originalById.get(variant.id);
+    const catalog = variant.catalogContext ?? current.catalogContext;
+    const next = toPurchaseVariantRequest(variant, catalog);
+    if (!previous) {
+      variants.push(next);
+      variantIds.push(variant.id);
+      continue;
+    }
+    const before = toPurchaseVariantRequest(previous, catalog);
+    const changes: UpdatePurchaseVariantRequest = {};
+    const fields = catalog === "b" ? IRIS_ATTRIBUTES : LEGACY_ATTRIBUTES;
+    for (const field of fields) {
+      if (before[field] !== next[field]) changes[field] = next[field];
+    }
+    if (before.quantity !== next.quantity) changes.quantity = next.quantity;
+    if (before.unitCost !== next.unitCost) changes.unitCost = next.unitCost;
+    if (Object.keys(changes).length) {
+      variants.push({ id: variant.id, ...changes });
+      variantIds.push(variant.id);
+    }
   }
-  if (replacementInvoice) {
-    changedFields.replacementInvoice = replacementInvoice;
-  }
-
-  return {
-    hasChanges: Object.keys(changedFields).length > 0,
-    changedFields,
-  };
+  if (variants.length) patch.variants = variants;
+  return { patch, variantIds, hasChanges: Boolean(replacementInvoice || Object.keys(patch).length) };
 }

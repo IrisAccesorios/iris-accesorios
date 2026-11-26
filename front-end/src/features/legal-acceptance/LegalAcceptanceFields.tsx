@@ -2,14 +2,19 @@
 
 import Link from "next/link";
 import { LEGAL_DOCUMENTS } from "./legal-acceptance";
+import type { LegalReturn } from "./legal-navigation";
 import type { useLegalAcceptances } from "./useLegalAcceptances";
 
 export default function LegalAcceptanceFields({
   legal,
   disabled = false,
+  origin,
+  onOpenDocument,
 }: {
   legal: ReturnType<typeof useLegalAcceptances>;
   disabled?: boolean;
+  origin?: LegalReturn;
+  onOpenDocument?: () => void;
 }) {
   if (legal.loading) return <p role="status" className="text-sm">Cargando documentos legales…</p>;
 
@@ -42,13 +47,17 @@ export default function LegalAcceptanceFields({
             <span>
               {prefix}{" "}
               <Link
-                href={href}
-                target="_blank"
-                rel="noopener"
+                href={origin ? `${href}?from=${origin}` : href}
+                target={origin ? undefined : "_blank"}
+                rel={origin ? undefined : "noopener"}
+                onNavigate={(event) => {
+                  if (disabled) event.preventDefault();
+                  else onOpenDocument?.();
+                }}
                 className="text-brand-primary underline"
               >
                 {label}
-                <span className="sr-only"> (abre en otra pestaña)</span>
+                {!origin && <span className="sr-only"> (abre en otra pestaña)</span>}
               </Link>
             </span>
           </div>

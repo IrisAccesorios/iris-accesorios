@@ -342,8 +342,8 @@ export class OrderPricingService {
           productId: item.product?.id,
           variantId: item.variantId,
           quantity: item.quantity,
-          size: detail?.size,
-          color: detail?.color,
+          size: detail?.size ?? undefined,
+          color: detail?.color ?? undefined,
           sku: detail?.sku,
           referencePrice: refPrice,
         };

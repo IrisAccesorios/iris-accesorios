@@ -276,21 +276,169 @@ export class AuthService {
     }
   }
 
+  async resolveUserBranchScope(user: User | any): Promise<{
+    isPrivileged: boolean;
+    branchId: string | null;
+    assignedBranchId: string | null;
+    branchIds: string[];
+    branch: { id: string; code?: string | null; name?: string | null } | null;
+  }> {
+    const isPrivileged = this.isPrivilegedUser(user);
+    if (isPrivileged) {
+      return {
+        isPrivileged: true,
+        branchId: null,
+        assignedBranchId: null,
+        branchIds: [],
+        branch: null,
+      };
+    }
+
+    const explicitIds: string[] = [];
+    if (user?.branchId) explicitIds.push(String(user.branchId));
+    if (user?.assignedBranchId) explicitIds.push(String(user.assignedBranchId));
+    if (user?.branch_id) explicitIds.push(String(user.branch_id));
+    if (user?.branch?.id) explicitIds.push(String(user.branch.id));
+    if (Array.isArray(user?.branchIds)) {
+      for (const id of user.branchIds) {
+        if (id) explicitIds.push(String(id));
+      }
+    }
+    if (Array.isArray(user?.branches)) {
+      for (const b of user.branches) {
+        if (b?.id) explicitIds.push(String(b.id));
+      }
+    }
+
+    let branchIds = Array.from(new Set(explicitIds.filter(Boolean)));
+    let branch: { id: string; code?: string | null; name?: string | null } | null =
+      user?.branch?.id
+        ? {
+            id: String(user.branch.id),
+            code: user.branch.code ?? null,
+            name: user.branch.name ?? null,
+          }
+        : null;
+
+    const roles = Array.isArray(user?.roles)
+      ? user.roles
+          .map((r: any) =>
+            (typeof r === 'string' ? r : r?.name || '').trim().toUpperCase(),
+          )
+          .filter(Boolean)
+      : [];
+    const hasInternalNonAdminRole = roles.some(
+      (r: string) => r !== 'CLIENTE' && r !== 'CUSTOMER',
+    );
+
+    if (
+      branchIds.length === 0 &&
+      hasInternalNonAdminRole &&
+      this.dataSource &&
+      typeof this.dataSource.query === 'function'
+    ) {
+      try {
+        const rows = await this.dataSource.query(
+          `SELECT id, code, name FROM branches WHERE is_active = true AND deleted_at IS NULL ORDER BY created_at ASC`,
+        );
+        if (Array.isArray(rows) && rows.length > 0) {
+          branchIds = rows.map((r: any) => String(r.id)).filter(Boolean);
+          branch = {
+            id: String(rows[0].id),
+            code: rows[0].code ?? null,
+            name: rows[0].name ?? null,
+          };
+        }
+      } catch {
+        // Fallback silencioso si la tabla branches no está disponible en un contexto aislado
+      }
+    }
+
+    const branchId = branchIds[0] ?? null;
+    if (!branch && branchId) {
+      branch = { id: branchId };
+    }
+
+    return {
+      isPrivileged: false,
+      branchId,
+      assignedBranchId: branchId,
+      branchIds,
+      branch,
+    };
+  }
+
+  buildAuthUserResponse(
+    user: User | any,
+    branchScope?: {
+      isPrivileged: boolean;
+      branchId: string | null;
+      assignedBranchId: string | null;
+      branchIds: string[];
+      branch: { id: string; code?: string | null; name?: string | null } | null;
+    },
+  ) {
+    const rol =
+      user.roles && user.roles.length > 0
+        ? typeof user.roles[0] === 'string'
+          ? user.roles[0]
+          : user.roles[0].name
+        : user.rol || 'cliente';
+    const nombre =
+      `${user.firstName || ''} ${user.lastName || ''}`.trim() ||
+      user.nombre ||
+      user.email;
+
+    const baseUser: any = {
+      id: user.id,
+      username: user.username,
+      nombre,
+      email: user.email,
+      rol,
+      mustChangePassword: user.mustChangePassword,
+    };
+
+    if (branchScope && !branchScope.isPrivileged) {
+      baseUser.branchId = branchScope.branchId;
+      baseUser.assignedBranchId = branchScope.assignedBranchId;
+      baseUser.branchIds = branchScope.branchIds;
+      baseUser.branch = branchScope.branch;
+    }
+
+    return baseUser;
+  }
+
   /**
    * Emite un Access Token (JWT) con vigencia de 15 minutos.
    */
-  async issueAccessToken(user: User): Promise<string> {
+  async issueAccessToken(
+    user: User,
+    resolvedScope?: Awaited<ReturnType<AuthService['resolveUserBranchScope']>>,
+  ): Promise<string> {
     this.checkAccountStatus(user);
 
     const rol =
       user.roles && user.roles.length > 0 ? user.roles[0].name : 'cliente';
 
-    const payload = {
+    const branchScope =
+      resolvedScope ?? (await this.resolveUserBranchScope(user));
+
+    const payload: Record<string, any> = {
       sub: user.id,
       email: user.email,
       rol,
       tokenVersion: user.tokenVersion,
     };
+
+    if (!branchScope.isPrivileged) {
+      if (branchScope.branchId) {
+        payload.branchId = branchScope.branchId;
+        payload.assignedBranchId = branchScope.assignedBranchId;
+      }
+      if (branchScope.branchIds.length > 0) {
+        payload.branchIds = branchScope.branchIds;
+      }
+    }
 
     const secret =
       this.configService.get<string>('JWT_SECRET') || 'default_secret';
@@ -366,7 +514,15 @@ export class AuthService {
    */
   async validateAndRotate(
     rawToken: string,
-  ): Promise<{ access_token: string; refresh_token: string }> {
+  ): Promise<{
+    access_token: string;
+    refresh_token: string;
+    branchId?: string | null;
+    assignedBranchId?: string | null;
+    branchIds?: string[];
+    branch?: { id: string; code?: string | null; name?: string | null } | null;
+    user?: any;
+  }> {
     const refreshSecret =
       this.configService.get<string>('JWT_REFRESH_SECRET') ||
       this.configService.get<string>('JWT_SECRET') ||
@@ -431,7 +587,23 @@ export class AuthService {
     tokenRecord.replacedByTokenHash = newTokenHash;
     await this.refreshTokenRepository.save(tokenRecord);
 
-    const newAccessToken = await this.issueAccessToken(user);
+    const branchScope = await this.resolveUserBranchScope(user);
+    const newAccessToken = await this.issueAccessToken(user, branchScope);
+
+    if (
+      !branchScope.isPrivileged &&
+      (branchScope.branchId !== null || branchScope.branchIds.length > 0)
+    ) {
+      return {
+        access_token: newAccessToken,
+        refresh_token: newRefreshToken,
+        branchId: branchScope.branchId,
+        assignedBranchId: branchScope.assignedBranchId,
+        branchIds: branchScope.branchIds,
+        branch: branchScope.branch,
+        user: this.buildAuthUserResponse(user, branchScope),
+      };
+    }
 
     return {
       access_token: newAccessToken,

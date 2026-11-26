@@ -115,28 +115,50 @@ export class AuthController {
     const refreshToken = await this.authService.issueRefreshToken(user.id);
     await this.authService.handleSuccessfulLogin(user);
 
+    const branchScope =
+      typeof this.authService.resolveUserBranchScope === 'function'
+        ? await this.authService.resolveUserBranchScope(user)
+        : null;
+
     const rol =
       user.roles && user.roles.length > 0
-        ? user.roles[0].name
+        ? typeof user.roles[0] === 'string'
+          ? user.roles[0]
+          : user.roles[0].name
         : user.rol || 'cliente';
     const nombre =
       `${user.firstName || ''} ${user.lastName || ''}`.trim() ||
       user.nombre ||
       user.email;
 
+    const isPrivileged = branchScope
+      ? branchScope.isPrivileged
+      : typeof this.authService.isPrivilegedUser === 'function'
+        ? this.authService.isPrivilegedUser(user)
+        : ['ADMIN', 'SUPERADMIN'].includes(String(rol).toUpperCase());
+
+    const userResponse: Record<string, any> = {
+      id: user.id,
+      username: user.username,
+      nombre,
+      email: user.email,
+      rol,
+      mustChangePassword: user.mustChangePassword,
+    };
+
+    if (!isPrivileged && branchScope) {
+      userResponse.branchId = branchScope.branchId;
+      userResponse.assignedBranchId = branchScope.assignedBranchId;
+      userResponse.branchIds = branchScope.branchIds;
+      userResponse.branch = branchScope.branch;
+    }
+
     return {
       accessToken,
       refreshToken,
       access_token: accessToken,
       refresh_token: refreshToken,
-      user: {
-        id: user.id,
-        username: user.username,
-        nombre,
-        email: user.email,
-        rol,
-        mustChangePassword: user.mustChangePassword,
-      },
+      user: userResponse,
       mustChangePassword: user.mustChangePassword,
       must_change_password: user.mustChangePassword,
     };
@@ -169,10 +191,26 @@ export class AuthController {
     const tokens = await this.authService.validateAndRotate(
       refreshTokenDto.refreshToken,
     );
-    return {
+    const response: Record<string, any> = {
       accessToken: tokens.access_token,
       refreshToken: tokens.refresh_token,
     };
+    if (tokens.user !== undefined) {
+      response.user = tokens.user;
+    }
+    if (tokens.branchId !== undefined) {
+      response.branchId = tokens.branchId;
+    }
+    if (tokens.assignedBranchId !== undefined) {
+      response.assignedBranchId = tokens.assignedBranchId;
+    }
+    if (tokens.branchIds !== undefined) {
+      response.branchIds = tokens.branchIds;
+    }
+    if (tokens.branch !== undefined) {
+      response.branch = tokens.branch;
+    }
+    return response;
   }
 
   @ApiOperation({

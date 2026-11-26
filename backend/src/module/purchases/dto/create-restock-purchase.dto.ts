@@ -6,7 +6,7 @@ import {
   IsDateString,
   IsArray,
   ValidateNested,
-  ArrayMinSize,
+  IsBoolean,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
@@ -15,28 +15,45 @@ import { RestockNewVariantDto } from './restock-new-variant.dto';
 
 export class CreateRestockPurchaseDto {
   /** RN-024 */
-  @ApiProperty({ format: 'uuid' })
+  @ApiProperty({ format: 'uuid', description: 'ID del proveedor activo' })
   @IsUUID('4')
   supplierId!: string;
 
   /** RN-025 */
-  @ApiProperty({ format: 'uuid' })
+  @ApiProperty({ format: 'uuid', description: 'ID del inventario a reabastecer' })
   @IsUUID('4')
   inventoryId!: string;
 
-  // ── CAMPO AÑADIDO: fecha de compra ───────────────────────────────────────
-  @ApiProperty({ example: '2026-08-16' })
+  @ApiProperty({ example: '2026-08-16', description: 'Fecha de compra' })
   @IsDateString()
   purchaseDate!: string;
 
   @ApiPropertyOptional({
     example: 'https://storage.example.com/invoices/factura-002.pdf',
+    nullable: true,
+    description: 'URL de la factura digitalizada',
   })
   @IsOptional()
   @IsString()
   invoiceUrl?: string;
 
-  // ── CORREGIDO: antes era un solo variants[], ahora son dos arreglos ───────
+  @ApiPropertyOptional({
+    description: 'Contexto de catálogo',
+    example: 'a',
+  })
+  @IsOptional()
+  @IsString()
+  catalogContext?: string;
+
+  @ApiPropertyOptional({
+    description: 'Indica si se autoriza la creación de nuevas variantes durante este reabastecimiento',
+    example: true,
+    default: true,
+  })
+  @IsOptional()
+  @IsBoolean()
+  allowNewVariants?: boolean;
+
   /** Variantes que ya existen en el inventario (se actualiza su stock y costo) */
   @ApiPropertyOptional({ type: [RestockExistingVariantDto] })
   @IsOptional()

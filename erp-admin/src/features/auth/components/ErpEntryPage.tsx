@@ -3,11 +3,14 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
-import { getFirstAllowedRoute } from "@/constants/route-permissions";
+import { getFirstAllowedRoute, getRouteAccess } from "@/constants/route-permissions";
+import ERPAccessUnavailable from "./ERPAccessUnavailable";
 
 export default function ErpEntryPage() {
   const router = useRouter();
   const { user, isAuthenticated, isInitializing, mustChangePassword } = useAuth();
+  const routeAccess = getRouteAccess(user);
+  const destination = getFirstAllowedRoute(routeAccess);
 
   useEffect(() => {
     if (isInitializing) return;
@@ -22,8 +25,12 @@ export default function ErpEntryPage() {
       return;
     }
 
-    router.replace(getFirstAllowedRoute(user.permissions) ?? "/dashboard");
-  }, [isInitializing, isAuthenticated, user, mustChangePassword, router]);
+    if (destination) router.replace(destination);
+  }, [isInitializing, isAuthenticated, user, mustChangePassword, destination, router]);
+
+  if (!isInitializing && isAuthenticated && user && !mustChangePassword && !destination) {
+    return <ERPAccessUnavailable access={routeAccess} />;
+  }
 
   return (
     <main className="grid min-h-dvh place-items-center bg-white">

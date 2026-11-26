@@ -56,3 +56,32 @@ test('server component read does not rotate cookies', async () => {
   const { session } = setup({ erp_refresh_session: 'valid' }, () => assert.fail('unexpected fetch'));
   assert.equal(await session.getAuthSession(), null);
 });
+
+test('Dashboard scope comes from the verified Backend profile and exposes no branch identifiers', async () => {
+  const branchId = '66666666-6666-4666-8666-666666666666';
+  const cases = [
+    [{ rol: 'ADMIN' }, true],
+    [{ roles: ['SUPERADMIN'] }, true],
+    [{ branchId }, true],
+    [{ assignedBranchId: branchId }, true],
+    [{ branch_id: branchId }, true],
+    [{ branchIds: [branchId] }, true],
+    [{}, false],
+    [{ branchIds: [] }, false],
+    [{ branchId: 'invalid', branchIds: [branchId] }, false],
+    [{ hasDashboardScope: true, permissions: ['dashboard:read', 'branches:read'] }, false],
+  ];
+
+  for (const [fields, expected] of cases) {
+    const user = { id: 'fixture', email: 'session@example.test', rol: 'EMPLEADO', permissions: ['dashboard:read'], ...fields };
+    const { session } = setup({ erp_session: jwt(600) }, async (url) => {
+      assert.equal(url, 'http://backend.test/users/profile');
+      return Response.json({ success: true, data: { user } });
+    });
+    const currentSession = await session.getAuthSession();
+    assert.equal(currentSession.user.hasDashboardScope, expected, JSON.stringify(fields));
+    for (const key of ['branchId', 'assignedBranchId', 'branch_id', 'branchIds']) {
+      assert.equal(Object.hasOwn(currentSession.user, key), false, key);
+    }
+  }
+});
