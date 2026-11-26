@@ -1153,7 +1153,7 @@ export class ProductsService {
         `(
           inventory.id IS NULL
           OR (
-            (COALESCE(inventory.stock, 0) > 0 AND (COALESCE(inventory.stock, 0) - COALESCE(inventory.reserved, 0) > 0 OR COALESCE(inventory.available, 0) > 0))
+            (COALESCE(inventory.stock, 0) > 0 AND COALESCE(inventory.stock, 0) - COALESCE(inventory.reserved, 0) > 0)
             OR EXISTS (
               SELECT 1
               FROM inventory_details idt_stk

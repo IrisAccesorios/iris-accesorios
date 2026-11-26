@@ -1771,6 +1771,10 @@ describe('ProductsService', () => {
         'p.is_published = :isPublished',
         { isPublished: true },
       );
+      expect(createQueryBuilderMock.andWhere).not.toHaveBeenCalledWith(
+        expect.stringContaining('inventory.available'),
+        expect.anything(),
+      );
     });
   });
 
