@@ -121,7 +121,7 @@ export function NotificationsPagination({
             }
             className={`flex size-9 items-center justify-center rounded-md border text-sm font-medium transition ${
               isActive
-                ? "border-[#1C21D1] bg-[#1C21D1] text-white"
+                ? "border-brand-primary bg-brand-primary text-white"
                 : "border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
             }`}
           >

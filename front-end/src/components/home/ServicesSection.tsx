@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { shouldDisableCmsImageOptimization } from "@/lib/cms-image";
 
@@ -16,6 +16,8 @@ export type ServiceItem = {
 type ServicesSectionProps = {
   services: ServiceItem[];
 };
+
+const SERVICE_ROTATION_MS = 10_000;
 
 type ServiceImageProps = {
   service: ServiceItem;
@@ -89,6 +91,21 @@ function DecorativeDots({
 export default function ServicesSection({
   services,
 }: ServicesSectionProps) {
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const count = services.length;
+
+  useEffect(() => {
+    if (count < 2 || paused) return;
+
+    const timer = window.setInterval(() => {
+      if (document.hidden || window.matchMedia("(min-width: 640px), (prefers-reduced-motion: reduce)").matches) return;
+      setActiveIndex((index) => (index + 1) % count);
+    }, SERVICE_ROTATION_MS);
+
+    return () => window.clearInterval(timer);
+  }, [activeIndex, count, paused]);
+
   if (services.length === 0) {
     return null;
   }
@@ -127,11 +144,11 @@ export default function ServicesSection({
 
         <div className={`mt-6 grid w-full gap-5 lg:gap-7 ${gridWidthClass}`}>
           {services.map(
-            (service) => {
+            (service, index) => {
               return (
                 <article
                   key={service.id}
-                  className="min-w-0 rounded-[1.5rem] border border-brand-border/70 bg-brand-surface p-3 shadow-[0_12px_35px_rgba(15,23,42,0.07)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_18px_45px_rgba(15,23,42,0.11)]"
+                  className={`min-w-0 rounded-[1.5rem] border border-brand-border/70 bg-brand-surface p-3 shadow-[0_12px_35px_rgba(15,23,42,0.07)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_18px_45px_rgba(15,23,42,0.11)] ${index === activeIndex % count ? "" : "hidden sm:block"}`}
                 >
                   <ServiceImage
                     service={service}
@@ -154,6 +171,31 @@ export default function ServicesSection({
           )}
         </div>
 
+        {count > 1 && (
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-x-3 sm:hidden">
+            <div role="group" aria-label="Elegir servicio" className="flex flex-wrap justify-center">
+              {services.map((service, index) => (
+                <button
+                  key={service.id}
+                  type="button"
+                  aria-label={service.title}
+                  aria-current={index === activeIndex % count ? "true" : undefined}
+                  onClick={() => setActiveIndex(index)}
+                  className="grid size-10 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-brand-primary"
+                >
+                  <span className={`size-2.5 rounded-full ${index === activeIndex % count ? "bg-brand-primary" : "bg-brand-primary/30"}`} />
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => setPaused(!paused)}
+              className="min-h-10 px-2 text-sm font-medium text-brand-primary motion-reduce:hidden"
+            >
+              {paused ? "Reanudar" : "Pausar"}
+            </button>
+          </div>
+        )}
       </div>
     </section>
   );

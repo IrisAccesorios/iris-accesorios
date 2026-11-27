@@ -25,10 +25,10 @@ export function NotificationTabs({
         aria-selected={activeTab === "ALL"}
         tabIndex={activeTab === "ALL" ? 0 : -1}
         onClick={() => onChange("ALL")}
-        className={`flex min-w-0 items-center justify-center gap-2 rounded-md px-2 py-2 text-center text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1C21D1] focus-visible:ring-offset-2 sm:justify-start sm:px-0 sm:text-sm ${
+        className={`flex min-w-0 items-center justify-center gap-2 rounded-md px-2 py-2 text-center text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2 sm:justify-start sm:px-0 sm:text-sm ${
           activeTab === "ALL"
-            ? "text-[#1C21D1]"
-            : "text-gray-700 hover:text-[#1C21D1]"
+            ? "text-brand-primary"
+            : "text-gray-700 hover:text-brand-primary"
         }`}
       >
         <span className="min-w-0">
@@ -46,10 +46,10 @@ export function NotificationTabs({
         aria-selected={activeTab === "UNREAD"}
         tabIndex={activeTab === "UNREAD" ? 0 : -1}
         onClick={() => onChange("UNREAD")}
-        className={`flex min-w-0 items-center justify-center gap-2 rounded-md px-2 py-2 text-center text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1C21D1] focus-visible:ring-offset-2 sm:justify-start sm:px-0 sm:text-sm ${
+        className={`flex min-w-0 items-center justify-center gap-2 rounded-md px-2 py-2 text-center text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2 sm:justify-start sm:px-0 sm:text-sm ${
           activeTab === "UNREAD"
-            ? "text-[#1C21D1]"
-            : "text-gray-700 hover:text-[#1C21D1]"
+            ? "text-brand-primary"
+            : "text-gray-700 hover:text-brand-primary"
         }`}
       >
         <span className="min-w-0">

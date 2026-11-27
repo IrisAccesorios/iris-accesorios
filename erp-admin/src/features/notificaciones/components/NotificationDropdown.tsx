@@ -91,7 +91,7 @@ export default function NotificationDropdown({
         lg:-translate-x-[47%]
       "
     >
-      <div className="flex items-start justify-between gap-3 bg-[#DCE8FF] px-3 py-3 sm:items-center sm:px-4">
+      <div className="flex items-start justify-between gap-3 bg-brand-background px-3 py-3 sm:items-center sm:px-4">
         <div className="min-w-0">
           <h2 className="text-base font-semibold text-gray-950">
             Notificaciones
@@ -106,7 +106,7 @@ export default function NotificationDropdown({
               type="button"
               onClick={onMarkAllAsRead}
               disabled={isMarkingAllAsRead}
-              className="mt-1 text-left text-xs font-medium text-[#1C21D1] hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+              className="mt-1 text-left text-xs font-medium text-brand-primary hover:underline disabled:cursor-not-allowed disabled:opacity-50"
             >
               {isMarkingAllAsRead
                 ? "Marcando..."
@@ -118,7 +118,7 @@ export default function NotificationDropdown({
         <button
           type="button"
           onClick={handleViewAll}
-          className="shrink-0 rounded-md bg-[#1C21D1] px-3 py-2 text-xs font-medium text-white transition-colors hover:bg-[#171AAD]"
+          className="shrink-0 rounded-md bg-brand-primary px-3 py-2 text-xs font-medium text-white transition-colors hover:bg-brand-primary-hover"
         >
           Ver todas
         </button>
@@ -143,7 +143,7 @@ export default function NotificationDropdown({
               }
               className="flex w-full gap-3 border-t border-gray-300 px-3 py-3 text-left transition-colors hover:bg-gray-50 sm:px-4"
             >
-              <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#DCE8FF]">
+              <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-brand-background">
                 <Mail
                   size={18}
                   className="text-gray-800"

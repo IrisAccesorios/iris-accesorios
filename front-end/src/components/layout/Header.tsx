@@ -2,11 +2,14 @@
 
 import {
   AUTH_SESSION_CHANGED_EVENT,
+  clearAuthSession,
   hasActiveSession,
   readSessionUser,
 } from "@/lib/auth-session";
 import {
   ChevronDown,
+  House,
+  LayoutGrid,
   LogIn,
   Menu,
   Search,
@@ -16,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 import Link from "next/link";
+import { flushSync } from "react-dom";
 import {
   usePathname,
   useRouter,
@@ -31,8 +35,11 @@ import {
 import { MiniCart } from "@/components/cart/MiniCart";
 import Logo from "@/components/brand/Logo";
 import { BenefitsBar } from "@/components/layout/BenefitsBar";
+import { AccountNavigation } from "@/components/portal/PortalNavigation";
+import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import { useCart } from "@/hooks/cart/useCart";
 import { usePublicCategories } from "@/hooks/categories/usePublicCategories";
+import { logoutUser } from "@/services/auth/auth.service";
 
 const SEARCH_DEBOUNCE_MS = 500;
 
@@ -82,6 +89,7 @@ export default function Header() {
   ] = useState("Mi cuenta");
 
   const [searchInput, setSearchInput] = useState("");
+  const [logoutTrigger, setLogoutTrigger] = useState<HTMLButtonElement | null>(null);
   const lastSearchDestination = useRef<string | null>(null);
   const searchTimeout = useRef<number | undefined>(undefined);
   const [isSearchPending, startSearchTransition] = useTransition();
@@ -210,6 +218,17 @@ export default function Header() {
     cancelPendingSearch();
     setMobileOpen(false);
     setMobileCategoriesOpen(false);
+  };
+
+  const confirmMobileLogout = () => {
+    const request = logoutUser();
+    flushSync(() => {
+      setLogoutTrigger(null);
+      closeMobileMenu();
+      clearAuthSession();
+    });
+    router.replace("/");
+    void request.catch(() => undefined);
   };
 
   const executeSearch = (input: string) => {
@@ -497,8 +516,8 @@ export default function Header() {
             }
           }}
         >
-          <aside className="h-full w-[min(88vw,340px)] overflow-y-auto bg-brand-navbar p-5 text-brand-navbar-text shadow-2xl">
-            <div className="flex items-center justify-between">
+          <aside aria-label="Menú de la tienda" className="h-full w-[min(92vw,360px)] overflow-y-auto overscroll-contain bg-brand-navbar px-4 pb-6 text-brand-navbar-text shadow-2xl">
+            <div className="-mx-4 flex items-center justify-between border-b border-brand-navbar-border bg-brand-navbar-accent-soft px-5 py-3">
               <Logo placement="store_header" size="sm" />
 
               <button
@@ -507,8 +526,9 @@ export default function Header() {
                   closeMobileMenu
                 }
                 aria-label="Cerrar menú"
+                className="grid size-11 place-items-center rounded-full text-brand-primary hover:bg-brand-navbar-hover focus-visible:outline-2 focus-visible:outline-brand-primary"
               >
-                <X />
+                <X size={20} aria-hidden="true" />
               </button>
             </div>
 
@@ -516,7 +536,7 @@ export default function Header() {
               onSubmit={
                 submitSearch
               }
-              className="mt-6 flex items-center rounded border border-brand-navbar-text px-3 text-brand-navbar-text transition focus-within:border-brand-primary focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand-primary"
+              className="mt-4 flex items-center rounded-xl border border-brand-navbar-border bg-brand-surface-muted px-3 text-brand-navbar-text transition focus-within:border-brand-primary focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand-primary"
             >
               {searchSubmitButton}
 
@@ -529,14 +549,16 @@ export default function Header() {
               />
             </form>
 
-            <nav className="mt-6 space-y-1">
+            <nav aria-label="Menú principal" className="mt-4 space-y-1">
               <Link
                 href="/"
                 onClick={
                   closeMobileMenu
                 }
-                className="block rounded px-3 py-3 hover:bg-brand-navbar-hover"
+                aria-current={pathname === "/" ? "page" : undefined}
+                className="flex min-h-12 items-center gap-3 rounded-xl px-3 text-sm font-medium text-brand-text-oscuro hover:bg-brand-navbar-hover aria-[current=page]:bg-brand-navbar-accent-soft"
               >
+                <House className="size-5 text-brand-primary" aria-hidden="true" />
                 Inicio
               </Link>
 
@@ -554,12 +576,14 @@ export default function Header() {
                   aria-expanded={
                     mobileCategoriesOpen
                   }
-                  className="flex w-full items-center justify-between rounded px-3 py-3 text-left font-semibold hover:bg-brand-navbar-hover"
+                  className="flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium text-brand-text-oscuro hover:bg-brand-navbar-hover aria-expanded:bg-brand-navbar-accent-soft"
                 >
+                  <LayoutGrid className="size-5 text-brand-primary" aria-hidden="true" />
                   Categorías
 
                   <ChevronDown
-                    className={`h-4 w-4 transition-transform ${
+                    aria-hidden="true"
+                    className={`ml-auto h-4 w-4 text-brand-primary transition-transform ${
                       mobileCategoriesOpen
                         ? "rotate-180"
                         : ""
@@ -568,7 +592,7 @@ export default function Header() {
                 </button>
 
                 {mobileCategoriesOpen ? (
-                  <div className="ml-3 border-l border-brand-navbar-border pl-2">
+                  <div className="ml-5 mt-1 border-l border-brand-navbar-border pl-2">
                     {
                       categoryLinks
                     }
@@ -576,9 +600,30 @@ export default function Header() {
                 ) : null}
               </div>
             </nav>
+            {authenticated && (
+              <section aria-labelledby="mobile-account-title" className="mt-5 rounded-2xl border border-brand-navbar-border bg-brand-surface-muted p-2">
+                <h2 id="mobile-account-title" className="px-3 pb-1 pt-2 text-sm font-semibold text-brand-primary">Mi cuenta</h2>
+                <AccountNavigation
+                  mobile
+                  onNavigate={closeMobileMenu}
+                  onLogout={(event) => setLogoutTrigger(event.currentTarget)}
+                />
+              </section>
+            )}
           </aside>
         </div>
       ) : null}
+
+      <ConfirmDialog
+        isOpen={logoutTrigger !== null}
+        title="¿Cerrar sesión?"
+        description="¿Estás seguro de que deseas cerrar tu sesión?"
+        confirmLabel="Cerrar sesión"
+        variant="danger"
+        returnFocusTo={logoutTrigger}
+        onConfirm={confirmMobileLogout}
+        onCancel={() => setLogoutTrigger(null)}
+      />
 
       <MiniCart
         isOpen={cartOpen}

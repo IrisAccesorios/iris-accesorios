@@ -36,7 +36,7 @@ export function NotificationsError({
           type="button"
           onClick={onRetry}
           disabled={isRetrying}
-          className="rounded bg-[#1C21D1] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#171AAD] disabled:cursor-not-allowed disabled:opacity-60"
+          className="rounded bg-brand-primary px-4 py-2 text-sm font-medium text-white transition hover:bg-brand-primary-hover disabled:cursor-not-allowed disabled:opacity-60"
         >
           {isRetrying ? "Reintentando..." : "↻ Reintentar"}
         </button>
@@ -44,7 +44,7 @@ export function NotificationsError({
         <button
           type="button"
           onClick={onBack}
-          className="rounded border border-[#1C21D1] bg-white px-5 py-2 text-sm font-medium text-black transition hover:bg-gray-50"
+          className="rounded border border-brand-primary bg-white px-5 py-2 text-sm font-medium text-black transition hover:bg-gray-50"
         >
           Volver
         </button>

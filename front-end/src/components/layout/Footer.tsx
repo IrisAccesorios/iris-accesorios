@@ -162,6 +162,11 @@ export default function Footer() {
   ];
 
   const visibleSocialLinks = socialLinks.filter(hasHref);
+  const storedPhone = footerContent?.phone?.trim();
+  const localDigits = storedPhone?.replace(/^\+503/, "").replace(/[\s.-]/g, "");
+  const footerPhone = localDigits && /^\d{8}$/.test(localDigits)
+    ? `+503 ${localDigits.slice(0, 4)}-${localDigits.slice(4)}`
+    : storedPhone;
 
   const contactItems = [
     footerContent?.address
@@ -180,11 +185,11 @@ export default function Footer() {
           Icon: Mail,
         }
       : null,
-    footerContent?.phone
+    footerPhone
       ? {
           label: "Teléfono",
-          value: footerContent.phone,
-          href: `tel:${footerContent.phone.replace(/\s+/g, "")}`,
+          value: footerPhone,
+          href: `tel:${footerPhone.replace(/[^+\d]/g, "")}`,
           Icon: Phone,
         }
       : null,

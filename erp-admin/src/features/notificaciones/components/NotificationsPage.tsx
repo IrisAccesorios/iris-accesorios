@@ -739,7 +739,6 @@ const handleNotificationClick = async (
           onViewDetails={() =>
             router.push("/pedidos")
           }
-          accentColor="blue"
         />
 
         <NotificationKpiCard
@@ -758,7 +757,6 @@ const handleNotificationClick = async (
           onViewDetails={() =>
             router.push("/productos")
           }
-          accentColor="red"
         />
       </section>
 

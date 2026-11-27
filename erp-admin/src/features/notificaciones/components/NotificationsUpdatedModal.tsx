@@ -44,7 +44,7 @@ export function NotificationsUpdatedModal({
           <button
             type="button"
             onClick={onAccept}
-            className="h-10 min-w-[104px] whitespace-nowrap rounded-md bg-[#1C21D1] px-6 text-sm font-medium text-white transition hover:bg-[#171AAD]"
+            className="h-10 min-w-[104px] whitespace-nowrap rounded-md bg-brand-primary px-6 text-sm font-medium text-white transition hover:bg-brand-primary-hover"
           >
             Aceptar
           </button>
