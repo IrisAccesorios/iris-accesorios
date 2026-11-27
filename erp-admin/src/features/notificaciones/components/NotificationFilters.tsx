@@ -73,7 +73,7 @@ export function NotificationFilters({
       <button
       type="button"
       onClick={onClear}
-      className="h-10 w-full rounded-md border border-gray-400 bg-white px-5 text-sm text-gray-600 transition hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1C21D1] focus-visible:ring-offset-2 lg:w-auto"
+      className="h-10 w-full rounded-md border border-gray-400 bg-white px-5 text-sm text-gray-600 transition hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2 lg:w-auto"
     >
       Limpiar
     </button>
@@ -102,7 +102,7 @@ function FilterSelect({
         onChange={(event) => {
           onChange(event.target.value);
         }}
-       className="h-10 w-full appearance-none rounded-md border border-gray-400 bg-white px-3 pr-10 text-sm text-gray-600 outline-none transition focus:border-[#1C21D1] focus:ring-1 focus:ring-[#1C21D1]"
+       className="h-10 w-full appearance-none rounded-md border border-gray-400 bg-white px-3 pr-10 text-sm text-gray-600 outline-none transition focus:border-brand-primary focus:ring-1 focus:ring-brand-primary"
       >
         {children}
       </select>

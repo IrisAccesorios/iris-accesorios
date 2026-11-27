@@ -176,7 +176,7 @@ export function NotificationsTable({
             disabled={
               notifications.length === 0
             }
-            className="size-4 cursor-pointer accent-[#1C21D1] disabled:cursor-not-allowed"
+            className="size-4 cursor-pointer accent-brand-primary disabled:cursor-not-allowed"
           />
 
           <span>
@@ -207,7 +207,7 @@ export function NotificationsTable({
                 onRequestMarkSelectedAsRead();
               }
             }}
-            className="size-4 accent-[#1C21D1] disabled:cursor-not-allowed"
+            className="size-4 accent-brand-primary disabled:cursor-not-allowed"
           />
 
           <span>
@@ -281,9 +281,9 @@ export function NotificationsTable({
                     }
                     className={`cursor-pointer border-b border-gray-100 transition last:border-b-0 hover:bg-gray-50 ${
                       isSelected
-                        ? "bg-[#F4F5FF]"
+                        ? "bg-brand-background"
                         : !notification.isRead
-                          ? "bg-[#F8F9FF]"
+                          ? "bg-brand-background/40"
                           : "bg-white"
                     }`}
                   >
@@ -299,7 +299,7 @@ export function NotificationsTable({
                         onChange={() =>
                           onToggleNotification(notification.id)
                         }
-                        className="size-4 cursor-pointer accent-[#1C21D1]"
+                        className="size-4 cursor-pointer accent-brand-primary"
                       />
                     </td>
 
@@ -314,7 +314,7 @@ export function NotificationsTable({
                         {!notification.isRead && (
                           <span
                             aria-label="No leída"
-                            className="mt-2 size-2 shrink-0 rounded-full bg-[#1C21D1]"
+                            className="mt-2 size-2 shrink-0 rounded-full bg-brand-primary"
                           />
                         )}
 

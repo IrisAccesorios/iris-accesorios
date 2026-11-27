@@ -18,16 +18,15 @@ export default function NotificationBell({
           ? `Notificaciones, ${count} sin leer`
           : "Notificaciones"
       }
-      className="relative"
+      className="relative grid size-10 shrink-0 place-items-center rounded-full text-brand-text-oscuro transition-colors hover:bg-brand-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary"
     >
       <Bell
         size={22}
-        className="text-gray-600"
         aria-hidden="true"
       />
 
       {count > 0 && (
-        <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-yellow-400 px-1 text-[10px] font-semibold text-black">
+        <span className="absolute right-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand-background px-1 text-[10px] font-semibold text-brand-primary">
           {count}
         </span>
       )}

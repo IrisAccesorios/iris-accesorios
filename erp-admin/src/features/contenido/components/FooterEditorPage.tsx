@@ -22,11 +22,21 @@ const emptyForm: FooterForm = {
   description: "",
 };
 
+const FOOTER_PHONE_PREFIX = "+503";
+
+function localFooterPhone(value: string): string {
+  return value.trim().replace(/^\+503/, "").replace(/\D/g, "").slice(0, 8);
+}
+
+function formatLocalFooterPhone(digits: string): string {
+  return digits.length > 4 ? `${digits.slice(0, 4)}-${digits.slice(4)}` : digits;
+}
+
 function footerDataToForm(data: FooterAdminData): FooterForm {
   return {
     address: data.address ?? "",
     email: data.email ?? "",
-    phone: data.phone ?? "",
+    phone: localFooterPhone(data.phone ?? ""),
     facebookUrl: data.facebookUrl ?? "",
     instagramUrl: data.instagramUrl ?? "",
     tiktokUrl: data.tiktokUrl ?? "",
@@ -196,7 +206,9 @@ export default function FooterPage() {
       Object.keys(form) as Array<keyof FooterForm>
     ).forEach((field) => {
       if (form[field] !== savedForm[field]) {
-        changedFields[field] = form[field];
+        changedFields[field] = field === "phone" && form.phone
+          ? `${FOOTER_PHONE_PREFIX} ${formatLocalFooterPhone(form.phone)}`
+          : form[field];
       }
     });
 
@@ -321,11 +333,12 @@ export default function FooterPage() {
               label="Teléfono"
               type="tel"
               inputMode="numeric"
-              value={form.phone}
+              prefix={FOOTER_PHONE_PREFIX}
+              value={formatLocalFooterPhone(form.phone)}
               onChange={(value) =>
-                updateField("phone", value.trim().replace(/^\+503/, "").replace(/\D/g, "").slice(0, 8))
+                updateField("phone", localFooterPhone(value))
               }
-              placeholder="00000000"
+              placeholder="0000-0000"
               disabled={isLoading || isSaving}
             />
           </div>
@@ -465,6 +478,7 @@ interface FormFieldProps {
   placeholder?: string;
   type?: string;
   inputMode?: "numeric";
+  prefix?: string;
   disabled?: boolean;
 }
 
@@ -476,6 +490,7 @@ function FormField({
   placeholder,
   type = "text",
   inputMode,
+  prefix,
   disabled = false,
 }: FormFieldProps) {
   return (
@@ -487,18 +502,26 @@ function FormField({
         {label}
       </label>
 
-      <input
-        id={id}
-        type={type}
-        inputMode={inputMode}
-        value={value}
-        onChange={(event) =>
-          onChange(event.target.value)
-        }
-        placeholder={placeholder}
-        disabled={disabled}
-        className="h-10 w-full rounded-md border border-[#B7BBC4] bg-white px-3 text-sm text-[#2F2F2F] outline-none transition focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/20 disabled:cursor-not-allowed disabled:bg-[#F7F8FA]"
-      />
+      <div className="relative">
+        {prefix && (
+          <span id={`${id}-prefix`} className="pointer-events-none absolute inset-y-px left-px flex items-center rounded-l-md border-r border-[#B7BBC4] bg-brand-background px-3 text-sm font-medium text-brand-text-oscuro">
+            {prefix}
+          </span>
+        )}
+        <input
+          id={id}
+          type={type}
+          inputMode={inputMode}
+          aria-describedby={prefix ? `${id}-prefix` : undefined}
+          value={value}
+          onChange={(event) =>
+            onChange(event.target.value)
+          }
+          placeholder={placeholder}
+          disabled={disabled}
+          className={`h-10 w-full rounded-md border border-[#B7BBC4] bg-white pr-3 text-sm text-[#2F2F2F] outline-none transition focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/20 disabled:cursor-not-allowed disabled:bg-[#F7F8FA] ${prefix ? "pl-[4.5rem]" : "pl-3"}`}
+        />
+      </div>
     </div>
   );
 }

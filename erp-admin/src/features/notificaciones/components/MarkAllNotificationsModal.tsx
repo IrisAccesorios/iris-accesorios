@@ -66,7 +66,7 @@ export function MarkAllNotificationsModal({
             type="button"
             disabled={isSubmitting}
             onClick={onConfirm}
-            className="h-10 w-full rounded-md bg-[#1C21D1] px-5 text-sm font-medium text-white transition hover:bg-[#171AAD] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1C21D1] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto sm:whitespace-nowrap"
+            className="h-10 w-full rounded-md bg-brand-primary px-5 text-sm font-medium text-white transition hover:bg-brand-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto sm:whitespace-nowrap"
           >
             {isSubmitting
               ? "Marcando..."
@@ -77,7 +77,7 @@ export function MarkAllNotificationsModal({
             type="button"
             disabled={isSubmitting}
             onClick={onCancel}
-            className="h-10 w-full rounded-md border border-[#1C21D1] bg-white px-7 text-sm font-medium text-[#1C21D1] transition hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1C21D1] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto sm:whitespace-nowrap"
+            className="h-10 w-full rounded-md border border-brand-primary bg-white px-7 text-sm font-medium text-brand-primary transition hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto sm:whitespace-nowrap"
           >
             Cancelar
           </button>

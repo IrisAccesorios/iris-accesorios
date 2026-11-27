@@ -11,9 +11,8 @@ import {
   type IrisSelections,
   type ProductFilterValues,
 } from "@/lib/product-filters";
-import { SlidersHorizontal, X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { Suspense, use, useEffect, useOptimistic, useRef, useState, useTransition } from "react";
+import { Suspense, use, useOptimistic, useTransition } from "react";
 function IrisFields({
   request,
   selected,
@@ -42,10 +41,10 @@ function IrisFields({
         );
         const values = [...available, ...retained.map((code) => ({ code, label: code }))];
         return (
-          <fieldset key={key} className="min-w-0 py-4 [&+fieldset]:border-t [&+fieldset]:border-slate-300">
+          <fieldset key={key} className="min-w-0 py-2 lg:py-4 [&+fieldset]:border-t [&+fieldset]:border-slate-300">
             <legend className="sr-only">{label}</legend>
             <p aria-hidden="true" className="text-sm font-medium">{label}</p>
-            <div className="mt-2 space-y-1">
+            <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 empty:mt-0 lg:mt-2 lg:flex-col lg:gap-1">
               {values.map((option) => (
                 <label key={option.code} className="flex min-h-8 cursor-pointer items-center gap-3 text-sm">
                   <input
@@ -75,19 +74,6 @@ export default function ProductFilters({
   const router = useRouter();
   const [filters, setFilters] = useOptimistic(initialFilters);
   const [isPending, startTransition] = useTransition();
-  const [mobileOpen, setMobileOpen] = useState(false);
-  const openButton = useRef<HTMLButtonElement>(null);
-  const closeButton = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    if (mobileOpen) closeButton.current?.focus();
-  }, [mobileOpen]);
-
-  function closeFilters() {
-    setMobileOpen(false);
-    openButton.current?.focus();
-  }
-
   function applyFilters(next: ProductFilterValues) {
     const query = buildProductQuery(next, { page: 1, limit: PRODUCTS_PER_PAGE });
     startTransition(() => {
@@ -104,56 +90,25 @@ export default function ProductFilters({
   }
 
   return (
-    <div className="min-w-0 self-start lg:sticky lg:top-[165px]">
-      <button
-        ref={openButton}
-        type="button"
-        onClick={() => setMobileOpen(true)}
-        aria-expanded={mobileOpen}
-        aria-controls="product-filters"
-        className="flex w-full items-center justify-center gap-2 border py-3 font-semibold lg:hidden"
-      >
-        <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />Filtros
-      </button>
-      <div
-        className={`${mobileOpen ? "fixed inset-0 z-[70] bg-black/30" : "hidden"} lg:static lg:block lg:bg-transparent`}
-        onMouseDown={(event) => {
-          if (mobileOpen && event.target === event.currentTarget) closeFilters();
-        }}
-        onKeyDown={(event) => {
-          if (mobileOpen && event.key === "Escape") closeFilters();
-        }}
-      >
-        <aside
-          id="product-filters"
-          aria-labelledby="product-filters-title"
-          className="ml-auto h-full w-[min(90vw,360px)] overflow-y-auto overscroll-contain bg-white p-6 lg:h-auto lg:max-h-[calc(100dvh-165px)] lg:w-full lg:rounded-md lg:border lg:border-[#eef0f4] lg:px-4 lg:py-6"
-        >
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h2 id="product-filters-title" className="text-lg font-bold lg:text-sm lg:font-medium lg:uppercase">Filtros:</h2>
-            <button
-              ref={closeButton}
-              type="button"
-              onClick={closeFilters}
-              aria-label="Cerrar filtros"
-              className="grid size-10 place-items-center lg:hidden"
-            >
-              <X aria-hidden="true" />
-            </button>
-          </div>
+    <aside
+      id="product-filters"
+      aria-labelledby="product-filters-title"
+      className="min-w-0 self-start rounded-md border border-[#eef0f4] bg-white px-4 py-3 lg:sticky lg:top-[165px] lg:max-h-[calc(100dvh-165px)] lg:overflow-y-auto lg:overscroll-contain lg:py-6"
+    >
+      <h2 id="product-filters-title" className="mb-2 text-sm font-semibold lg:mb-3 lg:font-medium lg:uppercase">
+        Filtros:
+      </h2>
 
-          {hasProductFilters(filters) && (
-            <button type="button" onClick={() => applyFilters(clearProductFilters(filters))} className="text-sm underline underline-offset-4">
-              Limpiar filtros
-            </button>
-          )}
-          <span role="status" className="sr-only">{isPending ? "Actualizando productos..." : ""}</span>
+      {hasProductFilters(filters) && (
+        <button type="button" onClick={() => applyFilters(clearProductFilters(filters))} className="text-sm underline underline-offset-4">
+          Limpiar filtros
+        </button>
+      )}
+      <span role="status" className="sr-only">{isPending ? "Actualizando productos..." : ""}</span>
 
-          <Suspense fallback={<p role="status" className="mt-3 text-sm text-slate-600">Cargando filtros de joyería...</p>}>
-            <IrisFields request={irisOptions} selected={filters.iris} onToggle={toggleIrisFilter} />
-          </Suspense>
-        </aside>
-      </div>
-    </div>
+      <Suspense fallback={<p role="status" className="mt-3 text-sm text-slate-600">Cargando filtros de joyería...</p>}>
+        <IrisFields request={irisOptions} selected={filters.iris} onToggle={toggleIrisFilter} />
+      </Suspense>
+    </aside>
   );
 }

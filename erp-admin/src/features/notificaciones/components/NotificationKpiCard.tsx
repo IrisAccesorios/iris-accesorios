@@ -8,7 +8,6 @@ interface NotificationKpiCardProps {
   hasError: boolean;
   onRetry: () => void;
   onViewDetails: () => void;
-  accentColor?: "blue" | "red";
 }
 
 export function NotificationKpiCard({
@@ -19,23 +18,16 @@ export function NotificationKpiCard({
   hasError,
   onRetry,
   onViewDetails,
-  accentColor = "blue",
 }: NotificationKpiCardProps) {
   return (
     <article className="w-full overflow-hidden rounded-lg border border-gray-300 bg-white">
-      <div
-        className={`h-1.5 ${
-            accentColor === "red"
-            ? "bg-[#E45C64]"
-            : "bg-[#1C21D1]"
-        }`}
-        />
+      <div className="h-1.5 bg-brand-primary" />
 
       <div className="flex min-h-[120px] items-center gap-4 p-5">
-        <div className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-[#F4F4F4]">
+        <div className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-brand-background">
           <Icon
             aria-hidden="true"
-            className="size-6 text-black"
+            className="size-6 text-brand-primary"
             strokeWidth={1.7}
           />
         </div>
@@ -59,7 +51,7 @@ export function NotificationKpiCard({
               <button
                 type="button"
                 onClick={onRetry}
-                className="mt-1 text-xs font-medium text-[#1C21D1] hover:underline"
+                className="mt-1 text-xs font-medium text-brand-primary hover:underline"
               >
                 Reintentar
               </button>
@@ -75,7 +67,7 @@ export function NotificationKpiCard({
           <button
             type="button"
             onClick={onViewDetails}
-            className="self-end whitespace-nowrap text-xs font-semibold text-black transition hover:text-[#1C21D1] hover:underline"
+            className="self-end whitespace-nowrap text-xs font-semibold text-black transition hover:text-brand-primary hover:underline"
           >
             Ver detalles &gt;
           </button>

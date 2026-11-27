@@ -56,12 +56,16 @@ function setupHeader(href) {
       useRouter: () => ({ push: (target) => calls.push(new URL(target, origin)) }),
     },
     "next/link": { default: ignored },
+    "react-dom": { flushSync: (update) => update() },
     "@/lib/auth-session": {},
     "@/components/cart/MiniCart": { MiniCart: ignored },
     "@/components/brand/Logo": { default: ignored },
     "@/components/layout/BenefitsBar": { BenefitsBar: ignored },
+    "@/components/portal/PortalNavigation": { AccountNavigation: ignored },
+    "@/components/ui/ConfirmDialog": { default: ignored },
     "@/hooks/cart/useCart": { useCart: () => ({ items: [], totalItems: 0 }) },
     "@/hooks/categories/usePublicCategories": { usePublicCategories: () => ({ categories: [] }) },
+    "@/services/auth/auth.service": {},
   }, { window, URLSearchParams });
 
   function form() {
