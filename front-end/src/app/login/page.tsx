@@ -22,7 +22,7 @@ const initialFormData: LoginRequest = {
 };
 
 const inputClassName =
-  "h-12 w-full rounded-lg border border-slate-200 bg-brand-surface-muted px-5 pr-12 text-sm text-brand-text-oscuro outline-none transition placeholder:text-[#8a8a8f] focus:border-brand-primary focus:bg-white focus:ring-4 focus:ring-brand-primary/10 aria-invalid:border-red-600 aria-invalid:focus:border-red-600 aria-invalid:focus:ring-red-600/10";
+  "h-12 w-full rounded-lg border border-slate-200 bg-brand-surface-muted px-4 pr-12 text-base text-brand-text-oscuro outline-none transition placeholder:text-brand-text-muted focus:border-brand-primary focus:bg-white focus:ring-4 focus:ring-brand-primary/10 aria-invalid:border-red-600 aria-invalid:focus:border-red-600 aria-invalid:focus:ring-red-600/10 sm:text-sm";
 const primaryButtonClassName =
   "mx-auto flex h-12 w-full items-center justify-center rounded-md bg-brand-primary px-6 text-base font-bold text-brand-text-claro shadow-sm transition-colors hover:bg-brand-primary-hover focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-primary/20 disabled:cursor-not-allowed disabled:opacity-60";
 
@@ -93,7 +93,7 @@ export default function LoginPage() {
     <section className="min-h-screen w-full overflow-x-hidden bg-brand-background">
       <BenefitsBar />
 
-      <div className="px-5 py-8 sm:px-8 lg:py-10">
+      <div className="px-4 py-5 sm:px-8 sm:py-8 lg:py-10">
         <div className="mx-auto w-full max-w-[1120px]">
         <Link
           href="/"
@@ -103,15 +103,15 @@ export default function LoginPage() {
           <BrandLogo priority />
         </Link>
 
-        <div className="mt-5 grid min-h-[560px] w-full overflow-hidden rounded-2xl border border-brand-border bg-brand-surface shadow-sm md:grid-cols-[minmax(0,1fr)_minmax(22rem,1.08fr)]">
-          <div className="flex items-center justify-center px-6 py-12 sm:px-10 lg:px-14">
+        <div className="mt-4 grid w-full overflow-hidden rounded-2xl border border-brand-border bg-brand-surface shadow-sm md:mt-5 md:min-h-[560px] md:grid-cols-[minmax(0,1fr)_minmax(22rem,1.08fr)]">
+          <div className="flex items-center justify-center px-5 py-8 sm:px-10 md:py-12 lg:px-14">
             <div className="w-full max-w-[390px]">
-              <h1 className="font-fredoka text-center text-5xl leading-[3.08] font-bold text-[#404040] sm:text-[34px]">
+              <h1 className="text-center font-fredoka text-[clamp(1.625rem,7vw,2rem)] leading-tight font-bold text-brand-text-oscuro text-balance md:text-[34px]">
                 ¡Bienvenido de nuevo!
               </h1>
 
               <form
-                className="mt-[18px]"
+                className="mt-6"
                 onSubmit={(event) => void handleSubmit(submitLogin)(event)}
                 noValidate
                 aria-busy={isSubmitting}
@@ -204,7 +204,7 @@ export default function LoginPage() {
                   ) : null}
                 </div>
 
-                <div className="mt-4 flex items-center justify-between gap-3">
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
                   <div className="flex items-center gap-1.5">
                     <input
                       id="rememberMe"
@@ -255,7 +255,7 @@ export default function LoginPage() {
                   {isSubmitting ? "Iniciando sesión..." : "Iniciar sesión"}
                 </button>
 
-                <p className="mt-5 text-center text-xs text-[#8b8b8b]">
+                <p className="mt-5 text-center text-sm text-brand-text-muted">
                   ¿No tienes una cuenta?{" "}
                   <Link
                     href="/registro"

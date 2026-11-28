@@ -117,6 +117,10 @@ function readProductFilters(searchParams: ProductSearchParams): ProductFilterVal
     sortBy: readParam(searchParams, "sortBy") || "createdAt",
     order: readParam(searchParams, "order") || "DESC",
     iris: readIrisSelections(searchParams),
+    irisSwatches: {
+      color_base: readParam(searchParams, "baseColorsSwatch"),
+      color_detail: readParam(searchParams, "detailColorsSwatch"),
+    },
   };
 
   // Validación cruzada: si minPrice > maxPrice, el rango es inválido
@@ -185,7 +189,7 @@ async function getProducts(
   pagination: ProductPaginationValues,
 ) {
   try {
-    const query = buildProductQuery(filters, pagination);
+    const query = buildProductQuery(filters, pagination, false);
     const response = await fetch(`${API_BASE_URL}/ecommerce/products?${query}`, {
       cache: "no-store",
     });

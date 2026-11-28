@@ -6,7 +6,7 @@ import {
 } from "lucide-react";
 
 const benefits = [
-  [Truck, "Envíos gratis en compras +$50"],
+  [Truck, "Envío a domicilio"],
   [RefreshCcw, "Devoluciones hasta 30 días"],
   [ShieldCheck, "Pago 100% seguro"],
   [Headphones, "Atención personal"],

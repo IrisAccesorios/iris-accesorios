@@ -689,7 +689,7 @@ export default function ProductCard({
           }
         >
           <div className="min-w-0 flex-1">
-            {brand && (
+            {brand && brand.toLowerCase() !== "sin marca" && (
               <p
               className={
                 isCompactVariant
@@ -707,7 +707,7 @@ export default function ProductCard({
                   ? "font-sans line-clamp-2 min-h-10 text-sm font-medium uppercase leading-5 tracking-wide text-brand-text-oscuro"
                   : isFavoriteVariant
                   ? "font-sans line-clamp-2 min-h-10 text-[15px] font-semibold leading-5 text-[#111111]"
-                  : "font-sans line-clamp-2 text-sm font-semibold leading-5 text-[#111111]"
+                  : "font-sans line-clamp-2 text-base font-semibold leading-6 text-[#111111]"
               }
             >
               {name}
@@ -848,7 +848,7 @@ export default function ProductCard({
                   isAdding
                 }
                 aria-label={`Agregar ${name} al carrito`}
-                className="flex h-10 items-center justify-center rounded-lg bg-brand-primary-soft text-brand-primary transition-colors hover:bg-brand-action-secondary-hover disabled:cursor-not-allowed disabled:opacity-50"
+                className="flex h-10 items-center justify-center rounded-lg bg-brand-primary-soft text-brand-primary transition-colors hover:bg-brand-navbar-hover disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <ShoppingCart className="h-4 w-4" />
               </button>
