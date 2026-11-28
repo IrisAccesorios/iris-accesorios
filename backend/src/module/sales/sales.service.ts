@@ -1,6 +1,7 @@
 import { createHash } from 'crypto';
 import {
   Injectable,
+  Optional,
   BadRequestException,
   UnprocessableEntityException,
   NotFoundException,
@@ -45,6 +46,7 @@ import {
   PosTaxCalculationService,
   TaxCalculationLineInput,
 } from './services/pos-tax-calculation.service';
+import { PosCashCalculationService } from './services/pos-cash-calculation.service';
 
 interface PreparedItem {
   itemType: PosItemType;
@@ -74,6 +76,8 @@ export class PosSalesService {
     private readonly posCartLineValidator: PosCartLineValidator,
     private readonly posTaxCalculationService: PosTaxCalculationService,
     private readonly dataSource: DataSource,
+    @Optional()
+    private readonly posCashCalculationService?: PosCashCalculationService,
   ) {}
 
   private consolidateItems(items: PosSaleLineItemDto[]): PosSaleLineItemDto[] {
@@ -518,19 +522,26 @@ export class PosSalesService {
       );
       const { summary, lines: calculatedLines } = taxResult;
 
+      if (summary.total <= 0) {
+        throw new UnprocessableEntityException({
+          code: 'INVALID_CHECKOUT_TOTAL',
+          message: 'El total a cobrar en checkout POS debe ser mayor a 0',
+        });
+      }
+
       // 7. Validar monto recibido y calcular vuelto para pagos en efectivo CASH
       let finalAmountReceived: number | null = null;
       let changeAmount = 0;
 
       if (paymentMethod === PosPaymentMethod.CASH) {
-        const received = amountReceived ?? 0;
-        if (received < summary.total) {
-          throw new UnprocessableEntityException(
-            `El monto recibido ($${received.toFixed(2)}) es inferior al total a cobrar ($${summary.total.toFixed(2)})`,
-          );
-        }
-        finalAmountReceived = received;
-        changeAmount = Number((received - summary.total).toFixed(2));
+        const cashCalculator =
+          this.posCashCalculationService ?? new PosCashCalculationService();
+        const cashResult = cashCalculator.calculate(
+          summary.total,
+          amountReceived as number,
+        );
+        finalAmountReceived = cashResult.amountReceived;
+        changeAmount = cashResult.change;
       }
 
       // 8. Crear entidad Sale
