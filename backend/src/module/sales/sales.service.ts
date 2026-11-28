@@ -1,4 +1,5 @@
 import { createHash } from 'crypto';
+import { isUUID } from 'class-validator';
 import {
   Injectable,
   Optional,
@@ -106,6 +107,139 @@ export class PosSalesService {
     return Array.from(map.values());
   }
 
+  static buildPosRequestHash(dto: PosCheckoutDto, userId?: string): string {
+    const normalizedPayload = {
+      operation: 'POS_CHECKOUT',
+      actorId: userId ?? null,
+      branchId: dto.branchId ?? null,
+      customerId: dto.customerId ?? null,
+      dteType: dto.dteType ?? DteType.FACTURA,
+      discountPercentage: Number(dto.discountPercentage ?? 0),
+      paymentMethod: dto.paymentMethod,
+      amountReceived:
+        dto.paymentMethod === PosPaymentMethod.CASH
+          ? (dto.amountReceived ?? null)
+          : null,
+      referenceNumber: dto.referenceNumber ?? null,
+      cardLastFour: dto.cardLastFour ?? null,
+      cardBrand: dto.cardBrand ?? null,
+      authCode: dto.authCode ?? null,
+      items: (dto.items ?? []).map((item) => ({
+        itemType: item.itemType,
+        productId: item.productId ?? null,
+        variantId: item.variantId ?? null,
+        serviceId: item.serviceId ?? null,
+        unitPrice: item.unitPrice ?? null,
+        quantity: item.quantity,
+        notes: item.notes ? item.notes.trim() : null,
+      })),
+    };
+
+    return createHash('sha256')
+      .update(JSON.stringify(normalizedPayload))
+      .digest('hex');
+  }
+
+  private normalizePosIdempotencyKey(idempotencyKey?: string): string | undefined {
+    if (idempotencyKey === undefined) {
+      return undefined;
+    }
+    const cleanKey = idempotencyKey.trim();
+    if (!cleanKey || !isUUID(cleanKey, '4')) {
+      throw new BadRequestException({
+        code: 'INVALID_IDEMPOTENCY_KEY',
+        message: 'La cabecera Idempotency-Key debe ser un UUIDv4 válido',
+      });
+    }
+    return cleanKey;
+  }
+
+  private sanitizeIdempotencyResponse(
+    response: PosCheckoutResponseDto,
+  ): Record<string, any> {
+    const { amountReceived: _ar, change: _ch, ...sanitized } = response as any;
+    return sanitized;
+  }
+
+  private buildReplayResponse(
+    existing: CheckoutIdempotency,
+    requestHash: string,
+    dto: PosCheckoutDto,
+    userId: string | undefined,
+    skipCashCalculation: boolean,
+  ): PosCheckoutResponseDto | null {
+    if (existing.source !== null && existing.source !== undefined) {
+      throw new ConflictException({
+        code: 'IDEMPOTENCY_CONFLICT',
+        message:
+          'La Idempotency-Key pertenece a otro flujo de checkout y no puede reutilizarse en POS',
+      });
+    }
+
+    const snapshot = existing.cartSnapshot as Record<string, any> | null | undefined;
+    if (
+      snapshot &&
+      'actorId' in snapshot &&
+      snapshot.actorId !== (userId ?? null)
+    ) {
+      throw new ConflictException({
+        code: 'IDEMPOTENCY_CONFLICT',
+        message:
+          'La Idempotency-Key especificada pertenece a otro usuario/actor',
+      });
+    }
+
+    if (existing.requestHash !== requestHash) {
+      throw new ConflictException({
+        code: 'IDEMPOTENCY_CONFLICT',
+        message:
+          'La Idempotency-Key especificada ya fue utilizada con un payload diferente',
+      });
+    }
+
+    if (existing.expiresAt && new Date(existing.expiresAt) <= new Date()) {
+      throw new ConflictException({
+        code: 'IDEMPOTENCY_CONFLICT',
+        message: 'La Idempotency-Key especificada ha expirado',
+      });
+    }
+
+    if (existing.status === CheckoutIdempotencyStatus.PROCESSING) {
+      throw new ConflictException({
+        code: 'CHECKOUT_ALREADY_PROCESSING',
+        message:
+          'El checkout asociado a esta solicitud todavía está siendo procesado',
+      });
+    }
+
+    if (existing.status === CheckoutIdempotencyStatus.COMPLETED) {
+      const cached = {
+        ...(existing.response as Record<string, any>),
+      } as PosCheckoutResponseDto;
+      const total = Number(cached.totalAmount ?? (cached as any).total ?? 0);
+
+      if (
+        !skipCashCalculation &&
+        dto.paymentMethod === PosPaymentMethod.CASH &&
+        dto.amountReceived !== undefined &&
+        total > 0
+      ) {
+        const cashCalculator =
+          this.posCashCalculationService ?? new PosCashCalculationService();
+        const transientCash = cashCalculator.calculate(total, dto.amountReceived);
+        cached.amountReceived = transientCash.amountReceived;
+        cached.change = transientCash.change;
+      } else {
+        cached.amountReceived = null;
+        cached.change = 0;
+      }
+
+      return cached;
+    }
+
+    return null;
+  }
+
   async processCheckout(
     dto: PosCheckoutDto,
     userId?: string,
@@ -149,52 +283,24 @@ export class PosSalesService {
       authCode,
     } = dto;
 
-    const requestHash = createHash('sha256')
-      .update(JSON.stringify(dto))
-      .digest('hex');
+    const cleanKey = this.normalizePosIdempotencyKey(idempotencyKey);
+    const requestHash = PosSalesService.buildPosRequestHash(dto, userId);
 
-    if (idempotencyKey?.trim()) {
-      const cleanKey = idempotencyKey.trim();
+    if (cleanKey) {
       const existing = await this.dataSource.manager.findOne(CheckoutIdempotency, {
         where: { key: cleanKey },
       });
 
       if (existing) {
-        if (existing.requestHash !== requestHash) {
-          throw new ConflictException({
-            code: 'IDEMPOTENCY_CONFLICT',
-            message: 'La Idempotency-Key especificada ya fue utilizada con un payload diferente',
-          });
-        }
-
-        if (existing.status === CheckoutIdempotencyStatus.PROCESSING) {
-          throw new ConflictException({
-            code: 'CHECKOUT_ALREADY_PROCESSING',
-            message: 'El checkout asociado a esta solicitud todavía está siendo procesado',
-          });
-        }
-
-        if (existing.status === CheckoutIdempotencyStatus.COMPLETED) {
-          const cached = existing.response as PosCheckoutResponseDto;
-          if (
-            !skipCashCalculation &&
-            paymentMethod === PosPaymentMethod.CASH &&
-            amountReceived !== undefined &&
-            cached?.totalAmount !== undefined
-          ) {
-            const cashCalculator =
-              this.posCashCalculationService ?? new PosCashCalculationService();
-            const transientCash = cashCalculator.calculate(
-              Number(cached.totalAmount),
-              amountReceived,
-            );
-            return {
-              ...cached,
-              amountReceived: transientCash.amountReceived,
-              change: transientCash.change,
-            };
-          }
-          return cached;
+        const replay = this.buildReplayResponse(
+          existing,
+          requestHash,
+          dto,
+          userId,
+          skipCashCalculation,
+        );
+        if (replay) {
+          return replay;
         }
       }
     }
@@ -243,34 +349,57 @@ export class PosSalesService {
       await queryRunner.startTransaction();
 
       let idempotencyRecord: CheckoutIdempotency | null = null;
-      if (idempotencyKey?.trim()) {
-        const cleanKey = idempotencyKey.trim();
-        const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
-        try {
-          idempotencyRecord = queryRunner.manager.create(CheckoutIdempotency, {
-            key: cleanKey,
-            requestHash,
-            customerId: customerId ?? null,
-            status: CheckoutIdempotencyStatus.PROCESSING,
-            expiresAt,
-          });
-          await queryRunner.manager.save(CheckoutIdempotency, idempotencyRecord);
-        } catch (err: any) {
-          if (
-            err?.code === '23505' ||
-            err?.message?.includes('duplicate key') ||
-            err?.message?.includes('UNIQUE constraint')
-          ) {
-            throw new ConflictException({
-              code: 'CHECKOUT_ALREADY_PROCESSING',
-              message: 'Solicitud concurrente procesando la misma clave de idempotencia',
-            });
-          }
-          throw err;
-        }
-      }
 
       try {
+        if (cleanKey) {
+          const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+          try {
+            idempotencyRecord = queryRunner.manager.create(CheckoutIdempotency, {
+              key: cleanKey,
+              requestHash,
+              source: null,
+              customerId: customerId ?? null,
+              cartSnapshot: {
+                operation: 'POS_CHECKOUT',
+                actorId: userId ?? null,
+                branchId: branchId ?? null,
+              },
+              status: CheckoutIdempotencyStatus.PROCESSING,
+              expiresAt,
+            });
+            await queryRunner.manager.save(CheckoutIdempotency, idempotencyRecord);
+          } catch (err: any) {
+            if (
+              err?.code === '23505' ||
+              err?.message?.includes('duplicate key') ||
+              err?.message?.includes('UNIQUE constraint')
+            ) {
+              const concurrent = await this.dataSource.manager.findOne(
+                CheckoutIdempotency,
+                { where: { key: cleanKey } },
+              );
+              if (concurrent) {
+                const replay = this.buildReplayResponse(
+                  concurrent,
+                  requestHash,
+                  dto,
+                  userId,
+                  skipCashCalculation,
+                );
+                if (replay) {
+                  await queryRunner.rollbackTransaction();
+                  return replay;
+                }
+              }
+              throw new ConflictException({
+                code: 'CHECKOUT_ALREADY_PROCESSING',
+                message:
+                  'Solicitud concurrente procesando la misma clave de idempotencia',
+              });
+            }
+            throw err;
+          }
+        }
         // 3. Validar cliente si fue especificado
         let activeCustomerId: string | null = null;
         if (customerId) {
@@ -683,7 +812,9 @@ export class PosSalesService {
 
       if (idempotencyRecord) {
         idempotencyRecord.status = CheckoutIdempotencyStatus.COMPLETED;
-        idempotencyRecord.response = persistedSummaryResponse;
+        idempotencyRecord.response = this.sanitizeIdempotencyResponse(
+          persistedSummaryResponse,
+        );
         await queryRunner.manager.save(CheckoutIdempotency, idempotencyRecord);
       }
 

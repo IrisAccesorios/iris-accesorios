@@ -4,6 +4,7 @@ import {
   Body,
   Headers,
   UseGuards,
+  BadRequestException,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -132,7 +133,23 @@ export class PosSalesController {
     @Headers('x-idempotency-key') xIdempotencyKeyHeader: string | undefined,
     @CurrentUser() user: any,
   ): Promise<SingleResponse<PosCheckoutResponseDto>> {
-    const idempotencyKey = idempotencyKeyHeader || xIdempotencyKeyHeader;
+    const primaryKey = idempotencyKeyHeader?.trim();
+    const aliasKey = xIdempotencyKeyHeader?.trim();
+    if (
+      idempotencyKeyHeader !== undefined &&
+      xIdempotencyKeyHeader !== undefined &&
+      (primaryKey ?? '').toLowerCase() !== (aliasKey ?? '').toLowerCase()
+    ) {
+      throw new BadRequestException({
+        code: 'CONFLICTING_IDEMPOTENCY_HEADERS',
+        message:
+          'Las cabeceras Idempotency-Key y X-Idempotency-Key contienen valores contradictorios',
+      });
+    }
+    const idempotencyKey =
+      idempotencyKeyHeader !== undefined
+        ? idempotencyKeyHeader
+        : xIdempotencyKeyHeader;
     const userId = user?.id ?? user?.userId ?? undefined;
     const userRoles = user?.roles || (user?.rol ? [user.rol] : []);
     const isAdmin = userRoles.some(
