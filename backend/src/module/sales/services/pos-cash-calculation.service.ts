@@ -68,8 +68,11 @@ export class PosCashCalculationService {
 
     const receivedCents = this.toExactCents(amountReceived, 'amountReceived');
     if (receivedCents < totalCents) {
+      const definitiveTotal = totalCents / 100;
+      const receivedAmount = receivedCents / 100;
       throw PosDomainException.insufficientPayment(
-        `El monto recibido ($${(receivedCents / 100).toFixed(2)}) es inferior al total a cobrar ($${(totalCents / 100).toFixed(2)})`,
+        `El monto recibido ($${receivedAmount.toFixed(2)}) es inferior al total a cobrar ($${definitiveTotal.toFixed(2)})`,
+        { total: definitiveTotal, amountReceived: receivedAmount },
       );
     }
 

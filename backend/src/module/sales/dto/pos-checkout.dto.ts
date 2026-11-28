@@ -1,5 +1,6 @@
 import {
   IsNotEmpty,
+  IsDefined,
   IsArray,
   ValidateNested,
   ArrayMinSize,
@@ -13,11 +14,32 @@ import {
   ValidateIf,
   Matches,
 } from 'class-validator';
-import { Type } from 'class-transformer';
+import { Type, Transform } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { PosSaleLineItemDto } from './pos-sale-line-item.dto';
 import { PosPaymentMethod } from '../enums/pos-payment-method.enum';
 import { DteType } from '../enums/dte-type.enum';
+
+function parseStrictMonetaryAmount(value: unknown): unknown {
+  if (typeof value === 'number') {
+    return value;
+  }
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (trimmed.length === 0) {
+      return '';
+    }
+    if (!/^-?\d+(\.\d+)?$/.test(trimmed)) {
+      return value;
+    }
+    const decimalPart = trimmed.split('.')[1];
+    if (decimalPart && decimalPart.length > 2) {
+      return value;
+    }
+    return Number(trimmed);
+  }
+  return value;
+}
 
 export class PosCheckoutDto {
   @ApiPropertyOptional({ description: 'ID de la sucursal emisora (opcional)' })
@@ -50,21 +72,27 @@ export class PosCheckoutDto {
   @ApiProperty({
     enum: PosPaymentMethod,
     example: PosPaymentMethod.CASH,
-    description: 'Método de pago: CASH, CARD o TRANSFER',
+    description: 'Método de pago único permitido: CASH, CARD o TRANSFER (no admite arreglos ni pagos mixtos)',
   })
   @IsNotEmpty({ message: 'El método de pago (paymentMethod) es obligatorio' })
+  @IsString({ message: 'El método de pago debe ser una cadena única válida (CASH, CARD o TRANSFER)' })
   @IsEnum(PosPaymentMethod, { message: 'El método de pago debe ser CASH, CARD o TRANSFER' })
   paymentMethod!: PosPaymentMethod;
 
   @ApiPropertyOptional({
     example: 50.0,
-    description: 'Monto recibido entregado por el cliente (Obligatorio en efectivo CASH)',
+    description: 'Monto recibido entregado por el cliente (Obligatorio en efectivo CASH, positivo, máximo 2 decimales). Ignorado para CARD y TRANSFER.',
   })
   @ValidateIf((o) => o.paymentMethod === PosPaymentMethod.CASH)
-  @IsNotEmpty({ message: 'El monto recibido (amountReceived) es obligatorio para pagos en efectivo (CASH)' })
-  @Type(() => Number)
-  @IsNumber({}, { message: 'El monto recibido debe ser un número válido' })
+  @Transform(({ value }) => parseStrictMonetaryAmount(value))
+  @IsDefined({ message: 'El monto recibido (amountReceived) es obligatorio para pagos en efectivo (CASH)' })
+  @IsNotEmpty({ message: 'El monto recibido (amountReceived) no puede estar vacío para pagos en efectivo (CASH)' })
+  @IsNumber(
+    { allowNaN: false, allowInfinity: false, maxDecimalPlaces: 2 },
+    { message: 'El monto recibido debe ser un número finito válido con máximo 2 decimales' },
+  )
   @Min(0.01, { message: 'El monto recibido debe ser mayor a 0' })
+  @Max(99999999.99, { message: 'El monto recibido excede el rango máximo permitido (99999999.99)' })
   amountReceived?: number;
 
   @ApiPropertyOptional({ example: 'REF-987654', description: 'Número de comprobante o referencia bancaria (TRANSFER/CARD)' })

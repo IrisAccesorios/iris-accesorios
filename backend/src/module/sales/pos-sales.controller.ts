@@ -89,12 +89,17 @@ export class PosSalesController {
   @RequireAnyPermission('sales:create', 'pos:checkout')
   @ApiOperation({
     summary:
-      'Orquestar checkout completo en Punto de Venta (POS) con ticket mixto, validación de pago/efectivo, desglose tributario e idempotencia',
+      'Orquestar checkout completo en Punto de Venta (POS) con ticket mixto, validación estricta de pago/efectivo, desglose tributario e idempotencia',
   })
   @ApiHeader({
     name: 'Idempotency-Key',
     required: false,
-    description: 'Clave UUIDv4 para garantizar ejecución atómica e idempotente del checkout',
+    description: 'Clave de idempotencia estándar para garantizar ejecución atómica del checkout POS',
+  })
+  @ApiHeader({
+    name: 'X-Idempotency-Key',
+    required: false,
+    description: 'Cabecera alternativa de idempotencia equivalente a Idempotency-Key',
   })
   @ApiResponse({
     status: 201,
@@ -103,7 +108,7 @@ export class PosSalesController {
   })
   @ApiResponse({
     status: 400,
-    description: 'Datos de entrada inválidos, malformados o faltante de monto en efectivo',
+    description: 'VALIDATION_ERROR: payload inválido, campos prohibidos, coerción rechazada o faltante de amountReceived en CASH',
   })
   @ApiResponse({
     status: 401,
@@ -111,23 +116,15 @@ export class PosSalesController {
   })
   @ApiResponse({
     status: 403,
-    description: 'Acceso denegado (falta de permisos para pos.checkout.execute o descuentos)',
-  })
-  @ApiResponse({
-    status: 404,
-    description: 'Cliente o servicio no encontrado en catálogo',
+    description: 'Acceso denegado (requiere sales:create o pos:checkout, y pos.discounts.apply para descuentos)',
   })
   @ApiResponse({
     status: 409,
-    description: 'Conflicto por stock insuficiente en productos',
+    description: 'Conflicto por stock insuficiente o conflicto/procesamiento concurrente de Idempotency-Key',
   })
   @ApiResponse({
     status: 422,
-    description: 'Entidad no procesable (ej. monto en efectivo insuficiente o cliente/servicio inactivo)',
-  })
-  @ApiResponse({
-    status: 500,
-    description: 'Error interno del servidor',
+    description: 'Entidad no procesable (INSUFFICIENT_PAYMENT con total definitivo, total <= 0 o cliente/servicio inactivo)',
   })
   async checkout(
     @Body() dto: PosCheckoutDto,
