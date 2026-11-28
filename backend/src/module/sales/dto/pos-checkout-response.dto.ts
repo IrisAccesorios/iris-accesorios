@@ -67,7 +67,10 @@ export class PosCheckoutResponseDto {
   @ApiProperty()
   createdAt!: Date;
 
-  static fromEntity(sale: Sale): PosCheckoutResponseDto {
+  static fromEntity(
+    sale: Sale,
+    transientCash?: { amountReceived: number | null; change: number },
+  ): PosCheckoutResponseDto {
     const dto = new PosCheckoutResponseDto();
     dto.id = sale.id;
     dto.saleNumber = sale.saleNumber;
@@ -75,13 +78,23 @@ export class PosCheckoutResponseDto {
     dto.customerId = sale.customerId ?? null;
     dto.paymentMethod = (sale.paymentMethod as PosPaymentMethod) ?? PosPaymentMethod.CASH;
     dto.dteType = sale.dteType ?? '01';
+    const resolvedCash = transientCash ?? {
+      amountReceived:
+        dto.paymentMethod === PosPaymentMethod.CASH && sale.amountReceived != null
+          ? Number(sale.amountReceived)
+          : null,
+      change:
+        dto.paymentMethod === PosPaymentMethod.CASH
+          ? Number(sale.changeAmount ?? 0)
+          : 0,
+    };
     dto.amountReceived =
-      dto.paymentMethod === PosPaymentMethod.CASH && sale.amountReceived != null
-        ? Number(sale.amountReceived)
+      dto.paymentMethod === PosPaymentMethod.CASH
+        ? resolvedCash.amountReceived
         : null;
     dto.change =
       dto.paymentMethod === PosPaymentMethod.CASH
-        ? Number(sale.changeAmount ?? 0)
+        ? resolvedCash.change
         : 0;
     dto.subtotalAmount = Number(sale.subtotalAmount ?? sale.totalAmount);
     dto.discountPercentage = Number(sale.discountPercentage ?? 0);

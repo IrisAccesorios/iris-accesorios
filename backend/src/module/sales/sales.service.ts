@@ -112,6 +112,29 @@ export class PosSalesService {
     userPermissions: string[] = [],
     idempotencyKey?: string,
   ): Promise<PosCheckoutResponseDto> {
+    return this.executeCheckoutInternal(dto, {
+      userId,
+      userPermissions,
+      idempotencyKey,
+      skipCashCalculation: false,
+    });
+  }
+
+  private async executeCheckoutInternal(
+    dto: PosCheckoutDto,
+    options: {
+      userId?: string;
+      userPermissions?: string[];
+      idempotencyKey?: string;
+      skipCashCalculation?: boolean;
+    },
+  ): Promise<PosCheckoutResponseDto> {
+    const {
+      userId,
+      userPermissions = [],
+      idempotencyKey,
+      skipCashCalculation = false,
+    } = options;
     const {
       items,
       branchId,
@@ -152,7 +175,26 @@ export class PosSalesService {
         }
 
         if (existing.status === CheckoutIdempotencyStatus.COMPLETED) {
-          return existing.response as PosCheckoutResponseDto;
+          const cached = existing.response as PosCheckoutResponseDto;
+          if (
+            !skipCashCalculation &&
+            paymentMethod === PosPaymentMethod.CASH &&
+            amountReceived !== undefined &&
+            cached?.totalAmount !== undefined
+          ) {
+            const cashCalculator =
+              this.posCashCalculationService ?? new PosCashCalculationService();
+            const transientCash = cashCalculator.calculate(
+              Number(cached.totalAmount),
+              amountReceived,
+            );
+            return {
+              ...cached,
+              amountReceived: transientCash.amountReceived,
+              change: transientCash.change,
+            };
+          }
+          return cached;
         }
       }
     }
@@ -529,22 +571,24 @@ export class PosSalesService {
         });
       }
 
-      // 7. Validar monto recibido y calcular vuelto para pagos en efectivo CASH
-      let finalAmountReceived: number | null = null;
-      let changeAmount = 0;
+      // 7. Validar monto recibido y calcular vuelto transitorio para CASH (sin persistir en BD)
+      const transientCash: { amountReceived: number | null; change: number } = {
+        amountReceived: null,
+        change: 0,
+      };
 
-      if (paymentMethod === PosPaymentMethod.CASH) {
+      if (!skipCashCalculation && paymentMethod === PosPaymentMethod.CASH) {
         const cashCalculator =
           this.posCashCalculationService ?? new PosCashCalculationService();
         const cashResult = cashCalculator.calculate(
           summary.total,
           amountReceived as number,
         );
-        finalAmountReceived = cashResult.amountReceived;
-        changeAmount = cashResult.change;
+        transientCash.amountReceived = cashResult.amountReceived;
+        transientCash.change = cashResult.change;
       }
 
-      // 8. Crear entidad Sale
+      // 8. Crear entidad Sale (persistencia neta: amountReceived=null, changeAmount=0)
       const timestamp = Date.now();
       const randomSuffix = Math.floor(Math.random() * 9000 + 1000);
       const saleNumber = `SALE-${timestamp}-${randomSuffix}`;
@@ -555,8 +599,8 @@ export class PosSalesService {
         customerId: activeCustomerId,
         paymentMethod: paymentMethod ?? PosPaymentMethod.CASH,
         dteType: selectedDteType,
-        amountReceived: finalAmountReceived,
-        changeAmount,
+        amountReceived: null,
+        changeAmount: 0,
         subtotalAmount: summary.subtotal,
         discountPercentage: discount,
         discountAmount: summary.discount,
@@ -596,13 +640,13 @@ export class PosSalesService {
 
       const savedDetails = await queryRunner.manager.save(SaleDetail, detailEntities);
 
-      // 10. Persistencia atómica del registro de pago en SalePayment
+      // 10. Persistencia atómica del pago neto en SalePayment (valores neutros de efectivo)
       const paymentEntity = queryRunner.manager.create(SalePayment, {
         saleId: savedSale.id,
         paymentMethod,
         amount: summary.total,
-        amountReceived: finalAmountReceived,
-        changeAmount,
+        amountReceived: null,
+        changeAmount: 0,
         referenceNumber: referenceNumber ?? null,
         cardLastFour: cardLastFour ?? null,
         cardBrand: cardBrand ?? null,
@@ -631,11 +675,15 @@ export class PosSalesService {
 
       savedSale.details = savedDetails;
       savedSale.payments = [savedPayment];
-      const checkoutResult = PosCheckoutResponseDto.fromEntity(savedSale);
+      const persistedSummaryResponse = PosCheckoutResponseDto.fromEntity(savedSale);
+      const checkoutResult = PosCheckoutResponseDto.fromEntity(
+        savedSale,
+        transientCash,
+      );
 
       if (idempotencyRecord) {
         idempotencyRecord.status = CheckoutIdempotencyStatus.COMPLETED;
-        idempotencyRecord.response = checkoutResult;
+        idempotencyRecord.response = persistedSummaryResponse;
         await queryRunner.manager.save(CheckoutIdempotency, idempotencyRecord);
       }
 
@@ -645,8 +693,7 @@ export class PosSalesService {
     } catch (error: any) {
       await queryRunner.rollbackTransaction();
       this.logger.error(
-        `Error al procesar checkout POS: ${error.message}`,
-        error.stack,
+        `Error al procesar checkout POS (${error?.name ?? 'Error'})`,
       );
       throw error;
     } finally {
@@ -660,12 +707,15 @@ export class PosSalesService {
     userId?: string,
     userPermissions: string[] = [],
   ): Promise<PosSaleResponseDto> {
-    const checkoutDto: PosCheckoutDto = {
+    const legacyCheckoutDto: PosCheckoutDto = {
       ...dto,
       paymentMethod: PosPaymentMethod.CASH,
-      amountReceived: 99999999,
     };
-    const checkoutRes = await this.processCheckout(checkoutDto, userId, userPermissions);
+    const checkoutRes = await this.executeCheckoutInternal(legacyCheckoutDto, {
+      userId,
+      userPermissions,
+      skipCashCalculation: true,
+    });
     return PosSaleResponseDto.fromEntity({
       id: checkoutRes.id,
       saleNumber: checkoutRes.saleNumber,
@@ -687,8 +737,8 @@ export class PosSalesService {
       deletedAt: null,
       paymentMethod: checkoutRes.paymentMethod,
       dteType: checkoutRes.dteType,
-      amountReceived: checkoutRes.amountReceived,
-      changeAmount: checkoutRes.change,
+      amountReceived: null,
+      changeAmount: 0,
       payments: [],
     });
   }
