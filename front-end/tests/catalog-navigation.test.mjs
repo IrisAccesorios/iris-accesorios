@@ -171,7 +171,7 @@ test("filter changes push page 1 and checkboxes reflect each URL restored from h
     options: {
       material: [{ code: "Oro", label: "Oro" }],
       color_base: [{ code: "Dorado", label: "Dorado" }],
-      color_detail: [{ code: "Azul", label: "Azul" }],
+      color_detail: [{ code: "Azul", label: "Azul" }, { code: "Dorado y Morado", label: "Dorado y Morado" }, { code: "Morado", label: "Morado" }, { code: "Blanco y Negro", label: "Blanco y Negro" }],
     },
     hasError: false,
   };
@@ -187,6 +187,7 @@ test("filter changes push page 1 and checkboxes reflect each URL restored from h
     "next/navigation": { useRouter: () => router },
     "@/constants/product-pagination": pagination,
     "@/lib/product-filters": productFilters,
+    "@/lib/iris-colors": load("lib/iris-colors.ts"),
   }, { URLSearchParams });
 
   function panel() {
@@ -198,6 +199,10 @@ test("filter changes push page 1 and checkboxes reflect each URL restored from h
         categoryId: "", brand: "", gender: "", size: "", minPrice: "", maxPrice: "",
         availability: "", hasDiscount: "", sortBy: "", order: "",
         iris: productFilters.readIrisSelections(params),
+        irisSwatches: {
+          color_base: current.get("baseColorsSwatch") ?? undefined,
+          color_detail: current.get("detailColorsSwatch") ?? undefined,
+        },
       },
       irisOptions,
     });
@@ -205,7 +210,10 @@ test("filter changes push page 1 and checkboxes reflect each URL restored from h
 
   function checkbox(label) {
     const fields = findElement(panel(), ({ props }) => props.request === irisOptions);
-    const option = findElement(fields.type(fields.props), ({ type, props }) =>
+    const content = fields.type(fields.props);
+    const swatch = findElement(content, ({ type, props }) => type === "button" && props["aria-label"] === label);
+    if (swatch) return { checked: swatch.props["aria-pressed"], onChange: swatch.props.onClick };
+    const option = findElement(content, ({ type, props }) =>
       type === "label" && props.children[1].props.children === label,
     );
     return option.props.children[0].props;
@@ -242,4 +250,17 @@ test("filter changes push page 1 and checkboxes reflect each URL restored from h
   assert.equal(history[index].searchParams.get("page"), "1");
   index--;
   assert.deepEqual(checked(), ["Oro", "Dorado"]);
+  checkbox("Morado").onChange();
+  assert.deepEqual(history[index].searchParams.getAll("detailColors"), ["Dorado y Morado", "Morado"]);
+  assert.equal(checkbox("Morado").checked, true);
+  assert.equal(history[index].searchParams.get("baseColors"), "Dorado");
+  checkbox("Negro").onChange();
+  assert.deepEqual(history[index].searchParams.getAll("detailColors"), ["Blanco y Negro"]);
+  assert.equal(checkbox("Negro").checked, true);
+  assert.equal(checkbox("Blanco").checked, false);
+  checkbox("Blanco").onChange();
+  assert.equal(checkbox("Blanco").checked, true);
+  assert.equal(checkbox("Negro").checked, false);
+  index--;
+  assert.equal(checkbox("Negro").checked, true);
 });

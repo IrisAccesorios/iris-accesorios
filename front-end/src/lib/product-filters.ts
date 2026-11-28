@@ -22,6 +22,7 @@ export type ProductFilterValues = Record<(typeof filterKeys)[number], string> & 
   sortBy: string;
   order: string;
   iris: IrisSelections;
+  irisSwatches?: Partial<Record<"color_base" | "color_detail", string>>;
 };
 
 export type IrisFilterOption = { code: string; label: string };
@@ -46,7 +47,7 @@ export function hasProductFilters(filters: ProductFilterValues): boolean {
 }
 
 export function clearProductFilters(filters: ProductFilterValues): ProductFilterValues {
-  const next = { ...filters, iris: EMPTY_IRIS_SELECTIONS };
+  const next = { ...filters, iris: EMPTY_IRIS_SELECTIONS, irisSwatches: undefined };
   for (const key of filterKeys) next[key] = "";
   return next;
 }
@@ -54,6 +55,7 @@ export function clearProductFilters(filters: ProductFilterValues): ProductFilter
 export function buildProductQuery(
   filters: ProductFilterValues,
   { page, limit }: { page: number; limit: number },
+  includeSwatches = true,
 ): URLSearchParams {
   const query = new URLSearchParams({ page: String(page), limit: String(limit) });
   for (const key of ["search", ...filterKeys, "sortBy", "order"] as const) {
@@ -61,6 +63,10 @@ export function buildProductQuery(
   }
   for (const { key, param } of IRIS_FILTER_GROUPS) {
     for (const value of filters.iris[key]) query.append(param, value);
+    if (includeSwatches && key !== "material" && filters.iris[key].length) {
+      const swatch = filters.irisSwatches?.[key];
+      if (swatch) query.set(`${param}Swatch`, swatch);
+    }
   }
   return query;
 }

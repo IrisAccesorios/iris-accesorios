@@ -5,6 +5,7 @@ import { useId } from "react";
 import type { VariantAttributes } from "@/types/variant-attributes.types";
 
 import { ColorHexInput } from "./ColorHexInput";
+import { IrisColorPicker } from "./IrisColorPicker";
 import type { PurchaseCatalog, PurchaseVariantErrors, PurchaseVariantField, PurchaseVariantValue } from "../../types/purchase-variant.types";
 
 export interface VariantRowProps {
@@ -79,7 +80,7 @@ export function VariantRow({
         return (
           <div key={field.name} className="min-w-0">
             <div className={sharedMaterial ? "flex min-w-0 flex-col gap-1" : "flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center"}>
-              <label htmlFor={inputId} className="shrink-0 text-sm font-medium text-[#4A4A4A]">
+              <label id={`${inputId}-label`} htmlFor={inputId} className="shrink-0 text-sm font-medium text-[#4A4A4A]">
                 {sharedMaterial && field.name === "colorDetail" ? "Color de pieza o detalle (opcional)" : field.label}
               </label>
               {field.name === "color" ? (
@@ -89,6 +90,15 @@ export function VariantRow({
                   ariaLabel="Color de la variante"
                   onChange={(color) => onChange(value.id, "color", color)}
                   className={`w-full ${field.inputWidth}`}
+                />
+              ) : sharedMaterial && (field.name === "colorBase" || field.name === "colorDetail") ? (
+                <IrisColorPicker
+                  id={inputId}
+                  value={value[field.name] ?? ""}
+                  multiple={field.name === "colorDetail"}
+                  disabled={disabled}
+                  errorId={error ? errorId : undefined}
+                  onChange={(color) => onChange(value.id, field.name, color)}
                 />
               ) : (
                 <input
