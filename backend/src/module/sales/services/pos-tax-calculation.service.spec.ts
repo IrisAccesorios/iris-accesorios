@@ -146,4 +146,17 @@ describe('PosTaxCalculationService - Motor de Cálculo Financiero y Tributario',
     expect(result.lines[1].taxIncluded).toBe(0);
     expect(result.lines[2].taxIncluded).toBe(0);
   });
+
+  it('calcula IVA incluido y base imponible exactos para total 17.50 sin descuento', () => {
+    const result = taxService.calculate(
+      [{ unitPrice: 17.5, quantity: 1, taxClassification: TaxClassification.TAXABLE }],
+      0,
+    );
+
+    expect(result.summary.subtotal).toBe(17.5);
+    expect(result.summary.discount).toBe(0);
+    expect(result.summary.total).toBe(17.5);
+    expect(result.summary.taxIncluded).toBe(2.01);
+    expect(result.summary.taxableBase).toBe(15.49);
+  });
 });

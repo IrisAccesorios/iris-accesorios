@@ -256,7 +256,7 @@ describe('PosSalesController', () => {
           ),
         ).toBe(true);
 
-        // 3. CARD sin amountReceived -> 201 con amountReceived: null y change: 0
+        // 3. CARD y TRANSFER sin amountReceived -> 201 con amountReceived: null y change: 0
         mockPosSalesService.processCheckout.mockResolvedValueOnce({
           ...mockCheckoutResponse,
           paymentMethod: PosPaymentMethod.CARD,
@@ -279,6 +279,58 @@ describe('PosSalesController', () => {
           .expect(201);
         expect(cardRes.body.data.data.amountReceived).toBeNull();
         expect(cardRes.body.data.data.change).toBe(0);
+
+        mockPosSalesService.processCheckout.mockResolvedValueOnce({
+          ...mockCheckoutResponse,
+          paymentMethod: PosPaymentMethod.TRANSFER,
+          amountReceived: null,
+          change: 0,
+        });
+        const transferRes = await request(app.getHttpServer())
+          .post('/api/v1/pos/sales/checkout')
+          .send({
+            paymentMethod: PosPaymentMethod.TRANSFER,
+            referenceNumber: 'TRF-2026-001',
+            items: [
+              {
+                itemType: PosItemType.SERVICE,
+                serviceId: '11111111-1111-4111-8111-111111111111',
+                unitPrice: 25,
+                quantity: 1,
+              },
+            ],
+          })
+          .expect(201);
+        expect(transferRes.body.data.data.amountReceived).toBeNull();
+        expect(transferRes.body.data.data.change).toBe(0);
+
+        // 3b. Validación HTTP 400 VALIDATION_ERROR en amountReceived inválido para CASH
+        for (const invalidAmount of [undefined, null, '', 'abc', -1, 10.123]) {
+          const payload: Record<string, any> = {
+            paymentMethod: PosPaymentMethod.CASH,
+            items: [
+              {
+                itemType: PosItemType.SERVICE,
+                serviceId: '11111111-1111-4111-8111-111111111111',
+                unitPrice: 25,
+                quantity: 1,
+              },
+            ],
+          };
+          if (invalidAmount !== undefined) {
+            payload.amountReceived = invalidAmount;
+          }
+          const badCashRes = await request(app.getHttpServer())
+            .post('/api/v1/pos/sales/checkout')
+            .send(payload)
+            .expect(400);
+          expect(badCashRes.body.error.code).toBe('VALIDATION_ERROR');
+          expect(
+            badCashRes.body.error.details.some(
+              (d: any) => d.field === 'amountReceived',
+            ),
+          ).toBe(true);
+        }
 
         // 4. Propagación de 422 INSUFFICIENT_PAYMENT con total definitivo en details
         mockPosSalesService.processCheckout.mockRejectedValueOnce(

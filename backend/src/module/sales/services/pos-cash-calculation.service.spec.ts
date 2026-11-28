@@ -137,4 +137,14 @@ describe('PosCashCalculationService - Motor de Cálculo Monetario en Efectivo', 
       UnprocessableEntityException,
     );
   });
+
+  it('recalcula cambio o rechaza INSUFFICIENT_PAYMENT si el total definitivo cambia respecto al cálculo local', () => {
+    expect(() => cashService.calculate(20.0, 18.5)).toThrow(
+      UnprocessableEntityException,
+    );
+    expect(cashService.calculate(20.0, 25.0)).toEqual({
+      amountReceived: 25,
+      change: 5,
+    });
+  });
 });

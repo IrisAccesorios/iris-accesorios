@@ -346,7 +346,7 @@ describe('POS Security, Idempotency and Mass Assignment Specification', () => {
         items: [
           {
             itemType: PosItemType.PRODUCT,
-            productId: '123e4567-e89b-12d3-a456-426614174001',
+            productId: '123e4567-e89b-42d3-a456-426614174001',
             quantity: 1,
             price: 0.01,
           },
