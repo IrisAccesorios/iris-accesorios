@@ -7,7 +7,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, In, DataSource, Raw } from 'typeorm';
+import { Repository, In, DataSource, Raw, EntityManager } from 'typeorm';
 import * as crypto from 'crypto';
 import * as bcrypt from 'bcrypt';
 import { User } from './entities/user.entity';
@@ -369,6 +369,10 @@ export class UsersService {
     };
   }
 
+  private escapeLikePattern(value: string): string {
+    return value.replace(/[\\%_]/g, '\\$&');
+  }
+
   async findAll(
     page: number = 1,
     limit: number = 10,
@@ -379,23 +383,31 @@ export class UsersService {
       roleId?: string;
     },
   ) {
-    const skip = (page - 1) * limit;
+    const safePage = Math.max(1, Number(page) || 1);
+    const safeLimit = Math.min(100, Math.max(1, Number(limit) || 10));
+    const skip = (safePage - 1) * safeLimit;
     const queryBuilder = this.userRepository
       .createQueryBuilder('user')
       .leftJoinAndSelect('user.roles', 'role')
       .leftJoinAndSelect('user.modulePermissions', 'modulePermission');
 
     if (filters) {
-      if (filters.search) {
+      const trimmedSearch =
+        typeof filters.search === 'string' ? filters.search.trim() : '';
+      if (trimmedSearch) {
+        const escapedSearch = this.escapeLikePattern(trimmedSearch.toLowerCase());
         queryBuilder.andWhere(
-          '(LOWER(user.firstName) LIKE LOWER(:search) OR LOWER(user.lastName) LIKE LOWER(:search) OR LOWER(user.email) LIKE LOWER(:search))',
-          { search: `%${filters.search}%` },
+          `(LOWER(user.firstName) LIKE :search ESCAPE '\\' OR LOWER(user.lastName) LIKE :search ESCAPE '\\' OR LOWER(user.username) LIKE :search ESCAPE '\\' OR LOWER(user.email) LIKE :search ESCAPE '\\' OR LOWER(CONCAT(user.firstName, ' ', user.lastName)) LIKE :search ESCAPE '\\')`,
+          { search: `%${escapedSearch}%` },
         );
       }
 
-      if (filters.email) {
-        queryBuilder.andWhere('LOWER(user.email) LIKE LOWER(:email)', {
-          email: `%${filters.email}%`,
+      const trimmedEmail =
+        typeof filters.email === 'string' ? filters.email.trim() : '';
+      if (trimmedEmail) {
+        const escapedEmail = this.escapeLikePattern(trimmedEmail.toLowerCase());
+        queryBuilder.andWhere(`LOWER(user.email) LIKE :email ESCAPE '\\'`, {
+          email: `%${escapedEmail}%`,
         });
       }
 
@@ -406,16 +418,20 @@ export class UsersService {
       }
 
       if (filters.roleId) {
-        queryBuilder.andWhere('role.id = :roleId', {
-          roleId: filters.roleId,
-        });
+        queryBuilder.andWhere(
+          `EXISTS (SELECT 1 FROM user_roles ur WHERE ur.user_id = user.id AND ur.role_id = :roleId)`,
+          { roleId: filters.roleId },
+        );
       }
     }
 
-    queryBuilder.skip(skip).take(limit).orderBy('user.createdAt', 'DESC');
+    queryBuilder.skip(skip).take(safeLimit).orderBy('user.createdAt', 'DESC');
+    if (typeof queryBuilder.addOrderBy === 'function') {
+      queryBuilder.addOrderBy('user.id', 'DESC');
+    }
 
     const [users, total] = await queryBuilder.getManyAndCount();
-    const totalPages = Math.ceil(total / limit);
+    const totalPages = Math.ceil(total / safeLimit);
 
     const serializedUsers = users.map((u) => {
       const { passwordHash: _, ...rest } = u;
@@ -430,8 +446,8 @@ export class UsersService {
       users: serializedUsers,
       meta: {
         total,
-        page,
-        limit,
+        page: safePage,
+        limit: safeLimit,
         totalPages,
       },
     };
@@ -443,7 +459,7 @@ export class UsersService {
       relations: ['roles', 'roles.permissions', 'modulePermissions'],
     });
 
-    if (!user) {
+    if (!user || user.deletedAt) {
       throw new NotFoundException(`Usuario con ID ${id} no encontrado`);
     }
 
@@ -468,8 +484,12 @@ export class UsersService {
     };
   }
 
-  async isLastActiveSuperadmin(userId: string): Promise<boolean> {
-    const user = await this.userRepository.findOne({
+  async isLastActiveSuperadmin(
+    userId: string,
+    manager?: EntityManager,
+  ): Promise<boolean> {
+    const repo = manager ? manager.getRepository(User) : this.userRepository;
+    const user = await repo.findOne({
       where: { id: userId, isActive: true },
       relations: ['roles'],
     });
@@ -483,7 +503,7 @@ export class UsersService {
       return false;
     }
 
-    const activeSuperadminsCount = await this.userRepository
+    const activeSuperadminsCount = await repo
       .createQueryBuilder('user')
       .innerJoin('user.roles', 'role', 'role.name = :roleName', {
         roleName: 'SUPERADMIN',
@@ -529,7 +549,7 @@ export class UsersService {
       }
 
       // Regla de seguridad: protección de no degradar al único SUPERADMIN activo
-      const isLastSuper = await this.isLastActiveSuperadmin(userId);
+      const isLastSuper = await this.isLastActiveSuperadmin(userId, manager);
       if (isLastSuper) {
         const containsSuperAdmin = roles.some(
           (role) => role.name === 'SUPERADMIN',
@@ -570,36 +590,106 @@ export class UsersService {
         relations: ['roles', 'modulePermissions'],
       });
 
-      if (!user) {
+      if (!user || user.deletedAt) {
         throw new NotFoundException(`Usuario con ID ${id} no encontrado`);
       }
 
-      if (
-        updateUserDto.email &&
-        updateUserDto.email.trim().toLowerCase() !== user.email.toLowerCase()
-      ) {
+      if (updateUserDto.email !== undefined) {
+        if (typeof updateUserDto.email !== 'string') {
+          throw new BadRequestException('El correo electrónico es inválido');
+        }
         const normalizedEmail = updateUserDto.email.trim().toLowerCase();
-        const existingUser = await userRepo.findOne({
-          where: { email: normalizedEmail },
-        });
-        if (existingUser) {
-          throw new ConflictException(
-            'El correo electrónico ya está registrado',
+        if (!normalizedEmail) {
+          throw new BadRequestException('El correo electrónico es obligatorio');
+        }
+        if (normalizedEmail !== (user.email || '').toLowerCase()) {
+          const existingEmail = await this.findExistingByEmail(
+            userRepo,
+            normalizedEmail,
+          );
+          if (existingEmail && existingEmail.id !== id) {
+            throw new ConflictException({
+              code: 'EMAIL_ALREADY_EXISTS',
+              message: existingEmail.deletedAt
+                ? 'El correo electrónico pertenece a una cuenta dada de baja y no puede reutilizarse'
+                : 'El correo electrónico ya está registrado',
+            });
+          }
+          user.email = normalizedEmail;
+        }
+      }
+
+      if (updateUserDto.username !== undefined) {
+        if (typeof updateUserDto.username !== 'string') {
+          throw new BadRequestException('El nombre de usuario es inválido');
+        }
+        const normalizedUsername = updateUserDto.username.trim().toLowerCase();
+        if (
+          !normalizedUsername ||
+          normalizedUsername.length < 3 ||
+          normalizedUsername.length > 50 ||
+          !/^[a-z0-9._-]+$/.test(normalizedUsername)
+        ) {
+          throw new BadRequestException(
+            'El nombre de usuario debe tener entre 3 y 50 caracteres válidos',
           );
         }
-        user.email = normalizedEmail;
+        if (normalizedUsername !== (user.username || '').toLowerCase()) {
+          const existingUsername = await this.findExistingByUsername(
+            userRepo,
+            normalizedUsername,
+          );
+          if (existingUsername && existingUsername.id !== id) {
+            throw new ConflictException({
+              code: 'USERNAME_ALREADY_EXISTS',
+              message: existingUsername.deletedAt
+                ? 'El nombre de usuario pertenece a una cuenta dada de baja y no puede reutilizarse'
+                : 'El nombre de usuario ya está registrado',
+            });
+          }
+          user.username = normalizedUsername;
+        }
       }
 
       if (updateUserDto.firstName !== undefined) {
-        user.firstName = updateUserDto.firstName.trim();
+        if (typeof updateUserDto.firstName !== 'string') {
+          throw new BadRequestException('El nombre debe ser una cadena de texto');
+        }
+        const trimmedFirst = updateUserDto.firstName.trim();
+        if (!trimmedFirst || trimmedFirst.length > 100) {
+          throw new BadRequestException(
+            'El nombre debe tener entre 1 y 100 caracteres',
+          );
+        }
+        user.firstName = trimmedFirst;
       }
 
       if (updateUserDto.lastName !== undefined) {
-        user.lastName = updateUserDto.lastName.trim();
+        if (typeof updateUserDto.lastName !== 'string') {
+          throw new BadRequestException(
+            'El apellido debe ser una cadena de texto',
+          );
+        }
+        const trimmedLast = updateUserDto.lastName.trim();
+        if (!trimmedLast || trimmedLast.length > 100) {
+          throw new BadRequestException(
+            'El apellido debe tener entre 1 y 100 caracteres',
+          );
+        }
+        user.lastName = trimmedLast;
       }
 
       if (updateUserDto.phone !== undefined) {
-        user.phone = updateUserDto.phone ? updateUserDto.phone.trim() : null;
+        if (updateUserDto.phone === null) {
+          user.phone = null;
+        } else if (typeof updateUserDto.phone === 'string') {
+          const trimmedPhone = updateUserDto.phone.trim();
+          user.phone = trimmedPhone.length > 0 ? trimmedPhone : null;
+        } else {
+          throw new BadRequestException(
+            'El teléfono debe ser una cadena de texto o null',
+          );
+        }
       }
 
       if (
@@ -607,7 +697,7 @@ export class UsersService {
         updateUserDto.isActive !== user.isActive
       ) {
         if (updateUserDto.isActive === false) {
-          const isLastSuper = await this.isLastActiveSuperadmin(id);
+          const isLastSuper = await this.isLastActiveSuperadmin(id, manager);
           if (isLastSuper) {
             throw new ConflictException(
               'Operación rechazada: No se puede desactivar al último administrador activo en el sistema.',
@@ -622,10 +712,14 @@ export class UsersService {
       let rolesChanged = false;
       let newRolesNames: string[] = user.roles?.map((r) => r.name) || [];
       if (updateUserDto.roleIds !== undefined) {
+        const uniqueRoleIds = Array.from(new Set(updateUserDto.roleIds));
+        if (uniqueRoleIds.length === 0) {
+          throw new BadRequestException('Debe especificar al menos un rol válido');
+        }
         const roles = await roleRepo.findBy({
-          id: In(updateUserDto.roleIds),
+          id: In(uniqueRoleIds),
         });
-        if (roles.length !== updateUserDto.roleIds.length) {
+        if (roles.length !== uniqueRoleIds.length) {
           throw new NotFoundException(
             'Uno o más roles especificados no fueron encontrados',
           );
@@ -640,7 +734,7 @@ export class UsersService {
           );
         }
 
-        const isLastSuper = await this.isLastActiveSuperadmin(id);
+        const isLastSuper = await this.isLastActiveSuperadmin(id, manager);
         if (isLastSuper) {
           const containsSuperAdmin = roles.some(
             (role) => role.name === 'SUPERADMIN',
@@ -658,7 +752,6 @@ export class UsersService {
         user.tokenVersion = (user.tokenVersion || 0) + 1;
       }
 
-      // Semántica PATCH: undefined conserva permisos previos; [] revoca todos; [...] reemplaza atómicamente
       let addedPermissions: string[] = [];
       let removedPermissions: string[] = [];
       if (updateUserDto.modulePermissions !== undefined) {
@@ -712,7 +805,15 @@ export class UsersService {
       }
 
       delete (user as any).modulePermissions;
-      await userRepo.save(user);
+      try {
+        await userRepo.save(user);
+      } catch (dbError: any) {
+        const sqlState = dbError?.code || dbError?.driverError?.code;
+        if (sqlState === '23505') {
+          this.mapUniqueConstraintError(dbError);
+        }
+        throw dbError;
+      }
 
       this.logger.log(
         JSON.stringify({
@@ -758,11 +859,11 @@ export class UsersService {
       const userRepo = manager.getRepository(User);
 
       const user = await userRepo.findOne({ where: { id } });
-      if (!user) {
+      if (!user || user.deletedAt) {
         throw new NotFoundException(`Usuario con ID ${id} no encontrado`);
       }
 
-      const isLastSuper = await this.isLastActiveSuperadmin(id);
+      const isLastSuper = await this.isLastActiveSuperadmin(id, manager);
       if (isLastSuper) {
         throw new ConflictException(
           'Operación rechazada: No se puede eliminar o desactivar al último administrador activo en el sistema.',
@@ -772,10 +873,10 @@ export class UsersService {
       user.isActive = false;
       user.tokenVersion = (user.tokenVersion || 0) + 1;
       await userRepo.save(user);
-      return userRepo.softRemove(user);
+      const softRemoved = await userRepo.softRemove(user);
+      await this.refreshTokenService.revokeAllUserTokens(id, manager);
+      return softRemoved;
     });
-
-    await this.refreshTokenService.revokeAllUserTokens(id);
 
     this.logger.log(
       JSON.stringify({

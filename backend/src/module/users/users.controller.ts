@@ -206,7 +206,7 @@ export class UsersController {
     name: 'limit',
     required: false,
     type: Number,
-    description: 'Cantidad de elementos por página',
+    description: 'Cantidad de elementos por página (máximo 100)',
     example: 10,
   })
   @ApiQuery({
@@ -214,13 +214,13 @@ export class UsersController {
     required: false,
     type: String,
     description:
-      'Término de búsqueda parcial sobre first_name, last_name o email (case-insensitive)',
+      'Término de búsqueda parcial sobre nombre, apellido, nombre completo, username o email (case-insensitive)',
   })
   @ApiQuery({
     name: 'email',
     required: false,
     type: String,
-    description: 'Búsqueda parcial/coincidencia sobre email usando ILIKE',
+    description: 'Búsqueda parcial sobre email (escapa comodines % y _)',
   })
   @ApiQuery({
     name: 'isActive',

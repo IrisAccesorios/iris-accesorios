@@ -378,4 +378,209 @@ describe('UsersController', () => {
       );
     });
   });
+
+  describe('BE-FIX/EQP01-05: Contrato HTTP PATCH, GET y DELETE /users', () => {
+    const userUuid = 'd3b07384-d113-49cd-a5d6-8c4d5865dec9';
+    const roleUuid = 'a2b16384-c113-49cd-b5d6-8c4d5865dec1';
+
+    const buildApp = async () => {
+      const appModule: TestingModule = await Test.createTestingModule({
+        controllers: [UsersController],
+        providers: [{ provide: UsersService, useValue: service }],
+      })
+        .overrideGuard(JwtAuthGuard)
+        .useValue({
+          canActivate: (ctx: any) => {
+            const req = ctx.switchToHttp().getRequest();
+            req.user = {
+              id: 'admin-id',
+              userId: 'admin-id',
+              email: 'admin@empresa.com',
+              roles: ['ADMIN'],
+            };
+            return true;
+          },
+        })
+        .overrideGuard(RolesGuard)
+        .useValue({ canActivate: () => true })
+        .overrideGuard(PermissionsGuard)
+        .useValue({ canActivate: () => true })
+        .compile();
+
+      const app = appModule.createNestApplication();
+      app.setGlobalPrefix('api/v1');
+      app.useGlobalPipes(
+        new ValidationPipe({
+          whitelist: true,
+          forbidNonWhitelisted: true,
+          transform: true,
+          errorHttpStatusCode: HttpStatus.BAD_REQUEST,
+          exceptionFactory: (errors) =>
+            new BadRequestException({
+              code: 'VALIDATION_ERROR',
+              message: 'Error de validación en los datos enviados',
+              details: formatValidationErrors(errors),
+            }),
+        }),
+      );
+      app.useGlobalInterceptors(new ResponseInterceptor());
+      app.useGlobalFilters(new AllExceptionsFilter());
+      await app.init();
+      return app;
+    };
+
+    it('valida PATCH /users/:id (parcial, limpieza de phone, rechazo de null y campos sensibles, 409)', async () => {
+      const app = await buildApp();
+      try {
+        service.update.mockResolvedValueOnce({
+          id: userUuid,
+          username: 'nuevo.alias',
+          firstName: 'Ana',
+          lastName: 'Gutiérrez',
+          email: 'ana@empresa.com',
+          phone: null,
+          isActive: true,
+          isBlocked: false,
+          mustChangePassword: false,
+          failedLoginAttempts: 0,
+          lockedUntil: null,
+          passwordHash: '$2b$10$secret-hash',
+          createdAt: new Date('2026-08-26T12:00:00.000Z'),
+          updatedAt: new Date('2026-08-27T12:00:00.000Z'),
+          roles: [{ id: roleUuid, name: 'EMPLEADO', description: 'Empleado' }],
+          modulePermissions: ['orders'],
+        });
+
+        const patchOk = await request(app.getHttpServer())
+          .patch(`/api/v1/users/${userUuid}`)
+          .send({ username: '  Nuevo.Alias  ', phone: '   ' })
+          .expect(200);
+        expect(service.update).toHaveBeenCalledWith(
+          userUuid,
+          expect.objectContaining({ username: 'nuevo.alias', phone: null }),
+          expect.objectContaining({ id: 'admin-id', roles: ['ADMIN'] }),
+        );
+        expect(patchOk.body.data.data.username).toBe('nuevo.alias');
+        expect(patchOk.body.data.data.phone).toBeNull();
+        expect(patchOk.body.data.data.passwordHash).toBeUndefined();
+
+        await request(app.getHttpServer())
+          .patch(`/api/v1/users/${userUuid}`)
+          .send({ firstName: null })
+          .expect(400);
+
+        for (const sensitivePayload of [
+          { passwordHash: 'x' },
+          { mustChangePassword: false },
+          { isBlocked: false },
+          { failedLoginAttempts: 0 },
+        ]) {
+          await request(app.getHttpServer())
+            .patch(`/api/v1/users/${userUuid}`)
+            .send(sensitivePayload)
+            .expect(400);
+        }
+
+        service.update.mockRejectedValueOnce(
+          new ConflictException({
+            code: 'USERNAME_ALREADY_EXISTS',
+            message: 'El nombre de usuario ya está en uso',
+          }),
+        );
+        const dupUsernameRes = await request(app.getHttpServer())
+          .patch(`/api/v1/users/${userUuid}`)
+          .send({ username: 'ocupado' })
+          .expect(409);
+        expect(dupUsernameRes.body.error.code).toBe('USERNAME_ALREADY_EXISTS');
+      } finally {
+        await app.close();
+      }
+    });
+
+    it('valida GET /users, GET /users/:id y DELETE /users/:id (204 sin cuerpo, 404 y 409)', async () => {
+      const app = await buildApp();
+      try {
+        service.findAll.mockResolvedValueOnce({
+          users: [
+            {
+              id: userUuid,
+              username: 'ana.gutierrez',
+              firstName: 'Ana',
+              lastName: 'Gutiérrez',
+              email: 'ana@empresa.com',
+              phone: '7777-8888',
+              isActive: true,
+              isBlocked: false,
+              mustChangePassword: true,
+              failedLoginAttempts: 0,
+              lockedUntil: null,
+              passwordHash: '$2b$10$hidden',
+              roles: [{ id: roleUuid, name: 'EMPLEADO', description: 'Empleado' }],
+              modulePermissions: ['pos', 'orders'],
+            },
+          ],
+          meta: { total: 1, page: 1, limit: 10, totalPages: 1 },
+        });
+
+        const listRes = await request(app.getHttpServer())
+          .get(`/api/v1/users?search=ana&roleId=${roleUuid}&page=1&limit=10`)
+          .expect(200);
+        expect(Array.isArray(listRes.body.data.data)).toBe(true);
+        expect(listRes.body.data.data[0].modulePermissions).toEqual(['pos', 'orders']);
+        expect(listRes.body.data.meta).toEqual({
+          total: 1,
+          page: 1,
+          limit: 10,
+          totalPages: 1,
+        });
+        expect(JSON.stringify(listRes.body)).not.toContain('passwordHash');
+
+        await request(app.getHttpServer())
+          .get('/api/v1/users?limit=101')
+          .expect(400);
+
+        service.findOne.mockResolvedValueOnce({
+          id: userUuid,
+          username: 'ana.gutierrez',
+          firstName: 'Ana',
+          lastName: 'Gutiérrez',
+          email: 'ana@empresa.com',
+          isActive: true,
+          isBlocked: false,
+          mustChangePassword: true,
+          failedLoginAttempts: 0,
+          passwordHash: '$2b$10$hidden',
+          roles: [{ id: roleUuid, name: 'EMPLEADO', description: 'Empleado' }],
+          modulePermissions: ['pos'],
+          permissions: ['users.read'],
+        });
+        const detailRes = await request(app.getHttpServer())
+          .get(`/api/v1/users/${userUuid}`)
+          .expect(200);
+        expect(detailRes.body.data.data.modulePermissions).toEqual(['pos']);
+        expect(detailRes.body.data.data.permissions).toEqual(['users.read']);
+        expect(JSON.stringify(detailRes.body)).not.toContain('passwordHash');
+
+        service.findOne.mockRejectedValueOnce(new NotFoundException('Usuario no encontrado'));
+        await request(app.getHttpServer())
+          .get(`/api/v1/users/${userUuid}`)
+          .expect(404);
+
+        service.remove.mockResolvedValueOnce({ id: userUuid, isActive: false });
+        const delRes = await request(app.getHttpServer())
+          .delete(`/api/v1/users/${userUuid}`)
+          .expect(204);
+        expect(delRes.text).toBe('');
+
+        service.remove.mockRejectedValueOnce(
+          new ConflictException('No se puede eliminar al último SUPERADMIN activo'),
+        );
+        await request(app.getHttpServer())
+          .delete(`/api/v1/users/${userUuid}`)
+          .expect(409);
+      } finally {
+        await app.close();
+      }
+    });
+  });
 });

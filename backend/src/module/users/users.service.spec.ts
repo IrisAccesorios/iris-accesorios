@@ -36,10 +36,17 @@ describe('UsersService', () => {
 
   const mockQueryBuilder = {
     innerJoin: jest.fn().mockReturnThis(),
+    leftJoinAndSelect: jest.fn().mockReturnThis(),
     withDeleted: jest.fn().mockReturnThis(),
     where: jest.fn().mockReturnThis(),
+    andWhere: jest.fn().mockReturnThis(),
+    skip: jest.fn().mockReturnThis(),
+    take: jest.fn().mockReturnThis(),
+    orderBy: jest.fn().mockReturnThis(),
+    addOrderBy: jest.fn().mockReturnThis(),
     getCount: jest.fn(),
     getOne: jest.fn().mockResolvedValue(null),
+    getManyAndCount: jest.fn().mockResolvedValue([[], 0]),
   };
 
   const mockUserRepository = {
@@ -145,9 +152,16 @@ describe('UsersService', () => {
 
     jest.clearAllMocks();
     mockQueryBuilder.innerJoin.mockReturnThis();
+    mockQueryBuilder.leftJoinAndSelect.mockReturnThis();
     mockQueryBuilder.withDeleted.mockReturnThis();
     mockQueryBuilder.where.mockReturnThis();
+    mockQueryBuilder.andWhere.mockReturnThis();
+    mockQueryBuilder.skip.mockReturnThis();
+    mockQueryBuilder.take.mockReturnThis();
+    mockQueryBuilder.orderBy.mockReturnThis();
+    mockQueryBuilder.addOrderBy.mockReturnThis();
     mockQueryBuilder.getOne.mockResolvedValue(null);
+    mockQueryBuilder.getManyAndCount.mockResolvedValue([[], 0]);
     mockDataSource.createQueryRunner.mockReturnValue(mockQueryRunner);
     mockQueryRunner.connect.mockResolvedValue(undefined);
     mockQueryRunner.startTransaction.mockResolvedValue(undefined);
@@ -429,12 +443,8 @@ describe('UsersService', () => {
         email: 'john@example.com',
       } as User;
 
-      mockUserRepository.findOne.mockImplementation(({ where }) => {
-        if (where.id === 'user-uuid') return Promise.resolve(mockUser);
-        if (where.email === 'duplicate@example.com')
-          return Promise.resolve({ id: 'other-uuid' } as User);
-        return Promise.resolve(null);
-      });
+      mockUserRepository.findOne.mockResolvedValueOnce(mockUser);
+      mockQueryBuilder.getOne.mockResolvedValueOnce({ id: 'other-uuid' });
 
       await expect(
         service.update('user-uuid', { email: 'duplicate@example.com' }),
@@ -535,6 +545,7 @@ describe('UsersService', () => {
       expect(mockUserRepository.softRemove).toHaveBeenCalled();
       expect(mockRefreshTokenService.revokeAllUserTokens).toHaveBeenCalledWith(
         'user-uuid',
+        mockEntityManager,
       );
     });
   });
@@ -1258,6 +1269,246 @@ describe('UsersService', () => {
           roleIds: ['role-id'],
         }),
       ).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('BE-FIX/EQP01-05: Edición, listado, detalle y baja de empleados', () => {
+    it('update normaliza username, permite omitirlo o conservar el mismo, y rechaza colisiones activas o soft-deleted', async () => {
+      const baseUser = {
+        id: 'user-uuid-1',
+        username: 'ana.g',
+        firstName: 'Ana',
+        lastName: 'G',
+        email: 'ana@empresa.com',
+        phone: '7000-0000',
+        passwordHash: '$2b$10$preserved',
+        mustChangePassword: true,
+        failedLoginAttempts: 2,
+        isBlocked: false,
+        lockedUntil: null,
+        isActive: true,
+        deletedAt: null,
+        tokenVersion: 1,
+        roles: [{ id: 'role-1', name: 'EMPLEADO' }],
+        modulePermissions: [],
+      } as unknown as User;
+
+      mockUserRepository.findOne.mockResolvedValue({ ...baseUser });
+      mockUserRepository.save.mockImplementation((u) => Promise.resolve(u));
+      mockQueryBuilder.getOne.mockResolvedValue(null);
+
+      const updated = await service.update('user-uuid-1', {
+        username: '  Ana.Actualizada  ',
+        phone: '',
+      });
+
+      expect(updated.username).toBe('ana.actualizada');
+      expect(updated.phone).toBeNull();
+      expect((updated as any).passwordHash).toBeUndefined();
+      expect(mockUserRepository.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          passwordHash: '$2b$10$preserved',
+          mustChangePassword: true,
+          failedLoginAttempts: 2,
+        }),
+      );
+      expect(updated.mustChangePassword).toBe(true);
+      expect(updated.failedLoginAttempts).toBe(2);
+
+      mockUserRepository.findOne.mockResolvedValue({ ...baseUser });
+      const sameUsernameRes = await service.update('user-uuid-1', {
+        username: '  ANA.G ',
+      });
+      expect(sameUsernameRes.username).toBe('ana.g');
+
+      mockUserRepository.findOne.mockResolvedValue({ ...baseUser });
+      mockQueryBuilder.getOne.mockResolvedValueOnce({
+        id: 'other-deleted-user',
+        username: 'duplicado',
+        deletedAt: new Date(),
+      });
+      await expect(
+        service.update('user-uuid-1', { username: 'duplicado' }),
+      ).rejects.toMatchObject({
+        response: expect.objectContaining({ code: 'USERNAME_ALREADY_EXISTS' }),
+      });
+
+      mockUserRepository.findOne.mockResolvedValue({ ...baseUser });
+      mockQueryBuilder.getOne.mockResolvedValue(null);
+      mockUserRepository.save.mockRejectedValueOnce({
+        code: '23505',
+        detail: 'Key (lower(username))=(ocupado) already exists.',
+      });
+      await expect(
+        service.update('user-uuid-1', { username: 'ocupado' }),
+      ).rejects.toMatchObject({
+        response: expect.objectContaining({ code: 'USERNAME_ALREADY_EXISTS' }),
+      });
+
+      mockUserRepository.findOne.mockResolvedValue({ ...baseUser });
+      mockUserRepository.save.mockRejectedValueOnce({
+        code: '23505',
+        detail: 'Key (lower(email))=(dup@empresa.com) already exists.',
+      });
+      await expect(
+        service.update('user-uuid-1', { email: 'dup@empresa.com' }),
+      ).rejects.toMatchObject({
+        response: expect.objectContaining({ code: 'EMAIL_ALREADY_EXISTS' }),
+      });
+    });
+
+    it('update maneja valores null inesperados sin lanzar error de .trim()', async () => {
+      const baseUser = {
+        id: 'user-uuid-2',
+        username: 'carlos.r',
+        firstName: 'Carlos',
+        lastName: 'R',
+        email: 'carlos@empresa.com',
+        phone: '7111-2222',
+        isActive: true,
+        roles: [{ id: 'role-1', name: 'EMPLEADO' }],
+        modulePermissions: [],
+      } as unknown as User;
+
+      mockUserRepository.findOne.mockResolvedValue({ ...baseUser });
+      await expect(
+        service.update('user-uuid-2', { firstName: null as any }),
+      ).rejects.toThrow(BadRequestException);
+
+      mockUserRepository.findOne.mockResolvedValue({ ...baseUser });
+      await expect(
+        service.update('user-uuid-2', { username: null as any }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('findAll busca en username y nombre completo escapando % y _, filtra roleId vía EXISTS y ordena con tiebreaker id DESC', async () => {
+      mockQueryBuilder.getManyAndCount.mockResolvedValueOnce([
+        [
+          {
+            id: 'u-1',
+            username: 'maria_pos',
+            firstName: 'Maria',
+            lastName: 'Lopez',
+            email: 'maria@empresa.com',
+            roles: [
+              { id: 'r-1', name: 'CAJERO' },
+              { id: 'r-2', name: 'EMPLEADO' },
+            ],
+            modulePermissions: [{ moduleCode: 'pos' }, { moduleCode: 'orders' }],
+          },
+        ],
+        1,
+      ]);
+
+      const result = await service.findAll(1, 150, {
+        search: 'maria_100%',
+        roleId: 'r-1',
+        isActive: true,
+      });
+
+      expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith(
+        expect.stringContaining("LOWER(user.username) LIKE :search ESCAPE '\\'"),
+        expect.objectContaining({ search: '%maria\\_100\\%%' }),
+      );
+      expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith(
+        expect.stringContaining("CONCAT(user.firstName, ' ', user.lastName)"),
+        expect.objectContaining({ search: '%maria\\_100\\%%' }),
+      );
+      expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith(
+        expect.stringContaining('EXISTS (SELECT 1 FROM user_roles'),
+        { roleId: 'r-1' },
+      );
+      expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith(
+        'user.isActive = :isActive',
+        { isActive: true },
+      );
+      expect(mockQueryBuilder.orderBy).toHaveBeenCalledWith('user.createdAt', 'DESC');
+      expect(mockQueryBuilder.addOrderBy).toHaveBeenCalledWith('user.id', 'DESC');
+      expect(mockQueryBuilder.take).toHaveBeenCalledWith(100);
+      expect(result.users[0].roles).toHaveLength(2);
+      expect(result.users[0].modulePermissions).toEqual(['pos', 'orders']);
+      expect(result.meta).toEqual({
+        total: 1,
+        page: 1,
+        limit: 100,
+        totalPages: 1,
+      });
+    });
+
+    it('findOne retorna códigos de permisos/módulos y lanza NotFoundException si no existe o está soft-deleted', async () => {
+      mockUserRepository.findOne.mockResolvedValueOnce(null);
+      await expect(service.findOne('missing-id')).rejects.toThrow(NotFoundException);
+
+      mockUserRepository.findOne.mockResolvedValueOnce({
+        id: 'deleted-id',
+        deletedAt: new Date(),
+      } as User);
+      await expect(service.findOne('deleted-id')).rejects.toThrow(NotFoundException);
+
+      mockUserRepository.findOne.mockResolvedValueOnce({
+        id: 'valid-id',
+        username: 'valid.user',
+        deletedAt: null,
+        roles: [
+          {
+            id: 'r-1',
+            name: 'ADMIN',
+            permissions: [{ code: 'users.read' }, { code: 'users.update' }],
+          },
+        ],
+        modulePermissions: [{ moduleCode: 'users' }],
+      } as unknown as User);
+      const found = await service.findOne('valid-id');
+      expect(found.permissions).toEqual(['users.read', 'users.update']);
+      expect(found.modulePermissions).toEqual(['users']);
+    });
+
+    it('remove ejecuta baja lógica transaccional revocando sesiones con manager, incrementando tokenVersion y revirtiendo si falla', async () => {
+      const targetUser = {
+        id: 'emp-delete-1',
+        isActive: true,
+        tokenVersion: 3,
+        deletedAt: null,
+        roles: [{ name: 'EMPLEADO' }],
+      } as unknown as User;
+
+      mockUserRepository.findOne.mockResolvedValueOnce({ ...targetUser });
+      mockUserRepository.save.mockImplementationOnce((u) => Promise.resolve(u));
+      mockUserRepository.softRemove.mockImplementationOnce((u) =>
+        Promise.resolve({ ...u, deletedAt: new Date() }),
+      );
+
+      const deleted = await service.remove('emp-delete-1');
+      expect(deleted.isActive).toBe(false);
+      expect(deleted.tokenVersion).toBe(4);
+      expect(mockRefreshTokenService.revokeAllUserTokens).toHaveBeenCalledWith(
+        'emp-delete-1',
+        mockEntityManager,
+      );
+
+      mockUserRepository.findOne.mockResolvedValueOnce({
+        id: 'already-deleted',
+        deletedAt: new Date(),
+      } as User);
+      await expect(service.remove('already-deleted')).rejects.toThrow(
+        NotFoundException,
+      );
+
+      mockUserRepository.findOne.mockResolvedValueOnce({
+        id: 'emp-rollback',
+        isActive: true,
+        tokenVersion: 1,
+        deletedAt: null,
+        roles: [{ name: 'EMPLEADO' }],
+      } as unknown as User);
+      mockUserRepository.save.mockResolvedValueOnce({ id: 'emp-rollback' });
+      mockUserRepository.softRemove.mockResolvedValueOnce({ id: 'emp-rollback' });
+      mockRefreshTokenService.revokeAllUserTokens.mockRejectedValueOnce(
+        new Error('DB revoke failure'),
+      );
+      await expect(service.remove('emp-rollback')).rejects.toThrow(
+        'DB revoke failure',
+      );
     });
   });
 });
