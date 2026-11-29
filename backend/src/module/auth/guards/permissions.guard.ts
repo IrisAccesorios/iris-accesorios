@@ -15,6 +15,7 @@ import {
 import { REQUIRE_MODULE_KEY } from '../decorators/require-module.decorator';
 import { AuthorizationService } from '../services/authorization.service';
 import { normalizeModuleCode } from '../../permissions/constants/module-catalog.constant';
+import { assertPasswordChangeNotPending } from './must-change-password.guard';
 
 @Injectable()
 export class PermissionsGuard implements CanActivate {
@@ -74,6 +75,8 @@ export class PermissionsGuard implements CanActivate {
     if (!user || (!user.userId && !user.id)) {
       throw new UnauthorizedException('Acceso no autorizado: Usuario no autenticado');
     }
+
+    assertPasswordChangeNotPending(context, user);
 
     const authService = this.authorizationService || this.fallbackAuthService;
 

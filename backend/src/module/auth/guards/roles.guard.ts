@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { ROLES_KEY } from '../decorators/roles.decorator';
+import { assertPasswordChangeNotPending } from './must-change-password.guard';
 
 @Injectable()
 export class RolesGuard implements CanActivate {
@@ -29,6 +30,8 @@ export class RolesGuard implements CanActivate {
     if (!user) {
       throw new UnauthorizedException('Acceso no autorizado: Usuario no autenticado');
     }
+
+    assertPasswordChangeNotPending(context, user);
 
     // Roles validados contra BD inyectados por JwtStrategy
     const userRoles: string[] = Array.isArray(user.roles)

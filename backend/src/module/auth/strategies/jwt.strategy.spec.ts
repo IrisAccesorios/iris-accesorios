@@ -41,13 +41,15 @@ describe('JwtStrategy (BE-EQP02-06)', () => {
     strategy = module.get<JwtStrategy>(JwtStrategy);
   });
 
-  it('valida exitosamente y resuelve permisos desde roles persistidos y modulePermissions', async () => {
+  it('valida exitosamente, propaga mustChangePassword y username, y resuelve permisos desde roles persistidos', async () => {
     mockUserRepository.findOne.mockResolvedValue({
       id: 'user-uuid-1',
+      username: 'user.erp',
       email: 'user@example.com',
       isActive: true,
       isBlocked: false,
       lockedUntil: null,
+      mustChangePassword: true,
       tokenVersion: 2,
       deletedAt: null,
       roles: [{ name: 'EMPLEADO' }],
@@ -62,6 +64,8 @@ describe('JwtStrategy (BE-EQP02-06)', () => {
 
     const result = await strategy.validate(payload);
     expect(result.id).toBe('user-uuid-1');
+    expect(result.username).toBe('user.erp');
+    expect(result.mustChangePassword).toBe(true);
     expect(result.roles).toEqual(['EMPLEADO']);
     expect(result.modulePermissions).toEqual(['dashboard']);
     expect(result.permissions).toContain('dashboard:read');

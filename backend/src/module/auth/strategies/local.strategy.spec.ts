@@ -80,17 +80,19 @@ describe('LocalStrategy', () => {
     strategy = module.get<LocalStrategy>(LocalStrategy);
   });
 
-  it('debe autenticar correctamente con username válido', async () => {
+  it('debe autenticar correctamente con username y clave temporal conservando mustChangePassword=true sin exponer hash', async () => {
     const qb = userRepository.createQueryBuilder();
-    qb.getOne.mockResolvedValue(mockUser);
+    const firstAccessUser = { ...mockUser, mustChangePassword: true };
+    qb.getOne.mockResolvedValue(firstAccessUser);
 
-    const result = await strategy.validate('juan.perez', 'password123');
+    const result = await strategy.validate('  JUAN.PEREZ  ', 'password123');
 
     expect(result).toBeDefined();
     expect(result.username).toBe('juan.perez');
     expect(result.email).toBe('juan@example.com');
+    expect(result.mustChangePassword).toBe(true);
     expect(result.passwordHash).toBeUndefined();
-    expect(authService.checkLockout).toHaveBeenCalledWith(mockUser);
+    expect(authService.checkLockout).toHaveBeenCalledWith(firstAccessUser);
   });
 
   it('debe autenticar de forma insensible a mayúsculas (case-insensitive)', async () => {

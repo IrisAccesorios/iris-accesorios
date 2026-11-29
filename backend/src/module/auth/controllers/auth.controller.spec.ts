@@ -99,8 +99,18 @@ describe('AuthController', () => {
       expect(result.mustChangePassword).toBe(false);
       expect(result.user.username).toBe('juan.perez');
       expect(result.user.email).toBe('juan@example.com');
+      expect((result.user as any).passwordHash).toBeUndefined();
       expect(authService.issueAccessToken).toHaveBeenCalledWith(mockUser);
       expect(authService.issueRefreshToken).toHaveBeenCalledWith(mockUser.id);
+
+      const firstAccessUser = { ...mockUser, mustChangePassword: true };
+      const firstLogin = await controller.login(
+        { user: firstAccessUser },
+        { email: 'juan@example.com', password: 'TempPassword1!' } as any,
+      );
+      expect(firstLogin.mustChangePassword).toBe(true);
+      expect(firstLogin.user.mustChangePassword).toBe(true);
+      expect((firstLogin.user as any).passwordHash).toBeUndefined();
     });
   });
 

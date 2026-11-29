@@ -10,7 +10,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, DataSource } from 'typeorm';
+import { Repository, DataSource, EntityManager } from 'typeorm';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
@@ -21,6 +21,7 @@ import { PasswordResetToken } from '../../users/entities/password-reset-token.en
 import { PASSWORD_COMPLEXITY_REGEX } from '../dto/change-password.dto';
 import { Cart } from '../../cart/entities/cart.entity';
 import { HashService } from './hash.service';
+import { RefreshTokenService } from './refresh-token.service';
 import { RegisterDto } from '../dto/register.dto';
 import { MailService } from '../../mail/services/mail.service';
 
@@ -48,6 +49,8 @@ export class AuthService {
     private readonly mailService?: MailService,
     @Optional()
     private readonly dataSource?: DataSource,
+    @Optional()
+    private readonly refreshTokenService?: RefreshTokenService,
   ) {}
 
   /**
@@ -453,7 +456,10 @@ export class AuthService {
   /**
    * Emite un Refresh Token (JWT) con vigencia de 7 días, calcula su hash SHA-256 y lo guarda en BD.
    */
-  async issueRefreshToken(userId: string): Promise<string> {
+  async issueRefreshToken(
+    userId: string,
+    manager?: EntityManager,
+  ): Promise<string> {
     const refreshSecret =
       this.configService.get<string>('JWT_REFRESH_SECRET') ||
       this.configService.get<string>('JWT_SECRET') ||
@@ -464,14 +470,17 @@ export class AuthService {
     );
 
     const rawRefreshToken = await this.jwtService.signAsync(
-      { sub: userId, type: 'refresh' },
+      { sub: userId, type: 'refresh', jti: crypto.randomUUID() },
       { secret: refreshSecret, expiresIn: refreshExpiresIn as any },
     );
 
     const tokenHash = this.hashToken(rawRefreshToken);
-    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 días
+    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    const repo = manager
+      ? manager.getRepository(RefreshToken)
+      : this.refreshTokenRepository;
 
-    const refreshTokenRecord = this.refreshTokenRepository.create({
+    const refreshTokenRecord = repo.create({
       userId,
       tokenHash,
       expiresAt,
@@ -479,23 +488,24 @@ export class AuthService {
       replacedByTokenHash: null,
     });
 
-    await this.refreshTokenRepository.save(refreshTokenRecord);
+    await repo.save(refreshTokenRecord);
     return rawRefreshToken;
   }
 
-  /**
-   * Revoca todos los refresh tokens activos de un usuario.
-   */
-  async revokeAllUserTokens(userId: string): Promise<void> {
-    await this.refreshTokenRepository.update(
-      { userId, revoked: false },
-      { revoked: true },
-    );
+  async revokeAllUserTokens(
+    userId: string,
+    manager?: EntityManager,
+  ): Promise<void> {
+    if (this.refreshTokenService) {
+      await this.refreshTokenService.revokeAllUserTokens(userId, manager);
+      return;
+    }
+    const repo = manager
+      ? manager.getRepository(RefreshToken)
+      : this.refreshTokenRepository;
+    await repo.update({ userId, revoked: false }, { revoked: true });
   }
 
-  /**
-   * Revoca un refresh token específico por su valor raw.
-   */
   async revokeToken(rawToken: string): Promise<void> {
     const tokenHash = this.hashToken(rawToken);
     await this.refreshTokenRepository.update(
@@ -504,14 +514,6 @@ export class AuthService {
     );
   }
 
-  /**
-   * Valida un Refresh Token y realiza su rotación:
-   * 1. Verifica la firma JWT del token de refresco.
-   * 2. Busca el registro por tokenHash en BD.
-   * 3. Si el token YA FUE REVOCADO -> Detección de Reutilización Maliciosa -> Invalida TODAS las sesiones del usuario.
-   * 4. Emite un nuevo Refresh Token y un nuevo Access Token.
-   * 5. Marca el previo como revocado y asigna replacedByTokenHash.
-   */
   async validateAndRotate(
     rawToken: string,
   ): Promise<{
@@ -546,116 +548,164 @@ export class AuthService {
     }
 
     const tokenHash = this.hashToken(rawToken);
-    const tokenRecord = await this.refreshTokenRepository.findOneBy({
-      tokenHash,
-    });
 
-    if (!tokenRecord) {
-      throw new UnauthorizedException(
-        'Refresh token no encontrado en el sistema',
-      );
-    }
+    const executeRotation = async (manager?: EntityManager) => {
+      const tokenRepo = manager
+        ? manager.getRepository(RefreshToken)
+        : this.refreshTokenRepository;
+      const userRepo = manager
+        ? manager.getRepository(User)
+        : this.userRepository;
 
-    // Detección de Reutilización Maliciosa
-    if (tokenRecord.revoked) {
-      await this.revokeAllUserTokens(tokenRecord.userId);
-      throw new UnauthorizedException(
-        'Se ha detectado la reutilización de un token revocado. Todas las sesiones activas han sido invalidadas por seguridad.',
-      );
-    }
+      let tokenRecord: RefreshToken | null = null;
+      if (typeof tokenRepo.createQueryBuilder === 'function') {
+        const qb = tokenRepo.createQueryBuilder('rt');
+        if (
+          qb &&
+          typeof qb.setLock === 'function' &&
+          typeof qb.where === 'function' &&
+          typeof qb.getOne === 'function'
+        ) {
+          tokenRecord = await qb
+            .setLock('pessimistic_write')
+            .where('rt.token_hash = :tokenHash', { tokenHash })
+            .getOne();
+        }
+      }
+      if (!tokenRecord) {
+        tokenRecord = await tokenRepo.findOneBy({ tokenHash });
+      }
 
-    // Comprobar expiración en BD
-    if (new Date() > tokenRecord.expiresAt) {
+      if (!tokenRecord) {
+        throw new UnauthorizedException(
+          'Refresh token no encontrado en el sistema',
+        );
+      }
+
+      if (tokenRecord.revoked) {
+        await this.revokeAllUserTokens(tokenRecord.userId);
+        throw new UnauthorizedException(
+          'Se ha detectado la reutilización de un token revocado. Todas las sesiones activas han sido invalidadas por seguridad.',
+        );
+      }
+
+      if (new Date() > tokenRecord.expiresAt) {
+        tokenRecord.revoked = true;
+        await this.refreshTokenRepository.save(tokenRecord);
+        throw new UnauthorizedException('El refresh token ha expirado');
+      }
+
+      const user = await userRepo.findOne({
+        where: { id: tokenRecord.userId },
+        relations: ['roles'],
+      });
+      if (!user || user.deletedAt) {
+        throw new UnauthorizedException('Usuario no encontrado');
+      }
+      this.checkAccountStatus(user);
+
+      const newRefreshToken = await this.issueRefreshToken(user.id, manager);
+      const newTokenHash = this.hashToken(newRefreshToken);
+
       tokenRecord.revoked = true;
-      await this.refreshTokenRepository.save(tokenRecord);
-      throw new UnauthorizedException('El refresh token ha expirado');
-    }
+      tokenRecord.replacedByTokenHash = newTokenHash;
+      await tokenRepo.save(tokenRecord);
 
-    const user = await this.userRepository.findOne({
-      where: { id: tokenRecord.userId },
-      relations: ['roles'],
-    });
-    if (!user) {
-      throw new UnauthorizedException('Usuario no encontrado');
-    }
-    this.checkAccountStatus(user);
+      const branchScope = await this.resolveUserBranchScope(user);
+      const newAccessToken = await this.issueAccessToken(user, branchScope);
 
-    const newRefreshToken = await this.issueRefreshToken(user.id);
-    const newTokenHash = this.hashToken(newRefreshToken);
+      if (
+        !branchScope.isPrivileged &&
+        (branchScope.branchId !== null || branchScope.branchIds.length > 0)
+      ) {
+        return {
+          access_token: newAccessToken,
+          refresh_token: newRefreshToken,
+          branchId: branchScope.branchId,
+          assignedBranchId: branchScope.assignedBranchId,
+          branchIds: branchScope.branchIds,
+          branch: branchScope.branch,
+          user: this.buildAuthUserResponse(user, branchScope),
+        };
+      }
 
-    tokenRecord.revoked = true;
-    tokenRecord.replacedByTokenHash = newTokenHash;
-    await this.refreshTokenRepository.save(tokenRecord);
-
-    const branchScope = await this.resolveUserBranchScope(user);
-    const newAccessToken = await this.issueAccessToken(user, branchScope);
-
-    if (
-      !branchScope.isPrivileged &&
-      (branchScope.branchId !== null || branchScope.branchIds.length > 0)
-    ) {
       return {
         access_token: newAccessToken,
         refresh_token: newRefreshToken,
-        branchId: branchScope.branchId,
-        assignedBranchId: branchScope.assignedBranchId,
-        branchIds: branchScope.branchIds,
-        branch: branchScope.branch,
-        user: this.buildAuthUserResponse(user, branchScope),
       };
+    };
+
+    if (
+      this.dataSource &&
+      typeof this.dataSource.transaction === 'function'
+    ) {
+      return this.dataSource.transaction(executeRotation);
     }
 
-    return {
-      access_token: newAccessToken,
-      refresh_token: newRefreshToken,
-    };
+    return executeRotation();
   }
 
-  /**
-   * Cambia la contraseña del usuario autenticado:
-   * 1. Valida currentPassword con bcrypt.compare (HTTP 400 si no coincide)
-   * 2. Valida complejidad de newPassword (HTTP 422 si no cumple)
-   * 3. Hashea la nueva contraseña con bcrypt (salt rounds = 10)
-   * 4. Asigna user.passwordHash = newHash y user.mustChangePassword = false
-   */
   async changePassword(
     userId: string,
     currentPassword: string,
     newPassword: string,
   ): Promise<void> {
-    const user = await this.userRepository
-      .createQueryBuilder('user')
-      .addSelect('user.password_hash')
-      .where('user.id = :userId', { userId })
-      .getOne();
+    const executeChange = async (manager?: EntityManager) => {
+      const userRepo = manager
+        ? manager.getRepository(User)
+        : this.userRepository;
 
-    if (!user) {
-      throw new UnauthorizedException('Usuario no encontrado');
-    }
+      const qb = userRepo
+        .createQueryBuilder('user')
+        .addSelect('user.password_hash')
+        .where('user.id = :userId', { userId });
 
-    const isCurrentPasswordValid = await bcrypt.compare(
-      currentPassword,
-      user.passwordHash,
-    );
-    if (!isCurrentPasswordValid) {
-      throw new BadRequestException('La contraseña actual es incorrecta');
-    }
+      if (typeof qb.setLock === 'function') {
+        qb.setLock('pessimistic_write');
+      }
 
-    if (!PASSWORD_COMPLEXITY_REGEX.test(newPassword)) {
-      throw new UnprocessableEntityException(
-        'La nueva contraseña no cumple con la política de complejidad (mínimo 8 caracteres, mayúscula, minúscula, número y carácter especial)',
+      const user = await qb.getOne();
+
+      if (!user || user.deletedAt || !user.isActive) {
+        throw new UnauthorizedException('Usuario no encontrado o inactivo');
+      }
+
+      const isCurrentPasswordValid = await bcrypt.compare(
+        currentPassword,
+        user.passwordHash,
       );
+      if (!isCurrentPasswordValid) {
+        throw new BadRequestException('La contraseña actual es incorrecta');
+      }
+
+      if (!PASSWORD_COMPLEXITY_REGEX.test(newPassword)) {
+        throw new UnprocessableEntityException(
+          'La nueva contraseña no cumple con la política de complejidad (mínimo 8 caracteres, mayúscula, minúscula, número y carácter especial)',
+        );
+      }
+
+      const newHashedPassword = await bcrypt.hash(newPassword, 10);
+
+      user.passwordHash = newHashedPassword;
+      user.mustChangePassword = false;
+      user.failedLoginAttempts = 0;
+      user.lockedUntil = null;
+      user.isBlocked = false;
+      user.tokenVersion = (user.tokenVersion || 0) + 1;
+      await userRepo.save(user);
+
+      await this.revokeAllUserTokens(user.id, manager);
+    };
+
+    if (
+      this.dataSource &&
+      typeof this.dataSource.transaction === 'function'
+    ) {
+      await this.dataSource.transaction(executeChange);
+      return;
     }
 
-    const newHashedPassword = await bcrypt.hash(newPassword, 10);
-
-    user.passwordHash = newHashedPassword;
-    user.mustChangePassword = false;
-    user.failedLoginAttempts = 0;
-    user.lockedUntil = null;
-    user.isBlocked = false;
-    user.tokenVersion = (user.tokenVersion || 0) + 1;
-    await this.userRepository.save(user);
+    await executeChange();
   }
 
   private checkForgotPasswordRateLimit(identifier: string): void {
@@ -871,10 +921,7 @@ export class AuthService {
       await tokenRepo.update({ userId: user.id, used: false }, { used: true });
 
       // 06.10: Revocación real de refresh tokens en la misma transacción
-      await refreshRepo.update(
-        { userId: user.id, revoked: false },
-        { revoked: true },
-      );
+      await this.revokeAllUserTokens(user.id, manager);
     };
 
     if (this.dataSource && typeof this.dataSource.transaction === 'function') {

@@ -614,7 +614,7 @@ export class UsersService {
             );
           }
           user.tokenVersion = (user.tokenVersion || 0) + 1;
-          await this.refreshTokenService.revokeAllUserTokens(id);
+          await this.refreshTokenService.revokeAllUserTokens(id, manager);
         }
         user.isActive = updateUserDto.isActive;
       }
