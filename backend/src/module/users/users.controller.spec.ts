@@ -1,8 +1,20 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import {
+  ConflictException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
+import request from 'supertest';
 import { UsersController } from './users.controller';
 import { UsersService } from './users.service';
 import { CreateUserDto } from './dto/create-user.dto';
-import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { ResponseInterceptor } from '../../common/interceptors/response.interceptor';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { RolesGuard } from '../auth/guards/roles.guard';
+import { PermissionsGuard } from '../auth/guards/permissions.guard';
+import { ROLES_KEY } from '../auth/decorators/roles.decorator';
+import { RolesController } from '../roles/roles.controller';
+import { RolesService } from '../roles/roles.service';
 
 describe('UsersController', () => {
   let controller: UsersController;
@@ -38,6 +50,7 @@ describe('UsersController', () => {
     const mockCreateDto: CreateUserDto = {
       firstName: 'Ana',
       lastName: 'Gutiérrez',
+      username: 'ana.gutierrez',
       email: 'ana.gutierrez@empresa.com',
       roleIds: ['a2b16384-c113-49cd-b5d6-8c4d5865dec1'],
       modulePermissions: ['dashboard', 'orders'],
@@ -45,6 +58,7 @@ describe('UsersController', () => {
 
     const mockSavedUser = {
       id: 'user-uuid-1',
+      username: 'ana.gutierrez',
       firstName: 'Ana',
       lastName: 'Gutiérrez',
       email: 'ana.gutierrez@empresa.com',
@@ -54,16 +68,17 @@ describe('UsersController', () => {
       mustChangePassword: true,
       failedLoginAttempts: 0,
       lockedUntil: null,
+      passwordHash: '$2b$10$never-exposed-hash',
       createdAt: new Date('2026-08-26T12:00:00.000Z'),
       updatedAt: new Date('2026-08-26T12:00:00.000Z'),
       roles: [{ id: 'role-1', name: 'EMPLEADO', description: 'Empleado ERP' }],
       modulePermissions: ['dashboard', 'orders'],
     };
 
-    it('debe crear un usuario exitosamente y retornar UserResponseDto sin exponer contraseñas', async () => {
+    it('debe crear un usuario exitosamente y retornar temporaryPassword hermano de data sin invitationSent ni passwordHash', async () => {
       service.create.mockResolvedValue({
         user: mockSavedUser,
-        invitationSent: true,
+        temporaryPassword: 'Temp#Password1234',
       });
 
       const mockReq = {
@@ -74,25 +89,152 @@ describe('UsersController', () => {
 
       expect(service.create).toHaveBeenCalledWith(mockCreateDto, mockReq.user);
       expect(result.status).toBe('success');
-      expect(result.invitationSent).toBe(true);
+      expect(result.message).toBe('Usuario creado exitosamente');
+      expect(result.temporaryPassword).toBe('Temp#Password1234');
+      expect((result as any).invitationSent).toBeUndefined();
       expect(result.data).toBeDefined();
       expect(result.data.id).toBe('user-uuid-1');
+      expect(result.data.username).toBe('ana.gutierrez');
       expect(result.data.email).toBe('ana.gutierrez@empresa.com');
       expect(result.data.mustChangePassword).toBe(true);
-
-      // Verificación estricta de no exposición de secretos
       expect((result.data as any).passwordHash).toBeUndefined();
       expect((result.data as any).password).toBeUndefined();
       expect((result.data as any).temporaryPassword).toBeUndefined();
-      expect((result as any).temporaryPassword).toBeUndefined();
+    });
+
+    it('contrato HTTP 201 con ResponseInterceptor, Cache-Control: no-store y cero fugas en otros endpoints', async () => {
+      const rolesMetadata = Reflect.getMetadata(ROLES_KEY, UsersController.prototype.create);
+      expect(rolesMetadata).toEqual(['ADMIN', 'SUPERADMIN']);
+
+      const guardsMetadata = Reflect.getMetadata('__guards__', UsersController.prototype.create);
+      expect(guardsMetadata).toEqual([JwtAuthGuard, RolesGuard]);
+
+      const mockRolesService = {
+        findAll: jest.fn().mockResolvedValue([
+          {
+            id: 'role-1',
+            name: 'EMPLEADO',
+            description: 'Empleado ERP',
+            isSystem: false,
+            createdAt: new Date('2026-08-26T12:00:00.000Z'),
+            updatedAt: new Date('2026-08-26T12:00:00.000Z'),
+            userCount: 1,
+            permissionCount: 0,
+            permissions: [],
+            temporaryPassword: 'leak-attempt-password',
+            passwordHash: '$2b$10$leak-attempt-hash',
+          },
+        ]),
+      };
+
+      service.create.mockResolvedValue({
+        user: mockSavedUser,
+        temporaryPassword: 'Temp#Password9876',
+      });
+      service.findAll.mockResolvedValue({
+        users: [{ ...mockSavedUser, temporaryPassword: 'leak-attempt-password' }],
+        meta: { total: 1, page: 1, limit: 10, totalPages: 1 },
+      });
+      service.findOne.mockResolvedValue({
+        ...mockSavedUser,
+        temporaryPassword: 'leak-attempt-password',
+      });
+      service.update.mockResolvedValue({
+        ...mockSavedUser,
+        temporaryPassword: 'leak-attempt-password',
+      });
+      service.assignRoles.mockResolvedValue({
+        ...mockSavedUser,
+        temporaryPassword: 'leak-attempt-password',
+      });
+
+      const appModule: TestingModule = await Test.createTestingModule({
+        controllers: [UsersController, RolesController],
+        providers: [
+          { provide: UsersService, useValue: service },
+          { provide: RolesService, useValue: mockRolesService },
+        ],
+      })
+        .overrideGuard(JwtAuthGuard)
+        .useValue({
+          canActivate: (ctx: any) => {
+            const req = ctx.switchToHttp().getRequest();
+            req.user = {
+              id: 'admin-id',
+              userId: 'admin-id',
+              email: 'admin@empresa.com',
+              roles: ['ADMIN'],
+            };
+            return true;
+          },
+        })
+        .overrideGuard(RolesGuard)
+        .useValue({ canActivate: () => true })
+        .overrideGuard(PermissionsGuard)
+        .useValue({ canActivate: () => true })
+        .compile();
+
+      const app = appModule.createNestApplication();
+      app.setGlobalPrefix('api/v1');
+      app.useGlobalInterceptors(new ResponseInterceptor());
+      await app.init();
+
+      try {
+        const createRes = await request(app.getHttpServer())
+          .post('/api/v1/users')
+          .send(mockCreateDto)
+          .expect(201);
+
+        expect(createRes.headers['cache-control']).toBe('no-store');
+        expect(createRes.body.success).toBe(true);
+        expect(createRes.body.data.status).toBe('success');
+        expect(createRes.body.data.message).toBe('Usuario creado exitosamente');
+        expect(createRes.body.data.temporaryPassword).toBe('Temp#Password9876');
+        expect(createRes.body.data.invitationSent).toBeUndefined();
+        expect(createRes.body.data.data.username).toBe('ana.gutierrez');
+        expect(createRes.body.data.data.temporaryPassword).toBeUndefined();
+        expect(createRes.body.data.data.passwordHash).toBeUndefined();
+
+        const userUuid = 'd3b07384-d113-49cd-a5d6-8c4d5865dec9';
+        const getListRes = await request(app.getHttpServer())
+          .get('/api/v1/users')
+          .expect(200);
+        const getOneRes = await request(app.getHttpServer())
+          .get(`/api/v1/users/${userUuid}`)
+          .expect(200);
+        const profileRes = await request(app.getHttpServer())
+          .get('/api/v1/users/profile')
+          .expect(200);
+        const patchRes = await request(app.getHttpServer())
+          .patch(`/api/v1/users/${userUuid}`)
+          .send({ firstName: 'Ana Maria' })
+          .expect(200);
+        const rolesRes = await request(app.getHttpServer())
+          .get('/api/v1/roles')
+          .expect(200);
+
+        for (const res of [getListRes, getOneRes, profileRes, patchRes, rolesRes]) {
+          const serialized = JSON.stringify(res.body);
+          expect(serialized).not.toContain('temporaryPassword');
+          expect(serialized).not.toContain('passwordHash');
+          expect(serialized).not.toContain('leak-attempt-password');
+          expect(serialized).not.toContain('never-exposed-hash');
+        }
+      } finally {
+        await app.close();
+      }
     });
 
     it('debe propagar ConflictException si el correo ya existe', async () => {
-      service.create.mockRejectedValue(new ConflictException('El correo electrónico ya está registrado'));
+      service.create.mockRejectedValue(
+        new ConflictException('El correo electrónico ya está registrado'),
+      );
 
       const mockReq = { user: { id: 'admin-id', roles: ['ADMIN'] } };
 
-      await expect(controller.create(mockReq, mockCreateDto)).rejects.toThrow(ConflictException);
+      await expect(controller.create(mockReq, mockCreateDto)).rejects.toThrow(
+        ConflictException,
+      );
     });
 
     it('debe propagar ForbiddenException si el actor no tiene privilegios para asignar roles administrativos', async () => {
@@ -100,23 +242,21 @@ describe('UsersController', () => {
 
       const mockReq = { user: { id: 'ordinary-id', roles: ['EMPLEADO'] } };
 
-      await expect(controller.create(mockReq, mockCreateDto)).rejects.toThrow(ForbiddenException);
+      await expect(controller.create(mockReq, mockCreateDto)).rejects.toThrow(
+        ForbiddenException,
+      );
     });
 
     it('debe propagar NotFoundException si los roles especificados no existen', async () => {
-      service.create.mockRejectedValue(new NotFoundException('Uno o más roles especificados no fueron encontrados'));
+      service.create.mockRejectedValue(
+        new NotFoundException('Uno o más roles especificados no fueron encontrados'),
+      );
 
       const mockReq = { user: { id: 'admin-id', roles: ['ADMIN'] } };
 
-      await expect(controller.create(mockReq, mockCreateDto)).rejects.toThrow(NotFoundException);
-    });
-
-    it('debe propagar el error si MailService falla al enviar el correo de credenciales', async () => {
-      service.create.mockRejectedValue(new Error('MAIL_DISPATCH_FAILED'));
-
-      const mockReq = { user: { id: 'admin-id', roles: ['ADMIN'] } };
-
-      await expect(controller.create(mockReq, mockCreateDto)).rejects.toThrow('MAIL_DISPATCH_FAILED');
+      await expect(controller.create(mockReq, mockCreateDto)).rejects.toThrow(
+        NotFoundException,
+      );
     });
   });
 });

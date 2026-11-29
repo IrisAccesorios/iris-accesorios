@@ -38,23 +38,22 @@ export function generateSecureTemporaryPassword(length = 16): string {
   let password = '';
   do {
     const requiredChars = [
-      lowercase[crypto.randomBytes(1)[0] % lowercase.length],
-      uppercase[crypto.randomBytes(1)[0] % uppercase.length],
-      digits[crypto.randomBytes(1)[0] % digits.length],
-      symbols[crypto.randomBytes(1)[0] % symbols.length],
+      lowercase[crypto.randomInt(lowercase.length)],
+      uppercase[crypto.randomInt(uppercase.length)],
+      digits[crypto.randomInt(digits.length)],
+      symbols[crypto.randomInt(symbols.length)],
     ];
 
     const targetLength = Math.max(length, 12);
     const remainingLength = targetLength - requiredChars.length;
-    const randomBytes = crypto.randomBytes(remainingLength);
     const remainingChars: string[] = [];
     for (let i = 0; i < remainingLength; i++) {
-      remainingChars.push(allChars[randomBytes[i] % allChars.length]);
+      remainingChars.push(allChars[crypto.randomInt(allChars.length)]);
     }
 
     const passwordArray = [...requiredChars, ...remainingChars];
     for (let i = passwordArray.length - 1; i > 0; i--) {
-      const j = crypto.randomBytes(1)[0] % (i + 1);
+      const j = crypto.randomInt(i + 1);
       [passwordArray[i], passwordArray[j]] = [passwordArray[j], passwordArray[i]];
     }
 
@@ -98,7 +97,10 @@ export class UsersService {
     });
   }
 
-  async create(createUserDto: CreateUserDto, currentUser?: any) {
+  async create(
+    createUserDto: CreateUserDto,
+    currentUser?: any,
+  ): Promise<{ user: Omit<User, 'passwordHash'>; temporaryPassword: string }> {
     const normalizedEmail = createUserDto.email.trim().toLowerCase();
     const normalizedUsername = createUserDto.username
       ? createUserDto.username.trim().toLowerCase()
@@ -244,37 +246,11 @@ export class UsersService {
       },
     );
 
-    let invitationSent = false;
-    if (this.mailService) {
-      const correlationId = crypto.randomUUID();
-      const fullName =
-        `${savedUser.firstName || ''} ${savedUser.lastName || ''}`.trim() ||
-        undefined;
-
-      try {
-        const mailResponse = await this.mailService.sendUserInvitationEmail(
-          savedUser.email,
-          temporaryPassword,
-          fullName,
-          correlationId,
-        );
-        invitationSent = true;
-        this.logger.log(
-          `[USER ONBOARDING] Invitación enviada exitosamente a ${savedUser.email} (id: ${savedUser.id}). Status: ${mailResponse.status} | CorrelationId: ${correlationId}`,
-        );
-      } catch (mailError: any) {
-        this.logger.error(
-          `[USER ONBOARDING FAILURE] Fallo al entregar correo de credenciales a ${savedUser.email}. CorrelationId: ${correlationId} | Error: ${mailError.message}`,
-        );
-        throw mailError;
-      }
-    }
-
     const { passwordHash: _, ...userWithoutPassword } = savedUser;
 
     return {
       user: userWithoutPassword,
-      invitationSent,
+      temporaryPassword,
     };
   }
 
