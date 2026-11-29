@@ -10,7 +10,6 @@ import { UserModulePermission } from './entities/user-module-permission.entity';
 import { UsersController } from './users.controller';
 import { UsersService } from './users.service';
 import { AuthModule } from '../auth/auth.module';
-import { MailModule } from '../mail/mail.module';
 
 @Module({
   imports: [
@@ -22,9 +21,8 @@ import { MailModule } from '../mail/mail.module';
       RefreshToken,
       CustomerAddress,
       UserModulePermission,
-    ]), //
+    ]),
     AuthModule,
-    MailModule,
   ],
   controllers: [UsersController],
   providers: [UsersService],

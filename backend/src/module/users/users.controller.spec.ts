@@ -36,7 +36,8 @@ describe('UsersController', () => {
       remove: jest.fn(),
       assignRoles: jest.fn(),
       replaceModulePermissions: jest.fn(),
-      resendInvitation: jest.fn(),
+      generateTemporaryPassword: jest.fn(),
+      unlockUser: jest.fn(),
       unlockAndResetPassword: jest.fn(),
     };
 
@@ -273,6 +274,71 @@ describe('UsersController', () => {
           expect(serialized).not.toContain('leak-attempt-password');
           expect(serialized).not.toContain('never-exposed-hash');
         }
+
+        // BE-FIX/EQP01-03: regeneración, desbloqueo y eliminación de resend-invitation
+        service.generateTemporaryPassword.mockResolvedValueOnce({
+          user: mockSavedUser,
+          temporaryPassword: 'Rotated#Password11',
+        });
+        const regenRes = await request(app.getHttpServer())
+          .post(`/api/v1/users/${userUuid}/generate-temporary-password`)
+          .expect(200);
+        expect(regenRes.headers['cache-control']).toBe('no-store');
+        expect(regenRes.body.data.temporaryPassword).toBe('Rotated#Password11');
+        expect(regenRes.body.data.data.passwordHash).toBeUndefined();
+        expect(regenRes.body.data.data.temporaryPassword).toBeUndefined();
+
+        service.unlockAndResetPassword.mockResolvedValueOnce({
+          user: { ...mockSavedUser, isBlocked: false, failedLoginAttempts: 0 },
+          temporaryPassword: 'UnlockReset#Pass22',
+        });
+        const unlockResetRes = await request(app.getHttpServer())
+          .patch(`/api/v1/users/${userUuid}/unlock-and-reset-password`)
+          .expect(200);
+        expect(unlockResetRes.headers['cache-control']).toBe('no-store');
+        expect(unlockResetRes.body.data.temporaryPassword).toBe('UnlockReset#Pass22');
+        expect(unlockResetRes.body.data.data.passwordHash).toBeUndefined();
+
+        service.unlockUser.mockResolvedValueOnce({
+          ...mockSavedUser,
+          isBlocked: false,
+          failedLoginAttempts: 0,
+        });
+        const unlockRes = await request(app.getHttpServer())
+          .patch(`/api/v1/users/${userUuid}/unlock`)
+          .expect(200);
+        expect(unlockRes.body.data.temporaryPassword).toBeUndefined();
+        expect(JSON.stringify(unlockRes.body)).not.toContain('passwordHash');
+
+        await request(app.getHttpServer())
+          .post(`/api/v1/users/${userUuid}/resend-invitation`)
+          .expect(404);
+
+        await request(app.getHttpServer())
+          .post('/api/v1/users/invalid-uuid/generate-temporary-password')
+          .expect(400);
+
+        service.unlockUser.mockRejectedValueOnce(
+          new ConflictException({ code: 'USER_INACTIVE', message: 'Cuenta inactiva' }),
+        );
+        const inactiveUnlockRes = await request(app.getHttpServer())
+          .patch(`/api/v1/users/${userUuid}/unlock`)
+          .expect(409);
+        expect(inactiveUnlockRes.body.error.code).toBe('USER_INACTIVE');
+
+        service.generateTemporaryPassword.mockRejectedValueOnce(
+          new NotFoundException('Usuario no encontrado'),
+        );
+        await request(app.getHttpServer())
+          .post(`/api/v1/users/${userUuid}/generate-temporary-password`)
+          .expect(404);
+
+        service.generateTemporaryPassword.mockRejectedValueOnce(
+          new ForbiddenException('Sin permisos'),
+        );
+        await request(app.getHttpServer())
+          .post(`/api/v1/users/${userUuid}/generate-temporary-password`)
+          .expect(403);
       } finally {
         await app.close();
       }
