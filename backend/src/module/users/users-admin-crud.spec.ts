@@ -185,6 +185,7 @@ describe('Alta y Edición Administrativa de Integrantes (BE-EQP02-04)', () => {
         {
           firstName: 'Laura',
           lastName: 'Méndez',
+          username: 'laura.mendez',
           email: 'laura@tienda.local',
           phone: '+503 2222-3333',
           roleIds: ['role-emp-uuid'],
@@ -217,6 +218,7 @@ describe('Alta y Edición Administrativa de Integrantes (BE-EQP02-04)', () => {
           {
             firstName: 'Laura',
             lastName: 'Méndez',
+            username: 'laura.fail',
             email: 'laura.fail@tienda.local',
             roleIds: ['role-emp-uuid'],
             modulePermissions: ['dashboard'],
@@ -236,6 +238,7 @@ describe('Alta y Edición Administrativa de Integrantes (BE-EQP02-04)', () => {
           {
             firstName: 'Escalador',
             lastName: 'Hacker',
+            username: 'escalador.hacker',
             email: 'escalador@tienda.local',
             roleIds: ['role-admin-uuid'],
           },
@@ -252,6 +255,7 @@ describe('Alta y Edición Administrativa de Integrantes (BE-EQP02-04)', () => {
           {
             firstName: 'Duplicado',
             lastName: 'User',
+            username: 'duplicado.user',
             email: '  REPETIDO@tienda.local  ',
             roleIds: ['role-uuid'],
           },

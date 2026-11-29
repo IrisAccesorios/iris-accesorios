@@ -92,17 +92,21 @@ export class UsersController {
   })
   @ApiConflictResponse({
     description:
-      'Conflicto: El correo electrónico especificado ya se encuentra registrado.',
+      'Conflicto: El correo electrónico o nombre de usuario especificado ya se encuentra registrado (EMAIL_ALREADY_EXISTS / USERNAME_ALREADY_EXISTS).',
     schema: {
       type: 'object',
       properties: {
-        statusCode: { type: 'integer', example: 409 },
-        message: {
-          type: 'string',
-          example:
-            'El correo electrónico "juan.perez@ecommerce.local" ya se encuentra registrado',
+        success: { type: 'boolean', example: false },
+        error: {
+          type: 'object',
+          properties: {
+            code: { type: 'string', example: 'USERNAME_ALREADY_EXISTS' },
+            message: {
+              type: 'string',
+              example: 'El nombre de usuario ya está registrado',
+            },
+          },
         },
-        error: { type: 'string', example: 'Conflict' },
       },
     },
   })

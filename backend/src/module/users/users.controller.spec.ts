@@ -1,14 +1,21 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
+  HttpStatus,
   NotFoundException,
+  ValidationPipe,
 } from '@nestjs/common';
 import request from 'supertest';
 import { UsersController } from './users.controller';
 import { UsersService } from './users.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { ResponseInterceptor } from '../../common/interceptors/response.interceptor';
+import {
+  AllExceptionsFilter,
+  formatValidationErrors,
+} from '../../common/filters/all-exceptions.filter';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { PermissionsGuard } from '../auth/guards/permissions.guard';
@@ -176,7 +183,22 @@ describe('UsersController', () => {
 
       const app = appModule.createNestApplication();
       app.setGlobalPrefix('api/v1');
+      app.useGlobalPipes(
+        new ValidationPipe({
+          whitelist: true,
+          forbidNonWhitelisted: true,
+          transform: true,
+          errorHttpStatusCode: HttpStatus.BAD_REQUEST,
+          exceptionFactory: (errors) =>
+            new BadRequestException({
+              code: 'VALIDATION_ERROR',
+              message: 'Los datos enviados no son válidos',
+              details: formatValidationErrors(errors),
+            }),
+        }),
+      );
       app.useGlobalInterceptors(new ResponseInterceptor());
+      app.useGlobalFilters(new AllExceptionsFilter());
       await app.init();
 
       try {
@@ -194,6 +216,37 @@ describe('UsersController', () => {
         expect(createRes.body.data.data.username).toBe('ana.gutierrez');
         expect(createRes.body.data.data.temporaryPassword).toBeUndefined();
         expect(createRes.body.data.data.passwordHash).toBeUndefined();
+
+        const badReqRes = await request(app.getHttpServer())
+          .post('/api/v1/users')
+          .send({
+            ...mockCreateDto,
+            roleIds: [],
+            modulePermissions: ['Dashboard'],
+            unknownField: 'rejected',
+          })
+          .expect(400);
+        expect(badReqRes.body.error.code).toBe('VALIDATION_ERROR');
+
+        service.create.mockRejectedValueOnce(
+          new ConflictException({
+            code: 'USERNAME_ALREADY_EXISTS',
+            message: 'El nombre de usuario ya está registrado',
+          }),
+        );
+        const dupUserRes = await request(app.getHttpServer())
+          .post('/api/v1/users')
+          .send(mockCreateDto)
+          .expect(409);
+        expect(dupUserRes.body.error.code).toBe('USERNAME_ALREADY_EXISTS');
+
+        service.create.mockRejectedValueOnce(
+          new NotFoundException('Uno o más roles especificados no fueron encontrados'),
+        );
+        await request(app.getHttpServer())
+          .post('/api/v1/users')
+          .send(mockCreateDto)
+          .expect(404);
 
         const userUuid = 'd3b07384-d113-49cd-a5d6-8c4d5865dec9';
         const getListRes = await request(app.getHttpServer())

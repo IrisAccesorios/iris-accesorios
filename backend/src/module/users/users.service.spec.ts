@@ -1,6 +1,12 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { Logger, ConflictException, NotFoundException, ForbiddenException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Logger,
+  ConflictException,
+  NotFoundException,
+  ForbiddenException,
+} from '@nestjs/common';
 import * as crypto from 'crypto';
 
 jest.mock('crypto', () => {
@@ -31,8 +37,10 @@ describe('UsersService', () => {
 
   const mockQueryBuilder = {
     innerJoin: jest.fn().mockReturnThis(),
+    withDeleted: jest.fn().mockReturnThis(),
     where: jest.fn().mockReturnThis(),
     getCount: jest.fn(),
+    getOne: jest.fn().mockResolvedValue(null),
   };
 
   const mockUserRepository = {
@@ -143,6 +151,10 @@ describe('UsersService', () => {
     mailService = module.get<MailService>(MailService);
 
     jest.clearAllMocks();
+    mockQueryBuilder.innerJoin.mockReturnThis();
+    mockQueryBuilder.withDeleted.mockReturnThis();
+    mockQueryBuilder.where.mockReturnThis();
+    mockQueryBuilder.getOne.mockResolvedValue(null);
   });
 
   describe('create', () => {
@@ -225,6 +237,7 @@ describe('UsersService', () => {
         service.create({
           firstName: 'Maria',
           lastName: 'Gomez',
+          username: 'maria.gomez',
           email: 'maria@example.com',
           roleIds: ['role-uuid'],
         }),
@@ -235,32 +248,39 @@ describe('UsersService', () => {
     });
 
     it('debe lanzar ConflictException si el correo electrónico ya existe', async () => {
-      mockUserRepository.findOne.mockResolvedValue({
+      mockQueryBuilder.getOne.mockResolvedValueOnce({
         id: 'existing-id',
+        email: 'john@example.com',
       });
 
       await expect(
         service.create({
           firstName: 'John',
           lastName: 'Doe',
+          username: 'john.doe',
           email: 'john@example.com',
           roleIds: ['role-uuid'],
         }),
       ).rejects.toThrow(ConflictException);
     });
 
-    it('debe lanzar NotFoundException si algún rol especificado no existe', async () => {
+    it('debe lanzar NotFoundException si algún rol especificado no existe sin crear usuario ni permisos', async () => {
       mockUserRepository.findOne.mockResolvedValue(null);
-      mockRoleRepository.findBy.mockResolvedValue([]); // No se encuentra el rol
+      mockRoleRepository.findBy.mockResolvedValue([]);
 
       await expect(
         service.create({
           firstName: 'John',
           lastName: 'Doe',
+          username: 'john.doe',
           email: 'john@example.com',
           roleIds: ['role-uuid'],
+          modulePermissions: ['dashboard'],
         }),
       ).rejects.toThrow(NotFoundException);
+
+      expect(mockUserRepository.save).not.toHaveBeenCalled();
+      expect(mockUserModulePermissionRepository.save).not.toHaveBeenCalled();
     });
   });
 
@@ -673,6 +693,7 @@ describe('UsersService', () => {
         const result = await service.create({
           firstName: 'Carlos',
           lastName: 'Mendoza',
+          username: 'carlos.mendoza',
           email: 'carlos.mendoza@empresa.com',
           roleIds: ['role-emp-id'],
         });
@@ -710,6 +731,7 @@ describe('UsersService', () => {
         const { temporaryPassword: tempPassword } = await service.create({
           firstName: 'Elena',
           lastName: 'Ramos',
+          username: 'elena.ramos',
           email: 'elena@empresa.com',
           roleIds: ['role-cajero'],
         });
@@ -782,6 +804,7 @@ describe('UsersService', () => {
             {
               firstName: 'Test',
               lastName: 'Admin',
+              username: 'test.admin',
               email: 'test.admin@empresa.com',
               roleIds: ['role-admin-id'],
             },
@@ -802,6 +825,7 @@ describe('UsersService', () => {
           {
             firstName: 'Nuevo',
             lastName: 'Admin',
+            username: 'nuevo.admin',
             email: 'nuevo.admin@empresa.com',
             roleIds: ['role-admin-id'],
           },
@@ -825,6 +849,7 @@ describe('UsersService', () => {
           service.create({
             firstName: 'Fallo',
             lastName: 'Transaccion',
+            username: 'fallo.tx',
             email: 'fallo.tx@empresa.com',
             roleIds: ['role-id'],
           }),
@@ -844,8 +869,14 @@ describe('UsersService', () => {
         email: 'fernando@empresa.com',
       };
 
-      mockUserRepository.findOne.mockImplementation(({ where }: any) => {
-        if (where?.username) {
+      mockQueryBuilder.where.mockImplementation(
+        function (this: any, sql: string) {
+          this._lastSql = sql;
+          return this;
+        },
+      );
+      mockQueryBuilder.getOne.mockImplementation(function (this: any) {
+        if (String(this._lastSql || '').includes('LOWER(user.username)')) {
           return Promise.resolve(existingUser);
         }
         return Promise.resolve(null);
@@ -866,31 +897,55 @@ describe('UsersService', () => {
       }
     });
 
-    it('debe manejar constraint de PostgreSQL (error 23505) ante condiciones de carrera en username', async () => {
-      mockUserRepository.findOne.mockResolvedValue(null);
+    it('debe manejar constraint de PostgreSQL (error 23505) ante condiciones de carrera en username y email', async () => {
       mockRoleRepository.findBy.mockResolvedValue([{ id: 'role-id', name: 'CLIENTE' }]);
 
-      const pgUniqueError: any = new Error('duplicate key value violates unique constraint "UQ_users_lower_username"');
-      pgUniqueError.code = '23505';
-      pgUniqueError.constraint = 'UQ_users_lower_username';
-      pgUniqueError.detail = 'Key (lower(username))=(carlos) already exists.';
+      const pgUsernameError: any = new Error('duplicate key value violates unique constraint "UQ_users_lower_username"');
+      pgUsernameError.code = '23505';
+      pgUsernameError.constraint = 'UQ_users_lower_username';
+      pgUsernameError.detail = 'Key (lower(username))=(carlos) already exists.';
+      mockUserRepository.save.mockRejectedValueOnce(pgUsernameError);
 
-      mockUserRepository.save.mockRejectedValueOnce(pgUniqueError);
-
-      await expect(
-        service.create({
+      try {
+        await service.create({
           firstName: 'Carlos',
           lastName: 'Pérez',
           username: 'carlos',
           email: 'carlos.unique@empresa.com',
           roleIds: ['role-id'],
-        }),
-      ).rejects.toThrow(ConflictException);
+        });
+        fail('Debió lanzar USERNAME_ALREADY_EXISTS');
+      } catch (err: any) {
+        expect(err).toBeInstanceOf(ConflictException);
+        expect(err.getResponse()).toMatchObject({
+          code: 'USERNAME_ALREADY_EXISTS',
+        });
+      }
+
+      const pgEmailError: any = new Error('duplicate key value violates unique constraint "UQ_97672ac88f789774dd47f7c8be3"');
+      pgEmailError.code = '23505';
+      pgEmailError.constraint = 'UQ_97672ac88f789774dd47f7c8be3';
+      mockUserRepository.save.mockRejectedValueOnce(pgEmailError);
+
+      try {
+        await service.create({
+          firstName: 'Carlos',
+          lastName: 'Pérez',
+          username: 'carlos.emaildup',
+          email: 'carlos.unique@empresa.com',
+          roleIds: ['role-id'],
+        });
+        fail('Debió lanzar EMAIL_ALREADY_EXISTS');
+      } catch (err: any) {
+        expect(err).toBeInstanceOf(ConflictException);
+        expect(err.getResponse()).toMatchObject({
+          code: 'EMAIL_ALREADY_EXISTS',
+        });
+      }
     });
 
     it('debe persistir el username normalizado en minúsculas en alta exitosa sin usar correo', async () => {
       let savedUser: any = null;
-      mockUserRepository.findOne.mockResolvedValue(null);
       mockRoleRepository.findBy.mockResolvedValue([{ id: 'role-id', name: 'CLIENTE' }]);
       mockUserRepository.save.mockImplementationOnce((u) => {
         savedUser = { id: 'new-id', ...u };
@@ -910,6 +965,194 @@ describe('UsersService', () => {
       expect(result.temporaryPassword).toHaveLength(16);
       expect((result.user as any).passwordHash).toBeUndefined();
       expect(mockMailService.sendUserInvitationEmail).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('BE-FIX/EQP01-02: Literalidad de _, soft-deleted, atomicidad y concurrencia', () => {
+    it('usa LOWER(user.username) = :username con _ literal sin generar falso conflicto contra userA1', async () => {
+      const existingUsers = [{ id: 'u-a1', username: 'usera1', deletedAt: null }];
+      const whereCalls: Array<{ sql: string; params: any }> = [];
+
+      mockQueryBuilder.where.mockImplementation(function (
+        this: any,
+        sql: string,
+        params: any,
+      ) {
+        whereCalls.push({ sql, params });
+        this._lastSql = sql;
+        this._lastParams = params;
+        return this;
+      });
+      mockQueryBuilder.getOne.mockImplementation(function (this: any) {
+        if (String(this._lastSql || '').includes('LOWER(user.username)')) {
+          const found = existingUsers.find(
+            (u) => u.username === this._lastParams?.username,
+          );
+          return Promise.resolve(found ?? null);
+        }
+        return Promise.resolve(null);
+      });
+
+      mockRoleRepository.findBy.mockResolvedValue([{ id: 'role-id', name: 'EMPLEADO' }]);
+      mockUserRepository.save.mockImplementationOnce((u) =>
+        Promise.resolve({ id: 'u-underscore', ...u }),
+      );
+
+      const res = await service.create({
+        firstName: 'User',
+        lastName: 'Uno',
+        username: 'user_1',
+        email: 'user_1@empresa.com',
+        roleIds: ['role-id'],
+      });
+
+      expect(res.user.username).toBe('user_1');
+      expect(whereCalls).toContainEqual({
+        sql: 'LOWER(user.username) = :username',
+        params: { username: 'user_1' },
+      });
+      expect(mockQueryBuilder.withDeleted).toHaveBeenCalled();
+    });
+
+    it('rechaza duplicados soft-deleted de email y username sin reactivar silenciosamente', async () => {
+      mockQueryBuilder.getOne.mockResolvedValueOnce({
+        id: 'deleted-email-id',
+        email: 'baja@empresa.com',
+        deletedAt: new Date('2026-01-01T00:00:00.000Z'),
+      });
+
+      await expect(
+        service.create({
+          firstName: 'Baja',
+          lastName: 'Email',
+          username: 'nuevo.usuario',
+          email: 'baja@empresa.com',
+          roleIds: ['role-id'],
+        }),
+      ).rejects.toMatchObject({
+        response: expect.objectContaining({ code: 'EMAIL_ALREADY_EXISTS' }),
+      });
+
+      mockQueryBuilder.getOne
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({
+          id: 'deleted-username-id',
+          username: 'usuario.baja',
+          deletedAt: new Date('2026-01-01T00:00:00.000Z'),
+        });
+
+      await expect(
+        service.create({
+          firstName: 'Baja',
+          lastName: 'Username',
+          username: 'usuario.baja',
+          email: 'nuevo@empresa.com',
+          roleIds: ['role-id'],
+        }),
+      ).rejects.toMatchObject({
+        response: expect.objectContaining({ code: 'USERNAME_ALREADY_EXISTS' }),
+      });
+
+      expect(mockUserRepository.save).not.toHaveBeenCalled();
+    });
+
+    it('concurrencia: dos altas simultáneas con mismo username producen 1 éxito y 1 ConflictException USERNAME_ALREADY_EXISTS', async () => {
+      mockRoleRepository.findBy.mockResolvedValue([{ id: 'role-id', name: 'EMPLEADO' }]);
+
+      let persisted = false;
+      mockUserRepository.save.mockImplementation(async (u) => {
+        if (!persisted) {
+          persisted = true;
+          return { id: 'concurrent-user-1', ...u };
+        }
+        const pgErr: any = new Error('duplicate key');
+        pgErr.code = '23505';
+        pgErr.constraint = 'UQ_users_lower_username';
+        throw pgErr;
+      });
+
+      const payload = {
+        firstName: 'Ana',
+        lastName: 'Concurrencia',
+        username: 'ana.concurrente',
+        email: 'ana.c@empresa.com',
+        roleIds: ['role-id'],
+      };
+
+      const results = await Promise.allSettled([
+        service.create(payload),
+        service.create(payload),
+      ]);
+
+      const fulfilled = results.filter(
+        (r): r is PromiseFulfilledResult<any> => r.status === 'fulfilled',
+      );
+      const rejected = results.filter(
+        (r): r is PromiseRejectedResult => r.status === 'rejected',
+      );
+
+      expect(fulfilled).toHaveLength(1);
+      expect(rejected).toHaveLength(1);
+      expect(rejected[0].reason).toBeInstanceOf(ConflictException);
+      expect(rejected[0].reason.getResponse()).toMatchObject({
+        code: 'USERNAME_ALREADY_EXISTS',
+      });
+    });
+
+    it('atomicidad y ausencia de correo: fallo al insertar permisos revierte transacción y servicio sin MailService crea usuario sin error', async () => {
+      mockRoleRepository.findBy.mockResolvedValue([{ id: 'role-id', name: 'EMPLEADO' }]);
+      mockUserRepository.save.mockImplementationOnce((u) =>
+        Promise.resolve({ id: 'tx-user-1', ...u }),
+      );
+      mockUserModulePermissionRepository.save.mockRejectedValueOnce(
+        new Error('UMP_INSERT_FAILED'),
+      );
+
+      await expect(
+        service.create({
+          firstName: 'Rollback',
+          lastName: 'Permiso',
+          username: 'rollback.perm',
+          email: 'rollback@empresa.com',
+          roleIds: ['role-id'],
+          modulePermissions: ['dashboard'],
+        }),
+      ).rejects.toThrow('UMP_INSERT_FAILED');
+
+      const serviceWithoutMail = new UsersService(
+        mockUserRepository as any,
+        mockRoleRepository as any,
+        mockPasswordResetTokenRepository as any,
+        mockUserModulePermissionRepository as any,
+        mockDataSource as any,
+        mockRefreshTokenService as any,
+        undefined,
+      );
+
+      mockUserRepository.save.mockImplementationOnce((u) =>
+        Promise.resolve({ id: 'no-mail-user-1', ...u }),
+      );
+      const noMailRes = await serviceWithoutMail.create({
+        firstName: 'Sin',
+        lastName: 'Correo',
+        username: 'sin.correo',
+        email: 'sinc@empresa.com',
+        roleIds: ['role-id'],
+      });
+      expect(noMailRes.user.username).toBe('sin.correo');
+      expect(noMailRes.temporaryPassword).toHaveLength(16);
+    });
+
+    it('rechaza BadRequestException si username se envía vacío tras normalizar (sin fallback al correo)', async () => {
+      await expect(
+        service.create({
+          firstName: 'Vacio',
+          lastName: 'User',
+          username: '   ',
+          email: 'fallback.attempt@empresa.com',
+          roleIds: ['role-id'],
+        }),
+      ).rejects.toThrow(BadRequestException);
     });
   });
 });

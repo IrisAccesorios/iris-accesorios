@@ -8,7 +8,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, In, DataSource, ILike } from 'typeorm';
+import { Repository, In, DataSource, Raw } from 'typeorm';
 import * as crypto from 'crypto';
 import * as bcrypt from 'bcrypt';
 import { User } from './entities/user.entity';
@@ -97,56 +97,202 @@ export class UsersService {
     });
   }
 
+  private async findExistingByEmail(
+    userRepo: Repository<User>,
+    normalizedEmail: string,
+  ): Promise<User | null> {
+    if (typeof userRepo.createQueryBuilder === 'function') {
+      const qb = userRepo.createQueryBuilder('user');
+      if (
+        qb &&
+        typeof qb.withDeleted === 'function' &&
+        typeof qb.where === 'function' &&
+        typeof qb.getOne === 'function'
+      ) {
+        return qb
+          .withDeleted()
+          .where('LOWER(user.email) = :email', { email: normalizedEmail })
+          .getOne();
+      }
+    }
+    return userRepo.findOne({
+      where: {
+        email: Raw((alias) => `LOWER(${alias}) = :email`, {
+          email: normalizedEmail,
+        }),
+      },
+      withDeleted: true,
+    });
+  }
+
+  private async findExistingByUsername(
+    userRepo: Repository<User>,
+    normalizedUsername: string,
+  ): Promise<User | null> {
+    if (typeof userRepo.createQueryBuilder === 'function') {
+      const qb = userRepo.createQueryBuilder('user');
+      if (
+        qb &&
+        typeof qb.withDeleted === 'function' &&
+        typeof qb.where === 'function' &&
+        typeof qb.getOne === 'function'
+      ) {
+        return qb
+          .withDeleted()
+          .where('LOWER(user.username) = :username', {
+            username: normalizedUsername,
+          })
+          .getOne();
+      }
+    }
+    return userRepo.findOne({
+      where: {
+        username: Raw((alias) => `LOWER(${alias}) = :username`, {
+          username: normalizedUsername,
+        }),
+      },
+      withDeleted: true,
+    });
+  }
+
+  private mapUniqueConstraintError(dbError: any): never {
+    const constraint = String(
+      dbError?.constraint || dbError?.driverError?.constraint || '',
+    ).toLowerCase();
+    const detail = String(
+      dbError?.detail || dbError?.driverError?.detail || dbError?.message || '',
+    ).toLowerCase();
+
+    if (
+      constraint === 'uq_users_lower_username' ||
+      constraint.includes('username') ||
+      detail.includes('uq_users_lower_username') ||
+      detail.includes('username')
+    ) {
+      throw new ConflictException({
+        code: 'USERNAME_ALREADY_EXISTS',
+        message: 'El nombre de usuario ya está registrado',
+      });
+    }
+
+    if (
+      constraint === 'uq_97672ac88f789774dd47f7c8be3' ||
+      constraint.includes('email') ||
+      detail.includes('email')
+    ) {
+      throw new ConflictException({
+        code: 'EMAIL_ALREADY_EXISTS',
+        message: 'El correo electrónico ya está registrado',
+      });
+    }
+
+    throw dbError;
+  }
+
   async create(
     createUserDto: CreateUserDto,
     currentUser?: any,
   ): Promise<{ user: Omit<User, 'passwordHash'>; temporaryPassword: string }> {
-    const normalizedEmail = createUserDto.email.trim().toLowerCase();
-    const normalizedUsername = createUserDto.username
-      ? createUserDto.username.trim().toLowerCase()
-      : normalizedEmail.split('@')[0];
-
-    const existingUser = await this.userRepository.findOne({
-      where: { email: normalizedEmail },
-    });
-    if (existingUser) {
-      throw new ConflictException('El correo electrónico ya está registrado');
+    const normalizedFirstName =
+      typeof createUserDto.firstName === 'string'
+        ? createUserDto.firstName.trim()
+        : '';
+    const normalizedLastName =
+      typeof createUserDto.lastName === 'string'
+        ? createUserDto.lastName.trim()
+        : '';
+    if (!normalizedFirstName || !normalizedLastName) {
+      throw new BadRequestException('El nombre y apellido son obligatorios');
     }
 
-    const existingUsername = await this.userRepository.findOne({
-      where: { username: ILike(normalizedUsername) },
-    });
-    if (existingUsername) {
-      throw new ConflictException('El nombre de usuario ya está registrado');
+    const normalizedEmail =
+      typeof createUserDto.email === 'string'
+        ? createUserDto.email.trim().toLowerCase()
+        : '';
+    if (!normalizedEmail) {
+      throw new BadRequestException('El correo electrónico es obligatorio');
     }
 
-    const temporaryPassword = generateSecureTemporaryPassword(16);
-    const passwordHash = await bcrypt.hash(temporaryPassword, 10);
+    const normalizedUsername =
+      typeof createUserDto.username === 'string'
+        ? createUserDto.username.trim().toLowerCase()
+        : '';
+    if (
+      !normalizedUsername ||
+      normalizedUsername.length < 3 ||
+      normalizedUsername.length > 50 ||
+      !/^[a-z0-9._-]+$/.test(normalizedUsername)
+    ) {
+      throw new BadRequestException(
+        'El nombre de usuario es obligatorio y debe tener entre 3 y 50 caracteres válidos',
+      );
+    }
 
-    const { savedUser } = await this.dataSource.transaction(
+    const normalizedPhone =
+      typeof createUserDto.phone === 'string' &&
+      createUserDto.phone.trim().length > 0
+        ? createUserDto.phone.trim()
+        : null;
+
+    const uniqueRoleIds = Array.from(new Set(createUserDto.roleIds || []));
+    if (uniqueRoleIds.length === 0) {
+      throw new BadRequestException('Debe especificar al menos un rol válido');
+    }
+
+    const normalizedModules: ModuleCode[] = [];
+    if (
+      createUserDto.modulePermissions &&
+      createUserDto.modulePermissions.length > 0
+    ) {
+      const seenModules = new Set<ModuleCode>();
+      for (const rawCode of createUserDto.modulePermissions) {
+        const normalizedCode = normalizeModuleCode(rawCode);
+        if (!normalizedCode) {
+          throw new BadRequestException(`Código de módulo inválido: ${rawCode}`);
+        }
+        if (!seenModules.has(normalizedCode)) {
+          seenModules.add(normalizedCode);
+          normalizedModules.push(normalizedCode);
+        }
+      }
+    }
+
+    const { savedUser, temporaryPassword } = await this.dataSource.transaction(
       async (manager) => {
         const userRepo = manager.getRepository(User);
         const roleRepo = manager.getRepository(Role);
         const umpRepo = manager.getRepository(UserModulePermission);
 
-        const doubleCheckEmail = await userRepo.findOne({
-          where: { email: normalizedEmail },
-        });
-        if (doubleCheckEmail) {
-          throw new ConflictException('El correo electrónico ya está registrado');
+        const existingEmail = await this.findExistingByEmail(
+          userRepo,
+          normalizedEmail,
+        );
+        if (existingEmail) {
+          throw new ConflictException({
+            code: 'EMAIL_ALREADY_EXISTS',
+            message: existingEmail.deletedAt
+              ? 'El correo electrónico pertenece a una cuenta dada de baja y no puede reutilizarse'
+              : 'El correo electrónico ya está registrado',
+          });
         }
 
-        const doubleCheckUsername = await userRepo.findOne({
-          where: { username: ILike(normalizedUsername) },
-        });
-        if (doubleCheckUsername) {
-          throw new ConflictException('El nombre de usuario ya está registrado');
+        const existingUsername = await this.findExistingByUsername(
+          userRepo,
+          normalizedUsername,
+        );
+        if (existingUsername) {
+          throw new ConflictException({
+            code: 'USERNAME_ALREADY_EXISTS',
+            message: existingUsername.deletedAt
+              ? 'El nombre de usuario pertenece a una cuenta dada de baja y no puede reutilizarse'
+              : 'El nombre de usuario ya está registrado',
+          });
         }
 
         const roles = await roleRepo.findBy({
-          id: In(createUserDto.roleIds),
+          id: In(uniqueRoleIds),
         });
-        if (roles.length !== createUserDto.roleIds.length) {
+        if (roles.length !== uniqueRoleIds.length) {
           throw new NotFoundException(
             'Uno o más roles especificados no fueron encontrados',
           );
@@ -161,12 +307,15 @@ export class UsersService {
           );
         }
 
+        const generatedPassword = generateSecureTemporaryPassword(16);
+        const passwordHash = await bcrypt.hash(generatedPassword, 10);
+
         const user = userRepo.create({
-          firstName: createUserDto.firstName.trim(),
-          lastName: createUserDto.lastName.trim(),
+          firstName: normalizedFirstName,
+          lastName: normalizedLastName,
           email: normalizedEmail,
           username: normalizedUsername,
-          phone: createUserDto.phone ? createUserDto.phone.trim() : null,
+          phone: normalizedPhone,
           passwordHash,
           isActive: true,
           mustChangePassword: true,
@@ -180,52 +329,21 @@ export class UsersService {
         try {
           saved = await userRepo.save(user);
         } catch (dbError: any) {
-          if (dbError?.code === '23505') {
-            const detail = (
-              dbError.detail ||
-              dbError.message ||
-              dbError.constraint ||
-              ''
-            ).toLowerCase();
-            if (
-              detail.includes('username') ||
-              detail.includes('uq_users_lower_username')
-            ) {
-              throw new ConflictException(
-                'El nombre de usuario ya está registrado',
-              );
-            }
-            if (detail.includes('email')) {
-              throw new ConflictException(
-                'El correo electrónico ya está registrado',
-              );
-            }
+          const sqlState = dbError?.code || dbError?.driverError?.code;
+          if (sqlState === '23505') {
+            this.mapUniqueConstraintError(dbError);
           }
           throw dbError;
         }
 
         const assignedModules: string[] = [];
-        if (
-          createUserDto.modulePermissions &&
-          createUserDto.modulePermissions.length > 0
-        ) {
-          const uniqueModules = Array.from(
-            new Set(createUserDto.modulePermissions),
-          );
-          for (const rawCode of uniqueModules) {
-            const normalizedCode = normalizeModuleCode(rawCode);
-            if (!normalizedCode) {
-              throw new BadRequestException(
-                `Código de módulo inválido: ${rawCode}`,
-              );
-            }
-            const ump = umpRepo.create({
-              userId: saved.id,
-              moduleCode: normalizedCode,
-            });
-            await umpRepo.save(ump);
-            assignedModules.push(normalizedCode);
-          }
+        for (const moduleCode of normalizedModules) {
+          const ump = umpRepo.create({
+            userId: saved.id,
+            moduleCode,
+          });
+          await umpRepo.save(ump);
+          assignedModules.push(moduleCode);
         }
 
         (saved as any).modulePermissions = assignedModules;
@@ -242,7 +360,7 @@ export class UsersService {
           }),
         );
 
-        return { savedUser: saved };
+        return { savedUser: saved, temporaryPassword: generatedPassword };
       },
     );
 
