@@ -161,4 +161,49 @@ describe('CreateUserDto', () => {
       ),
     ).rejects.toThrow(BadRequestException);
   });
+
+  it('BE-FIX/EQP01-06: rechaza modulePermissions null, normaliza espacios antes de deduplicar y alinea AssignRolesDto', async () => {
+    await expect(
+      validationPipe.transform(
+        buildValidPayload({ modulePermissions: null }),
+        { type: 'body', metatype: CreateUserDto },
+      ),
+    ).rejects.toThrow(BadRequestException);
+
+    const normalizedCreate = (await validationPipe.transform(
+      buildValidPayload({
+        modulePermissions: [' dashboard ', 'dashboard', ' orders '],
+      }),
+      { type: 'body', metatype: CreateUserDto },
+    )) as CreateUserDto;
+    expect(normalizedCreate.modulePermissions).toEqual(['dashboard', 'orders']);
+
+    const { AssignRolesDto } = require('./assign-roles.dto');
+    await expect(
+      validationPipe.transform(
+        { roleIds: [] },
+        { type: 'body', metatype: AssignRolesDto },
+      ),
+    ).rejects.toThrow(BadRequestException);
+
+    await expect(
+      validationPipe.transform(
+        { roleIds: ['not-a-uuid'] },
+        { type: 'body', metatype: AssignRolesDto },
+      ),
+    ).rejects.toThrow(BadRequestException);
+
+    await expect(
+      validationPipe.transform(
+        { roleIds: [validRoleId, validRoleId] },
+        { type: 'body', metatype: AssignRolesDto },
+      ),
+    ).rejects.toThrow(BadRequestException);
+
+    const validAssign = await validationPipe.transform(
+      { roleIds: [validRoleId, secondRoleId] },
+      { type: 'body', metatype: AssignRolesDto },
+    );
+    expect(validAssign.roleIds).toEqual([validRoleId, secondRoleId]);
+  });
 });

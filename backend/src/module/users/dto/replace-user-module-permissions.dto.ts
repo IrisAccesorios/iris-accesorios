@@ -1,6 +1,19 @@
 import { IsArray, IsString, IsIn } from 'class-validator';
+import { Transform } from 'class-transformer';
 import { ApiProperty } from '@nestjs/swagger';
 import { VALID_MODULE_CODES } from '../enums/module-code.enum';
+
+export function normalizeModulePermissionsArray(value: unknown): unknown {
+  if (!Array.isArray(value)) {
+    return value;
+  }
+  const normalized = value.map((item) =>
+    typeof item === 'string' ? item.trim() : item,
+  );
+  return normalized.every((item) => typeof item === 'string')
+    ? Array.from(new Set(normalized))
+    : normalized;
+}
 
 export class ReplaceUserModulePermissionsDto {
   @ApiProperty({
@@ -10,6 +23,7 @@ export class ReplaceUserModulePermissionsDto {
     type: [String],
     enum: VALID_MODULE_CODES,
   })
+  @Transform(({ value }) => normalizeModulePermissionsArray(value))
   @IsArray({ message: 'modulePermissions debe ser un arreglo' })
   @IsString({
     each: true,

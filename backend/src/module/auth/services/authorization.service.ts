@@ -9,12 +9,19 @@ import { ModuleCode } from '../../users/enums/module-code.enum';
 export interface SecurityUserContext {
   id?: string;
   userId?: string;
+  isActive?: boolean;
   roles?: Array<string | { name?: string }>;
   rol?: string;
   modulePermissions?: Array<string | { moduleCode?: string }>;
   permissions?: string[];
   tokenVersion?: number;
 }
+
+export type RoleInput =
+  | SecurityUserContext
+  | Array<string | { name?: string }>
+  | null
+  | undefined;
 
 @Injectable()
 export class AuthorizationService {
@@ -26,16 +33,66 @@ export class AuthorizationService {
   // Cache de permisos por version de sesion (${userId}:${tokenVersion})
   private readonly permissionsCache = new Map<string, Set<string>>();
 
-  isPrivilegedAdmin(roles?: Array<string | { name?: string }> | null): boolean {
-    if (!roles || !Array.isArray(roles) || roles.length === 0) {
+  extractRoleNames(input?: RoleInput): string[] {
+    if (!input) return [];
+    if (Array.isArray(input)) {
+      return input
+        .map((role) => (typeof role === 'string' ? role : role?.name || ''))
+        .map((name) => (typeof name === 'string' ? name.trim().toUpperCase() : ''))
+        .filter(Boolean);
+    }
+    if (Array.isArray(input.roles)) {
+      return this.extractRoleNames(input.roles);
+    }
+    if (typeof input.rol === 'string' && input.rol.trim().length > 0) {
+      return [input.rol.trim().toUpperCase()];
+    }
+    return [];
+  }
+
+  getRoleHierarchyRank(roleName: string): number {
+    const normalized = typeof roleName === 'string' ? roleName.trim().toUpperCase() : '';
+    if (!normalized) return 0;
+    if (normalized === 'SUPERADMIN') return 3;
+    if (normalized === 'ADMIN') return 2;
+    return 1;
+  }
+
+  getMaxRoleRank(input?: RoleInput): number {
+    const names = this.extractRoleNames(input);
+    let maxRank = 0;
+    for (const name of names) {
+      const rank = this.getRoleHierarchyRank(name);
+      if (rank > maxRank) {
+        maxRank = rank;
+      }
+    }
+    return maxRank;
+  }
+
+  isPrivilegedAdmin(roles?: RoleInput): boolean {
+    return this.getMaxRoleRank(roles) >= 2;
+  }
+
+  canManageTeam(actor?: RoleInput): boolean {
+    if (!actor || (typeof actor === 'object' && !Array.isArray(actor) && actor.isActive === false)) {
       return false;
     }
+    return this.getMaxRoleRank(actor) >= 2;
+  }
 
-    return roles.some((role) => {
-      const name = typeof role === 'string' ? role : role?.name;
-      if (!name || typeof name !== 'string') return false;
-      return this.privilegedRoles.has(name.trim().toUpperCase());
-    });
+  canMutateTarget(actor?: RoleInput, target?: RoleInput): boolean {
+    if (!this.canManageTeam(actor)) {
+      return false;
+    }
+    return this.getMaxRoleRank(actor) >= this.getMaxRoleRank(target);
+  }
+
+  canAssignRoles(actor?: RoleInput, assignedRoles?: RoleInput): boolean {
+    if (!this.canManageTeam(actor)) {
+      return false;
+    }
+    return this.getMaxRoleRank(actor) >= this.getMaxRoleRank(assignedRoles);
   }
 
   resolvePermissions(
@@ -125,6 +182,10 @@ export class AuthorizationService {
     user: SecurityUserContext,
     requiredPermissions: string[],
   ): boolean {
+    if (user.isActive === false) {
+      return false;
+    }
+
     if (!requiredPermissions || requiredPermissions.length === 0) {
       return true;
     }
@@ -141,6 +202,10 @@ export class AuthorizationService {
   }
 
   hasAllModules(user: SecurityUserContext, requiredModules: string[]): boolean {
+    if (user.isActive === false) {
+      return false;
+    }
+
     if (!requiredModules || requiredModules.length === 0) {
       return true;
     }

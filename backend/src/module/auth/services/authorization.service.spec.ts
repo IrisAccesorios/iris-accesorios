@@ -113,4 +113,54 @@ describe('AuthorizationService (BE-EQP02-06)', () => {
       expect(service.hasAllModules(user, ['dashboard'])).toBe(false);
     });
   });
+
+  describe('BE-FIX/EQP01-06: Jerarquía ADMIN vs SUPERADMIN y TEAM solo lectura', () => {
+    it('el módulo team otorga únicamente users:read y roles:read sin permisos de escritura', () => {
+      const perms = service.resolvePermissions(['EMPLEADO'], [ModuleCode.TEAM]);
+      expect(perms.has('users:read')).toBe(true);
+      expect(perms.has('roles:read')).toBe(true);
+      expect(perms.has('users:create')).toBe(false);
+      expect(perms.has('users:update')).toBe(false);
+      expect(perms.has('users:delete')).toBe(false);
+      expect(perms.has('roles:create')).toBe(false);
+      expect(perms.has('roles:update')).toBe(false);
+      expect(perms.has('roles:delete')).toBe(false);
+    });
+
+    it('aplica jerarquía estricta SUPERADMIN > ADMIN > ordinario y rechaza usuarios inactivos', () => {
+      const superadminActor = { roles: ['SUPERADMIN'], isActive: true };
+      const adminActor = { roles: ['ADMIN'], isActive: true };
+      const employeeWithTeam = {
+        roles: ['EMPLEADO'],
+        modulePermissions: ['team'],
+        isActive: true,
+      };
+      const inactiveAdmin = { roles: ['ADMIN'], isActive: false };
+
+      expect(service.canManageTeam(superadminActor)).toBe(true);
+      expect(service.canManageTeam(adminActor)).toBe(true);
+      expect(service.canManageTeam(employeeWithTeam)).toBe(false);
+      expect(service.canManageTeam(inactiveAdmin)).toBe(false);
+
+      expect(service.canMutateTarget(superadminActor, ['SUPERADMIN'])).toBe(true);
+      expect(service.canMutateTarget(superadminActor, ['ADMIN'])).toBe(true);
+      expect(service.canMutateTarget(superadminActor, ['EMPLEADO'])).toBe(true);
+
+      expect(service.canMutateTarget(adminActor, ['SUPERADMIN'])).toBe(false);
+      expect(service.canMutateTarget(adminActor, ['ADMIN'])).toBe(true);
+      expect(service.canMutateTarget(adminActor, ['EMPLEADO'])).toBe(true);
+
+      expect(service.canAssignRoles(adminActor, ['SUPERADMIN'])).toBe(false);
+      expect(service.canAssignRoles(adminActor, ['ADMIN'])).toBe(true);
+      expect(service.canAssignRoles(superadminActor, ['SUPERADMIN'])).toBe(true);
+      expect(service.canAssignRoles(employeeWithTeam, ['EMPLEADO'])).toBe(false);
+
+      expect(
+        service.hasAllPermissions(
+          { userId: 'u-inactive', roles: ['EMPLEADO'], modulePermissions: ['team'], isActive: false },
+          ['roles:read'],
+        ),
+      ).toBe(false);
+    });
+  });
 });

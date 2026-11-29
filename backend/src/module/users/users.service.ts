@@ -5,6 +5,7 @@ import {
   ForbiddenException,
   BadRequestException,
   Logger,
+  Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In, DataSource, Raw, EntityManager } from 'typeorm';
@@ -20,12 +21,12 @@ import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { ReplaceUserModulePermissionsDto } from './dto/replace-user-module-permissions.dto';
 import { RefreshTokenService } from '../auth/services/refresh-token.service';
-import { ModuleCode } from './enums/module-code.enum';
-import {
-  MODULE_DEFINITIONS,
-  normalizeModuleCode,
-} from '../permissions/constants/module-catalog.constant';
+import { AuthorizationService } from '../auth/services/authorization.service';
+import { ModuleCode, isValidModuleCode } from './enums/module-code.enum';
+import { MODULE_DEFINITIONS } from '../permissions/constants/module-catalog.constant';
 import { PASSWORD_COMPLEXITY_REGEX } from '../auth/dto/change-password.dto';
+
+const LAST_ACTIVE_SUPERADMIN_LOCK_ID = 88420101;
 
 export function generateSecureTemporaryPassword(length = 16): string {
   const lowercase = 'abcdefghijklmnopqrstuvwxyz';
@@ -65,6 +66,7 @@ export function generateSecureTemporaryPassword(length = 16): string {
 @Injectable()
 export class UsersService {
   private readonly logger = new Logger(UsersService.name);
+  private readonly fallbackAuthService = new AuthorizationService();
 
   constructor(
     @InjectRepository(User)
@@ -77,21 +79,243 @@ export class UsersService {
     private readonly userModulePermissionRepository: Repository<UserModulePermission>,
     private readonly dataSource: DataSource,
     private readonly refreshTokenService: RefreshTokenService,
+    @Optional()
+    private readonly authorizationService?: AuthorizationService,
   ) {}
 
+  private get auth(): AuthorizationService {
+    return this.authorizationService || this.fallbackAuthService;
+  }
+
   private isActorPrivileged(currentUser?: any): boolean {
-    if (!currentUser) return false;
-    const actorRoles: string[] = Array.isArray(currentUser.roles)
-      ? currentUser.roles.map((r: any) =>
-          typeof r === 'string' ? r : r?.name || '',
-        )
-      : currentUser.rol
-        ? [currentUser.rol]
-        : [];
-    return actorRoles.some((r) => {
-      const upper = r.trim().toUpperCase();
-      return upper === 'ADMIN' || upper === 'SUPERADMIN';
-    });
+    return this.auth.isPrivilegedAdmin(currentUser);
+  }
+
+  private assertActorCanManageTeam(currentUser?: any): void {
+    if (currentUser === undefined) return;
+    if (!this.auth.canManageTeam(currentUser)) {
+      throw new ForbiddenException(
+        'Operación denegada: Se requiere rol ADMIN o SUPERADMIN.',
+      );
+    }
+  }
+
+  private assertActorCanMutateTarget(
+    currentUser: any,
+    targetRoles?: Array<string | { name?: string }> | null,
+  ): void {
+    if (currentUser === undefined) return;
+    this.assertActorCanManageTeam(currentUser);
+    if (!this.auth.canMutateTarget(currentUser, targetRoles)) {
+      throw new ForbiddenException(
+        'Operación denegada: No posees privilegios para modificar una cuenta SUPERADMIN.',
+      );
+    }
+  }
+
+  private assertActorCanAssignRoles(currentUser: any, roles: Role[]): void {
+    const targetRank = this.auth.getMaxRoleRank(roles);
+    if (currentUser === undefined) {
+      if (targetRank >= 2) {
+        throw new ForbiddenException(
+          'Operación denegada: No posees privilegios para asignar roles administrativos.',
+        );
+      }
+      return;
+    }
+
+    this.assertActorCanManageTeam(currentUser);
+    if (!this.auth.canAssignRoles(currentUser, roles)) {
+      throw new ForbiddenException(
+        'Operación denegada: No posees privilegios para asignar roles superiores a los propios.',
+      );
+    }
+  }
+
+  private validateUniqueRoleIds(roleIds: unknown): string[] {
+    if (!Array.isArray(roleIds) || roleIds.length === 0) {
+      throw new BadRequestException('Debe especificar al menos un rol válido');
+    }
+    const uniqueRoleIds = Array.from(new Set(roleIds));
+    if (uniqueRoleIds.length !== roleIds.length) {
+      throw new BadRequestException('Los IDs de roles no pueden estar duplicados');
+    }
+    return uniqueRoleIds as string[];
+  }
+
+  private async acquireLastSuperadminLock(manager: EntityManager): Promise<void> {
+    if (typeof manager.query === 'function') {
+      await manager.query('SELECT pg_advisory_xact_lock($1)', [
+        LAST_ACTIVE_SUPERADMIN_LOCK_ID,
+      ]);
+    }
+  }
+
+  private normalizeModulePermissionsInput(rawModules: unknown): ModuleCode[] {
+    if (!Array.isArray(rawModules)) {
+      throw new BadRequestException(
+        'Los permisos de módulo deben enviarse como un arreglo válido',
+      );
+    }
+
+    const normalized: ModuleCode[] = [];
+    const seen = new Set<ModuleCode>();
+    for (const rawItem of rawModules) {
+      if (typeof rawItem !== 'string') {
+        throw new BadRequestException(
+          'Cada código de módulo debe ser una cadena de texto',
+        );
+      }
+      const code = rawItem.trim();
+      if (!isValidModuleCode(code)) {
+        throw new BadRequestException(
+          `El código de módulo '${rawItem}' no pertenece al catálogo canónico admitido`,
+        );
+      }
+      if (!seen.has(code)) {
+        seen.add(code);
+        normalized.push(code);
+      }
+    }
+    return normalized;
+  }
+
+  private async syncUserModulePermissionsInternal(
+    manager: EntityManager,
+    user: User,
+    rawModulePermissions: unknown,
+    currentUser?: any,
+  ): Promise<{
+    before: string[];
+    after: string[];
+    added: string[];
+    removed: string[];
+    hasChanges: boolean;
+    afterSet: Set<string>;
+  }> {
+    if (currentUser !== undefined) {
+      this.assertActorCanMutateTarget(currentUser, user.roles);
+    }
+
+    if (this.auth.isPrivilegedAdmin(user.roles)) {
+      throw new ForbiddenException(
+        'No se pueden modificar permisos de módulo para cuentas con roles privilegiados (ADMIN o SUPERADMIN)',
+      );
+    }
+
+    const incomingCodes =
+      this.normalizeModulePermissionsInput(rawModulePermissions);
+
+    const existingCodes = (user.modulePermissions || [])
+      .map((mp) =>
+        typeof mp?.moduleCode === 'string'
+          ? mp.moduleCode.trim()
+          : '',
+      )
+      .filter((code): code is ModuleCode => isValidModuleCode(code));
+
+    const beforeSet = new Set<string>(existingCodes);
+    const afterSet = new Set<string>(incomingCodes);
+
+    const before = Array.from(beforeSet).sort();
+    const after = Array.from(afterSet).sort();
+
+    const added = after.filter((code) => !beforeSet.has(code));
+    const removed = before.filter((code) => !afterSet.has(code));
+    const hasChanges = added.length > 0 || removed.length > 0;
+
+    if (hasChanges) {
+      const umpRepo =
+        typeof manager.getRepository === 'function'
+          ? manager.getRepository(UserModulePermission)
+          : null;
+
+      if (removed.length > 0) {
+        if (umpRepo && typeof umpRepo.delete === 'function') {
+          await umpRepo.delete({
+            userId: user.id,
+            moduleCode: In(removed as ModuleCode[]),
+          });
+        } else {
+          await manager.delete(UserModulePermission, {
+            userId: user.id,
+            moduleCode: In(removed as ModuleCode[]),
+          });
+        }
+      }
+
+      if (added.length > 0) {
+        const entitiesToInsert = added.map((code) => ({
+          userId: user.id,
+          moduleCode: code as ModuleCode,
+        }));
+
+        if (umpRepo && typeof umpRepo.createQueryBuilder === 'function') {
+          await umpRepo
+            .createQueryBuilder()
+            .insert()
+            .into(UserModulePermission)
+            .values(entitiesToInsert)
+            .orIgnore()
+            .execute();
+        } else if (typeof manager.createQueryBuilder === 'function') {
+          await manager
+            .createQueryBuilder()
+            .insert()
+            .into(UserModulePermission)
+            .values(entitiesToInsert)
+            .orIgnore()
+            .execute();
+        } else if (umpRepo) {
+          for (const row of entitiesToInsert) {
+            await umpRepo.save(umpRepo.create(row));
+          }
+        }
+      }
+    }
+
+    return {
+      before,
+      after,
+      added,
+      removed,
+      hasChanges,
+      afterSet,
+    };
+  }
+
+  private buildUserModulePermissionsView(
+    user: User,
+    assignedSet: Set<string>,
+  ): {
+    userId: string;
+    visualRoles: string[];
+    isPrivileged: boolean;
+    assignedModules: string[];
+    modules: Array<{
+      moduleCode: string;
+      label: string;
+      description: string;
+      enabled: boolean;
+    }>;
+  } {
+    const visualRoles = (user.roles || []).map((r) => r.name).filter(Boolean);
+    const isPrivileged = this.auth.isPrivilegedAdmin(user.roles);
+
+    const modules = MODULE_DEFINITIONS.map((def) => ({
+      moduleCode: def.code,
+      label: def.label,
+      description: def.description,
+      enabled: isPrivileged || assignedSet.has(def.code),
+    }));
+
+    return {
+      userId: user.id,
+      visualRoles,
+      isPrivileged,
+      assignedModules: Array.from(assignedSet).sort(),
+      modules,
+    };
   }
 
   private async findExistingByEmail(
@@ -190,6 +414,10 @@ export class UsersService {
     createUserDto: CreateUserDto,
     currentUser?: any,
   ): Promise<{ user: Omit<User, 'passwordHash'>; temporaryPassword: string }> {
+    if (currentUser !== undefined) {
+      this.assertActorCanManageTeam(currentUser);
+    }
+
     const normalizedFirstName =
       typeof createUserDto.firstName === 'string'
         ? createUserDto.firstName.trim()
@@ -231,28 +459,12 @@ export class UsersService {
         ? createUserDto.phone.trim()
         : null;
 
-    const uniqueRoleIds = Array.from(new Set(createUserDto.roleIds || []));
-    if (uniqueRoleIds.length === 0) {
-      throw new BadRequestException('Debe especificar al menos un rol válido');
-    }
+    const uniqueRoleIds = this.validateUniqueRoleIds(createUserDto.roleIds);
 
-    const normalizedModules: ModuleCode[] = [];
-    if (
-      createUserDto.modulePermissions &&
-      createUserDto.modulePermissions.length > 0
-    ) {
-      const seenModules = new Set<ModuleCode>();
-      for (const rawCode of createUserDto.modulePermissions) {
-        const normalizedCode = normalizeModuleCode(rawCode);
-        if (!normalizedCode) {
-          throw new BadRequestException(`Código de módulo inválido: ${rawCode}`);
-        }
-        if (!seenModules.has(normalizedCode)) {
-          seenModules.add(normalizedCode);
-          normalizedModules.push(normalizedCode);
-        }
-      }
-    }
+    const normalizedModules: ModuleCode[] =
+      createUserDto.modulePermissions !== undefined
+        ? this.normalizeModulePermissionsInput(createUserDto.modulePermissions)
+        : [];
 
     const { savedUser, temporaryPassword } = await this.dataSource.transaction(
       async (manager) => {
@@ -295,14 +507,7 @@ export class UsersService {
           );
         }
 
-        const hasPrivilegedRole = roles.some(
-          (r) => r.name === 'ADMIN' || r.name === 'SUPERADMIN',
-        );
-        if (hasPrivilegedRole && !this.isActorPrivileged(currentUser)) {
-          throw new ForbiddenException(
-            'Operación denegada: No posees privilegios para asignar roles administrativos.',
-          );
-        }
+        this.assertActorCanAssignRoles(currentUser, roles);
 
         const generatedPassword = generateSecureTemporaryPassword(16);
         const passwordHash = await bcrypt.hash(generatedPassword, 10);
@@ -519,42 +724,68 @@ export class UsersService {
     assignRolesDto: AssignRolesDto,
     currentUser?: any,
   ) {
+    if (currentUser !== undefined) {
+      this.assertActorCanManageTeam(currentUser);
+    }
+
+    const uniqueRoleIds = this.validateUniqueRoleIds(assignRolesDto.roleIds);
+
     await this.dataSource.transaction(async (manager) => {
       const userRepo = manager.getRepository(User);
       const roleRepo = manager.getRepository(Role);
+
+      const lockedUser = await userRepo.findOne({
+        where: { id: userId },
+        lock: { mode: 'pessimistic_write' },
+      });
+
+      if (!lockedUser || lockedUser.deletedAt) {
+        throw new NotFoundException(`Usuario con ID ${userId} no encontrado`);
+      }
 
       const user = await userRepo.findOne({
         where: { id: userId },
         relations: ['roles'],
       });
 
-      if (!user) {
+      if (!user || user.deletedAt) {
         throw new NotFoundException(`Usuario con ID ${userId} no encontrado`);
       }
 
-      const roles = await roleRepo.findBy({ id: In(assignRolesDto.roleIds) });
-      if (roles.length !== assignRolesDto.roleIds.length) {
+      if (currentUser !== undefined) {
+        this.assertActorCanMutateTarget(currentUser, user.roles);
+      }
+
+      const roles = await roleRepo.findBy({ id: In(uniqueRoleIds) });
+      if (roles.length !== uniqueRoleIds.length) {
         throw new NotFoundException(
           'Uno o más roles especificados no fueron encontrados',
         );
       }
 
-      const isAssigningPrivileged = roles.some(
-        (r) => r.name === 'ADMIN' || r.name === 'SUPERADMIN',
-      );
-      if (isAssigningPrivileged && !this.isActorPrivileged(currentUser)) {
-        throw new ForbiddenException(
-          'Operación denegada: No posees privilegios para asignar roles administrativos.',
-        );
+      this.assertActorCanAssignRoles(currentUser, roles);
+
+      const currentRoleIds = (user.roles || []).map((r) => r.id).sort();
+      const targetRoleIds = [...uniqueRoleIds].sort();
+      const rolesChanged =
+        currentRoleIds.length !== targetRoleIds.length ||
+        currentRoleIds.some((roleId, idx) => roleId !== targetRoleIds[idx]);
+
+      if (!rolesChanged) {
+        return;
       }
 
-      // Regla de seguridad: protección de no degradar al único SUPERADMIN activo
-      const isLastSuper = await this.isLastActiveSuperadmin(userId, manager);
-      if (isLastSuper) {
-        const containsSuperAdmin = roles.some(
-          (role) => role.name === 'SUPERADMIN',
-        );
-        if (!containsSuperAdmin) {
+      const targetWasSuperadmin = (user.roles || []).some(
+        (role) => role.name === 'SUPERADMIN',
+      );
+      const containsSuperAdmin = roles.some(
+        (role) => role.name === 'SUPERADMIN',
+      );
+
+      if (targetWasSuperadmin && !containsSuperAdmin) {
+        await this.acquireLastSuperadminLock(manager);
+        const isLastSuper = await this.isLastActiveSuperadmin(userId, manager);
+        if (isLastSuper) {
           throw new ConflictException(
             'Operación rechazada: No se puede remover el rol SUPERADMIN del último administrador activo en el sistema.',
           );
@@ -564,6 +795,7 @@ export class UsersService {
       user.roles = roles;
       user.tokenVersion = (user.tokenVersion || 0) + 1;
       await userRepo.save(user);
+      await this.refreshTokenService.revokeAllUserTokens(userId, manager);
 
       this.logger.log(
         JSON.stringify({
@@ -580,10 +812,22 @@ export class UsersService {
   }
 
   async update(id: string, updateUserDto: UpdateUserDto, currentUser?: any) {
+    if (currentUser !== undefined) {
+      this.assertActorCanManageTeam(currentUser);
+    }
+
     return this.dataSource.transaction(async (manager) => {
       const userRepo = manager.getRepository(User);
       const roleRepo = manager.getRepository(Role);
-      const umpRepo = manager.getRepository(UserModulePermission);
+
+      const lockedUser = await userRepo.findOne({
+        where: { id },
+        lock: { mode: 'pessimistic_write' },
+      });
+
+      if (!lockedUser || lockedUser.deletedAt) {
+        throw new NotFoundException(`Usuario con ID ${id} no encontrado`);
+      }
 
       const user = await userRepo.findOne({
         where: { id },
@@ -593,6 +837,13 @@ export class UsersService {
       if (!user || user.deletedAt) {
         throw new NotFoundException(`Usuario con ID ${id} no encontrado`);
       }
+
+      if (currentUser !== undefined) {
+        this.assertActorCanMutateTarget(currentUser, user.roles);
+      }
+
+      let hasUserFieldOrRoleChanges = false;
+      let shouldInvalidateSessions = false;
 
       if (updateUserDto.email !== undefined) {
         if (typeof updateUserDto.email !== 'string') {
@@ -616,6 +867,7 @@ export class UsersService {
             });
           }
           user.email = normalizedEmail;
+          hasUserFieldOrRoleChanges = true;
         }
       }
 
@@ -648,6 +900,7 @@ export class UsersService {
             });
           }
           user.username = normalizedUsername;
+          hasUserFieldOrRoleChanges = true;
         }
       }
 
@@ -661,7 +914,10 @@ export class UsersService {
             'El nombre debe tener entre 1 y 100 caracteres',
           );
         }
-        user.firstName = trimmedFirst;
+        if (trimmedFirst !== user.firstName) {
+          user.firstName = trimmedFirst;
+          hasUserFieldOrRoleChanges = true;
+        }
       }
 
       if (updateUserDto.lastName !== undefined) {
@@ -676,19 +932,27 @@ export class UsersService {
             'El apellido debe tener entre 1 y 100 caracteres',
           );
         }
-        user.lastName = trimmedLast;
+        if (trimmedLast !== user.lastName) {
+          user.lastName = trimmedLast;
+          hasUserFieldOrRoleChanges = true;
+        }
       }
 
       if (updateUserDto.phone !== undefined) {
+        let nextPhone: string | null = null;
         if (updateUserDto.phone === null) {
-          user.phone = null;
+          nextPhone = null;
         } else if (typeof updateUserDto.phone === 'string') {
           const trimmedPhone = updateUserDto.phone.trim();
-          user.phone = trimmedPhone.length > 0 ? trimmedPhone : null;
+          nextPhone = trimmedPhone.length > 0 ? trimmedPhone : null;
         } else {
           throw new BadRequestException(
             'El teléfono debe ser una cadena de texto o null',
           );
+        }
+        if (nextPhone !== (user.phone ?? null)) {
+          user.phone = nextPhone;
+          hasUserFieldOrRoleChanges = true;
         }
       }
 
@@ -697,25 +961,28 @@ export class UsersService {
         updateUserDto.isActive !== user.isActive
       ) {
         if (updateUserDto.isActive === false) {
-          const isLastSuper = await this.isLastActiveSuperadmin(id, manager);
-          if (isLastSuper) {
-            throw new ConflictException(
-              'Operación rechazada: No se puede desactivar al último administrador activo en el sistema.',
-            );
+          const targetIsSuperadmin = (user.roles || []).some(
+            (role) => role.name === 'SUPERADMIN',
+          );
+          if (targetIsSuperadmin) {
+            await this.acquireLastSuperadminLock(manager);
+            const isLastSuper = await this.isLastActiveSuperadmin(id, manager);
+            if (isLastSuper) {
+              throw new ConflictException(
+                'Operación rechazada: No se puede desactivar al último administrador activo en el sistema.',
+              );
+            }
           }
-          user.tokenVersion = (user.tokenVersion || 0) + 1;
-          await this.refreshTokenService.revokeAllUserTokens(id, manager);
+          shouldInvalidateSessions = true;
         }
         user.isActive = updateUserDto.isActive;
+        hasUserFieldOrRoleChanges = true;
       }
 
       let rolesChanged = false;
       let newRolesNames: string[] = user.roles?.map((r) => r.name) || [];
       if (updateUserDto.roleIds !== undefined) {
-        const uniqueRoleIds = Array.from(new Set(updateUserDto.roleIds));
-        if (uniqueRoleIds.length === 0) {
-          throw new BadRequestException('Debe especificar al menos un rol válido');
-        }
+        const uniqueRoleIds = this.validateUniqueRoleIds(updateUserDto.roleIds);
         const roles = await roleRepo.findBy({
           id: In(uniqueRoleIds),
         });
@@ -725,94 +992,79 @@ export class UsersService {
           );
         }
 
-        const isAssigningPrivileged = roles.some(
-          (r) => r.name === 'ADMIN' || r.name === 'SUPERADMIN',
-        );
-        if (isAssigningPrivileged && !this.isActorPrivileged(currentUser)) {
-          throw new ForbiddenException(
-            'Operación denegada: No posees privilegios para asignar roles administrativos.',
-          );
-        }
+        this.assertActorCanAssignRoles(currentUser, roles);
 
-        const isLastSuper = await this.isLastActiveSuperadmin(id, manager);
-        if (isLastSuper) {
+        const currentRoleIds = (user.roles || []).map((r) => r.id).sort();
+        const incomingRoleIds = [...uniqueRoleIds].sort();
+        const rolesDiffer =
+          currentRoleIds.length !== incomingRoleIds.length ||
+          currentRoleIds.some((roleId, idx) => roleId !== incomingRoleIds[idx]);
+
+        if (rolesDiffer) {
+          const targetWasSuperadmin = (user.roles || []).some(
+            (role) => role.name === 'SUPERADMIN',
+          );
           const containsSuperAdmin = roles.some(
             (role) => role.name === 'SUPERADMIN',
           );
-          if (!containsSuperAdmin) {
-            throw new ConflictException(
-              'Operación rechazada: No se puede remover el rol SUPERADMIN del último administrador activo en el sistema.',
-            );
+          if (targetWasSuperadmin && !containsSuperAdmin) {
+            await this.acquireLastSuperadminLock(manager);
+            const isLastSuper = await this.isLastActiveSuperadmin(id, manager);
+            if (isLastSuper) {
+              throw new ConflictException(
+                'Operación rechazada: No se puede remover el rol SUPERADMIN del último administrador activo en el sistema.',
+              );
+            }
           }
-        }
 
-        rolesChanged = true;
-        newRolesNames = roles.map((r) => r.name);
-        user.roles = roles;
-        user.tokenVersion = (user.tokenVersion || 0) + 1;
+          rolesChanged = true;
+          newRolesNames = roles.map((r) => r.name);
+          user.roles = roles;
+          shouldInvalidateSessions = true;
+          hasUserFieldOrRoleChanges = true;
+        }
       }
 
       let addedPermissions: string[] = [];
       let removedPermissions: string[] = [];
       if (updateUserDto.modulePermissions !== undefined) {
-        const existingPermissions = (user.modulePermissions || []).map(
-          (p) => p.moduleCode,
+        const moduleSync = await this.syncUserModulePermissionsInternal(
+          manager,
+          user,
+          updateUserDto.modulePermissions,
+          currentUser,
         );
-
-        const targetCodesSet = new Set<ModuleCode>();
-        for (const code of updateUserDto.modulePermissions) {
-          const normalized = normalizeModuleCode(code);
-          if (!normalized) {
-            throw new BadRequestException(
-              `Código de módulo inválido: ${code}`,
-            );
-          }
-          targetCodesSet.add(normalized);
-        }
-        const targetCodes = Array.from(targetCodesSet);
-
-        addedPermissions = targetCodes.filter(
-          (c) => !existingPermissions.includes(c),
-        );
-        removedPermissions = existingPermissions.filter(
-          (c) => !targetCodes.includes(c),
-        );
-
-        if (addedPermissions.length > 0 || removedPermissions.length > 0) {
-          user.tokenVersion = (user.tokenVersion || 0) + 1;
-
-          if (removedPermissions.length > 0) {
-            await umpRepo.delete({
-              userId: id,
-              moduleCode: In(removedPermissions as any),
-            });
-          }
-
-          if (addedPermissions.length > 0) {
-            const entitiesToInsert = addedPermissions.map((code) => ({
-              userId: id,
-              moduleCode: code as ModuleCode,
-            }));
-            await manager
-              .createQueryBuilder()
-              .insert()
-              .into(UserModulePermission)
-              .values(entitiesToInsert)
-              .orIgnore()
-              .execute();
-          }
+        addedPermissions = moduleSync.added;
+        removedPermissions = moduleSync.removed;
+        if (moduleSync.hasChanges) {
+          shouldInvalidateSessions = true;
         }
       }
 
+      if (shouldInvalidateSessions) {
+        user.tokenVersion = (user.tokenVersion || 0) + 1;
+        await this.refreshTokenService.revokeAllUserTokens(id, manager);
+      }
+
       delete (user as any).modulePermissions;
-      try {
-        await userRepo.save(user);
-      } catch (dbError: any) {
-        const sqlState = dbError?.code || dbError?.driverError?.code;
-        if (sqlState === '23505') {
-          this.mapUniqueConstraintError(dbError);
+      if (hasUserFieldOrRoleChanges) {
+        try {
+          await userRepo.save(user);
+        } catch (dbError: any) {
+          const sqlState = dbError?.code || dbError?.driverError?.code;
+          if (sqlState === '23505') {
+            this.mapUniqueConstraintError(dbError);
+          }
+          throw dbError;
         }
-        throw dbError;
+      } else if (shouldInvalidateSessions) {
+        if (typeof manager.update === 'function') {
+          await manager.update(User, { id }, { tokenVersion: user.tokenVersion });
+        } else if (typeof userRepo.update === 'function') {
+          await userRepo.update({ id }, { tokenVersion: user.tokenVersion });
+        } else {
+          await userRepo.save(user);
+        }
       }
 
       this.logger.log(
@@ -824,6 +1076,7 @@ export class UsersService {
           rolesChanged,
           addedPermissions,
           removedPermissions,
+          tokenVersionIncremented: shouldInvalidateSessions,
           timestamp: new Date().toISOString(),
         }),
       );
@@ -855,19 +1108,44 @@ export class UsersService {
   }
 
   async remove(id: string, currentUser?: any) {
+    if (currentUser !== undefined) {
+      this.assertActorCanManageTeam(currentUser);
+    }
+
     const removedUser = await this.dataSource.transaction(async (manager) => {
       const userRepo = manager.getRepository(User);
 
-      const user = await userRepo.findOne({ where: { id } });
+      const lockedUser = await userRepo.findOne({
+        where: { id },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!lockedUser || lockedUser.deletedAt) {
+        throw new NotFoundException(`Usuario con ID ${id} no encontrado`);
+      }
+
+      const user = await userRepo.findOne({
+        where: { id },
+        relations: ['roles'],
+      });
       if (!user || user.deletedAt) {
         throw new NotFoundException(`Usuario con ID ${id} no encontrado`);
       }
 
-      const isLastSuper = await this.isLastActiveSuperadmin(id, manager);
-      if (isLastSuper) {
-        throw new ConflictException(
-          'Operación rechazada: No se puede eliminar o desactivar al último administrador activo en el sistema.',
-        );
+      if (currentUser !== undefined) {
+        this.assertActorCanMutateTarget(currentUser, user.roles);
+      }
+
+      const targetIsSuperadmin = (user.roles || []).some(
+        (role) => role.name === 'SUPERADMIN',
+      );
+      if (targetIsSuperadmin) {
+        await this.acquireLastSuperadminLock(manager);
+        const isLastSuper = await this.isLastActiveSuperadmin(id, manager);
+        if (isLastSuper) {
+          throw new ConflictException(
+            'Operación rechazada: No se puede eliminar o desactivar al último administrador activo en el sistema.',
+          );
+        }
       }
 
       user.isActive = false;
@@ -899,6 +1177,10 @@ export class UsersService {
       currentUser?: any;
     },
   ): Promise<{ user: Omit<User, 'passwordHash'>; temporaryPassword: string }> {
+    if (options.currentUser !== undefined) {
+      this.assertActorCanManageTeam(options.currentUser);
+    }
+
     const queryRunner = this.dataSource.createQueryRunner();
     await queryRunner.connect();
     await queryRunner.startTransaction();
@@ -910,8 +1192,21 @@ export class UsersService {
         withDeleted: false,
       });
 
-      if (!user) {
+      if (!user || user.deletedAt) {
         throw new NotFoundException(`Usuario con ID ${id} no encontrado`);
+      }
+
+      const userWithRelations = await queryRunner.manager.findOne(User, {
+        where: { id: user.id },
+        relations: ['roles'],
+        withDeleted: false,
+      });
+
+      if (options.currentUser !== undefined) {
+        this.assertActorCanMutateTarget(
+          options.currentUser,
+          userWithRelations?.roles || [],
+        );
       }
 
       if (options.rejectIfInactive && !user.isActive) {
@@ -949,11 +1244,6 @@ export class UsersService {
         { used: true },
       );
 
-      const userWithRelations = await queryRunner.manager.findOne(User, {
-        where: { id: savedUser.id },
-        relations: ['roles'],
-        withDeleted: false,
-      });
       if (userWithRelations?.roles) {
         savedUser.roles = userWithRelations.roles;
       }
@@ -1000,6 +1290,10 @@ export class UsersService {
     id: string,
     currentUser?: any,
   ): Promise<Omit<User, 'passwordHash'>> {
+    if (currentUser !== undefined) {
+      this.assertActorCanManageTeam(currentUser);
+    }
+
     const queryRunner = this.dataSource.createQueryRunner();
     await queryRunner.connect();
     await queryRunner.startTransaction();
@@ -1011,8 +1305,21 @@ export class UsersService {
         withDeleted: false,
       });
 
-      if (!user) {
+      if (!user || user.deletedAt) {
         throw new NotFoundException(`Usuario con ID ${id} no encontrado`);
+      }
+
+      const userWithRelations = await queryRunner.manager.findOne(User, {
+        where: { id: user.id },
+        relations: ['roles'],
+        withDeleted: false,
+      });
+
+      if (currentUser !== undefined) {
+        this.assertActorCanMutateTarget(
+          currentUser,
+          userWithRelations?.roles || [],
+        );
       }
 
       if (!user.isActive) {
@@ -1029,11 +1336,6 @@ export class UsersService {
 
       const saved = await queryRunner.manager.save(User, user);
 
-      const userWithRelations = await queryRunner.manager.findOne(User, {
-        where: { id: saved.id },
-        relations: ['roles'],
-        withDeleted: false,
-      });
       if (userWithRelations?.roles) {
         saved.roles = userWithRelations.roles;
       }
@@ -1101,32 +1403,23 @@ export class UsersService {
       withDeleted: false,
     });
 
-    if (!user) {
+    if (!user || user.deletedAt) {
       throw new NotFoundException(
         `Usuario con ID ${userId} no encontrado o ha sido dado de baja`,
       );
     }
 
-    const visualRoles = (user.roles || []).map((r) => r.name);
-    const isPrivileged = this.isActorPrivileged(user);
-    const assignedSet = new Set(
-      (user.modulePermissions || []).map((mp) => mp.moduleCode),
+    const assignedSet = new Set<string>(
+      (user.modulePermissions || [])
+        .map((mp) =>
+          typeof mp?.moduleCode === 'string'
+            ? mp.moduleCode.trim()
+            : '',
+        )
+        .filter((code) => isValidModuleCode(code)),
     );
 
-    const modules = MODULE_DEFINITIONS.map((def) => ({
-      moduleCode: def.code,
-      label: def.label,
-      description: def.description,
-      enabled: isPrivileged || assignedSet.has(def.code),
-    }));
-
-    return {
-      userId: user.id,
-      visualRoles,
-      isPrivileged,
-      assignedModules: Array.from(assignedSet).sort(),
-      modules,
-    };
+    return this.buildUserModulePermissionsView(user, assignedSet);
   }
 
   async replaceUserModulePermissions(
@@ -1150,30 +1443,24 @@ export class UsersService {
       unchanged: boolean;
     };
   }> {
-    for (const rawCode of dto.modulePermissions || []) {
-      const normalized = normalizeModuleCode(rawCode);
-      if (!normalized) {
-        throw new BadRequestException(
-          `El código de módulo '${rawCode}' no pertenece al catálogo canónico admitido`,
-        );
-      }
+    if (currentUser !== undefined) {
+      this.assertActorCanManageTeam(currentUser);
     }
+    this.normalizeModulePermissionsInput(dto.modulePermissions);
 
     return this.dataSource.transaction(async (manager) => {
-      // Bloqueo pesimista FOR UPDATE exclusivamente sobre la entidad principal User (sin outer joins)
       const user = await manager.findOne(User, {
         where: { id: userId },
         lock: { mode: 'pessimistic_write' },
         withDeleted: false,
       });
 
-      if (!user) {
+      if (!user || user.deletedAt) {
         throw new NotFoundException(
           `Usuario con ID ${userId} no encontrado o ha sido dado de baja`,
         );
       }
 
-      // Carga separada de relaciones dentro de la transacción protegida por el lock
       const userRelations = await manager.findOne(User, {
         where: { id: userId },
         relations: ['roles', 'modulePermissions'],
@@ -1181,96 +1468,53 @@ export class UsersService {
       });
 
       user.roles = userRelations?.roles || [];
-      const currentPermissions = userRelations?.modulePermissions || [];
+      user.modulePermissions = userRelations?.modulePermissions || [];
 
-      if (this.isActorPrivileged(user)) {
-        throw new ForbiddenException(
-          'No se pueden modificar permisos de módulo para cuentas con roles privilegiados (ADMIN o SUPERADMIN)',
-        );
-      }
-
-      const existingCodes = currentPermissions
-        .map((mp) => normalizeModuleCode(mp.moduleCode))
-        .filter((c): c is ModuleCode => Boolean(c));
-      const beforeSet = new Set<string>(existingCodes);
-
-      const afterCodes = Array.from(
-        new Set(
-          (dto.modulePermissions || [])
-            .map((c) => normalizeModuleCode(c))
-            .filter((c): c is ModuleCode => Boolean(c)),
-        ),
+      const moduleSync = await this.syncUserModulePermissionsInternal(
+        manager,
+        user,
+        dto.modulePermissions,
+        currentUser,
       );
-      const afterSet = new Set<string>(afterCodes);
 
-      const before = Array.from(beforeSet).sort();
-      const after = Array.from(afterSet).sort();
-
-      const added = after.filter((code) => !beforeSet.has(code));
-      const removed = before.filter((code) => !afterSet.has(code));
-      const hasChanges = added.length > 0 || removed.length > 0;
-
-      // Operaciones directas sobre UserModulePermission y update escalar sobre User para evitar que TypeORM sincronice OneToMany ejecutando SET user_id = NULL
-      if (removed.length > 0) {
-        await manager.delete(UserModulePermission, {
-          userId: user.id,
-          moduleCode: In(removed as ModuleCode[]),
-        });
-      }
-
-      if (added.length > 0) {
-        const entitiesToInsert = added.map((code) => ({
-          userId: user.id,
-          moduleCode: code as ModuleCode,
-        }));
-        await manager
-          .createQueryBuilder()
-          .insert()
-          .into(UserModulePermission)
-          .values(entitiesToInsert)
-          .orIgnore()
-          .execute();
-      }
-
-      if (hasChanges) {
+      if (moduleSync.hasChanges) {
         const nextTokenVersion = (user.tokenVersion || 0) + 1;
         user.tokenVersion = nextTokenVersion;
-        await manager.update(User, { id: user.id }, { tokenVersion: nextTokenVersion });
+        if (typeof manager.update === 'function') {
+          await manager.update(
+            User,
+            { id: user.id },
+            { tokenVersion: nextTokenVersion },
+          );
+        } else {
+          await manager.getRepository(User).update(
+            { id: user.id },
+            { tokenVersion: nextTokenVersion },
+          );
+        }
+        await this.refreshTokenService.revokeAllUserTokens(user.id, manager);
       }
 
       this.logger.log(
         JSON.stringify({
           event: 'USER_MODULE_PERMISSIONS_REPLACED',
           targetUserId: user.id,
-          actorId: currentUser?.id || currentUser?.sub || 'system',
-          added,
-          removed,
-          resultingCount: after.length,
-          tokenVersionIncremented: hasChanges,
+          actorId: currentUser?.id || currentUser?.userId || currentUser?.sub || 'system',
+          added: moduleSync.added,
+          removed: moduleSync.removed,
+          resultingCount: moduleSync.after.length,
+          tokenVersionIncremented: moduleSync.hasChanges,
           timestamp: new Date().toISOString(),
         }),
       );
 
-      const visualRoles = (user.roles || []).map((r) => r.name);
-      const isPrivileged = false;
-
-      const modules = MODULE_DEFINITIONS.map((def) => ({
-        moduleCode: def.code,
-        label: def.label,
-        description: def.description,
-        enabled: afterSet.has(def.code),
-      }));
-
+      const view = this.buildUserModulePermissionsView(user, moduleSync.afterSet);
       return {
-        userId: user.id,
-        visualRoles,
-        isPrivileged,
-        assignedModules: after,
-        modules,
+        ...view,
         diff: {
-          added,
-          removed,
-          unchanged: !hasChanges,
+          added: moduleSync.added,
+          removed: moduleSync.removed,
+          unchanged: !moduleSync.hasChanges,
         },
       };
     });

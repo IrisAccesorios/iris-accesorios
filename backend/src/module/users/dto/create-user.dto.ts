@@ -11,10 +11,12 @@ import {
   MinLength,
   Matches,
   IsIn,
+  ValidateIf,
 } from 'class-validator';
 import { Transform } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { VALID_MODULE_CODES } from '../enums/module-code.enum';
+import { normalizeModulePermissionsArray } from './replace-user-module-permissions.dto';
 
 export class CreateUserDto {
   @ApiProperty({ description: 'Nombre del usuario', example: 'Juan' })
@@ -111,7 +113,8 @@ export class CreateUserDto {
     type: [String],
     enum: VALID_MODULE_CODES,
   })
-  @IsOptional()
+  @ValidateIf((_obj, value) => value !== undefined)
+  @Transform(({ value }) => normalizeModulePermissionsArray(value))
   @IsArray({ message: 'Los permisos de módulo deben ser un arreglo' })
   @IsString({
     each: true,

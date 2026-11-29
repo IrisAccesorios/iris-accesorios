@@ -578,7 +578,7 @@ describe('UsersService', () => {
 
         const result = await service.generateTemporaryPassword(
           'user-uuid-rot',
-          { id: 'admin-1' },
+          { id: 'admin-1', roles: ['ADMIN'] },
         );
 
         expect(mockQueryRunner.manager.findOne).toHaveBeenCalledWith(User, {
@@ -648,6 +648,7 @@ describe('UsersService', () => {
 
       const result = await service.unlockAndResetPassword('locked-id', {
         id: 'admin-1',
+        roles: ['ADMIN'],
       });
 
       expect(result.user.isBlocked).toBe(false);
@@ -701,6 +702,7 @@ describe('UsersService', () => {
 
       const unlocked = await service.unlockUser('unlock-only-id', {
         id: 'admin-1',
+        roles: ['ADMIN'],
       });
 
       expect(unlocked.isBlocked).toBe(false);
@@ -1472,7 +1474,7 @@ describe('UsersService', () => {
         roles: [{ name: 'EMPLEADO' }],
       } as unknown as User;
 
-      mockUserRepository.findOne.mockResolvedValueOnce({ ...targetUser });
+      mockUserRepository.findOne.mockResolvedValue({ ...targetUser });
       mockUserRepository.save.mockImplementationOnce((u) => Promise.resolve(u));
       mockUserRepository.softRemove.mockImplementationOnce((u) =>
         Promise.resolve({ ...u, deletedAt: new Date() }),
@@ -1486,7 +1488,7 @@ describe('UsersService', () => {
         mockEntityManager,
       );
 
-      mockUserRepository.findOne.mockResolvedValueOnce({
+      mockUserRepository.findOne.mockResolvedValue({
         id: 'already-deleted',
         deletedAt: new Date(),
       } as User);
@@ -1494,7 +1496,7 @@ describe('UsersService', () => {
         NotFoundException,
       );
 
-      mockUserRepository.findOne.mockResolvedValueOnce({
+      mockUserRepository.findOne.mockResolvedValue({
         id: 'emp-rollback',
         isActive: true,
         tokenVersion: 1,
@@ -1509,6 +1511,371 @@ describe('UsersService', () => {
       await expect(service.remove('emp-rollback')).rejects.toThrow(
         'DB revoke failure',
       );
+    });
+  });
+
+  describe('BE-FIX/EQP01-06: Jerarquía unificada, paridad PATCH/PUT, sesiones y serialización de SUPERADMIN', () => {
+    it('aplica jerarquía actor vs objetivo en todas las mutaciones y rechaza actor ordinario o inactivo con 403', async () => {
+      const superTarget = {
+        id: 'super-target-1',
+        username: 'super.root',
+        firstName: 'Root',
+        lastName: 'Admin',
+        email: 'root@empresa.com',
+        isActive: true,
+        tokenVersion: 1,
+        deletedAt: null,
+        roles: [{ id: 'role-super', name: 'SUPERADMIN' }],
+        modulePermissions: [],
+      } as unknown as User;
+
+      const adminTarget = {
+        id: 'admin-target-1',
+        username: 'admin.sub',
+        firstName: 'Sub',
+        lastName: 'Admin',
+        email: 'subadmin@empresa.com',
+        isActive: true,
+        tokenVersion: 1,
+        deletedAt: null,
+        roles: [{ id: 'role-admin', name: 'ADMIN' }],
+        modulePermissions: [],
+      } as unknown as User;
+
+      const empTarget = {
+        id: 'emp-target-1',
+        username: 'emp.uno',
+        firstName: 'Emp',
+        lastName: 'Uno',
+        email: 'emp@empresa.com',
+        isActive: true,
+        tokenVersion: 1,
+        deletedAt: null,
+        roles: [{ id: 'role-emp', name: 'EMPLEADO' }],
+        modulePermissions: [],
+      } as unknown as User;
+
+      const adminActor = { id: 'actor-admin', roles: ['ADMIN'], isActive: true };
+      const superActor = { id: 'actor-super', roles: ['SUPERADMIN'], isActive: true };
+      const teamEmployeeActor = {
+        id: 'actor-team',
+        roles: ['EMPLEADO'],
+        modulePermissions: ['team'],
+        isActive: true,
+      };
+      const inactiveAdminActor = {
+        id: 'actor-inactive',
+        roles: ['ADMIN'],
+        isActive: false,
+      };
+
+      mockRoleRepository.findBy.mockResolvedValue([
+        { id: 'role-super', name: 'SUPERADMIN' },
+      ]);
+      mockQueryBuilder.getOne.mockResolvedValue(null);
+
+      await expect(
+        service.create(
+          {
+            firstName: 'Escalar',
+            lastName: 'Super',
+            username: 'escalar.super',
+            email: 'escalar@empresa.com',
+            roleIds: ['role-super'],
+          },
+          adminActor,
+        ),
+      ).rejects.toThrow(ForbiddenException);
+
+      await expect(
+        service.create(
+          {
+            firstName: 'Emp',
+            lastName: 'Team',
+            username: 'emp.team',
+            email: 'empteam@empresa.com',
+            roleIds: ['role-emp'],
+          },
+          teamEmployeeActor,
+        ),
+      ).rejects.toThrow(ForbiddenException);
+
+      await expect(
+        service.update('emp-target-1', { firstName: 'Hack' }, inactiveAdminActor),
+      ).rejects.toThrow(ForbiddenException);
+
+      mockUserRepository.findOne.mockResolvedValue(superTarget);
+      await expect(
+        service.update('super-target-1', { firstName: 'Mod' }, adminActor),
+      ).rejects.toThrow(ForbiddenException);
+
+      await expect(
+        service.update('super-target-1', { isActive: false }, adminActor),
+      ).rejects.toThrow(ForbiddenException);
+
+      await expect(
+        service.remove('super-target-1', adminActor),
+      ).rejects.toThrow(ForbiddenException);
+
+      await expect(
+        service.assignRoles('super-target-1', { roleIds: ['role-emp'] }, adminActor),
+      ).rejects.toThrow(ForbiddenException);
+
+      mockQueryRunner.manager.findOne.mockImplementation(
+        async (_entity: any, opts: any) => {
+          if (opts?.relations?.includes('roles')) {
+            return { roles: superTarget.roles };
+          }
+          return { ...superTarget };
+        },
+      );
+      await expect(
+        service.generateTemporaryPassword('super-target-1', adminActor),
+      ).rejects.toThrow(ForbiddenException);
+      await expect(
+        service.unlockUser('super-target-1', adminActor),
+      ).rejects.toThrow(ForbiddenException);
+      await expect(
+        service.unlockAndResetPassword('super-target-1', adminActor),
+      ).rejects.toThrow(ForbiddenException);
+
+      const originalManagerFindOne = (mockEntityManager as any).findOne;
+      (mockEntityManager as any).findOne = jest.fn().mockResolvedValue(superTarget);
+      try {
+        await expect(
+          service.replaceUserModulePermissions(
+            'super-target-1',
+            { modulePermissions: ['pos'] },
+            adminActor,
+          ),
+        ).rejects.toThrow(ForbiddenException);
+      } finally {
+        (mockEntityManager as any).findOne = originalManagerFindOne;
+      }
+
+      mockUserRepository.findOne.mockResolvedValue(adminTarget);
+      mockRoleRepository.findBy.mockResolvedValue([{ id: 'role-emp', name: 'EMPLEADO' }]);
+      await expect(
+        service.assignRoles('admin-target-1', { roleIds: ['role-emp'] }, teamEmployeeActor),
+      ).rejects.toThrow(ForbiddenException);
+
+      mockRoleRepository.findBy.mockResolvedValue([]);
+      await expect(
+        service.assignRoles('admin-target-1', { roleIds: ['role-missing'] }, superActor),
+      ).rejects.toThrow(NotFoundException);
+
+      mockUserRepository.findOne.mockResolvedValue(empTarget);
+      mockUserRepository.save.mockImplementation((u) => Promise.resolve(u));
+      mockRoleRepository.findBy.mockResolvedValue([{ id: 'role-admin', name: 'ADMIN' }]);
+      const promotedBySuper = await service.update(
+        'emp-target-1',
+        { roleIds: ['role-admin'] },
+        superActor,
+      );
+      expect(promotedBySuper.roles[0].name).toBe('ADMIN');
+    });
+
+    it('mantiene paridad entre PATCH y PUT para modulePermissions, rechaza privilegiados y solo invalida sesiones ante cambios reales', async () => {
+      const adminTarget = {
+        id: 'admin-target-mod',
+        isActive: true,
+        deletedAt: null,
+        tokenVersion: 3,
+        roles: [{ id: 'role-admin', name: 'ADMIN' }],
+        modulePermissions: [],
+      } as unknown as User;
+
+      mockUserRepository.findOne.mockResolvedValue(adminTarget);
+      await expect(
+        service.update(
+          'admin-target-mod',
+          { modulePermissions: ['dashboard'] },
+          { id: 'super-1', roles: ['SUPERADMIN'] },
+        ),
+      ).rejects.toThrow(ForbiddenException);
+
+      const ordinaryUser = {
+        id: 'emp-mod-1',
+        firstName: 'Emp',
+        lastName: 'Mod',
+        email: 'empmod@empresa.com',
+        username: 'emp.mod',
+        isActive: true,
+        deletedAt: null,
+        tokenVersion: 5,
+        roles: [{ id: 'role-emp', name: 'EMPLEADO' }],
+        modulePermissions: [{ moduleCode: 'dashboard' }],
+      } as unknown as User;
+
+      mockUserRepository.findOne.mockResolvedValue({ ...ordinaryUser });
+
+      await expect(
+        service.update(
+          'emp-mod-1',
+          { modulePermissions: null as any },
+          { id: 'admin-1', roles: ['ADMIN'] },
+        ),
+      ).rejects.toThrow(BadRequestException);
+
+      await service.update(
+        'emp-mod-1',
+        { modulePermissions: [' dashboard '] },
+        { id: 'admin-1', roles: ['ADMIN'] },
+      );
+      expect(mockUserModulePermissionRepository.delete).not.toHaveBeenCalled();
+      expect(mockRefreshTokenService.revokeAllUserTokens).not.toHaveBeenCalled();
+      expect(mockUserRepository.save).not.toHaveBeenCalled();
+
+      await service.assignRoles(
+        'emp-mod-1',
+        { roleIds: ['role-emp'] },
+        { id: 'admin-1', roles: ['ADMIN'] },
+      );
+      expect(mockRefreshTokenService.revokeAllUserTokens).not.toHaveBeenCalled();
+
+      const insertQb = {
+        into: jest.fn().mockReturnThis(),
+        values: jest.fn().mockReturnThis(),
+        orIgnore: jest.fn().mockReturnThis(),
+        execute: jest.fn().mockResolvedValue({ identifiers: [] }),
+      };
+      const origCreateQb = (mockEntityManager as any).createQueryBuilder;
+      const origUpdate = (mockEntityManager as any).update;
+      (mockEntityManager as any).createQueryBuilder = jest.fn(() => ({
+        insert: jest.fn(() => insertQb),
+      }));
+      (mockEntityManager as any).update = jest.fn().mockResolvedValue({ affected: 1 });
+
+      try {
+        mockUserRepository.findOne.mockResolvedValue({ ...ordinaryUser, tokenVersion: 5 });
+        await service.update(
+          'emp-mod-1',
+          { modulePermissions: ['orders'] },
+          { id: 'admin-1', roles: ['ADMIN'] },
+        );
+
+        expect(mockUserModulePermissionRepository.delete).toHaveBeenCalled();
+        expect(insertQb.orIgnore).toHaveBeenCalled();
+        expect((mockEntityManager as any).update).toHaveBeenCalledWith(
+          User,
+          { id: 'emp-mod-1' },
+          { tokenVersion: 6 },
+        );
+        expect(mockUserRepository.save).not.toHaveBeenCalled();
+        expect(mockRefreshTokenService.revokeAllUserTokens).toHaveBeenCalledWith(
+          'emp-mod-1',
+          mockEntityManager,
+        );
+      } finally {
+        (mockEntityManager as any).createQueryBuilder = origCreateQb;
+        (mockEntityManager as any).update = origUpdate;
+      }
+    });
+
+    it('serializa cambios simultáneos sobre SUPERADMIN distintos mediante pg_advisory_xact_lock y devuelve 409 al segundo', async () => {
+      const activeSuperadmins = new Map<string, any>([
+        [
+          'super-a',
+          {
+            id: 'super-a',
+            isActive: true,
+            deletedAt: null,
+            tokenVersion: 1,
+            roles: [{ id: 'role-super', name: 'SUPERADMIN' }],
+          },
+        ],
+        [
+          'super-b',
+          {
+            id: 'super-b',
+            isActive: true,
+            deletedAt: null,
+            tokenVersion: 1,
+            roles: [{ id: 'role-super', name: 'SUPERADMIN' }],
+          },
+        ],
+      ]);
+
+      let advisoryChain: Promise<void> = Promise.resolve();
+      const advisoryCalls: any[][] = [];
+
+      mockDataSource.transaction.mockImplementation(async (cb: any) => {
+        let releaseLock!: () => void;
+        const prev = advisoryChain;
+        const gate = new Promise<void>((resolve) => {
+          releaseLock = resolve;
+        });
+        advisoryChain = prev.then(() => gate);
+
+        const txManager = {
+          query: jest.fn(async (sql: string, params?: any[]) => {
+            advisoryCalls.push([sql, params]);
+            await prev;
+            return [{ pg_advisory_xact_lock: '' }];
+          }),
+          getRepository: jest.fn((entity: any) => {
+            if (entity === User) {
+              return {
+                findOne: jest.fn(async (opts: any) => {
+                  const id = opts?.where?.id;
+                  const found = activeSuperadmins.get(id);
+                  if (!found) return null;
+                  if (opts?.where?.isActive === true && !found.isActive) return null;
+                  return { ...found };
+                }),
+                createQueryBuilder: jest.fn(() => ({
+                  innerJoin: jest.fn().mockReturnThis(),
+                  where: jest.fn().mockReturnThis(),
+                  getCount: jest.fn(async () =>
+                    Array.from(activeSuperadmins.values()).filter(
+                      (u) => u.isActive && !u.deletedAt,
+                    ).length,
+                  ),
+                })),
+                save: jest.fn(async (u: any) => {
+                  await new Promise((r) => setTimeout(r, 15));
+                  activeSuperadmins.set(u.id, { ...u });
+                  return u;
+                }),
+                softRemove: jest.fn(async (u: any) => {
+                  const deleted = { ...u, deletedAt: new Date() };
+                  activeSuperadmins.set(u.id, deleted);
+                  return deleted;
+                }),
+              };
+            }
+            if (entity === Role) return mockRoleRepository;
+            return null;
+          }),
+        };
+
+        try {
+          return await cb(txManager);
+        } finally {
+          releaseLock();
+        }
+      });
+
+      const actorSuper = { id: 'actor-super', roles: ['SUPERADMIN'], isActive: true };
+      const results = await Promise.allSettled([
+        service.remove('super-a', actorSuper),
+        service.update('super-b', { isActive: false }, actorSuper),
+      ]);
+
+      expect(advisoryCalls.length).toBe(2);
+      expect(advisoryCalls[0][0]).toContain('pg_advisory_xact_lock');
+
+      const fulfilled = results.filter((r) => r.status === 'fulfilled');
+      const rejected = results.filter((r) => r.status === 'rejected') as PromiseRejectedResult[];
+
+      expect(fulfilled).toHaveLength(1);
+      expect(rejected).toHaveLength(1);
+      expect(rejected[0].reason).toBeInstanceOf(ConflictException);
+      expect(
+        Array.from(activeSuperadmins.values()).filter((u) => u.isActive && !u.deletedAt),
+      ).toHaveLength(1);
+
+      mockDataSource.transaction.mockImplementation((cb: any) => cb(mockEntityManager));
     });
   });
 });

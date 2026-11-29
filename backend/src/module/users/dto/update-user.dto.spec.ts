@@ -88,4 +88,39 @@ describe('UpdateUserDto', () => {
       ),
     ).rejects.toThrow(BadRequestException);
   });
+
+  it('BE-FIX/EQP01-06: respeta undefined/[], rechaza null explícito y normaliza antes de deduplicar en UpdateUserDto', async () => {
+    const omitted = (await validationPipe.transform(
+      { firstName: 'Laura' },
+      { type: 'body', metatype: UpdateUserDto },
+    )) as UpdateUserDto;
+    expect(omitted.roleIds).toBeUndefined();
+    expect(omitted.modulePermissions).toBeUndefined();
+
+    const revokeAll = (await validationPipe.transform(
+      { modulePermissions: [] },
+      { type: 'body', metatype: UpdateUserDto },
+    )) as UpdateUserDto;
+    expect(revokeAll.modulePermissions).toEqual([]);
+
+    const normalized = (await validationPipe.transform(
+      { modulePermissions: [' pos ', 'pos', ' sales '] },
+      { type: 'body', metatype: UpdateUserDto },
+    )) as UpdateUserDto;
+    expect(normalized.modulePermissions).toEqual(['pos', 'sales']);
+
+    await expect(
+      validationPipe.transform(
+        { modulePermissions: null },
+        { type: 'body', metatype: UpdateUserDto },
+      ),
+    ).rejects.toThrow(BadRequestException);
+
+    await expect(
+      validationPipe.transform(
+        { roleIds: ['invalid-uuid'] },
+        { type: 'body', metatype: UpdateUserDto },
+      ),
+    ).rejects.toThrow(BadRequestException);
+  });
 });

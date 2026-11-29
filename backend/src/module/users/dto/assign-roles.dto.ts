@@ -1,4 +1,4 @@
-import { IsArray, IsUUID, ArrayNotEmpty } from 'class-validator';
+import { IsArray, IsUUID, ArrayNotEmpty, ArrayUnique } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class AssignRolesDto {
@@ -10,6 +10,7 @@ export class AssignRolesDto {
   })
   @IsArray({ message: 'Los roles deben ser un arreglo' })
   @ArrayNotEmpty({ message: 'El arreglo de roles no puede estar vacío' })
+  @ArrayUnique({ message: 'Los IDs de roles no pueden estar duplicados' })
   @IsUUID('4', {
     each: true,
     message: 'Cada ID de rol debe ser un UUID versión 4 válido',

@@ -36,6 +36,8 @@ describe('UsersController', () => {
       remove: jest.fn(),
       assignRoles: jest.fn(),
       replaceModulePermissions: jest.fn(),
+      replaceUserModulePermissions: jest.fn(),
+      getModulePermissionsCatalog: jest.fn(),
       generateTemporaryPassword: jest.fn(),
       unlockUser: jest.fn(),
       unlockAndResetPassword: jest.fn(),
@@ -578,6 +580,201 @@ describe('UsersController', () => {
         await request(app.getHttpServer())
           .delete(`/api/v1/users/${userUuid}`)
           .expect(409);
+      } finally {
+        await app.close();
+      }
+    });
+  });
+
+  describe('BE-FIX/EQP01-06: Guardias reales (catálogo, TEAM solo lectura y jerarquía)', () => {
+    const userUuid = 'd3b07384-d113-49cd-a5d6-8c4d5865dec9';
+    const roleUuid = 'a2b16384-c113-49cd-b5d6-8c4d5865dec1';
+
+    const buildGuardedUsersApp = async () => {
+      const { AuthorizationService } = require('../auth/services/authorization.service');
+      const { UnauthorizedException } = require('@nestjs/common');
+      const authService = new AuthorizationService();
+
+      const appModule: TestingModule = await Test.createTestingModule({
+        controllers: [UsersController],
+        providers: [
+          { provide: UsersService, useValue: service },
+          { provide: AuthorizationService, useValue: authService },
+          RolesGuard,
+          PermissionsGuard,
+        ],
+      })
+        .overrideGuard(JwtAuthGuard)
+        .useValue({
+          canActivate: (ctx: any) => {
+            const req = ctx.switchToHttp().getRequest();
+            const rawActor = req.headers['x-test-actor'];
+            if (!rawActor) {
+              throw new UnauthorizedException('No autenticado');
+            }
+            const parsed = JSON.parse(String(rawActor));
+            if (parsed.isActive === false) {
+              throw new UnauthorizedException('Usuario inactivo');
+            }
+            req.user = {
+              id: parsed.id || 'actor-1',
+              userId: parsed.id || 'actor-1',
+              roles: parsed.roles,
+              modulePermissions: parsed.modulePermissions || [],
+              permissions: Array.from(
+                authService.resolvePermissions(parsed.roles, parsed.modulePermissions),
+              ),
+              isActive: parsed.isActive !== false,
+              mustChangePassword: false,
+            };
+            return true;
+          },
+        })
+        .compile();
+
+      const app = appModule.createNestApplication();
+      app.setGlobalPrefix('api/v1');
+      app.useGlobalPipes(
+        new ValidationPipe({
+          whitelist: true,
+          forbidNonWhitelisted: true,
+          transform: true,
+          errorHttpStatusCode: HttpStatus.BAD_REQUEST,
+          exceptionFactory: (errors) =>
+            new BadRequestException({
+              code: 'VALIDATION_ERROR',
+              message: 'Error de validación en los datos enviados',
+              details: formatValidationErrors(errors),
+            }),
+        }),
+      );
+      app.useGlobalInterceptors(new ResponseInterceptor());
+      app.useGlobalFilters(new AllExceptionsFilter());
+      await app.init();
+      return app;
+    };
+
+    it('GET /users/module-permissions/catalog permite ADMIN y usuario ordinario con team, rechaza sin team (403) y sin auth/inactivo (401)', async () => {
+      service.getModulePermissionsCatalog.mockReturnValue([
+        { code: 'dashboard', label: 'Dashboard', description: 'KPIs' },
+        { code: 'team', label: 'Equipo', description: 'Equipo' },
+      ]);
+      const app = await buildGuardedUsersApp();
+      try {
+        for (const actor of [
+          { id: 'admin-1', roles: ['ADMIN'], modulePermissions: [] },
+          { id: 'emp-team', roles: ['EMPLEADO'], modulePermissions: ['team'] },
+        ]) {
+          const okRes = await request(app.getHttpServer())
+            .get('/api/v1/users/module-permissions/catalog')
+            .set('x-test-actor', JSON.stringify(actor))
+            .expect(200);
+          expect(okRes.body.data.data.map((m: any) => m.code)).toEqual([
+            'dashboard',
+            'team',
+          ]);
+        }
+
+        await request(app.getHttpServer())
+          .get('/api/v1/users/module-permissions/catalog')
+          .set(
+            'x-test-actor',
+            JSON.stringify({ id: 'emp-pos', roles: ['EMPLEADO'], modulePermissions: ['pos'] }),
+          )
+          .expect(403);
+
+        await request(app.getHttpServer())
+          .get('/api/v1/users/module-permissions/catalog')
+          .expect(401);
+
+        await request(app.getHttpServer())
+          .get('/api/v1/users/module-permissions/catalog')
+          .set(
+            'x-test-actor',
+            JSON.stringify({ id: 'inactive-1', roles: ['ADMIN'], isActive: false }),
+          )
+          .expect(401);
+      } finally {
+        await app.close();
+      }
+    });
+
+    it('usuario ordinario con módulo team recibe 403 en todas las rutas de escritura de Equipo', async () => {
+      const app = await buildGuardedUsersApp();
+      try {
+        const teamActor = JSON.stringify({
+          id: 'emp-team',
+          roles: ['EMPLEADO'],
+          modulePermissions: ['team'],
+        });
+
+        await request(app.getHttpServer())
+          .post('/api/v1/users')
+          .set('x-test-actor', teamActor)
+          .send({
+            firstName: 'Test',
+            lastName: 'User',
+            username: 'test.user',
+            email: 'test.user@empresa.com',
+            roleIds: [roleUuid],
+          })
+          .expect(403);
+
+        await request(app.getHttpServer())
+          .patch(`/api/v1/users/${userUuid}`)
+          .set('x-test-actor', teamActor)
+          .send({ firstName: 'Otro' })
+          .expect(403);
+
+        await request(app.getHttpServer())
+          .patch(`/api/v1/users/${userUuid}/roles`)
+          .set('x-test-actor', teamActor)
+          .send({ roleIds: [roleUuid] })
+          .expect(403);
+
+        await request(app.getHttpServer())
+          .put(`/api/v1/users/${userUuid}/module-permissions`)
+          .set('x-test-actor', teamActor)
+          .send({ modulePermissions: ['pos'] })
+          .expect(403);
+
+        await request(app.getHttpServer())
+          .delete(`/api/v1/users/${userUuid}`)
+          .set('x-test-actor', teamActor)
+          .expect(403);
+
+        await request(app.getHttpServer())
+          .post(`/api/v1/users/${userUuid}/generate-temporary-password`)
+          .set('x-test-actor', teamActor)
+          .expect(403);
+
+        await request(app.getHttpServer())
+          .patch(`/api/v1/users/${userUuid}/unlock`)
+          .set('x-test-actor', teamActor)
+          .expect(403);
+
+        await request(app.getHttpServer())
+          .patch(`/api/v1/users/${userUuid}/unlock-and-reset-password`)
+          .set('x-test-actor', teamActor)
+          .expect(403);
+
+        expect(service.create).not.toHaveBeenCalled();
+        expect(service.update).not.toHaveBeenCalled();
+        expect(service.assignRoles).not.toHaveBeenCalled();
+        expect(service.replaceUserModulePermissions).not.toHaveBeenCalled();
+        expect(service.remove).not.toHaveBeenCalled();
+
+        service.update.mockRejectedValueOnce(
+          new ForbiddenException('Operación denegada sobre SUPERADMIN'),
+        );
+        await request(app.getHttpServer())
+          .patch(`/api/v1/users/${userUuid}`)
+          .set(
+            'x-test-actor',
+            JSON.stringify({ id: 'admin-1', roles: ['ADMIN'], modulePermissions: [] }),
+          )
+          .send({ firstName: 'Intento' })
+          .expect(403);
       } finally {
         await app.close();
       }
