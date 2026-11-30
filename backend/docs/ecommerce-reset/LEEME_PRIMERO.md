@@ -5,7 +5,7 @@ Entregado el código fuente completo de tu archivo RAR más integración del flu
 ## Primeros pasos
 
 1. Abre `backend/` en VS Code. Mantén tu archivo `.env` **original de manera local**; no está en el ZIP por seguridad. Puedes usar `.env.example` como referencia para las 5 variables nuevas.
-2. Configura `OTP_HMAC_SECRET` independiente de las claves JWT, con al menos 32 bytes aleatorios, y `ECOMMERCE_RESET_MAIL_MODE=mock` para probar sin DNS ni correos reales. Para envío con Resend autorizado configura `resend`, `RESEND_API_KEY` y `MAIL_FROM`.
+2. Configura `OTP_HMAC_SECRET` independiente de las claves JWT, con al menos 32 bytes aleatorios, y `ECOMMERCE_RESET_MAIL_MODE=mock` para probar sin DNS ni correos reales. Para envío real con **Mailgun** configura `ECOMMERCE_RESET_MAIL_MODE=mailgun`, `MAILGUN_API_KEY`, `MAILGUN_DOMAIN`, `MAILGUN_REGION` (`US`, `EU` o `AU`), `MAIL_FROM` y `RESET_MAIL_TIMEOUT_MS=7000` (o `resend` + `RESEND_API_KEY` si usas Resend explícitamente).
 3. Revisa `docs/ecommerce-reset/README.md` y la migración `1795200000004-AddEcommerceCustomerPasswordReset.ts`. Usa primero **Neon alpha**, respaldada. **NO** ejecutes `migration:run` si hay otras migraciones inesperadas pendientes.
 4. Ejecuta instalación `pnpm install --frozen-lockfile`, `pnpm run build`, suites de Jest y después pruebas de staging.
 5. Para QA y el estado verificable de cada tarea: `MATRIZ_20_TAREAS.md` y `PRUEBAS_QA_Y_OPERACION.md`.

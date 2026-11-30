@@ -1,4 +1,4 @@
-import { UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, HttpException, HttpStatus, UnauthorizedException } from '@nestjs/common';
 import { CustomerPasswordResetService } from './customer-password-reset.service';
 import { Customer } from '../entities/customer.entity';
 import { CustomerPasswordResetChallenge } from '../entities/customer-password-reset-challenge.entity';
@@ -96,5 +96,166 @@ describe('CustomerPasswordResetService domain / BE-AUTH/MAIL 09-16', () => {
     expect(customers.update).toHaveBeenCalledWith(customer.id, { passwordHash: 'hashed-password', credentialVersion: 3 });
     expect(sessions.createQueryBuilder).toHaveBeenCalled();
     expect(challenges.save).toHaveBeenCalledTimes(1);
+  });
+
+  describe('BE-IN/MAIL-01: Estados post-commit, cuotas, expiración y concurrencia', () => {
+    it('registra deliveryStatus accepted/failed/unknown condicionado a pending', async () => {
+      const qbAccepted = queryBuilder();
+      challengeRepo.createQueryBuilder.mockReturnValueOnce(qbAccepted);
+      challenges.findOne.mockResolvedValueOnce(null);
+      mail.sendOtp.mockResolvedValueOnce({
+        accepted: true,
+        certainFailure: false,
+        providerMessageId: 'mg-msg-1',
+      });
+      await domain.forgotPassword(customer.email, '127.0.0.1');
+      expect(qbAccepted.set).toHaveBeenCalledWith({
+        deliveryStatus: 'accepted',
+        providerMessageId: 'mg-msg-1',
+      });
+      expect(qbAccepted.where).toHaveBeenCalledWith(
+        'id = :id AND delivery_status = :status',
+        expect.objectContaining({ status: 'pending' }),
+      );
+
+      const qbFailed = queryBuilder();
+      challengeRepo.createQueryBuilder.mockReturnValueOnce(qbFailed);
+      challenges.findOne.mockResolvedValueOnce(null);
+      mail.sendOtp.mockResolvedValueOnce({
+        accepted: false,
+        certainFailure: true,
+      });
+      await domain.forgotPassword(customer.email, '127.0.0.1');
+      expect(qbFailed.set).toHaveBeenCalledWith(
+        expect.objectContaining({
+          deliveryStatus: 'failed',
+          revokedAt: expect.any(Date),
+        }),
+      );
+      expect(qbFailed.where).toHaveBeenCalledWith(
+        'id = :id AND delivery_status = :status AND revoked_at IS NULL',
+        expect.objectContaining({ status: 'pending' }),
+      );
+
+      const qbUnknown = queryBuilder();
+      challengeRepo.createQueryBuilder.mockReturnValueOnce(qbUnknown);
+      challenges.findOne.mockResolvedValueOnce(null);
+      mail.sendOtp.mockResolvedValueOnce({
+        accepted: false,
+        certainFailure: false,
+      });
+      await domain.forgotPassword(customer.email, '127.0.0.1');
+      expect(qbUnknown.set).toHaveBeenCalledWith({
+        deliveryStatus: 'unknown',
+      });
+    });
+
+    it('devuelve respuesta neutra para cuenta inactiva o soft-deleted y propaga 429 de cuota', async () => {
+      customers.findOne.mockResolvedValueOnce({ ...customer, isActive: false });
+      expect(await domain.forgotPassword(customer.email, '127.0.0.1')).toEqual({
+        message: expect.stringMatching(/Si el correo/),
+      });
+      expect(mail.sendOtp).not.toHaveBeenCalled();
+
+      customers.findOne.mockResolvedValueOnce({
+        ...customer,
+        deletedAt: new Date(),
+      });
+      expect(await domain.forgotPassword(customer.email, '127.0.0.1')).toEqual({
+        message: expect.stringMatching(/Si el correo/),
+      });
+      expect(mail.sendOtp).not.toHaveBeenCalled();
+
+      limiter.check.mockRejectedValueOnce(
+        new HttpException('Too Many Requests', HttpStatus.TOO_MANY_REQUESTS),
+      );
+      await expect(
+        domain.forgotPassword(customer.email, '127.0.0.1'),
+      ).rejects.toMatchObject({ status: 429 });
+    });
+
+    it('rechaza OTP expirado, confirma discrepancia de contraseña y rechaza grant expirado o reutilizado en carrera concurrente', async () => {
+      challenges.findOne.mockResolvedValueOnce({
+        id: 'p-expired',
+        customerId: customer.id,
+        attemptCount: 0,
+        maxAttempts: 5,
+        expiresAt: new Date(Date.now() - 1000),
+      });
+      await expect(
+        domain.verifyResetCode(customer.email, '000001', 'ip'),
+      ).rejects.toBeInstanceOf(UnauthorizedException);
+
+      await expect(
+        domain.resetPassword(
+          'x'.repeat(43),
+          'StrongPass1!',
+          'DifferentPass1!',
+          'ip',
+        ),
+      ).rejects.toBeInstanceOf(BadRequestException);
+
+      const expiredGrantChallenge = {
+        id: 'p-exp-grant',
+        customerId: customer.id,
+        resetGrantHash: 'b'.repeat(64),
+        verifiedAt: new Date(Date.now() - 700_000),
+        revokedAt: null,
+        consumedAt: null,
+        grantUsedAt: null,
+        grantExpiresAt: new Date(Date.now() - 1000),
+      };
+      challengeRepo.findOne.mockResolvedValueOnce({
+        id: 'p-exp-grant',
+        customerId: customer.id,
+      });
+      challenges.findOne.mockResolvedValueOnce(expiredGrantChallenge);
+      await expect(
+        domain.resetPassword('x'.repeat(43), 'StrongPass1!', 'StrongPass1!', 'ip'),
+      ).rejects.toBeInstanceOf(UnauthorizedException);
+
+      const sharedChallenge: Record<string, any> = {
+        id: 'p-race',
+        customerId: customer.id,
+        resetGrantHash: 'b'.repeat(64),
+        verifiedAt: new Date(),
+        revokedAt: null,
+        consumedAt: null,
+        grantUsedAt: null,
+        grantExpiresAt: new Date(Date.now() + 60_000),
+      };
+      challengeRepo.findOne.mockResolvedValue({
+        id: 'p-race',
+        customerId: customer.id,
+      });
+
+      let lockChain: Promise<void> = Promise.resolve();
+      tx.mockImplementation(async (callback) => {
+        const prev = lockChain;
+        let release!: () => void;
+        lockChain = prev.then(
+          () =>
+            new Promise<void>((resolve) => {
+              release = resolve;
+            }),
+        );
+        await prev;
+        try {
+          challenges.findOne.mockResolvedValueOnce(sharedChallenge);
+          return await callback(query);
+        } finally {
+          release();
+        }
+      });
+
+      const outcomes = await Promise.allSettled([
+        domain.resetPassword('x'.repeat(43), 'StrongPass1!', 'StrongPass1!', 'ip'),
+        domain.resetPassword('x'.repeat(43), 'StrongPass1!', 'StrongPass1!', 'ip'),
+      ]);
+
+      expect(outcomes.filter((o) => o.status === 'fulfilled')).toHaveLength(1);
+      expect(outcomes.filter((o) => o.status === 'rejected')).toHaveLength(1);
+      expect(customers.update).toHaveBeenCalledTimes(1);
+    });
   });
 });

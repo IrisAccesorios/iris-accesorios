@@ -8,8 +8,14 @@ import type { CurrentCustomerPayload } from '../decorators/current-customer.deco
 describe('EcommerceAuthController - Logout & Identity', () => {
   let controller: EcommerceAuthController;
   let service: any;
+  let resetService: any;
 
   beforeEach(async () => {
+    resetService = {
+      forgotPassword: jest.fn(),
+      verifyResetCode: jest.fn(),
+      resetPassword: jest.fn(),
+    };
     service = {
       register: jest.fn(),
       validateCredentials: jest.fn(),
@@ -30,7 +36,7 @@ describe('EcommerceAuthController - Logout & Identity', () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [EcommerceAuthController],
       providers: [
-        { provide: CustomerPasswordResetService, useValue: {} },
+        { provide: CustomerPasswordResetService, useValue: resetService },
         {
           provide: CustomersService,
           useValue: service,
@@ -488,6 +494,96 @@ describe('EcommerceAuthController - Logout & Identity', () => {
         }),
       );
       expect(service.clearRefreshTokenCookie).toHaveBeenCalledWith(mockRes);
+    });
+  });
+
+  describe('BE-IN/MAIL-01: EcommerceAuthController - Password Reset Headers & Delegation', () => {
+    const createHeadersRes = () => {
+      const headers: Record<string, string> = {};
+      return {
+        headers,
+        setHeader: jest.fn((key: string, value: string) => {
+          headers[key] = value;
+        }),
+      };
+    };
+
+    it('forgotPassword aplica Cache-Control: no-store, Pragma, X-Content-Type-Options y Retry-After en 429', async () => {
+      const resOk = createHeadersRes();
+      resetService.forgotPassword.mockResolvedValueOnce({
+        message: 'Respuesta neutra',
+      });
+
+      const out = await controller.forgotPassword(
+        { email: 'buyer@example.com' },
+        { ip: '10.0.0.1' } as any,
+        resOk as any,
+      );
+
+      expect(out).toEqual({
+        success: true,
+        data: { message: 'Respuesta neutra' },
+      });
+      expect(resOk.headers['Cache-Control']).toBe(
+        'no-store, no-cache, max-age=0, private',
+      );
+      expect(resOk.headers.Pragma).toBe('no-cache');
+      expect(resOk.headers['X-Content-Type-Options']).toBe('nosniff');
+
+      const res429 = createHeadersRes();
+      resetService.forgotPassword.mockRejectedValueOnce({
+        getStatus: () => 429,
+      });
+
+      await expect(
+        controller.forgotPassword(
+          { email: 'buyer@example.com' },
+          { ip: '10.0.0.1' } as any,
+          res429 as any,
+        ),
+      ).rejects.toBeDefined();
+      expect(res429.headers['Retry-After']).toBe('600');
+    });
+
+    it('verifyResetCode y resetPassword aplican headers no-store y resetPassword limpia cookie de sesión del comprador', async () => {
+      const resVerify = createHeadersRes();
+      resetService.verifyResetCode.mockResolvedValueOnce({
+        resetAuthorization: 'opaque-grant-token',
+        expiresIn: 600,
+      });
+
+      const verified = await controller.verifyResetCode(
+        { email: 'buyer@example.com', code: '004219' },
+        { ip: '10.0.0.1' } as any,
+        resVerify as any,
+      );
+      expect(verified).toEqual({
+        success: true,
+        data: { resetAuthorization: 'opaque-grant-token', expiresIn: 600 },
+      });
+      expect(resVerify.headers['Cache-Control']).toContain('no-store');
+
+      const resReset = createHeadersRes();
+      resetService.resetPassword.mockResolvedValueOnce({
+        message: 'Contraseña actualizada. Inicia sesión nuevamente.',
+      });
+
+      const resetOut = await controller.resetPassword(
+        {
+          resetAuthorization: 'opaque-grant-token',
+          newPassword: 'NewStrongPassword1!',
+          confirmPassword: 'NewStrongPassword1!',
+        },
+        { ip: '10.0.0.1' } as any,
+        resReset as any,
+      );
+
+      expect(resetOut).toEqual({
+        success: true,
+        data: { message: 'Contraseña actualizada. Inicia sesión nuevamente.' },
+      });
+      expect(service.clearRefreshTokenCookie).toHaveBeenCalledWith(resReset);
+      expect(resReset.headers['Cache-Control']).toContain('no-store');
     });
   });
 });

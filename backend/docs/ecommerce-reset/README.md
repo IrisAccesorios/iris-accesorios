@@ -24,28 +24,43 @@ La respuesta habitual es `{ "success": true, "data": ... }`. Todas las respuesta
 - Cuotas compartidas **PostgreSQL** para IP y email pseudonimizado (HMAC): forgot 12/IP y 4/correo; verify 40/IP y 20/correo; reset 25/IP. Ventana fija 10 minutos. Todas las instancias comparten el límite. Se mantiene también el máximo de cinco fallos para cada challenge.
 - No se almacena email en contadores, ni códigos, grant en claro o contraseñas en logs. Email de recuperación HTML/text plano sin URLs con token ni tracking.
 
-### Configurar sin dominio propio para pruebas
+### Configurar envío de OTP (mock, Mailgun o Resend)
 
-Crear `.env` a partir de `.env.example` y conservar las demás credenciales del ambiente original localmente, **nunca dentro del ZIP**:
+Crear `.env` a partir de `.env.example` y conservar las demás credenciales del ambiente original localmente:
 
 ```env
 ECOMMERCE_RESET_MAIL_MODE=mock
 OTP_HMAC_SECRET=<secreto_aleatorio_intransferible_de_64_caracteres_o_mas>
 ```
 
-Para envío real con Resend, si la cuenta lo permite con remitente y destinatario autorizados:
+Para envío real con **Mailgun** (recomendado):
 
 ```env
-ECOMMERCE_RESET_MAIL_MODE=resend
-OTP_HMAC_SECRET=<secreto_nuevo_y_diferente_a_JWT>
-RESEND_API_KEY=<clave_privada_de_tu_cuenta>
-MAIL_FROM=Iris Accesorios <onboarding@resend.dev>
+ECOMMERCE_RESET_MAIL_MODE=mailgun
+MAILGUN_API_KEY=<clave_privada_de_mailgun>
+MAILGUN_DOMAIN=<dominio_verificado_o_sandbox_mailgun>
+MAILGUN_REGION=US
+MAIL_FROM=Iris Accesorios <no-reply@tu-dominio.com>
 RESET_MAIL_TIMEOUT_MS=7000
+OTP_HMAC_SECRET=<secreto_nuevo_y_diferente_a_JWT>
 ```
 
-El proveedor puede **restringir destinatarios o requerir verificar DNS**. Una respuesta `accepted` de Resend no garantiza entrega final. No se usan keys ni DNS para `mock`; en ese modo la llamada de red nunca ocurre y el OTP solo es observable en mocks de tests, no en consola ni API. En `disabled`, solicitud de código devuelve respuesta neutra sin crear desafío.
+Regiones oficiales admitidas para `MAILGUN_REGION`:
+- `US` -> `https://api.mailgun.net`
+- `EU` -> `https://api.eu.mailgun.net`
+- `AU` -> `https://api.au.mailgun.net`
 
-Este adaptador usa la API HTTPS oficial de Resend desde `fetch` nativo de Node 22, sin añadir librería ni alterar `pnpm-lock.yaml`. Errores 4xx definitivos revocan el challenge si corresponde; 429/5xx/timeout son ambiguos y no generan reintentos automáticos que dupliquen emails.
+DNS y Sandbox en Mailgun:
+- En dominio propio, publica y verifica los registros **SPF** (`TXT`) y **DKIM** (`TXT`) indicados por Mailgun antes de pasar a producción.
+- En dominio **Sandbox**, Mailgun restringe envíos únicamente a destinatarios autorizados explícitamente en el panel.
+- Si necesitas usar **Resend** explícitamente: configura `ECOMMERCE_RESET_MAIL_MODE=resend`, `RESEND_API_KEY` y `MAIL_FROM`. No existe fallback automático entre proveedores.
+
+El adaptador usa `fetch` y `FormData` nativos de Node (sin SDKs externos ni SMTP), envía a `POST {host}/v3/{domain}/messages` con `Authorization: Basic`, `redirect: 'error'` y tracking deshabilitado (`o:tracking=no`, `o:tracking-clicks=no`, `o:tracking-opens=no`).
+
+Clasificación de respuestas y errores:
+- `2xx` con JSON válido e `id` no vacío -> `accepted: true` (`providerMessageId` truncado a máximo 120 caracteres).
+- `400`, `401`, `403`, `404` -> `certainFailure: true` (`delivery_status = 'failed'`, revoca el desafío).
+- `408`, `429`, `5xx`, `AbortError`/timeout, errores de red y `2xx` sin `id` válido o JSON inválido -> `certainFailure: false` (`delivery_status = 'unknown'`, sin reintentos automáticos).
 
 ### Migración segura en Neon (rama alpha/staging)
 
@@ -79,8 +94,8 @@ Swagger: `/api/v1/docs` → `Ecommerce Auth`. Usa SOLO un `Customer` **de prueba
 ### Operación
 
 - El frontend debe mantener `resetAuthorization` **solo en memoria**, nunca en URL, localStorage ni telemetría. Borrar tras éxito o expiración y solicitar login de nuevo.
-- Si falla el proveedor, definir `ECOMMERCE_RESET_MAIL_MODE=disabled` en el ambiente, reiniciar despliegue y diagnosticar claves, remitente, cuota o destinatarios autorizados. No afecta login existente.
-- Revisar métricas categóricas en logs: `customer_reset_provider_accepted`, `customer_reset_provider_failed`, `customer_reset_provider_unconfirmed`, `customer_reset_otp_verified`, `customer_reset_completed` (no contienen secretos).
+- Si falla el proveedor (Mailgun o Resend), definir `ECOMMERCE_RESET_MAIL_MODE=disabled` (o cambiar explícitamente al otro modo soportado) en el ambiente, reiniciar despliegue y diagnosticar claves, dominio/región, DNS SPF/DKIM, remitente, cuota o destinatarios autorizados. No afecta login existente ni sesiones del ERP.
+- Revisar métricas categóricas en logs (sin PII, correos, OTP ni secretos): `customer_reset_provider_accepted`, `customer_reset_provider_failed`, `customer_reset_provider_unconfirmed`, `customer_reset_provider_failure`, `customer_reset_provider_unavailable`, `customer_reset_otp_verified`, `customer_reset_completed`.
 - Para purgar solo filas temporales antiguas, SQL manual opcional `scripts/ecommerce-password-reset-cleanup.sql` después de backup.
 - Si se rota `OTP_HMAC_SECRET`, los OTP que no hayan vencido (máximo 15 min) dejarán de verificarse. No reusar claves JWT como HMAC.
 - Detrás de Render debe configurarse `trust proxy` únicamente para saltos confiables si se quiere rate limit individual por IP; por defecto Express puede identificar el proxy como IP compartida. No confiar directamente en `X-Forwarded-For` de cualquier origen.
