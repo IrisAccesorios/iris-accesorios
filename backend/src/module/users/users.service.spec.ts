@@ -1878,4 +1878,244 @@ describe('UsersService', () => {
       mockDataSource.transaction.mockImplementation((cb: any) => cb(mockEntityManager));
     });
   });
+
+  describe('BE-FIX/EQP01-07: Concurrencia de unicidad en alta y edición (username/email)', () => {
+    it('altas simultáneas con mismo username (distintas mayúsculas) o mismo email preservan unicidad y devuelven 409', async () => {
+      const committedUsers: any[] = [];
+      const claimedUsernames = new Set<string>();
+      const claimedEmails = new Set<string>();
+
+      mockDataSource.transaction.mockImplementation(async (cb: any) => {
+        const txUserRepo = {
+          createQueryBuilder: jest.fn(() => {
+            let params: Record<string, string> = {};
+            const qb: any = {
+              withDeleted: jest.fn().mockReturnThis(),
+              where: jest.fn((_sql: string, p: Record<string, string>) => {
+                params = p;
+                return qb;
+              }),
+              getOne: jest.fn(async () => {
+                if (params.email) {
+                  return committedUsers.find((u) => u.email.toLowerCase() === params.email) || null;
+                }
+                if (params.username) {
+                  return committedUsers.find((u) => u.username.toLowerCase() === params.username) || null;
+                }
+                return null;
+              }),
+            };
+            return qb;
+          }),
+          create: jest.fn((data: any) => ({ ...data })),
+          save: jest.fn(async (entity: any) => {
+            await new Promise((r) => setTimeout(r, 10));
+            const lowerUser = entity.username.toLowerCase();
+            const lowerEmail = entity.email.toLowerCase();
+            if (claimedUsernames.has(lowerUser)) {
+              throw { code: '23505', constraint: 'uq_users_lower_username' };
+            }
+            if (claimedEmails.has(lowerEmail)) {
+              throw { code: '23505', constraint: 'uq_97672ac88f789774dd47f7c8be3' };
+            }
+            claimedUsernames.add(lowerUser);
+            claimedEmails.add(lowerEmail);
+            const saved = { id: `created-${committedUsers.length + 1}`, ...entity };
+            committedUsers.push(saved);
+            return saved;
+          }),
+        };
+
+        return cb({
+          getRepository: (entity: any) => {
+            if (entity === User) return txUserRepo;
+            if (entity === Role) return mockRoleRepository;
+            if (entity === UserModulePermission) return mockUserModulePermissionRepository;
+            return null;
+          },
+        });
+      });
+
+      mockRoleRepository.findBy.mockResolvedValue([{ id: 'role-emp', name: 'EMPLEADO' }]);
+      const adminActor = { id: 'admin-1', roles: ['ADMIN'], isActive: true };
+
+      const createUsernameRace = await Promise.allSettled([
+        service.create(
+          {
+            firstName: 'Uno',
+            lastName: 'User',
+            username: 'Caja.Uno',
+            email: 'caja1@empresa.com',
+            roleIds: ['role-emp'],
+          },
+          adminActor,
+        ),
+        service.create(
+          {
+            firstName: 'Dos',
+            lastName: 'User',
+            username: 'caja.uno',
+            email: 'caja2@empresa.com',
+            roleIds: ['role-emp'],
+          },
+          adminActor,
+        ),
+      ]);
+
+      expect(createUsernameRace.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+      const userRaceRejected = createUsernameRace.filter(
+        (r) => r.status === 'rejected',
+      ) as PromiseRejectedResult[];
+      expect(userRaceRejected).toHaveLength(1);
+      expect(userRaceRejected[0].reason).toBeInstanceOf(ConflictException);
+      expect((userRaceRejected[0].reason as any).response.code).toBe(
+        'USERNAME_ALREADY_EXISTS',
+      );
+      expect(committedUsers).toHaveLength(1);
+
+      const createEmailRace = await Promise.allSettled([
+        service.create(
+          {
+            firstName: 'Tres',
+            lastName: 'User',
+            username: 'caja.tres',
+            email: 'Dup.Mail@Empresa.com',
+            roleIds: ['role-emp'],
+          },
+          adminActor,
+        ),
+        service.create(
+          {
+            firstName: 'Cuatro',
+            lastName: 'User',
+            username: 'caja.cuatro',
+            email: 'dup.mail@empresa.com',
+            roleIds: ['role-emp'],
+          },
+          adminActor,
+        ),
+      ]);
+
+      expect(createEmailRace.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+      const emailRaceRejected = createEmailRace.filter(
+        (r) => r.status === 'rejected',
+      ) as PromiseRejectedResult[];
+      expect(emailRaceRejected).toHaveLength(1);
+      expect(emailRaceRejected[0].reason).toBeInstanceOf(ConflictException);
+      expect((emailRaceRejected[0].reason as any).response.code).toBe(
+        'EMAIL_ALREADY_EXISTS',
+      );
+      expect(committedUsers).toHaveLength(2);
+
+      mockDataSource.transaction.mockImplementation((cb: any) => cb(mockEntityManager));
+    });
+
+    it('ediciones simultáneas compitiendo por el mismo username o email devuelven 409 al segundo sin corromper registros', async () => {
+      const usersMap = new Map<string, any>([
+        [
+          'u-1',
+          {
+            id: 'u-1',
+            firstName: 'Uno',
+            lastName: 'Uno',
+            username: 'uno.orig',
+            email: 'uno@empresa.com',
+            isActive: true,
+            deletedAt: null,
+            roles: [{ id: 'role-emp', name: 'EMPLEADO', permissions: [] }],
+            modulePermissions: [],
+          },
+        ],
+        [
+          'u-2',
+          {
+            id: 'u-2',
+            firstName: 'Dos',
+            lastName: 'Dos',
+            username: 'dos.orig',
+            email: 'dos@empresa.com',
+            isActive: true,
+            deletedAt: null,
+            roles: [{ id: 'role-emp', name: 'EMPLEADO', permissions: [] }],
+            modulePermissions: [],
+          },
+        ],
+      ]);
+
+      mockDataSource.transaction.mockImplementation(async (cb: any) => {
+        const txUserRepo = {
+          findOne: jest.fn(async (opts: any) => {
+            const found = usersMap.get(opts?.where?.id);
+            return found ? { ...found } : null;
+          }),
+          createQueryBuilder: jest.fn(() => {
+            let params: Record<string, string> = {};
+            const qb: any = {
+              withDeleted: jest.fn().mockReturnThis(),
+              where: jest.fn((_sql: string, p: Record<string, string>) => {
+                params = p;
+                return qb;
+              }),
+              getOne: jest.fn(async () => {
+                for (const u of usersMap.values()) {
+                  if (params.username && u.username.toLowerCase() === params.username) {
+                    return u;
+                  }
+                  if (params.email && u.email.toLowerCase() === params.email) {
+                    return u;
+                  }
+                }
+                return null;
+              }),
+            };
+            return qb;
+          }),
+          save: jest.fn(async (entity: any) => {
+            await new Promise((r) => setTimeout(r, 10));
+            for (const u of usersMap.values()) {
+              if (u.id !== entity.id && u.username.toLowerCase() === entity.username.toLowerCase()) {
+                throw { code: '23505', constraint: 'uq_users_lower_username' };
+              }
+              if (u.id !== entity.id && u.email.toLowerCase() === entity.email.toLowerCase()) {
+                throw { code: '23505', constraint: 'uq_97672ac88f789774dd47f7c8be3' };
+              }
+            }
+            usersMap.set(entity.id, { ...entity });
+            return entity;
+          }),
+        };
+
+        return cb({
+          getRepository: (entity: any) => {
+            if (entity === User) return txUserRepo;
+            if (entity === Role) return mockRoleRepository;
+            return null;
+          },
+        });
+      });
+
+      const adminActor = { id: 'admin-1', roles: ['ADMIN'], isActive: true };
+      const updateRace = await Promise.allSettled([
+        service.update('u-1', { username: 'Alias.Comun' }, adminActor),
+        service.update('u-2', { username: 'alias.comun' }, adminActor),
+      ]);
+
+      expect(updateRace.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+      const rejected = updateRace.filter(
+        (r) => r.status === 'rejected',
+      ) as PromiseRejectedResult[];
+      expect(rejected).toHaveLength(1);
+      expect(rejected[0].reason).toBeInstanceOf(ConflictException);
+      expect((rejected[0].reason as any).response.code).toBe(
+        'USERNAME_ALREADY_EXISTS',
+      );
+
+      const finalUsernames = Array.from(usersMap.values()).map((u) =>
+        u.username.toLowerCase(),
+      );
+      expect(new Set(finalUsernames).size).toBe(2);
+
+      mockDataSource.transaction.mockImplementation((cb: any) => cb(mockEntityManager));
+    });
+  });
 });
