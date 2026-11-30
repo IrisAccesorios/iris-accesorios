@@ -42,6 +42,7 @@ describe('LocalStrategy', () => {
     refreshTokens: [],
     passwordResetTokens: [],
     addresses: [],
+    modulePermissions: [],
   };
 
   beforeEach(async () => {

@@ -16,7 +16,6 @@ import { Role } from '../roles/entities/role.entity';
 import { PasswordResetToken } from './entities/password-reset-token.entity';
 import { UserModulePermission } from './entities/user-module-permission.entity';
 import { RefreshTokenService } from '../auth/services/refresh-token.service';
-import { MailService } from '../mail/services/mail.service';
 import { ReplaceUserModulePermissionsDto } from './dto/replace-user-module-permissions.dto';
 import { ModuleCode, VALID_MODULE_CODES } from './enums/module-code.enum';
 import { ROLES_KEY } from '../auth/decorators/roles.decorator';
@@ -99,13 +98,6 @@ describe('Gestión de Permisos de Módulo de Equipo (BE-EQP02-05)', () => {
         {
           provide: RefreshTokenService,
           useValue: mockRefreshTokenService,
-        },
-        {
-          provide: MailService,
-          useValue: {
-            sendUserInvitationEmail: jest.fn().mockResolvedValue({ status: 'sent' }),
-            sendPasswordResetEmail: jest.fn().mockResolvedValue({ status: 'sent' }),
-          },
         },
       ],
     }).compile();

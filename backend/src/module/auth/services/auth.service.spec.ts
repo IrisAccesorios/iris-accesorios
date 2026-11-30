@@ -32,6 +32,7 @@ describe('AuthService (Pruebas Unitarias de Seguridad)', () => {
 
   const mockUser: User = {
     id: 'user-uuid-123',
+    username: 'juan.perez',
     firstName: 'Juan',
     lastName: 'Pérez',
     email: 'test@example.com',
@@ -53,6 +54,7 @@ describe('AuthService (Pruebas Unitarias de Seguridad)', () => {
     refreshTokens: [],
     passwordResetTokens: [],
     addresses: [],
+    modulePermissions: [],
   };
 
   beforeEach(async () => {

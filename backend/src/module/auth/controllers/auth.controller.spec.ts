@@ -32,6 +32,7 @@ describe('AuthController', () => {
     refreshTokens: [],
     passwordResetTokens: [],
     addresses: [],
+    modulePermissions: [],
   };
 
   beforeEach(async () => {

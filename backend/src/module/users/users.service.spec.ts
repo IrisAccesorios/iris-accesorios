@@ -1444,7 +1444,7 @@ describe('UsersService', () => {
       mockUserRepository.findOne.mockResolvedValueOnce({
         id: 'deleted-id',
         deletedAt: new Date(),
-      } as User);
+      });
       await expect(service.findOne('deleted-id')).rejects.toThrow(NotFoundException);
 
       mockUserRepository.findOne.mockResolvedValueOnce({
@@ -1459,7 +1459,7 @@ describe('UsersService', () => {
           },
         ],
         modulePermissions: [{ moduleCode: 'users' }],
-      } as unknown as User);
+      });
       const found = await service.findOne('valid-id');
       expect(found.permissions).toEqual(['users.read', 'users.update']);
       expect(found.modulePermissions).toEqual(['users']);
@@ -1491,7 +1491,7 @@ describe('UsersService', () => {
       mockUserRepository.findOne.mockResolvedValue({
         id: 'already-deleted',
         deletedAt: new Date(),
-      } as User);
+      });
       await expect(service.remove('already-deleted')).rejects.toThrow(
         NotFoundException,
       );
@@ -1502,7 +1502,7 @@ describe('UsersService', () => {
         tokenVersion: 1,
         deletedAt: null,
         roles: [{ name: 'EMPLEADO' }],
-      } as unknown as User);
+      });
       mockUserRepository.save.mockResolvedValueOnce({ id: 'emp-rollback' });
       mockUserRepository.softRemove.mockResolvedValueOnce({ id: 'emp-rollback' });
       mockRefreshTokenService.revokeAllUserTokens.mockRejectedValueOnce(
@@ -1866,7 +1866,9 @@ describe('UsersService', () => {
       expect(advisoryCalls[0][0]).toContain('pg_advisory_xact_lock');
 
       const fulfilled = results.filter((r) => r.status === 'fulfilled');
-      const rejected = results.filter((r) => r.status === 'rejected') as PromiseRejectedResult[];
+      const rejected = results.filter(
+        (r): r is PromiseRejectedResult => r.status === 'rejected',
+      );
 
       expect(fulfilled).toHaveLength(1);
       expect(rejected).toHaveLength(1);
@@ -1913,10 +1915,16 @@ describe('UsersService', () => {
             const lowerUser = entity.username.toLowerCase();
             const lowerEmail = entity.email.toLowerCase();
             if (claimedUsernames.has(lowerUser)) {
-              throw { code: '23505', constraint: 'uq_users_lower_username' };
+              throw Object.assign(new Error('duplicate key value'), {
+                code: '23505',
+                constraint: 'uq_users_lower_username',
+              });
             }
             if (claimedEmails.has(lowerEmail)) {
-              throw { code: '23505', constraint: 'uq_97672ac88f789774dd47f7c8be3' };
+              throw Object.assign(new Error('duplicate key value'), {
+                code: '23505',
+                constraint: 'uq_97672ac88f789774dd47f7c8be3',
+              });
             }
             claimedUsernames.add(lowerUser);
             claimedEmails.add(lowerEmail);
@@ -1964,11 +1972,11 @@ describe('UsersService', () => {
 
       expect(createUsernameRace.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
       const userRaceRejected = createUsernameRace.filter(
-        (r) => r.status === 'rejected',
-      ) as PromiseRejectedResult[];
+        (r): r is PromiseRejectedResult => r.status === 'rejected',
+      );
       expect(userRaceRejected).toHaveLength(1);
       expect(userRaceRejected[0].reason).toBeInstanceOf(ConflictException);
-      expect((userRaceRejected[0].reason as any).response.code).toBe(
+      expect(userRaceRejected[0].reason.response.code).toBe(
         'USERNAME_ALREADY_EXISTS',
       );
       expect(committedUsers).toHaveLength(1);
@@ -1998,11 +2006,11 @@ describe('UsersService', () => {
 
       expect(createEmailRace.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
       const emailRaceRejected = createEmailRace.filter(
-        (r) => r.status === 'rejected',
-      ) as PromiseRejectedResult[];
+        (r): r is PromiseRejectedResult => r.status === 'rejected',
+      );
       expect(emailRaceRejected).toHaveLength(1);
       expect(emailRaceRejected[0].reason).toBeInstanceOf(ConflictException);
-      expect((emailRaceRejected[0].reason as any).response.code).toBe(
+      expect(emailRaceRejected[0].reason.response.code).toBe(
         'EMAIL_ALREADY_EXISTS',
       );
       expect(committedUsers).toHaveLength(2);
@@ -2074,10 +2082,16 @@ describe('UsersService', () => {
             await new Promise((r) => setTimeout(r, 10));
             for (const u of usersMap.values()) {
               if (u.id !== entity.id && u.username.toLowerCase() === entity.username.toLowerCase()) {
-                throw { code: '23505', constraint: 'uq_users_lower_username' };
+                throw Object.assign(new Error('duplicate key value'), {
+                  code: '23505',
+                  constraint: 'uq_users_lower_username',
+                });
               }
               if (u.id !== entity.id && u.email.toLowerCase() === entity.email.toLowerCase()) {
-                throw { code: '23505', constraint: 'uq_97672ac88f789774dd47f7c8be3' };
+                throw Object.assign(new Error('duplicate key value'), {
+                  code: '23505',
+                  constraint: 'uq_97672ac88f789774dd47f7c8be3',
+                });
               }
             }
             usersMap.set(entity.id, { ...entity });
@@ -2102,11 +2116,11 @@ describe('UsersService', () => {
 
       expect(updateRace.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
       const rejected = updateRace.filter(
-        (r) => r.status === 'rejected',
-      ) as PromiseRejectedResult[];
+        (r): r is PromiseRejectedResult => r.status === 'rejected',
+      );
       expect(rejected).toHaveLength(1);
       expect(rejected[0].reason).toBeInstanceOf(ConflictException);
-      expect((rejected[0].reason as any).response.code).toBe(
+      expect(rejected[0].reason.response.code).toBe(
         'USERNAME_ALREADY_EXISTS',
       );
 

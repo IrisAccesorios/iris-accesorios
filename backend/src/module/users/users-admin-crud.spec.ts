@@ -10,7 +10,6 @@ import { Role } from '../roles/entities/role.entity';
 import { PasswordResetToken } from './entities/password-reset-token.entity';
 import { UserModulePermission } from './entities/user-module-permission.entity';
 import { RefreshTokenService } from '../auth/services/refresh-token.service';
-import { MailService } from '../mail/services/mail.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UserResponseDto } from './dto/user-response.dto';
@@ -87,13 +86,6 @@ describe('Alta y Edición Administrativa de Integrantes (BE-EQP02-04)', () => {
         {
           provide: RefreshTokenService,
           useValue: { revokeAllUserTokens: jest.fn().mockResolvedValue(undefined) },
-        },
-        {
-          provide: MailService,
-          useValue: {
-            sendUserInvitationEmail: jest.fn().mockResolvedValue({ status: 'sent' }),
-            sendPasswordResetEmail: jest.fn().mockResolvedValue({ status: 'sent' }),
-          },
         },
       ],
     }).compile();
@@ -262,6 +254,42 @@ describe('Alta y Edición Administrativa de Integrantes (BE-EQP02-04)', () => {
           { roles: ['ADMIN'] },
         ),
       ).rejects.toThrow(ConflictException);
+    });
+
+    it('lanza 409 Conflict USERNAME_ALREADY_EXISTS si el username ya existe tras normalización', async () => {
+      mockUserRepository.findOne
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({ id: 'existing-username-uuid', username: 'duplicado.user' });
+
+      await expect(
+        service.create(
+          {
+            firstName: 'Otro',
+            lastName: 'User',
+            username: '  Duplicado.User  ',
+            email: 'nuevo.unico@tienda.local',
+            roleIds: ['role-uuid'],
+          },
+          { roles: ['ADMIN'] },
+        ),
+      ).rejects.toMatchObject({
+        response: expect.objectContaining({ code: 'USERNAME_ALREADY_EXISTS' }),
+      });
+    });
+
+    it('rechaza 400 BadRequestException si roleIds llega vacío en alta directa', async () => {
+      await expect(
+        service.create(
+          {
+            firstName: 'Sin',
+            lastName: 'Rol',
+            username: 'sin.rol',
+            email: 'sin.rol@tienda.local',
+            roleIds: [],
+          },
+          { roles: ['ADMIN'] },
+        ),
+      ).rejects.toThrow(BadRequestException);
     });
   });
 
