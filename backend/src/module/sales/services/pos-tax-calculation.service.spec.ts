@@ -105,4 +105,58 @@ describe('PosTaxCalculationService - Motor de Cálculo Financiero y Tributario',
     expect(result.summary.taxIncluded).toBe(11.5); // Solo sobre los $100 gravados (100 * 13/113 = 11.504 -> 11.50)
     expect(result.summary.taxableBase).toBe(88.5); // 100 - 11.50 = 88.50
   });
+
+  it('debe ajustar centavos en líneas gravadas pequeñas sin generar IVA negativo ni mayor al subtotal', () => {
+    const lines: TaxCalculationLineInput[] = Array.from({ length: 10 }, () => ({
+      unitPrice: 0.04,
+      quantity: 1,
+      taxClassification: TaxClassification.TAXABLE,
+    }));
+
+    const result = taxService.calculate(lines, 0);
+
+    expect(result.summary.subtotal).toBe(0.4);
+    expect(result.summary.total).toBe(0.4);
+    expect(result.summary.taxIncluded).toBe(0.05);
+    expect(result.summary.taxableBase).toBe(0.35);
+
+    for (const line of result.lines) {
+      expect(line.taxIncluded).toBeGreaterThanOrEqual(0);
+      expect(line.taxIncluded).toBeLessThanOrEqual(line.subtotal);
+      expect(line.taxableBase).toBeGreaterThanOrEqual(0);
+    }
+
+    const sumTaxes = result.lines.reduce((acc, l) => acc + l.taxIncluded, 0);
+    expect(Number(sumTaxes.toFixed(2))).toBe(result.summary.taxIncluded);
+  });
+
+  it('debe distribuir descuento por mayor resto preservando exentos y no sujetos', () => {
+    const lines: TaxCalculationLineInput[] = [
+      { unitPrice: 10.01, quantity: 1, taxClassification: TaxClassification.TAXABLE },
+      { unitPrice: 10.01, quantity: 1, taxClassification: TaxClassification.EXEMPT },
+      { unitPrice: 10.01, quantity: 1, taxClassification: TaxClassification.NON_SUBJECT },
+    ];
+
+    const result = taxService.calculate(lines, 10);
+
+    const sumSubtotals = result.lines.reduce((acc, l) => acc + l.subtotal, 0);
+    expect(Number(sumSubtotals.toFixed(2))).toBe(result.summary.total);
+    expect(result.summary.exemptAmount).toBe(result.lines[1].subtotal);
+    expect(result.summary.nonSubjectAmount).toBe(result.lines[2].subtotal);
+    expect(result.lines[1].taxIncluded).toBe(0);
+    expect(result.lines[2].taxIncluded).toBe(0);
+  });
+
+  it('calcula IVA incluido y base imponible exactos para total 17.50 sin descuento', () => {
+    const result = taxService.calculate(
+      [{ unitPrice: 17.5, quantity: 1, taxClassification: TaxClassification.TAXABLE }],
+      0,
+    );
+
+    expect(result.summary.subtotal).toBe(17.5);
+    expect(result.summary.discount).toBe(0);
+    expect(result.summary.total).toBe(17.5);
+    expect(result.summary.taxIncluded).toBe(2.01);
+    expect(result.summary.taxableBase).toBe(15.49);
+  });
 });

@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import Decimal from 'decimal.js';
 import { TaxClassification } from '../enums/tax-classification.enum';
 import { PosOrderSummaryDto } from '../dto/pos-order-summary.dto';
 
@@ -53,12 +54,19 @@ export class PosTaxCalculationService {
 
     // Convertir a centavos para evitar imprecisiones de coma flotante
     const lineSubtotalsCents: number[] = lines.map((l) => {
-      const unitPriceCents = Math.round(l.unitPrice * 100);
+      const unitPriceCents = new Decimal(l.unitPrice)
+        .times(100)
+        .toDecimalPlaces(0, Decimal.ROUND_HALF_UP)
+        .toNumber();
       return unitPriceCents * l.quantity;
     });
 
     const subtotalCents = lineSubtotalsCents.reduce((a, b) => a + b, 0);
-    const discountCents = Math.round(subtotalCents * (pct / 100));
+    const discountCents = new Decimal(subtotalCents)
+      .times(pct)
+      .div(100)
+      .toDecimalPlaces(0, Decimal.ROUND_HALF_UP)
+      .toNumber();
     const totalCents = subtotalCents - discountCents;
 
     // Distribución determinista del descuento (algoritmo del mayor resto)
@@ -134,20 +142,52 @@ export class PosTaxCalculationService {
     const totalIvaCents = Math.round(taxableTotalCents * (13 / 113));
     const totalTaxableBaseCents = taxableTotalCents - totalIvaCents;
 
-    // Consolidación de IVA en líneas
+    // Consolidación segura de IVA en líneas gravadas (evita IVA < 0 o IVA > subtotal)
     const sumLineIvaCents = lineIvaCentsList.reduce((a, b) => a + b, 0);
-    const ivaDiff = totalIvaCents - sumLineIvaCents;
+    let ivaDiff = totalIvaCents - sumLineIvaCents;
     if (ivaDiff !== 0 && calculatedLines.length > 0) {
-      const taxableIdx = calculatedLines.findIndex(
-        (l) => l.taxClassification === TaxClassification.TAXABLE,
-      );
-      if (taxableIdx !== -1) {
-        const adjustedIvaCents = lineIvaCentsList[taxableIdx] + ivaDiff;
-        calculatedLines[taxableIdx].taxIncluded = adjustedIvaCents / 100;
-        calculatedLines[taxableIdx].taxableBase =
-          (Math.round(calculatedLines[taxableIdx].subtotal * 100) -
-            adjustedIvaCents) /
-          100;
+      const taxableIndices = calculatedLines
+        .map((l, idx) => ({ l, idx }))
+        .filter(({ l }) => l.taxClassification === TaxClassification.TAXABLE)
+        .map(({ idx }) => idx);
+
+      if (taxableIndices.length > 0) {
+        const lineSubCentsByIdx = calculatedLines.map((l) =>
+          new Decimal(l.subtotal).times(100).round().toNumber(),
+        );
+        const adjustedIva = [...lineIvaCentsList];
+
+        while (ivaDiff > 0) {
+          let progressed = false;
+          for (const idx of taxableIndices) {
+            if (ivaDiff === 0) break;
+            if (adjustedIva[idx] < lineSubCentsByIdx[idx]) {
+              adjustedIva[idx] += 1;
+              ivaDiff -= 1;
+              progressed = true;
+            }
+          }
+          if (!progressed) break;
+        }
+
+        while (ivaDiff < 0) {
+          let progressed = false;
+          for (const idx of taxableIndices) {
+            if (ivaDiff === 0) break;
+            if (adjustedIva[idx] > 0) {
+              adjustedIva[idx] -= 1;
+              ivaDiff += 1;
+              progressed = true;
+            }
+          }
+          if (!progressed) break;
+        }
+
+        for (const idx of taxableIndices) {
+          calculatedLines[idx].taxIncluded = adjustedIva[idx] / 100;
+          calculatedLines[idx].taxableBase =
+            (lineSubCentsByIdx[idx] - adjustedIva[idx]) / 100;
+        }
       }
     }
 

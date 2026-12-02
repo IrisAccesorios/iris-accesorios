@@ -24,6 +24,8 @@ import { PosItemType } from './enums/pos-item-type.enum';
 import { PosPaymentMethod } from './enums/pos-payment-method.enum';
 import { DteType } from './enums/dte-type.enum';
 import { PosTaxCalculationService } from './services/pos-tax-calculation.service';
+import { PosCashCalculationService } from './services/pos-cash-calculation.service';
+import { MovementType } from '../inventory/enums/movement-type.enum';
 
 describe('PosSalesService - Electronic Tax Document (dteType) Persistence & Preconditions', () => {
   let service: PosSalesService;
@@ -63,6 +65,7 @@ describe('PosSalesService - Electronic Tax Document (dteType) Persistence & Prec
       providers: [
         PosSalesService,
         PosTaxCalculationService,
+        PosCashCalculationService,
         {
           provide: getRepositoryToken(Sale),
           useValue: mockSaleRepo,
@@ -198,5 +201,275 @@ describe('PosSalesService - Electronic Tax Document (dteType) Persistence & Prec
     };
 
     await expect(service.processCheckout(dto)).rejects.toThrow(BadRequestException);
+  });
+
+  describe('BE-POS02-03: Persistencia neta, rollback y ruta legado', () => {
+    const setupMixedCartMocks = (stock = 10) => {
+      const detail = {
+        id: 'var-1',
+        inventoryId: 'inv-1',
+        stock,
+        unitCost: 12.0,
+      };
+      const inventory = {
+        id: 'inv-1',
+        productId: 'prod-1',
+        productName: 'Pulsera Oro',
+        stock,
+        status: 'ACTIVE',
+      };
+      const serviceEntity = {
+        id: 'serv-1',
+        name: 'Grabado Láser',
+        status: ServiceStatus.ACTIVE,
+        deletedAt: null,
+      };
+
+      mockPosCartLineValidator.validateLines.mockResolvedValue({
+        validatedLines: [
+          {
+            productId: 'prod-1',
+            variantId: 'var-1',
+            commercialName: 'Pulsera Oro',
+            sku: 'PUL-01',
+            effectivePrice: 28.0,
+            quantity: 1,
+          },
+        ],
+      });
+
+      mockQueryRunner.manager.createQueryBuilder = undefined as any;
+      mockQueryRunner.manager.findOne.mockImplementation(
+        async (entity: any, opts: any) => {
+          if (entity === InventoryDetail) return detail;
+          if (entity === Inventory) return inventory;
+          if (entity === PosService) return serviceEntity;
+          if (opts?.where?.id === 'serv-1') return serviceEntity;
+          return null;
+        },
+      );
+
+      return { detail, inventory };
+    };
+
+    it('carrito mixto PRODUCT + SERVICE con descuento: PRODUCT descuenta stock/Kardex OUT, SERVICE no toca stock, BD guarda neto (amountReceived=null, changeAmount=0) y DTO retorna cash transitorio', async () => {
+      const { detail, inventory } = setupMixedCartMocks(10);
+
+      const savedEntities: Array<{ cls: any; data: any }> = [];
+      mockQueryRunner.manager.create.mockImplementation((cls, data) => ({
+        ...data,
+      }));
+      mockQueryRunner.manager.save.mockImplementation(async (arg1, arg2) => {
+        const cls = arg2 !== undefined ? arg1 : null;
+        const data = arg2 !== undefined ? arg2 : arg1;
+        savedEntities.push({ cls, data });
+        if (Array.isArray(data)) {
+          return data.map((item, idx) => ({
+            id: item.id ?? `det-${idx + 1}`,
+            ...item,
+          }));
+        }
+        return { id: data.id ?? 'sale-1', ...data };
+      });
+
+      const dto: PosCheckoutDto = {
+        paymentMethod: PosPaymentMethod.CASH,
+        amountReceived: 50.0,
+        discountPercentage: 15,
+        items: [
+          {
+            itemType: PosItemType.PRODUCT,
+            productId: 'prod-1',
+            variantId: 'var-1',
+            quantity: 1,
+          },
+          {
+            itemType: PosItemType.SERVICE,
+            serviceId: 'serv-1',
+            unitPrice: 18.0,
+            quantity: 1,
+          },
+        ],
+      };
+
+      const res = await service.processCheckout(dto, 'user-1', [
+        'pos:checkout',
+        'pos.discounts.apply',
+      ]);
+
+      expect(detail.stock).toBe(9);
+      expect(inventory.stock).toBe(9);
+
+      const movements = savedEntities.filter(
+        (e) => e.cls === InventoryMovement,
+      );
+      expect(movements).toHaveLength(1);
+      expect(movements[0].data).toMatchObject({
+        productId: 'prod-1',
+        inventoryDetailId: 'var-1',
+        type: MovementType.OUT,
+        quantity: 1,
+        stockBefore: 10,
+        stockAfter: 9,
+      });
+
+      const savedSale = savedEntities.find((e) => e.cls === Sale)!.data;
+      const savedPayment = savedEntities.find(
+        (e) => e.cls === SalePayment,
+      )!.data;
+
+      expect(savedSale.totalAmount).toBe(39.1);
+      expect(savedSale.amountReceived).toBeNull();
+      expect(savedSale.changeAmount).toBe(0);
+
+      expect(savedPayment.amount).toBe(39.1);
+      expect(savedPayment.amountReceived).toBeNull();
+      expect(savedPayment.changeAmount).toBe(0);
+
+      expect(res.totalAmount).toBe(39.1);
+      expect(res.amountReceived).toBe(50.0);
+      expect(res.change).toBe(10.9);
+      expect(mockQueryRunner.commitTransaction).toHaveBeenCalledTimes(1);
+      expect(mockQueryRunner.release).toHaveBeenCalledTimes(1);
+    });
+
+    it('garantiza rollback íntegro y release() ante INSUFFICIENT_PAYMENT, stock insuficiente y fallo de escritura en detalle/pago/Kardex', async () => {
+      setupMixedCartMocks(10);
+
+      await expect(
+        service.processCheckout(
+          {
+            paymentMethod: PosPaymentMethod.CASH,
+            amountReceived: 10.0,
+            items: [
+              {
+                itemType: PosItemType.SERVICE,
+                serviceId: 'serv-1',
+                unitPrice: 25.0,
+                quantity: 1,
+              },
+            ],
+          },
+          'user-1',
+          ['pos:checkout'],
+        ),
+      ).rejects.toThrow(UnprocessableEntityException);
+      expect(mockQueryRunner.rollbackTransaction).toHaveBeenCalled();
+      expect(mockQueryRunner.release).toHaveBeenCalled();
+
+      jest.clearAllMocks();
+      mockDataSource.createQueryRunner.mockReturnValue(mockQueryRunner);
+      setupMixedCartMocks(1);
+      mockPosCartLineValidator.validateLines.mockResolvedValue({
+        validatedLines: [
+          {
+            productId: 'prod-1',
+            variantId: 'var-1',
+            commercialName: 'Pulsera Oro',
+            sku: 'PUL-01',
+            effectivePrice: 28.0,
+            quantity: 5,
+          },
+        ],
+      });
+
+      await expect(
+        service.processCheckout(
+          {
+            paymentMethod: PosPaymentMethod.CASH,
+            amountReceived: 200,
+            items: [
+              {
+                itemType: PosItemType.PRODUCT,
+                productId: 'prod-1',
+                variantId: 'var-1',
+                quantity: 5,
+              },
+            ],
+          },
+          'user-1',
+          ['pos:checkout'],
+        ),
+      ).rejects.toThrow(ConflictException);
+      expect(mockQueryRunner.rollbackTransaction).toHaveBeenCalled();
+      expect(mockQueryRunner.release).toHaveBeenCalled();
+
+      jest.clearAllMocks();
+      mockDataSource.createQueryRunner.mockReturnValue(mockQueryRunner);
+      setupMixedCartMocks(10);
+      mockQueryRunner.manager.create.mockImplementation((_c, d) => ({ ...d }));
+      mockQueryRunner.manager.save.mockImplementation(async (cls, data) => {
+        if (cls === InventoryMovement) {
+          throw new Error('Kardex write failure');
+        }
+        if (Array.isArray(data)) {
+          return data.map((i, idx) => ({ id: `d-${idx}`, ...i }));
+        }
+        return { id: 'sale-fail', ...data };
+      });
+
+      await expect(
+        service.processCheckout(
+          {
+            paymentMethod: PosPaymentMethod.CASH,
+            amountReceived: 50,
+            items: [
+              {
+                itemType: PosItemType.PRODUCT,
+                productId: 'prod-1',
+                variantId: 'var-1',
+                quantity: 1,
+              },
+            ],
+          },
+          'user-1',
+          ['pos:checkout'],
+        ),
+      ).rejects.toThrow('Kardex write failure');
+      expect(mockQueryRunner.commitTransaction).not.toHaveBeenCalled();
+      expect(mockQueryRunner.rollbackTransaction).toHaveBeenCalled();
+      expect(mockQueryRunner.release).toHaveBeenCalled();
+    });
+
+    it('ruta legado createSale() funciona sin asignar 999999999 ni inventar efectivo en BD', async () => {
+      setupMixedCartMocks(10);
+      const savedEntities: Array<{ cls: any; data: any }> = [];
+      mockQueryRunner.manager.create.mockImplementation((_c, d) => ({ ...d }));
+      mockQueryRunner.manager.save.mockImplementation(async (cls, data) => {
+        savedEntities.push({ cls, data });
+        if (Array.isArray(data)) {
+          return data.map((item, idx) => ({ id: `det-${idx}`, ...item }));
+        }
+        return { id: 'sale-legacy-1', ...data };
+      });
+
+      const res = await service.createSale(
+        {
+          items: [
+            {
+              itemType: PosItemType.SERVICE,
+              serviceId: 'serv-1',
+              unitPrice: 25.0,
+              quantity: 1,
+            },
+          ],
+        },
+        'user-1',
+        ['sales:create'],
+      );
+
+      expect(res.id).toBe('sale-legacy-1');
+      expect(res.totalAmount).toBe(25);
+      const savedSale = savedEntities.find((e) => e.cls === Sale)!.data;
+      const savedPayment = savedEntities.find(
+        (e) => e.cls === SalePayment,
+      )!.data;
+
+      expect(savedSale.amountReceived).toBeNull();
+      expect(savedSale.changeAmount).toBe(0);
+      expect(savedPayment.amountReceived).toBeNull();
+      expect(savedPayment.changeAmount).toBe(0);
+      expect(JSON.stringify(savedEntities)).not.toContain('99999999');
+    });
   });
 });

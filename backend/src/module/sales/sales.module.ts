@@ -10,6 +10,7 @@ import { InventoryDetail } from '../inventory/entities/inventory-detail.entity';
 import { InventoryMovement } from '../inventory/entities/inventory-movement.entity';
 import { PosSalesService } from './sales.service';
 import { PosTaxCalculationService } from './services/pos-tax-calculation.service';
+import { PosCashCalculationService } from './services/pos-cash-calculation.service';
 import { PosSalesController } from './pos-sales.controller';
 import { ProductsModule } from '../products/products.module';
 import { UsersModule } from '../users/users.module';
@@ -30,7 +31,16 @@ import { UsersModule } from '../users/users.module';
     UsersModule,
   ],
   controllers: [PosSalesController],
-  providers: [PosSalesService, PosTaxCalculationService],
-  exports: [TypeOrmModule, PosSalesService, PosTaxCalculationService],
+  providers: [
+    PosSalesService,
+    PosTaxCalculationService,
+    PosCashCalculationService,
+  ],
+  exports: [
+    TypeOrmModule,
+    PosSalesService,
+    PosTaxCalculationService,
+    PosCashCalculationService,
+  ],
 })
 export class SalesModule {}

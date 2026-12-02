@@ -4,7 +4,7 @@
 
 - [ ] Guardar snapshot de rama Neon **alpha** y revisar `pnpm typeorm migration:show`.
 - [ ] Confirmar migración nueva y `customers.credential_version` con SQL de solo lectura.
-- [ ] Confirmar `ECOMMERCE_RESET_MAIL_MODE=resend` con remitente autorizado y contraseña secreta fuera de repositorio.
+- [ ] Confirmar `ECOMMERCE_RESET_MAIL_MODE=mailgun` con `MAILGUN_REGION` (`US`/`EU`/`AU`), `MAILGUN_DOMAIN` verificado (SPF/DKIM o destinatario autorizado en sandbox), `MAILGUN_API_KEY` y `MAIL_FROM` configurados fuera del repositorio.
 - [ ] Elegir un Customer de prueba activo y dos sesiones de navegador previas.
 
 ## Escenarios HTTP
@@ -19,7 +19,7 @@
 - [ ] Reset correcto invalida password anterior, access JWT anterior y TODOS refresh anteriores.
 - [ ] Reset/reset y reset/refresh en paralelo sin sesión superviviente.
 - [ ] 429 por IP/identidad compartido entre 2 procesos (mismo PostgreSQL), `Retry-After` presente.
-- [ ] Simular 400, 429, 500 y timeout Resend sin imprimir OTP ni llaves.
+- [ ] Simular 400, 401, 403, 404, 408, 429, 5xx, 2xx sin `id` válido y timeout en Mailgun/Resend sin imprimir OTP, correos, headers ni llaves; verificar rollback rápido a `ECOMMERCE_RESET_MAIL_MODE=disabled` o proveedor previo explícito.
 - [ ] Revisar no-store, filtros de error, Swagger sin secretos.
 
 ## Regresión y aislamiento

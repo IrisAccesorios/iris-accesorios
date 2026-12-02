@@ -13,6 +13,7 @@ import {
   ParseUUIDPipe,
   HttpCode,
   HttpStatus,
+  Header,
 } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../auth/guards/permissions.guard';
@@ -27,6 +28,11 @@ import { AssignRolesDto } from './dto/assign-roles.dto';
 import { ReplaceUserModulePermissionsDto } from './dto/replace-user-module-permissions.dto';
 import { plainToInstance } from 'class-transformer';
 import { UserResponseDto } from './dto/user-response.dto';
+import { CreateUserResponseDto } from './dto/create-user-response.dto';
+import {
+  UserTemporaryPasswordResponseDto,
+  UserUnlockResponseDto,
+} from './dto/user-temporary-password-response.dto';
 import {
   ApiTags,
   ApiBearerAuth,
@@ -41,9 +47,122 @@ import {
   ApiForbiddenResponse,
   ApiNotFoundResponse,
   ApiConflictResponse,
-  ApiUnprocessableEntityResponse,
   ApiOperation,
 } from '@nestjs/swagger';
+
+const USER_RESPONSE_ITEM_SCHEMA: Record<string, any> = {
+  type: 'object',
+  properties: {
+    id: { type: 'string', example: 'd3b07384-d113-49cd-a5d6-8c4d5865dec9' },
+    username: { type: 'string', example: 'ana.gutierrez' },
+    firstName: { type: 'string', example: 'Ana' },
+    lastName: { type: 'string', example: 'Gutiérrez' },
+    email: { type: 'string', example: 'ana.gutierrez@empresa.local' },
+    phone: { type: 'string', example: '+503 7123-4567', nullable: true },
+    isActive: { type: 'boolean', example: true },
+    isBlocked: { type: 'boolean', example: false },
+    mustChangePassword: { type: 'boolean', example: true },
+    failedLoginAttempts: { type: 'integer', example: 0 },
+    lockedUntil: {
+      type: 'string',
+      format: 'date-time',
+      example: null,
+      nullable: true,
+    },
+    createdAt: {
+      type: 'string',
+      format: 'date-time',
+      example: '2026-07-22T00:20:17.000Z',
+    },
+    updatedAt: {
+      type: 'string',
+      format: 'date-time',
+      example: '2026-07-22T00:20:17.000Z',
+    },
+    roles: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          id: {
+            type: 'string',
+            example: 'a2b16384-c113-49cd-b5d6-8c4d5865dec1',
+          },
+          name: { type: 'string', example: 'EMPLEADO' },
+          description: {
+            type: 'string',
+            example: 'Empleado ERP',
+            nullable: true,
+          },
+        },
+      },
+    },
+    modulePermissions: {
+      type: 'array',
+      items: { type: 'string' },
+      example: ['dashboard', 'pos'],
+    },
+    permissions: {
+      type: 'array',
+      items: { type: 'string' },
+      example: ['dashboard:read', 'pos:read'],
+    },
+  },
+};
+
+function buildStandardSuccessSchema(
+  innerProperties: Record<string, any>,
+): Record<string, any> {
+  return {
+    type: 'object',
+    properties: {
+      success: { type: 'boolean', example: true },
+      data: {
+        type: 'object',
+        properties: innerProperties,
+      },
+    },
+  };
+}
+
+function buildStandardErrorSchema(
+  code: string,
+  message: string,
+  includeDetails = false,
+): Record<string, any> {
+  return {
+    type: 'object',
+    properties: {
+      success: { type: 'boolean', example: false },
+      error: {
+        type: 'object',
+        properties: {
+          code: { type: 'string', example: code },
+          message: { type: 'string', example: message },
+          ...(includeDetails
+            ? {
+                details: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      field: { type: 'string', example: 'username' },
+                      message: { type: 'string', example: message },
+                    },
+                  },
+                },
+              }
+            : {}),
+        },
+      },
+      timestamp: {
+        type: 'string',
+        format: 'date-time',
+        example: '2026-08-26T12:00:00.000Z',
+      },
+    },
+  };
+}
 
 @ApiTags('Users')
 @ApiBearerAuth()
@@ -54,155 +173,84 @@ export class UsersController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('ADMIN', 'SUPERADMIN')
   @ApiOperation({
-    summary: 'Crear un nuevo usuario e invitar por correo',
+    summary: 'Crear un nuevo usuario administrativo con contraseña temporal',
     description:
-      'Crea un nuevo usuario administrativo en el sistema con un conjunto de roles y permisos de módulo, generando una invitación de un solo uso por correo electrónico mediante MailService sin exponer contraseñas.',
+      'Crea un nuevo usuario en el sistema con roles y permisos de módulo, devolviendo la contraseña temporal generada en servidor únicamente en esta respuesta HTTP 201 con Cache-Control: no-store.',
   })
   @Post()
+  @HttpCode(HttpStatus.CREATED)
+  @Header('Cache-Control', 'no-store')
   @ApiCreatedResponse({
     description:
-      'El usuario ha sido creado exitosamente y se ha enviado la invitación por correo electrónico.',
-    schema: {
-      type: 'object',
-      properties: {
-        status: { type: 'string', example: 'success' },
-        message: {
-          type: 'string',
-          example:
-            'Usuario creado exitosamente. Se ha enviado una invitación por correo electrónico para configurar su acceso.',
-        },
-        data: {
-          type: 'object',
-          properties: {
-            id: {
-              type: 'string',
-              example: 'f8d3848b-d113-49cd-a5d6-8c4d5865dec9',
-            },
-            firstName: { type: 'string', example: 'Juan' },
-            lastName: { type: 'string', example: 'Pérez' },
-            email: { type: 'string', example: 'juan.perez@ecommerce.local' },
-            isActive: { type: 'boolean', example: true },
-            mustChangePassword: { type: 'boolean', example: true },
-            failedLoginAttempts: { type: 'integer', example: 0 },
-            lockedUntil: {
-              type: 'string',
-              format: 'date-time',
-              example: null,
-              nullable: true,
-            },
-            createdAt: {
-              type: 'string',
-              format: 'date-time',
-              example: '2026-07-22T21:29:03.000Z',
-            },
-            updatedAt: {
-              type: 'string',
-              format: 'date-time',
-              example: '2026-07-22T21:29:03.000Z',
-            },
-            roles: {
-              type: 'array',
-              items: {
-                type: 'object',
-                properties: {
-                  id: {
-                    type: 'string',
-                    example: 'b3b16384-c113-49cd-b5d6-8c4d5865dec2',
-                  },
-                  name: { type: 'string', example: 'CLIENTE' },
-                  description: {
-                    type: 'string',
-                    example: 'Cliente de la tienda',
-                  },
-                },
-              },
-            },
-          },
-        },
-        invitationSent: { type: 'boolean', example: true },
+      'El usuario ha sido creado exitosamente y se entrega la contraseña temporal una única vez en body.data.temporaryPassword.',
+    schema: buildStandardSuccessSchema({
+      status: { type: 'string', example: 'success' },
+      message: { type: 'string', example: 'Usuario creado exitosamente' },
+      data: USER_RESPONSE_ITEM_SCHEMA,
+      temporaryPassword: {
+        type: 'string',
+        example: '<TEMPORARY_PASSWORD_GENERATED_ONCE>',
+        description:
+          'Contraseña temporal generada en servidor y entregada únicamente en esta respuesta HTTP 201.',
       },
-    },
+    }),
   })
   @ApiUnauthorizedResponse({
     description: 'No autorizado: Token de acceso no válido o no enviado.',
-    schema: {
-      type: 'object',
-      properties: {
-        statusCode: { type: 'integer', example: 401 },
-        message: { type: 'string', example: 'Unauthorized' },
-      },
-    },
+    schema: buildStandardErrorSchema('UNAUTHORIZED', 'Unauthorized'),
   })
   @ApiForbiddenResponse({
     description:
-      'Acceso denegado: El usuario no cuenta con el permiso users:create requerido.',
-    schema: {
-      type: 'object',
-      properties: {
-        statusCode: { type: 'integer', example: 403 },
-        message: { type: 'string', example: 'Forbidden resource' },
-        error: { type: 'string', example: 'Forbidden' },
-      },
-    },
+      'Acceso denegado: Se requiere rol ADMIN o SUPERADMIN y respetar la jerarquía de roles.',
+    schema: buildStandardErrorSchema(
+      'FORBIDDEN',
+      'Operación denegada: No posees privilegios para asignar roles superiores a los propios.',
+    ),
+  })
+  @ApiNotFoundResponse({
+    description: 'No encontrado: Uno o más roles especificados no existen.',
+    schema: buildStandardErrorSchema(
+      'NOT_FOUND',
+      'Uno o más roles especificados no fueron encontrados',
+    ),
   })
   @ApiConflictResponse({
     description:
-      'Conflicto: El correo electrónico especificado ya se encuentra registrado.',
-    schema: {
-      type: 'object',
-      properties: {
-        statusCode: { type: 'integer', example: 409 },
-        message: {
-          type: 'string',
-          example:
-            'El correo electrónico "juan.perez@ecommerce.local" ya se encuentra registrado',
-        },
-        error: { type: 'string', example: 'Conflict' },
-      },
-    },
-  })
-  @ApiUnprocessableEntityResponse({
-    description:
-      'Entidad no procesable: Datos de entrada inválidos (errores de validación del DTO).',
-    schema: {
-      type: 'object',
-      properties: {
-        statusCode: { type: 'integer', example: 422 },
-        message: {
-          type: 'array',
-          items: { type: 'string' },
-          example: ['email must be an email', 'firstName should not be empty'],
-        },
-        error: { type: 'string', example: 'Unprocessable Entity' },
-      },
-    },
+      'Conflicto: El correo electrónico o nombre de usuario ya está registrado (EMAIL_ALREADY_EXISTS / USERNAME_ALREADY_EXISTS).',
+    schema: buildStandardErrorSchema(
+      'USERNAME_ALREADY_EXISTS',
+      'El nombre de usuario ya está registrado',
+    ),
   })
   @ApiBadRequestResponse({
-    description: 'Solicitud incorrecta: Datos malformados o parámetros de entrada no válidos.',
-    schema: {
-      type: 'object',
-      properties: {
-        statusCode: { type: 'integer', example: 400 },
-        message: { type: 'string', example: 'Código de módulo inválido' },
-      },
-    },
+    description:
+      'Solicitud incorrecta: Datos de entrada inválidos según ValidationPipe (VALIDATION_ERROR).',
+    schema: buildStandardErrorSchema(
+      'VALIDATION_ERROR',
+      'Los datos enviados no son válidos',
+      true,
+    ),
   })
   @ApiBody({
     type: CreateUserDto,
     description: 'Datos del nuevo usuario a crear',
   })
-  async create(@Request() req: any, @Body() createUserDto: CreateUserDto) {
-    const { user, invitationSent } =
-      await this.usersService.create(createUserDto, req.user);
+  async create(
+    @Request() req: any,
+    @Body() createUserDto: CreateUserDto,
+  ): Promise<CreateUserResponseDto> {
+    const { user, temporaryPassword } = await this.usersService.create(
+      createUserDto,
+      req.user,
+    );
     const serializedUser = plainToInstance(UserResponseDto, user, {
       excludeExtraneousValues: true,
     });
     return {
       status: 'success',
-      message:
-        'Usuario creado exitosamente. Se ha enviado una invitación por correo electrónico para configurar su acceso.',
+      message: 'Usuario creado exitosamente',
       data: serializedUser,
-      invitationSent,
+      temporaryPassword,
     };
   }
 
@@ -249,7 +297,7 @@ export class UsersController {
     name: 'limit',
     required: false,
     type: Number,
-    description: 'Cantidad de elementos por página',
+    description: 'Cantidad de elementos por página (máximo 100)',
     example: 10,
   })
   @ApiQuery({
@@ -257,13 +305,13 @@ export class UsersController {
     required: false,
     type: String,
     description:
-      'Término de búsqueda parcial sobre first_name, last_name o email (case-insensitive)',
+      'Término de búsqueda parcial sobre nombre, apellido, nombre completo, username o email (case-insensitive)',
   })
   @ApiQuery({
     name: 'email',
     required: false,
     type: String,
-    description: 'Búsqueda parcial/coincidencia sobre email usando ILIKE',
+    description: 'Búsqueda parcial sobre email (escapa comodines % y _)',
   })
   @ApiQuery({
     name: 'isActive',
@@ -279,96 +327,42 @@ export class UsersController {
   })
   @ApiOkResponse({
     description: 'Listado de usuarios obtenido exitosamente.',
-    schema: {
-      type: 'object',
-      properties: {
-        status: { type: 'string', example: 'success' },
-        message: { type: 'string', example: 'Usuarios obtenidos exitosamente' },
-        data: {
-          type: 'array',
-          items: {
-            type: 'object',
-            properties: {
-              id: {
-                type: 'string',
-                example: 'd3b07384-d113-49cd-a5d6-8c4d5865dec9',
-              },
-              firstName: { type: 'string', example: 'Super' },
-              lastName: { type: 'string', example: 'Admin' },
-              email: { type: 'string', example: 'superadmin@ecommerce.local' },
-              isActive: { type: 'boolean', example: true },
-              mustChangePassword: { type: 'boolean', example: true },
-              failedLoginAttempts: { type: 'integer', example: 0 },
-              lockedUntil: {
-                type: 'string',
-                format: 'date-time',
-                example: null,
-                nullable: true,
-              },
-              createdAt: {
-                type: 'string',
-                format: 'date-time',
-                example: '2026-07-22T00:20:17.000Z',
-              },
-              updatedAt: {
-                type: 'string',
-                format: 'date-time',
-                example: '2026-07-22T00:20:17.000Z',
-              },
-              roles: {
-                type: 'array',
-                items: {
-                  type: 'object',
-                  properties: {
-                    id: {
-                      type: 'string',
-                      example: 'a2b16384-c113-49cd-b5d6-8c4d5865dec1',
-                    },
-                    name: { type: 'string', example: 'SUPERADMIN' },
-                    description: {
-                      type: 'string',
-                      example: 'Super Administrador del Sistema',
-                    },
-                  },
-                },
-              },
-            },
-          },
-        },
-        meta: {
-          type: 'object',
-          properties: {
-            total: { type: 'integer', example: 1 },
-            page: { type: 'integer', example: 1 },
-            limit: { type: 'integer', example: 10 },
-            totalPages: { type: 'integer', example: 1 },
-          },
+    schema: buildStandardSuccessSchema({
+      status: { type: 'string', example: 'success' },
+      message: { type: 'string', example: 'Usuarios obtenidos exitosamente' },
+      data: { type: 'array', items: USER_RESPONSE_ITEM_SCHEMA },
+      meta: {
+        type: 'object',
+        properties: {
+          total: { type: 'integer', example: 1 },
+          page: { type: 'integer', example: 1 },
+          limit: { type: 'integer', example: 10 },
+          totalPages: { type: 'integer', example: 1 },
         },
       },
-    },
+    }),
+  })
+  @ApiBadRequestResponse({
+    description:
+      'Parámetros de consulta inválidos (ej. limit > 100 o roleId inválido).',
+    schema: buildStandardErrorSchema(
+      'VALIDATION_ERROR',
+      'Los datos enviados no son válidos',
+      true,
+    ),
   })
   @ApiUnauthorizedResponse({
     description:
       'No autorizado: Token de acceso no válido o no enviado en el encabezado Authorization.',
-    schema: {
-      type: 'object',
-      properties: {
-        statusCode: { type: 'integer', example: 401 },
-        message: { type: 'string', example: 'Unauthorized' },
-      },
-    },
+    schema: buildStandardErrorSchema('UNAUTHORIZED', 'Unauthorized'),
   })
   @ApiForbiddenResponse({
     description:
       'Acceso denegado: El usuario no cuenta con el permiso users:read requerido.',
-    schema: {
-      type: 'object',
-      properties: {
-        statusCode: { type: 'integer', example: 403 },
-        message: { type: 'string', example: 'Forbidden resource' },
-        error: { type: 'string', example: 'Forbidden' },
-      },
-    },
+    schema: buildStandardErrorSchema(
+      'FORBIDDEN',
+      'Acceso denegado: No tienes permisos suficientes para realizar esta acción',
+    ),
   })
   async findAll(@Query() query: FindUsersQueryDto) {
     const { page, limit, ...filters } = query;
@@ -397,36 +391,39 @@ export class UsersController {
   })
   @ApiOkResponse({
     description: 'Catálogo de permisos de módulo obtenido exitosamente.',
-    schema: {
-      type: 'object',
-      properties: {
-        status: { type: 'string', example: 'success' },
-        message: {
-          type: 'string',
-          example: 'Catálogo de permisos de módulo obtenido exitosamente',
-        },
-        data: {
-          type: 'array',
-          items: {
-            type: 'object',
-            properties: {
-              code: { type: 'string', example: 'dashboard' },
-              label: { type: 'string', example: 'Dashboard' },
-              description: {
-                type: 'string',
-                example: 'Visualización de métricas generales y KPIs',
-              },
+    schema: buildStandardSuccessSchema({
+      status: { type: 'string', example: 'success' },
+      message: {
+        type: 'string',
+        example: 'Catálogo de permisos de módulo obtenido exitosamente',
+      },
+      data: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            code: { type: 'string', example: 'dashboard' },
+            label: { type: 'string', example: 'Dashboard' },
+            description: {
+              type: 'string',
+              example:
+                'Acceso exclusivo de lectura al panel de métricas y KPIs',
             },
           },
         },
       },
-    },
+    }),
   })
   @ApiUnauthorizedResponse({
     description: 'No autorizado - Token JWT ausente o inválido.',
+    schema: buildStandardErrorSchema('UNAUTHORIZED', 'Unauthorized'),
   })
   @ApiForbiddenResponse({
     description: 'Permisos insuficientes para consultar el catálogo.',
+    schema: buildStandardErrorSchema(
+      'FORBIDDEN',
+      'Acceso denegado: No tienes permisos suficientes para realizar esta acción',
+    ),
   })
   @Get('module-permissions/catalog')
   getModulePermissionsCatalog() {
@@ -454,104 +451,35 @@ export class UsersController {
   })
   @ApiOkResponse({
     description: 'Detalle del usuario obtenido exitosamente.',
-    schema: {
-      type: 'object',
-      properties: {
-        status: { type: 'string', example: 'success' },
-        message: { type: 'string', example: 'Usuario obtenido exitosamente' },
-        data: {
-          type: 'object',
-          properties: {
-            id: {
-              type: 'string',
-              example: 'd3b07384-d113-49cd-a5d6-8c4d5865dec9',
-            },
-            firstName: { type: 'string', example: 'Super' },
-            lastName: { type: 'string', example: 'Admin' },
-            email: { type: 'string', example: 'superadmin@ecommerce.local' },
-            isActive: { type: 'boolean', example: true },
-            mustChangePassword: { type: 'boolean', example: true },
-            failedLoginAttempts: { type: 'integer', example: 0 },
-            lockedUntil: {
-              type: 'string',
-              format: 'date-time',
-              example: null,
-              nullable: true,
-            },
-            createdAt: {
-              type: 'string',
-              format: 'date-time',
-              example: '2026-07-22T00:20:17.000Z',
-            },
-            updatedAt: {
-              type: 'string',
-              format: 'date-time',
-              example: '2026-07-22T00:20:17.000Z',
-            },
-            roles: {
-              type: 'array',
-              items: {
-                type: 'object',
-                properties: {
-                  id: {
-                    type: 'string',
-                    example: 'a2b16384-c113-49cd-b5d6-8c4d5865dec1',
-                  },
-                  name: { type: 'string', example: 'SUPERADMIN' },
-                  description: {
-                    type: 'string',
-                    example: 'Super Administrador del Sistema',
-                  },
-                },
-              },
-            },
-            permissions: {
-              type: 'array',
-              items: { type: 'string' },
-              example: ['users:read', 'users:create', 'products:read'],
-            },
-          },
-        },
-      },
-    },
+    schema: buildStandardSuccessSchema({
+      status: { type: 'string', example: 'success' },
+      message: { type: 'string', example: 'Usuario obtenido exitosamente' },
+      data: USER_RESPONSE_ITEM_SCHEMA,
+    }),
+  })
+  @ApiBadRequestResponse({
+    description: 'ID de usuario (UUID v4) inválido.',
+    schema: buildStandardErrorSchema(
+      'BAD_REQUEST',
+      'Validation failed (uuid is expected)',
+    ),
   })
   @ApiUnauthorizedResponse({
     description: 'No autorizado: Token de acceso no válido o no enviado.',
-    schema: {
-      type: 'object',
-      properties: {
-        statusCode: { type: 'integer', example: 401 },
-        message: { type: 'string', example: 'Unauthorized' },
-      },
-    },
+    schema: buildStandardErrorSchema('UNAUTHORIZED', 'Unauthorized'),
   })
   @ApiForbiddenResponse({
     description:
       'Acceso denegado: El usuario no cuenta con el permiso users:read requerido.',
-    schema: {
-      type: 'object',
-      properties: {
-        statusCode: { type: 'integer', example: 403 },
-        message: { type: 'string', example: 'Forbidden resource' },
-        error: { type: 'string', example: 'Forbidden' },
-      },
-    },
+    schema: buildStandardErrorSchema(
+      'FORBIDDEN',
+      'Acceso denegado: No tienes permisos suficientes para realizar esta acción',
+    ),
   })
   @ApiNotFoundResponse({
     description:
       'No encontrado: El usuario especificado no existe o ha sido eliminado lógicamente (soft deleted).',
-    schema: {
-      type: 'object',
-      properties: {
-        statusCode: { type: 'integer', example: 404 },
-        message: {
-          type: 'string',
-          example:
-            'Usuario con ID d3b07384-d113-49cd-a5d6-8c4d5865dec9 no encontrado o inactivo',
-        },
-        error: { type: 'string', example: 'Not Found' },
-      },
-    },
+    schema: buildStandardErrorSchema('NOT_FOUND', 'Usuario no encontrado'),
   })
   async findOne(@Param('id', ParseUUIDPipe) id: string) {
     const result = await this.usersService.findOne(id);
@@ -580,61 +508,71 @@ export class UsersController {
   })
   @ApiOkResponse({
     description: 'Permisos de módulo del usuario obtenidos exitosamente.',
-    schema: {
-      type: 'object',
-      properties: {
-        status: { type: 'string', example: 'success' },
-        message: {
-          type: 'string',
-          example: 'Permisos de módulo del usuario obtenidos exitosamente',
-        },
-        data: {
-          type: 'object',
-          properties: {
-            userId: {
-              type: 'string',
-              example: 'd3b07384-d113-49cd-a5d6-8c4d5865dec9',
-            },
-            visualRoles: {
-              type: 'array',
-              items: { type: 'string' },
-              example: ['EMPLEADO'],
-            },
-            isPrivileged: { type: 'boolean', example: false },
-            assignedModules: {
-              type: 'array',
-              items: { type: 'string' },
-              example: ['dashboard', 'orders'],
-            },
-            modules: {
-              type: 'array',
-              items: {
-                type: 'object',
-                properties: {
-                  moduleCode: { type: 'string', example: 'dashboard' },
-                  label: { type: 'string', example: 'Dashboard' },
-                  description: {
-                    type: 'string',
-                    example: 'Visualización de métricas generales y KPIs',
-                  },
-                  enabled: { type: 'boolean', example: true },
+    schema: buildStandardSuccessSchema({
+      status: { type: 'string', example: 'success' },
+      message: {
+        type: 'string',
+        example: 'Permisos de módulo del usuario obtenidos exitosamente',
+      },
+      data: {
+        type: 'object',
+        properties: {
+          userId: {
+            type: 'string',
+            example: 'd3b07384-d113-49cd-a5d6-8c4d5865dec9',
+          },
+          visualRoles: {
+            type: 'array',
+            items: { type: 'string' },
+            example: ['EMPLEADO'],
+          },
+          isPrivileged: { type: 'boolean', example: false },
+          assignedModules: {
+            type: 'array',
+            items: { type: 'string' },
+            example: ['dashboard', 'orders'],
+          },
+          modules: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                moduleCode: { type: 'string', example: 'dashboard' },
+                label: { type: 'string', example: 'Dashboard' },
+                description: {
+                  type: 'string',
+                  example:
+                    'Acceso exclusivo de lectura al panel de métricas y KPIs',
                 },
+                enabled: { type: 'boolean', example: true },
               },
             },
           },
         },
       },
-    },
+    }),
+  })
+  @ApiBadRequestResponse({
+    description: 'ID de usuario (UUID v4) inválido.',
+    schema: buildStandardErrorSchema(
+      'BAD_REQUEST',
+      'Validation failed (uuid is expected)',
+    ),
   })
   @ApiUnauthorizedResponse({
     description: 'No autorizado - Token JWT ausente o inválido.',
+    schema: buildStandardErrorSchema('UNAUTHORIZED', 'Unauthorized'),
   })
   @ApiForbiddenResponse({
-    description:
-      'Permisos insuficientes para consultar permisos de usuario.',
+    description: 'Permisos insuficientes para consultar permisos de usuario.',
+    schema: buildStandardErrorSchema(
+      'FORBIDDEN',
+      'Acceso denegado: No tienes permisos suficientes para realizar esta acción',
+    ),
   })
   @ApiNotFoundResponse({
     description: 'Usuario no encontrado o dado de baja.',
+    schema: buildStandardErrorSchema('NOT_FOUND', 'Usuario no encontrado'),
   })
   @Get(':id/module-permissions')
   async getUserModulePermissions(@Param('id', ParseUUIDPipe) id: string) {
@@ -663,80 +601,90 @@ export class UsersController {
   @ApiBody({ type: ReplaceUserModulePermissionsDto })
   @ApiOkResponse({
     description: 'Permisos de módulo reemplazados exitosamente.',
-    schema: {
-      type: 'object',
-      properties: {
-        status: { type: 'string', example: 'success' },
-        message: {
-          type: 'string',
-          example: 'Permisos de módulo reemplazados exitosamente',
-        },
-        data: {
-          type: 'object',
-          properties: {
-            userId: {
-              type: 'string',
-              example: 'd3b07384-d113-49cd-a5d6-8c4d5865dec9',
-            },
-            visualRoles: {
-              type: 'array',
-              items: { type: 'string' },
-              example: ['EMPLEADO'],
-            },
-            isPrivileged: { type: 'boolean', example: false },
-            assignedModules: {
-              type: 'array',
-              items: { type: 'string' },
-              example: ['dashboard', 'orders'],
-            },
-            modules: {
-              type: 'array',
-              items: {
-                type: 'object',
-                properties: {
-                  moduleCode: { type: 'string', example: 'dashboard' },
-                  label: { type: 'string', example: 'Dashboard' },
-                  description: {
-                    type: 'string',
-                    example: 'Visualización de métricas generales y KPIs',
-                  },
-                  enabled: { type: 'boolean', example: true },
-                },
-              },
-            },
-            diff: {
+    schema: buildStandardSuccessSchema({
+      status: { type: 'string', example: 'success' },
+      message: {
+        type: 'string',
+        example: 'Permisos de módulo reemplazados exitosamente',
+      },
+      data: {
+        type: 'object',
+        properties: {
+          userId: {
+            type: 'string',
+            example: 'd3b07384-d113-49cd-a5d6-8c4d5865dec9',
+          },
+          visualRoles: {
+            type: 'array',
+            items: { type: 'string' },
+            example: ['EMPLEADO'],
+          },
+          isPrivileged: { type: 'boolean', example: false },
+          assignedModules: {
+            type: 'array',
+            items: { type: 'string' },
+            example: ['dashboard', 'orders'],
+          },
+          modules: {
+            type: 'array',
+            items: {
               type: 'object',
               properties: {
-                added: {
-                  type: 'array',
-                  items: { type: 'string' },
-                  example: ['orders'],
+                moduleCode: { type: 'string', example: 'dashboard' },
+                label: { type: 'string', example: 'Dashboard' },
+                description: {
+                  type: 'string',
+                  example:
+                    'Acceso exclusivo de lectura al panel de métricas y KPIs',
                 },
-                removed: {
-                  type: 'array',
-                  items: { type: 'string' },
-                  example: [],
-                },
-                unchanged: { type: 'boolean', example: false },
+                enabled: { type: 'boolean', example: true },
               },
+            },
+          },
+          diff: {
+            type: 'object',
+            properties: {
+              added: {
+                type: 'array',
+                items: { type: 'string' },
+                example: ['orders'],
+              },
+              removed: {
+                type: 'array',
+                items: { type: 'string' },
+                example: [],
+              },
+              unchanged: { type: 'boolean', example: false },
             },
           },
         },
       },
-    },
+    }),
   })
   @ApiBadRequestResponse({
-    description: 'Payload inválido o código de módulo desconocido.',
+    description:
+      'Payload inválido o código de módulo desconocido (VALIDATION_ERROR).',
+    schema: buildStandardErrorSchema(
+      'VALIDATION_ERROR',
+      'Los datos enviados no son válidos',
+      true,
+    ),
   })
   @ApiUnauthorizedResponse({
     description: 'No autorizado - Token JWT ausente o inválido.',
+    schema: buildStandardErrorSchema('UNAUTHORIZED', 'Unauthorized'),
   })
   @ApiForbiddenResponse({
     description:
-      'Acceso denegado: se requiere rol ADMIN o SUPERADMIN, o se intentó modificar una cuenta privilegiada.',
+      'Acceso denegado: Se requiere rol ADMIN/SUPERADMIN o se intentó modificar una cuenta privilegiada.',
+    schema: buildStandardErrorSchema(
+      'FORBIDDEN',
+      'No se pueden modificar permisos de módulo para cuentas con roles privilegiados (ADMIN o SUPERADMIN)',
+    ),
   })
   @ApiNotFoundResponse({
-    description: 'Usuario no encontrado o inactivo.',
+    description: 'Usuario no encontrado o dado de baja.',
+    schema: buildStandardErrorSchema('NOT_FOUND', 'Usuario no encontrado'),
   })
   @Put(':id/module-permissions')
   async replaceUserModulePermissions(
@@ -773,146 +721,45 @@ export class UsersController {
   })
   @ApiOkResponse({
     description: 'El usuario ha sido actualizado exitosamente.',
-    schema: {
-      type: 'object',
-      properties: {
-        status: { type: 'string', example: 'success' },
-        message: {
-          type: 'string',
-          example: 'Usuario actualizado exitosamente',
-        },
-        data: {
-          type: 'object',
-          properties: {
-            id: {
-              type: 'string',
-              example: 'd3b07384-d113-49cd-a5d6-8c4d5865dec9',
-            },
-            firstName: { type: 'string', example: 'Super' },
-            lastName: { type: 'string', example: 'Modificado' },
-            email: {
-              type: 'string',
-              example: 'superadmin.modificado@ecommerce.local',
-            },
-            isActive: { type: 'boolean', example: true },
-            mustChangePassword: { type: 'boolean', example: true },
-            failedLoginAttempts: { type: 'integer', example: 0 },
-            lockedUntil: {
-              type: 'string',
-              format: 'date-time',
-              example: null,
-              nullable: true,
-            },
-            createdAt: {
-              type: 'string',
-              format: 'date-time',
-              example: '2026-07-22T00:20:17.000Z',
-            },
-            updatedAt: {
-              type: 'string',
-              format: 'date-time',
-              example: '2026-07-22T22:04:00.000Z',
-            },
-            roles: {
-              type: 'array',
-              items: {
-                type: 'object',
-                properties: {
-                  id: {
-                    type: 'string',
-                    example: 'a2b16384-c113-49cd-b5d6-8c4d5865dec1',
-                  },
-                  name: { type: 'string', example: 'SUPERADMIN' },
-                  description: {
-                    type: 'string',
-                    example: 'Super Administrador del Sistema',
-                  },
-                },
-              },
-            },
-          },
-        },
-      },
-    },
+    schema: buildStandardSuccessSchema({
+      status: { type: 'string', example: 'success' },
+      message: { type: 'string', example: 'Usuario actualizado exitosamente' },
+      data: USER_RESPONSE_ITEM_SCHEMA,
+    }),
   })
   @ApiUnauthorizedResponse({
     description: 'No autorizado: Token de acceso no válido o no enviado.',
-    schema: {
-      type: 'object',
-      properties: {
-        statusCode: { type: 'integer', example: 401 },
-        message: { type: 'string', example: 'Unauthorized' },
-      },
-    },
+    schema: buildStandardErrorSchema('UNAUTHORIZED', 'Unauthorized'),
   })
   @ApiForbiddenResponse({
     description:
-      'Acceso denegado: El usuario no cuenta con el permiso users:update requerido.',
-    schema: {
-      type: 'object',
-      properties: {
-        statusCode: { type: 'integer', example: 403 },
-        message: { type: 'string', example: 'Forbidden resource' },
-        error: { type: 'string', example: 'Forbidden' },
-      },
-    },
+      'Acceso denegado: Se requiere rol ADMIN/SUPERADMIN o se intentó mutar cuenta SUPERADMIN / asignar rol superior / asignar módulos a cuenta privilegiada.',
+    schema: buildStandardErrorSchema(
+      'FORBIDDEN',
+      'Operación denegada: No posees privilegios para modificar una cuenta SUPERADMIN.',
+    ),
   })
   @ApiNotFoundResponse({
     description:
       'No encontrado: El usuario a editar o alguno de los roles especificados no existen.',
-    schema: {
-      type: 'object',
-      properties: {
-        statusCode: { type: 'integer', example: 404 },
-        message: {
-          type: 'string',
-          example: 'Usuario no encontrado o inactivo',
-        },
-        error: { type: 'string', example: 'Not Found' },
-      },
-    },
+    schema: buildStandardErrorSchema('NOT_FOUND', 'Usuario no encontrado'),
   })
   @ApiConflictResponse({
     description:
-      'Conflicto: El correo electrónico ya se encuentra registrado por otro usuario, o la operación intenta desactivar/remover el rol SUPERADMIN del último administrador activo.',
-    schema: {
-      type: 'object',
-      properties: {
-        statusCode: { type: 'integer', example: 409 },
-        message: {
-          type: 'string',
-          example:
-            'No se puede desactivar al último administrador SUPERADMIN activo',
-        },
-        error: { type: 'string', example: 'Conflict' },
-      },
-    },
-  })
-  @ApiUnprocessableEntityResponse({
-    description:
-      'Entidad no procesable: Formato de datos de entrada inválidos (errores de validación del DTO).',
-    schema: {
-      type: 'object',
-      properties: {
-        statusCode: { type: 'integer', example: 422 },
-        message: {
-          type: 'array',
-          items: { type: 'string' },
-          example: ['email must be an email'],
-        },
-        error: { type: 'string', example: 'Unprocessable Entity' },
-      },
-    },
+      'Conflicto: Username/correo duplicado o violación a la protección del último SUPERADMIN activo.',
+    schema: buildStandardErrorSchema(
+      'USERNAME_ALREADY_EXISTS',
+      'El nombre de usuario ya está registrado',
+    ),
   })
   @ApiBadRequestResponse({
-    description: 'Solicitud incorrecta: Datos malformados o parámetros de entrada no válidos.',
-    schema: {
-      type: 'object',
-      properties: {
-        statusCode: { type: 'integer', example: 400 },
-        message: { type: 'string', example: 'Código de módulo inválido' },
-      },
-    },
+    description:
+      'Solicitud incorrecta: Datos malformados o parámetros de entrada no válidos (VALIDATION_ERROR).',
+    schema: buildStandardErrorSchema(
+      'VALIDATION_ERROR',
+      'Los datos enviados no son válidos',
+      true,
+    ),
   })
   @ApiBody({
     type: UpdateUserDto,
@@ -952,132 +799,44 @@ export class UsersController {
   @ApiOkResponse({
     description:
       'Los roles han sido reasignados exitosamente de forma transaccional y los permisos recalificados.',
-    schema: {
-      type: 'object',
-      properties: {
-        status: { type: 'string', example: 'success' },
-        message: { type: 'string', example: 'Roles asignados exitosamente' },
-        data: {
-          type: 'object',
-          properties: {
-            id: {
-              type: 'string',
-              example: 'd3b07384-d113-49cd-a5d6-8c4d5865dec9',
-            },
-            firstName: { type: 'string', example: 'Juan' },
-            lastName: { type: 'string', example: 'Pérez' },
-            email: { type: 'string', example: 'juan.perez@ecommerce.local' },
-            isActive: { type: 'boolean', example: true },
-            mustChangePassword: { type: 'boolean', example: true },
-            failedLoginAttempts: { type: 'integer', example: 0 },
-            lockedUntil: {
-              type: 'string',
-              format: 'date-time',
-              example: null,
-              nullable: true,
-            },
-            createdAt: {
-              type: 'string',
-              format: 'date-time',
-              example: '2026-07-22T00:20:17.000Z',
-            },
-            updatedAt: {
-              type: 'string',
-              format: 'date-time',
-              example: '2026-07-22T22:15:00.000Z',
-            },
-            roles: {
-              type: 'array',
-              items: {
-                type: 'object',
-                properties: {
-                  id: {
-                    type: 'string',
-                    example: 'b3b16384-c113-49cd-b5d6-8c4d5865dec2',
-                  },
-                  name: { type: 'string', example: 'CLIENTE' },
-                  description: {
-                    type: 'string',
-                    example: 'Cliente de la tienda',
-                  },
-                },
-              },
-            },
-            permissions: {
-              type: 'array',
-              items: { type: 'string' },
-              example: ['products:read', 'orders:create'],
-            },
-          },
-        },
-      },
-    },
+    schema: buildStandardSuccessSchema({
+      status: { type: 'string', example: 'success' },
+      message: { type: 'string', example: 'Roles asignados exitosamente' },
+      data: USER_RESPONSE_ITEM_SCHEMA,
+    }),
   })
   @ApiUnauthorizedResponse({
     description: 'No autorizado: Token de acceso no válido o no enviado.',
-    schema: {
-      type: 'object',
-      properties: {
-        statusCode: { type: 'integer', example: 401 },
-        message: { type: 'string', example: 'Unauthorized' },
-      },
-    },
+    schema: buildStandardErrorSchema('UNAUTHORIZED', 'Unauthorized'),
   })
   @ApiForbiddenResponse({
     description:
-      'Acceso denegado: El usuario no cuenta con el permiso users:assign-roles requerido.',
-    schema: {
-      type: 'object',
-      properties: {
-        statusCode: { type: 'integer', example: 403 },
-        message: { type: 'string', example: 'Forbidden resource' },
-        error: { type: 'string', example: 'Forbidden' },
-      },
-    },
+      'Acceso denegado: Se requiere rol ADMIN/SUPERADMIN y respetar la jerarquía de roles.',
+    schema: buildStandardErrorSchema(
+      'FORBIDDEN',
+      'Operación denegada: No posees privilegios para asignar roles superiores a los propios.',
+    ),
   })
   @ApiNotFoundResponse({
     description:
       'No encontrado: El usuario o alguno de los roles provistos en la lista no existen.',
-    schema: {
-      type: 'object',
-      properties: {
-        statusCode: { type: 'integer', example: 404 },
-        message: { type: 'string', example: 'Usuario no encontrado' },
-        error: { type: 'string', example: 'Not Found' },
-      },
-    },
+    schema: buildStandardErrorSchema('NOT_FOUND', 'Usuario no encontrado'),
   })
   @ApiConflictResponse({
     description:
-      'Conflicto: La operación violaría la regla del último SUPERADMIN activo, dejando al sistema sin administradores.',
-    schema: {
-      type: 'object',
-      properties: {
-        statusCode: { type: 'integer', example: 409 },
-        message: {
-          type: 'string',
-          example:
-            'No se puede remover el rol de SUPERADMIN al único administrador activo',
-        },
-        error: { type: 'string', example: 'Conflict' },
-      },
-    },
+      'Conflicto: La operación violaría la regla del último SUPERADMIN activo.',
+    schema: buildStandardErrorSchema(
+      'CONFLICT',
+      'Operación rechazada: No se puede remover el rol SUPERADMIN del último administrador activo en el sistema.',
+    ),
   })
-  @ApiUnprocessableEntityResponse({
-    description:
-      'Entidad no procesable: Formato de datos de entrada inválidos (errores de validación del DTO).',
-    schema: {
-      type: 'object',
-      properties: {
-        statusCode: { type: 'integer', example: 422 },
-        message: {
-          type: 'array',
-          items: { type: 'string' },
-          example: ['roleIds must be an array'],
-        },
-        error: { type: 'string', example: 'Unprocessable Entity' },
-      },
-    },
+  @ApiBadRequestResponse({
+    description: 'Formato de datos de entrada inválidos (VALIDATION_ERROR).',
+    schema: buildStandardErrorSchema(
+      'VALIDATION_ERROR',
+      'Los datos enviados no son válidos',
+      true,
+    ),
   })
   @ApiBody({
     type: AssignRolesDto,
@@ -1125,72 +884,42 @@ export class UsersController {
   })
   @ApiUnauthorizedResponse({
     description: 'No autorizado: Token de acceso no válido o no enviado.',
-    schema: {
-      type: 'object',
-      properties: {
-        statusCode: { type: 'integer', example: 401 },
-        message: { type: 'string', example: 'Unauthorized' },
-      },
-    },
+    schema: buildStandardErrorSchema('UNAUTHORIZED', 'Unauthorized'),
   })
   @ApiForbiddenResponse({
     description:
-      'Acceso denegado: El usuario no cuenta con el permiso users:delete requerido.',
-    schema: {
-      type: 'object',
-      properties: {
-        statusCode: { type: 'integer', example: 403 },
-        message: { type: 'string', example: 'Forbidden resource' },
-        error: { type: 'string', example: 'Forbidden' },
-      },
-    },
+      'Acceso denegado: Se requiere rol ADMIN/SUPERADMIN y respetar la jerarquía sobre SUPERADMIN.',
+    schema: buildStandardErrorSchema(
+      'FORBIDDEN',
+      'Operación denegada: No posees privilegios para modificar una cuenta SUPERADMIN.',
+    ),
   })
   @ApiNotFoundResponse({
     description: 'No encontrado: El usuario especificado no existe.',
-    schema: {
-      type: 'object',
-      properties: {
-        statusCode: { type: 'integer', example: 404 },
-        message: {
-          type: 'string',
-          example:
-            'Usuario con ID d3b07384-d113-49cd-a5d6-8c4d5865dec9 no encontrado',
-        },
-        error: { type: 'string', example: 'Not Found' },
-      },
-    },
+    schema: buildStandardErrorSchema('NOT_FOUND', 'Usuario no encontrado'),
   })
   @ApiConflictResponse({
     description:
       'Conflicto: No se puede eliminar o desactivar al último administrador SUPERADMIN activo del sistema.',
-    schema: {
-      type: 'object',
-      properties: {
-        statusCode: { type: 'integer', example: 409 },
-        message: {
-          type: 'string',
-          example:
-            'No se puede eliminar al único administrador SUPERADMIN activo',
-        },
-        error: { type: 'string', example: 'Conflict' },
-      },
-    },
+    schema: buildStandardErrorSchema(
+      'CONFLICT',
+      'Operación rechazada: No se puede eliminar o desactivar al último administrador activo en el sistema.',
+    ),
   })
-  async remove(
-    @Request() req: any,
-    @Param('id', ParseUUIDPipe) id: string,
-  ) {
+  async remove(@Request() req: any, @Param('id', ParseUUIDPipe) id: string) {
     await this.usersService.remove(id, req.user);
   }
 
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('ADMIN', 'SUPERADMIN')
   @ApiOperation({
-    summary: 'Reenviar invitación de acceso o enlace seguro para el usuario',
+    summary: 'Regenerar contraseña temporal del usuario',
     description:
-      'Genera un nuevo enlace de invitación de acceso de un solo uso y lo envía de forma segura por correo electrónico sin exponer contraseñas en claro ni alterar el estado de bloqueo administrativo.',
+      'Rota de forma transaccional la contraseña temporal del usuario con bloqueo pesimista, invalida sesiones y tokens previos y devuelve la nueva contraseña una sola vez en body.data.temporaryPassword con Cache-Control: no-store sin modificar el estado de bloqueo ni activación.',
   })
-  @Post([':id/resend-invitation', ':id/generate-temporary-password'])
+  @Post(':id/generate-temporary-password')
+  @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'no-store')
   @ApiParam({
     name: 'id',
     type: String,
@@ -1199,65 +928,58 @@ export class UsersController {
   })
   @ApiOkResponse({
     description:
-      'La invitación de acceso ha sido enviada exitosamente por correo electrónico.',
-    schema: {
-      type: 'object',
-      properties: {
-        status: { type: 'string', example: 'success' },
-        message: {
-          type: 'string',
-          example:
-            'Invitación de acceso enviada exitosamente por correo electrónico',
-        },
-        invitationSent: { type: 'boolean', example: true },
+      'Contraseña temporal regenerada exitosamente (ubicada en body.data.temporaryPassword).',
+    schema: buildStandardSuccessSchema({
+      status: { type: 'string', example: 'success' },
+      message: {
+        type: 'string',
+        example: 'Contraseña temporal generada exitosamente',
       },
-    },
+      data: USER_RESPONSE_ITEM_SCHEMA,
+      temporaryPassword: {
+        type: 'string',
+        example: '<TEMPORARY_PASSWORD_GENERATED_ONCE>',
+      },
+    }),
+  })
+  @ApiBadRequestResponse({
+    description: 'Solicitud incorrecta: ID de usuario (UUID v4) inválido.',
+    schema: buildStandardErrorSchema(
+      'BAD_REQUEST',
+      'Validation failed (uuid is expected)',
+    ),
   })
   @ApiUnauthorizedResponse({
     description: 'No autorizado: Token de acceso no válido o no enviado.',
-    schema: {
-      type: 'object',
-      properties: {
-        statusCode: { type: 'integer', example: 401 },
-        message: { type: 'string', example: 'Unauthorized' },
-      },
-    },
+    schema: buildStandardErrorSchema('UNAUTHORIZED', 'Unauthorized'),
   })
   @ApiForbiddenResponse({
     description:
-      'Acceso denegado: El usuario no cuenta con el permiso users:update requerido.',
-    schema: {
-      type: 'object',
-      properties: {
-        statusCode: { type: 'integer', example: 403 },
-        message: { type: 'string', example: 'Forbidden resource' },
-        error: { type: 'string', example: 'Forbidden' },
-      },
-    },
+      'Acceso denegado: Se requiere rol ADMIN o SUPERADMIN y respetar la jerarquía.',
+    schema: buildStandardErrorSchema(
+      'FORBIDDEN',
+      'Operación denegada: No posees privilegios para modificar una cuenta SUPERADMIN.',
+    ),
   })
   @ApiNotFoundResponse({
     description:
-      'No encontrado: El usuario especificado no existe en la base de datos.',
-    schema: {
-      type: 'object',
-      properties: {
-        statusCode: { type: 'integer', example: 404 },
-        message: { type: 'string', example: 'Usuario no encontrado' },
-        error: { type: 'string', example: 'Not Found' },
-      },
-    },
+      'No encontrado: El usuario especificado no existe o fue eliminado.',
+    schema: buildStandardErrorSchema('NOT_FOUND', 'Usuario no encontrado'),
   })
   async generateTemporaryPassword(
     @Request() req: any,
     @Param('id', ParseUUIDPipe) id: string,
-  ) {
-    const { invitationSent } =
+  ): Promise<UserTemporaryPasswordResponseDto> {
+    const { user, temporaryPassword } =
       await this.usersService.generateTemporaryPassword(id, req.user);
+    const serializedUser = plainToInstance(UserResponseDto, user, {
+      excludeExtraneousValues: true,
+    });
     return {
       status: 'success',
-      message:
-        'Invitación de acceso enviada exitosamente por correo electrónico',
-      invitationSent,
+      message: 'Contraseña temporal generada exitosamente',
+      data: serializedUser,
+      temporaryPassword,
     };
   }
 
@@ -1266,7 +988,7 @@ export class UsersController {
   @ApiOperation({
     summary: 'Desbloquear un usuario bloqueado',
     description:
-      'Desbloquea una cuenta de usuario que ha sido bloqueada debido a intentos fallidos de inicio de sesión, reiniciando su contador de intentos, expirando su bloqueo y asegurando que esté activo.',
+      'Restablece exclusivamente el bloqueo e intentos fallidos de una cuenta activa sin rotar su contraseña ni reactivar cuentas inactivas.',
   })
   @ApiParam({
     name: 'id',
@@ -1276,105 +998,49 @@ export class UsersController {
   })
   @ApiOkResponse({
     description: 'El usuario ha sido desbloqueado exitosamente.',
-    schema: {
-      type: 'object',
-      properties: {
-        status: { type: 'string', example: 'success' },
-        message: {
-          type: 'string',
-          example: 'Usuario desbloqueado exitosamente',
-        },
-        data: {
-          type: 'object',
-          properties: {
-            id: {
-              type: 'string',
-              example: 'f8d3848b-d113-49cd-a5d6-8c4d5865dec9',
-            },
-            firstName: { type: 'string', example: 'Juan' },
-            lastName: { type: 'string', example: 'Pérez' },
-            email: { type: 'string', example: 'juan.perez@ecommerce.local' },
-            isActive: { type: 'boolean', example: true },
-            isBlocked: { type: 'boolean', example: false },
-            mustChangePassword: { type: 'boolean', example: true },
-            failedLoginAttempts: { type: 'integer', example: 0 },
-            lockedUntil: {
-              type: 'string',
-              format: 'date-time',
-              example: null,
-              nullable: true,
-            },
-            createdAt: {
-              type: 'string',
-              format: 'date-time',
-              example: '2026-07-22T21:29:03.000Z',
-            },
-            updatedAt: {
-              type: 'string',
-              format: 'date-time',
-              example: '2026-07-22T21:29:03.000Z',
-            },
-            roles: {
-              type: 'array',
-              items: {
-                type: 'object',
-                properties: {
-                  id: {
-                    type: 'string',
-                    example: 'b3b16384-c113-49cd-b5d6-8c4d5865dec2',
-                  },
-                  name: { type: 'string', example: 'CLIENTE' },
-                  description: {
-                    type: 'string',
-                    example: 'Cliente de la tienda',
-                  },
-                },
-              },
-            },
-          },
-        },
-      },
-    },
+    schema: buildStandardSuccessSchema({
+      status: { type: 'string', example: 'success' },
+      message: { type: 'string', example: 'Usuario desbloqueado exitosamente' },
+      data: USER_RESPONSE_ITEM_SCHEMA,
+    }),
+  })
+  @ApiBadRequestResponse({
+    description: 'Solicitud incorrecta: ID de usuario (UUID v4) inválido.',
+    schema: buildStandardErrorSchema(
+      'BAD_REQUEST',
+      'Validation failed (uuid is expected)',
+    ),
   })
   @ApiUnauthorizedResponse({
     description: 'No autorizado: Token de acceso no válido o no enviado.',
-    schema: {
-      type: 'object',
-      properties: {
-        statusCode: { type: 'integer', example: 401 },
-        message: { type: 'string', example: 'Unauthorized' },
-      },
-    },
+    schema: buildStandardErrorSchema('UNAUTHORIZED', 'Unauthorized'),
   })
   @ApiForbiddenResponse({
     description:
-      'Acceso denegado: El usuario no cuenta con el permiso users:update requerido.',
-    schema: {
-      type: 'object',
-      properties: {
-        statusCode: { type: 'integer', example: 403 },
-        message: { type: 'string', example: 'Forbidden resource' },
-        error: { type: 'string', example: 'Forbidden' },
-      },
-    },
+      'Acceso denegado: Se requiere rol ADMIN o SUPERADMIN y respetar la jerarquía.',
+    schema: buildStandardErrorSchema(
+      'FORBIDDEN',
+      'Operación denegada: No posees privilegios para modificar una cuenta SUPERADMIN.',
+    ),
   })
   @ApiNotFoundResponse({
     description:
-      'No encontrado: El usuario especificado no existe en la base de datos.',
-    schema: {
-      type: 'object',
-      properties: {
-        statusCode: { type: 'integer', example: 404 },
-        message: { type: 'string', example: 'Usuario no encontrado' },
-        error: { type: 'string', example: 'Not Found' },
-      },
-    },
+      'No encontrado: El usuario especificado no existe o fue eliminado.',
+    schema: buildStandardErrorSchema('NOT_FOUND', 'Usuario no encontrado'),
+  })
+  @ApiConflictResponse({
+    description:
+      'Conflicto: No se puede desbloquear una cuenta inactiva (USER_INACTIVE).',
+    schema: buildStandardErrorSchema(
+      'USER_INACTIVE',
+      'Operación rechazada: No se puede desbloquear una cuenta inactiva.',
+    ),
   })
   @Patch(':id/unlock')
   async unlockUser(
     @Request() req: any,
     @Param('id', ParseUUIDPipe) id: string,
-  ) {
+  ): Promise<UserUnlockResponseDto> {
     const result = await this.usersService.unlockUser(id, req.user);
     const serializedUser = plainToInstance(UserResponseDto, result, {
       excludeExtraneousValues: true,
@@ -1389,10 +1055,11 @@ export class UsersController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('ADMIN', 'SUPERADMIN')
   @ApiOperation({
-    summary: 'Desbloquear un usuario y restablecer su contraseña',
+    summary: 'Desbloquear un usuario y rotar su contraseña temporal',
     description:
-      'Desbloquea la cuenta del usuario reiniciando sus contadores de bloqueo, lo activa si estaba inactivo y genera de forma atómica una contraseña temporal.',
+      'Desbloquea una cuenta activa y rota atómicamente su contraseña temporal invalidando sesiones y tokens previos. Entrega la contraseña en body.data.temporaryPassword con Cache-Control: no-store y rechaza con 409 USER_INACTIVE si está inactiva.',
   })
+  @Header('Cache-Control', 'no-store')
   @ApiParam({
     name: 'id',
     type: String,
@@ -1401,109 +1068,59 @@ export class UsersController {
   })
   @ApiOkResponse({
     description:
-      'El usuario ha sido desbloqueado y su contraseña ha sido restablecida exitosamente.',
-    schema: {
-      type: 'object',
-      properties: {
-        status: { type: 'string', example: 'success' },
-        message: {
-          type: 'string',
-          example:
-            'Usuario desbloqueado y contraseña restablecida exitosamente',
-        },
-        data: {
-          type: 'object',
-          properties: {
-            id: {
-              type: 'string',
-              example: 'f8d3848b-d113-49cd-a5d6-8c4d5865dec9',
-            },
-            firstName: { type: 'string', example: 'Juan' },
-            lastName: { type: 'string', example: 'Pérez' },
-            email: { type: 'string', example: 'juan.perez@ecommerce.local' },
-            isActive: { type: 'boolean', example: true },
-            isBlocked: { type: 'boolean', example: false },
-            mustChangePassword: { type: 'boolean', example: true },
-            failedLoginAttempts: { type: 'integer', example: 0 },
-            lockedUntil: {
-              type: 'string',
-              format: 'date-time',
-              example: null,
-              nullable: true,
-            },
-            createdAt: {
-              type: 'string',
-              format: 'date-time',
-              example: '2026-07-22T21:29:03.000Z',
-            },
-            updatedAt: {
-              type: 'string',
-              format: 'date-time',
-              example: '2026-07-22T21:29:03.000Z',
-            },
-            roles: {
-              type: 'array',
-              items: {
-                type: 'object',
-                properties: {
-                  id: {
-                    type: 'string',
-                    example: 'b3b16384-c113-49cd-b5d6-8c4d5865dec2',
-                  },
-                  name: { type: 'string', example: 'CLIENTE' },
-                  description: {
-                    type: 'string',
-                    example: 'Cliente de la tienda',
-                  },
-                },
-              },
-            },
-          },
-        },
-        invitationSent: { type: 'boolean', example: true },
+      'El usuario ha sido desbloqueado y su contraseña temporal ha sido rotada exitosamente (body.data.temporaryPassword).',
+    schema: buildStandardSuccessSchema({
+      status: { type: 'string', example: 'success' },
+      message: {
+        type: 'string',
+        example:
+          'Usuario desbloqueado y contraseña temporal generada exitosamente',
       },
-    },
+      data: USER_RESPONSE_ITEM_SCHEMA,
+      temporaryPassword: {
+        type: 'string',
+        example: '<TEMPORARY_PASSWORD_GENERATED_ONCE>',
+      },
+    }),
+  })
+  @ApiBadRequestResponse({
+    description: 'Solicitud incorrecta: ID de usuario (UUID v4) inválido.',
+    schema: buildStandardErrorSchema(
+      'BAD_REQUEST',
+      'Validation failed (uuid is expected)',
+    ),
   })
   @ApiUnauthorizedResponse({
     description: 'No autorizado: Token de acceso no válido o no enviado.',
-    schema: {
-      type: 'object',
-      properties: {
-        statusCode: { type: 'integer', example: 401 },
-        message: { type: 'string', example: 'Unauthorized' },
-      },
-    },
+    schema: buildStandardErrorSchema('UNAUTHORIZED', 'Unauthorized'),
   })
   @ApiForbiddenResponse({
     description:
-      'Acceso denegado: El usuario no cuenta con el permiso users:update requerido.',
-    schema: {
-      type: 'object',
-      properties: {
-        statusCode: { type: 'integer', example: 403 },
-        message: { type: 'string', example: 'Forbidden resource' },
-        error: { type: 'string', example: 'Forbidden' },
-      },
-    },
+      'Acceso denegado: Se requiere rol ADMIN o SUPERADMIN y respetar la jerarquía.',
+    schema: buildStandardErrorSchema(
+      'FORBIDDEN',
+      'Operación denegada: No posees privilegios para modificar una cuenta SUPERADMIN.',
+    ),
   })
   @ApiNotFoundResponse({
     description:
-      'No encontrado: El usuario especificado no existe en la base de datos.',
-    schema: {
-      type: 'object',
-      properties: {
-        statusCode: { type: 'integer', example: 404 },
-        message: { type: 'string', example: 'Usuario no encontrado' },
-        error: { type: 'string', example: 'Not Found' },
-      },
-    },
+      'No encontrado: El usuario especificado no existe o fue eliminado.',
+    schema: buildStandardErrorSchema('NOT_FOUND', 'Usuario no encontrado'),
+  })
+  @ApiConflictResponse({
+    description:
+      'Conflicto: No se puede desbloquear o restablecer una cuenta inactiva (USER_INACTIVE).',
+    schema: buildStandardErrorSchema(
+      'USER_INACTIVE',
+      'Operación rechazada: No se puede desbloquear o restablecer una cuenta inactiva.',
+    ),
   })
   @Patch(':id/unlock-and-reset-password')
   async unlockAndResetPassword(
     @Request() req: any,
     @Param('id', ParseUUIDPipe) id: string,
-  ) {
-    const { user, invitationSent } =
+  ): Promise<UserTemporaryPasswordResponseDto> {
+    const { user, temporaryPassword } =
       await this.usersService.unlockAndResetPassword(id, req.user);
     const serializedUser = plainToInstance(UserResponseDto, user, {
       excludeExtraneousValues: true,
@@ -1511,9 +1128,9 @@ export class UsersController {
     return {
       status: 'success',
       message:
-        'Usuario desbloqueado y enlace de restablecimiento enviado exitosamente por correo electrónico',
+        'Usuario desbloqueado y contraseña temporal generada exitosamente',
       data: serializedUser,
-      invitationSent,
+      temporaryPassword,
     };
   }
 }

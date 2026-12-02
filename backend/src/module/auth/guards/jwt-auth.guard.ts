@@ -1,9 +1,19 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  ExecutionContext,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
+import { assertPasswordChangeNotPending } from './must-change-password.guard';
 
 @Injectable()
 export class JwtAuthGuard extends AuthGuard('jwt') {
-  handleRequest(err: any, user: any, info: any) {
+  handleRequest<TUser = any>(
+    err: any,
+    user: any,
+    _info: any,
+    context?: ExecutionContext,
+  ): TUser {
     if (err || !user) {
       throw (
         err ||
@@ -14,6 +24,9 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
         })
       );
     }
-    return user;
+    if (context) {
+      assertPasswordChangeNotPending(context, user);
+    }
+    return user as TUser;
   }
 }

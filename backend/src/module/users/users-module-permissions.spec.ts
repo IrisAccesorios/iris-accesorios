@@ -16,7 +16,6 @@ import { Role } from '../roles/entities/role.entity';
 import { PasswordResetToken } from './entities/password-reset-token.entity';
 import { UserModulePermission } from './entities/user-module-permission.entity';
 import { RefreshTokenService } from '../auth/services/refresh-token.service';
-import { MailService } from '../mail/services/mail.service';
 import { ReplaceUserModulePermissionsDto } from './dto/replace-user-module-permissions.dto';
 import { ModuleCode, VALID_MODULE_CODES } from './enums/module-code.enum';
 import { ROLES_KEY } from '../auth/decorators/roles.decorator';
@@ -32,6 +31,7 @@ describe('Gestión de Permisos de Módulo de Equipo (BE-EQP02-05)', () => {
   let mockEntityManager: any;
   let mockInsertQueryBuilder: any;
   let mockDataSource: any;
+  let mockRefreshTokenService: any;
 
   beforeEach(async () => {
     mockUserRepository = {
@@ -76,6 +76,10 @@ describe('Gestión de Permisos de Módulo de Equipo (BE-EQP02-05)', () => {
       transaction: jest.fn((cb) => cb(mockEntityManager)),
     };
 
+    mockRefreshTokenService = {
+      revokeAllUserTokens: jest.fn().mockResolvedValue(undefined),
+    };
+
     const module: TestingModule = await Test.createTestingModule({
       controllers: [UsersController],
       providers: [
@@ -93,14 +97,7 @@ describe('Gestión de Permisos de Módulo de Equipo (BE-EQP02-05)', () => {
         { provide: DataSource, useValue: mockDataSource },
         {
           provide: RefreshTokenService,
-          useValue: { revokeAllUserTokens: jest.fn().mockResolvedValue(undefined) },
-        },
-        {
-          provide: MailService,
-          useValue: {
-            sendUserInvitationEmail: jest.fn().mockResolvedValue({ status: 'sent' }),
-            sendPasswordResetEmail: jest.fn().mockResolvedValue({ status: 'sent' }),
-          },
+          useValue: mockRefreshTokenService,
         },
       ],
     }).compile();
@@ -489,6 +486,133 @@ describe('Gestión de Permisos de Módulo de Equipo (BE-EQP02-05)', () => {
       const res = controller.getModulePermissionsCatalog();
       expect(res.status).toBe('success');
       expect(res.data).toHaveLength(11);
+    });
+  });
+
+  describe('BE-FIX/EQP01-06: Normalización, revocación condicional, concurrencia y propagación de errores FK', () => {
+    it('rechaza null explícito en DTO y servicio y normaliza espacios antes de deduplicar', async () => {
+      const nullDto = plainToInstance(ReplaceUserModulePermissionsDto, {
+        modulePermissions: null,
+      });
+      const nullErrors = await validate(nullDto);
+      expect(nullErrors.length).toBeGreaterThan(0);
+
+      const spaceDto = plainToInstance(ReplaceUserModulePermissionsDto, {
+        modulePermissions: [' orders ', 'orders', ' pos '],
+      });
+      const spaceErrors = await validate(spaceDto);
+      expect(spaceErrors).toHaveLength(0);
+      expect(spaceDto.modulePermissions).toEqual(['orders', 'pos']);
+
+      await expect(
+        service.replaceUserModulePermissions(
+          'user-uuid-1',
+          { modulePermissions: null as any },
+          { id: 'admin-1', roles: ['ADMIN'] },
+        ),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('invoca revokeAllUserTokens cuando hay cambios efectivos y lo omite cuando diff está vacío', async () => {
+      const targetUser = {
+        id: 'user-uuid-1',
+        tokenVersion: 4,
+        roles: [{ name: 'EMPLEADO' }],
+        modulePermissions: [{ moduleCode: ModuleCode.DASHBOARD }],
+      };
+      mockEntityManager.findOne.mockResolvedValue(targetUser);
+
+      await service.replaceUserModulePermissions(
+        'user-uuid-1',
+        { modulePermissions: ['dashboard'] },
+        { id: 'admin-1', roles: ['ADMIN'] },
+      );
+      expect(targetUser.tokenVersion).toBe(4);
+      expect(mockRefreshTokenService.revokeAllUserTokens).not.toHaveBeenCalled();
+
+      await service.replaceUserModulePermissions(
+        'user-uuid-1',
+        { modulePermissions: ['dashboard', 'pos'] },
+        { id: 'admin-1', roles: ['ADMIN'] },
+      );
+      expect(targetUser.tokenVersion).toBe(5);
+      expect(mockRefreshTokenService.revokeAllUserTokens).toHaveBeenCalledWith(
+        'user-uuid-1',
+        mockEntityManager,
+      );
+    });
+
+    it('soporta inserciones concurrentes sin error de duplicado y propaga errores FK sin silenciarlos', async () => {
+      const targetUser = {
+        id: 'user-uuid-concurrent',
+        tokenVersion: 1,
+        roles: [{ name: 'EMPLEADO' }],
+        modulePermissions: [],
+      };
+      mockEntityManager.findOne.mockResolvedValue(targetUser);
+
+      const [resA, resB] = await Promise.all([
+        service.replaceUserModulePermissions(
+          'user-uuid-concurrent',
+          { modulePermissions: ['pos', 'orders'] },
+          { id: 'admin-1', roles: ['ADMIN'] },
+        ),
+        service.replaceUserModulePermissions(
+          'user-uuid-concurrent',
+          { modulePermissions: ['pos', 'orders'] },
+          { id: 'admin-1', roles: ['ADMIN'] },
+        ),
+      ]);
+
+      expect(resA.assignedModules).toEqual(['orders', 'pos']);
+      expect(resB.assignedModules).toEqual(['orders', 'pos']);
+      expect(mockInsertQueryBuilder.orIgnore).toHaveBeenCalled();
+
+      mockInsertQueryBuilder.execute.mockRejectedValueOnce({
+        code: '23503',
+        message: 'insert or update on table "user_module_permissions" violates foreign key constraint',
+      });
+
+      await expect(
+        service.replaceUserModulePermissions(
+          'user-uuid-concurrent',
+          { modulePermissions: ['sales'] },
+          { id: 'admin-1', roles: ['ADMIN'] },
+        ),
+      ).rejects.toMatchObject({ code: '23503' });
+    });
+
+    it('getUserModulePermissions diferencia permisos asignados de efectivos y respeta visualRoles e isPrivileged', async () => {
+      mockUserRepository.findOne.mockResolvedValueOnce({
+        id: 'super-view-id',
+        deletedAt: null,
+        roles: [{ name: 'SUPERADMIN' }],
+        modulePermissions: [],
+      });
+
+      const superView = await service.getUserModulePermissions('super-view-id');
+      expect(superView.visualRoles).toEqual(['SUPERADMIN']);
+      expect(superView.isPrivileged).toBe(true);
+      expect(superView.assignedModules).toEqual([]);
+      expect(superView.modules.every((m) => m.enabled)).toBe(true);
+
+      mockUserRepository.findOne.mockResolvedValueOnce({
+        id: 'emp-view-id',
+        deletedAt: null,
+        roles: [{ name: 'VENDEDOR' }, { name: 'EMPLEADO' }],
+        modulePermissions: [
+          { moduleCode: ModuleCode.SALES },
+          { moduleCode: ModuleCode.DASHBOARD },
+        ],
+      });
+
+      const empView = await service.getUserModulePermissions('emp-view-id');
+      expect(empView.visualRoles).toEqual(['VENDEDOR', 'EMPLEADO']);
+      expect(empView.isPrivileged).toBe(false);
+      expect(empView.assignedModules).toEqual(['dashboard', 'sales']);
+      expect(
+        empView.modules.filter((m) => m.enabled).map((m) => m.moduleCode),
+      ).toEqual(['dashboard', 'sales']);
     });
   });
 });

@@ -24,10 +24,17 @@ export class PosCheckoutResponseDto {
   @ApiProperty({ example: '01', description: 'Tipo de documento DTE' })
   dteType!: string;
 
-  @ApiPropertyOptional({ example: 50.0, description: 'Monto recibido entregado por el cliente' })
+  @ApiPropertyOptional({
+    example: 50.0,
+    nullable: true,
+    description: 'Monto recibido entregado por el cliente en pagos CASH (null para CARD o TRANSFER)',
+  })
   amountReceived!: number | null;
 
-  @ApiProperty({ example: 10.9, description: 'Vuelto entregado al cliente en pagos en efectivo' })
+  @ApiProperty({
+    example: 10.9,
+    description: 'Vuelto entregado al cliente en pagos CASH (0 para CARD o TRANSFER)',
+  })
   change!: number;
 
   @ApiProperty({ type: PosOrderSummaryDto, description: 'Resumen consolidado financiero y fiscal' })
@@ -60,7 +67,10 @@ export class PosCheckoutResponseDto {
   @ApiProperty()
   createdAt!: Date;
 
-  static fromEntity(sale: Sale): PosCheckoutResponseDto {
+  static fromEntity(
+    sale: Sale,
+    transientCash?: { amountReceived: number | null; change: number },
+  ): PosCheckoutResponseDto {
     const dto = new PosCheckoutResponseDto();
     dto.id = sale.id;
     dto.saleNumber = sale.saleNumber;
@@ -68,8 +78,24 @@ export class PosCheckoutResponseDto {
     dto.customerId = sale.customerId ?? null;
     dto.paymentMethod = (sale.paymentMethod as PosPaymentMethod) ?? PosPaymentMethod.CASH;
     dto.dteType = sale.dteType ?? '01';
-    dto.amountReceived = sale.amountReceived != null ? Number(sale.amountReceived) : null;
-    dto.change = Number(sale.changeAmount ?? 0);
+    const resolvedCash = transientCash ?? {
+      amountReceived:
+        dto.paymentMethod === PosPaymentMethod.CASH && sale.amountReceived != null
+          ? Number(sale.amountReceived)
+          : null,
+      change:
+        dto.paymentMethod === PosPaymentMethod.CASH
+          ? Number(sale.changeAmount ?? 0)
+          : 0,
+    };
+    dto.amountReceived =
+      dto.paymentMethod === PosPaymentMethod.CASH
+        ? resolvedCash.amountReceived
+        : null;
+    dto.change =
+      dto.paymentMethod === PosPaymentMethod.CASH
+        ? resolvedCash.change
+        : 0;
     dto.subtotalAmount = Number(sale.subtotalAmount ?? sale.totalAmount);
     dto.discountPercentage = Number(sale.discountPercentage ?? 0);
     dto.discountAmount = Number(sale.discountAmount ?? 0);

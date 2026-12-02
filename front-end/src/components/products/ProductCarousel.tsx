@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import ProductCard from "@/components/products/ProductCard";
 import type { Product } from "@/types/products/product.types";
@@ -31,6 +31,30 @@ export default function ProductCarousel({
 }: ProductCarouselProps) {
   const scrollContainerRef =
     useRef<HTMLDivElement>(null);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
+
+  useEffect(() => {
+    const element = scrollContainerRef.current;
+    if (!element) return;
+
+    const updateScrollControls = () => {
+      const remaining = element.scrollWidth - element.clientWidth - element.scrollLeft;
+      // Las medidas del contenedor se redondean, pero scrollLeft puede ser fraccionario.
+      setCanScrollLeft(element.scrollLeft > 1);
+      setCanScrollRight(remaining > 1);
+    };
+
+    const observer = new ResizeObserver(updateScrollControls);
+    observer.observe(element);
+    for (const card of element.children) observer.observe(card);
+    element.addEventListener("scroll", updateScrollControls, { passive: true });
+
+    return () => {
+      observer.disconnect();
+      element.removeEventListener("scroll", updateScrollControls);
+    };
+  }, [hasError, isLoading, products]);
 
   const scrollByCard = (direction: -1 | 1) => {
     const element =
@@ -113,14 +137,16 @@ export default function ProductCarousel({
 
   return (
     <div className="relative">
-      <button
-        type="button"
-        aria-label={`Ver productos anteriores de ${sectionLabel}`}
-        onClick={() => scrollByCard(-1)}
-        className="absolute left-0 top-1/2 z-10 hidden h-8 w-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-brand-border bg-brand-surface text-brand-text-oscuro shadow-sm transition hover:bg-brand-surface-muted lg:flex"
-      >
-        <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-      </button>
+      {canScrollLeft ? (
+        <button
+          type="button"
+          aria-label={`Ver productos anteriores de ${sectionLabel}`}
+          onClick={() => scrollByCard(-1)}
+          className="absolute left-0 top-1/2 z-10 hidden h-8 w-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-brand-border bg-brand-surface text-brand-text-oscuro shadow-sm transition hover:bg-brand-surface-muted lg:flex"
+        >
+          <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+        </button>
+      ) : null}
 
       <div
         ref={scrollContainerRef}
@@ -140,14 +166,16 @@ export default function ProductCarousel({
         ))}
       </div>
 
-      <button
-        type="button"
-        aria-label={`Ver más productos de ${sectionLabel}`}
-        onClick={() => scrollByCard(1)}
-        className="absolute right-0 top-1/2 z-10 hidden h-8 w-8 translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-brand-border bg-brand-surface text-brand-text-oscuro shadow-sm transition hover:bg-brand-surface-muted lg:flex"
-      >
-        <ChevronRight className="h-4 w-4" aria-hidden="true" />
-      </button>
+      {canScrollRight ? (
+        <button
+          type="button"
+          aria-label={`Ver más productos de ${sectionLabel}`}
+          onClick={() => scrollByCard(1)}
+          className="absolute right-0 top-1/2 z-10 hidden h-8 w-8 translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-brand-border bg-brand-surface text-brand-text-oscuro shadow-sm transition hover:bg-brand-surface-muted lg:flex"
+        >
+          <ChevronRight className="h-4 w-4" aria-hidden="true" />
+        </button>
+      ) : null}
     </div>
   );
 }

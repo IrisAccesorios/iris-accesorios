@@ -1,12 +1,22 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { EntityManager, Repository } from 'typeorm';
+import { RefreshToken } from '../../users/entities/refresh-token.entity';
 
 @Injectable()
 export class RefreshTokenService {
-  private readonly logger = new Logger(RefreshTokenService.name);
+  constructor(
+    @InjectRepository(RefreshToken)
+    private readonly refreshTokenRepository: Repository<RefreshToken>,
+  ) {}
 
-  async revokeAllUserTokens(userId: string): Promise<void> {
-    this.logger.log(
-      `[REFRESH TOKEN MOCK] Revocando todos los refresh tokens activos para el usuario: ${userId}`,
-    );
+  async revokeAllUserTokens(
+    userId: string,
+    manager?: EntityManager,
+  ): Promise<void> {
+    const repo = manager
+      ? manager.getRepository(RefreshToken)
+      : this.refreshTokenRepository;
+    await repo.update({ userId, revoked: false }, { revoked: true });
   }
 }

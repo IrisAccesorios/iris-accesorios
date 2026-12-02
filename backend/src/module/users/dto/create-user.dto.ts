@@ -3,36 +3,45 @@ import {
   IsString,
   IsNotEmpty,
   IsArray,
+  ArrayNotEmpty,
+  ArrayUnique,
   IsUUID,
   IsOptional,
   MaxLength,
   MinLength,
   Matches,
   IsIn,
+  ValidateIf,
 } from 'class-validator';
 import { Transform } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { VALID_MODULE_CODES } from '../enums/module-code.enum';
+import { normalizeModulePermissionsArray } from './replace-user-module-permissions.dto';
 
 export class CreateUserDto {
   @ApiProperty({ description: 'Nombre del usuario', example: 'Juan' })
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString({ message: 'El nombre debe ser una cadena de texto' })
   @IsNotEmpty({ message: 'El nombre es obligatorio' })
+  @MinLength(1, { message: 'El nombre debe tener al menos 1 carácter' })
   @MaxLength(100, { message: 'El nombre no puede exceder 100 caracteres' })
-  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   firstName!: string;
 
   @ApiProperty({ description: 'Apellido del usuario', example: 'Pérez' })
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString({ message: 'El apellido debe ser una cadena de texto' })
   @IsNotEmpty({ message: 'El apellido es obligatorio' })
+  @MinLength(1, { message: 'El apellido debe tener al menos 1 carácter' })
   @MaxLength(100, { message: 'El apellido no puede exceder 100 caracteres' })
-  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   lastName!: string;
 
   @ApiProperty({
     description: 'Nombre de usuario único para inicio de sesión en ERP',
     example: 'juan.perez',
   })
+  @Transform(({ value }) =>
+    typeof value === 'string' ? value.trim().toLowerCase() : value,
+  )
   @IsString({ message: 'El nombre de usuario debe ser una cadena de texto' })
   @IsNotEmpty({ message: 'El nombre de usuario es obligatorio' })
   @MinLength(3, {
@@ -45,29 +54,36 @@ export class CreateUserDto {
     message:
       'El nombre de usuario solo puede contener letras, números, puntos, guiones y guiones bajos',
   })
-  @Transform(({ value }) =>
-    typeof value === 'string' ? value.trim().toLowerCase() : value,
-  )
   username!: string;
 
   @ApiProperty({
     description: 'Correo electrónico del usuario',
     example: 'juan.perez@ecommerce.local',
   })
-  @IsEmail({}, { message: 'El formato del correo es inválido' })
+  @Transform(({ value }) =>
+    typeof value === 'string' ? value.trim().toLowerCase() : value,
+  )
+  @IsString({ message: 'El correo electrónico debe ser una cadena de texto' })
   @IsNotEmpty({ message: 'El correo electrónico es obligatorio' })
+  @IsEmail({}, { message: 'El formato del correo es inválido' })
   @MaxLength(150, {
     message: 'El correo electrónico no puede exceder 150 caracteres',
   })
-  @Transform(({ value }) =>
-    typeof value === 'string' ? value.toLowerCase().trim() : value,
-  )
   email!: string;
 
   @ApiPropertyOptional({
     description:
       'Teléfono de contacto del usuario en formato nacional o internacional E.164',
     example: '+503 7123-4567',
+    nullable: true,
+  })
+  @Transform(({ value }) => {
+    if (value === undefined || value === null) return null;
+    if (typeof value === 'string') {
+      const trimmed = value.trim();
+      return trimmed.length > 0 ? trimmed : null;
+    }
+    return value;
   })
   @IsOptional()
   @IsString({ message: 'El teléfono debe ser una cadena de texto' })
@@ -75,8 +91,7 @@ export class CreateUserDto {
   @Matches(/^\+?[0-9\s\-()]{7,25}$/, {
     message: 'El teléfono contiene caracteres inválidos o longitud incorrecta',
   })
-  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
-  phone?: string | null;
+  phone?: string | null = null;
 
   @ApiProperty({
     description: 'Lista de IDs de roles a asignar al usuario (UUIDs versión 4)',
@@ -84,6 +99,8 @@ export class CreateUserDto {
     type: [String],
   })
   @IsArray({ message: 'Los roles deben ser un arreglo' })
+  @ArrayNotEmpty({ message: 'El arreglo de roles no puede estar vacío' })
+  @ArrayUnique({ message: 'Los IDs de roles no pueden estar duplicados' })
   @IsUUID('4', {
     each: true,
     message: 'Cada ID de rol debe ser un UUID versión 4 válido',
@@ -96,7 +113,8 @@ export class CreateUserDto {
     type: [String],
     enum: VALID_MODULE_CODES,
   })
-  @IsOptional()
+  @ValidateIf((_obj, value) => value !== undefined)
+  @Transform(({ value }) => normalizeModulePermissionsArray(value))
   @IsArray({ message: 'Los permisos de módulo deben ser un arreglo' })
   @IsString({
     each: true,

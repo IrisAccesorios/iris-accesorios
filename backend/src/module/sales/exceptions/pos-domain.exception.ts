@@ -26,7 +26,25 @@ export class PosDomainException {
     return new BadRequestException({ code: 'INVALID_DTE', message });
   }
 
-  static insufficientPayment(message: string): UnprocessableEntityException {
-    return new UnprocessableEntityException({ code: 'INSUFFICIENT_PAYMENT', message });
+  static insufficientPayment(
+    message: string,
+    context?: { total?: number; amountReceived?: number },
+  ): UnprocessableEntityException {
+    const details = context
+      ? [
+          {
+            field: 'amountReceived',
+            message,
+            total: context.total,
+            amountReceived: context.amountReceived,
+          },
+        ]
+      : undefined;
+
+    return new UnprocessableEntityException({
+      code: 'INSUFFICIENT_PAYMENT',
+      message,
+      ...(details ? { details } : {}),
+    });
   }
 }

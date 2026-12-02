@@ -77,12 +77,14 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     return {
       userId: user.id,
       id: user.id,
+      username: user.username,
       email: user.email,
       roles,
       rol: roles[0] || '',
       modulePermissions: moduleCodes,
       permissions,
       tokenVersion: user.tokenVersion,
+      mustChangePassword: Boolean(user.mustChangePassword),
       isPrivileged: roles.includes('ADMIN') || roles.includes('SUPERADMIN'),
       ...(payload.branchId !== undefined ? { branchId: payload.branchId } : {}),
       ...(payload.assignedBranchId !== undefined

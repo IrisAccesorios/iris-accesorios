@@ -5,14 +5,8 @@ import {
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { Observable } from 'rxjs';
+import { assertPasswordChangeNotPending } from '../../module/auth/guards/must-change-password.guard';
 
-/**
- * Guard de autenticación JWT.
- * TDD § 2.5 y § 9.2 — Protege todos los endpoints que requieren sesión activa.
- * Delega la validación del token a JwtStrategy (passport-jwt).
- *
- * Uso: @UseGuards(JwtAuthGuard)
- */
 @Injectable()
 export class JwtAuthGuard extends AuthGuard('jwt') {
   canActivate(
@@ -21,17 +15,21 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
     return super.canActivate(context);
   }
 
-  /**
-   * Personaliza el mensaje de error de autenticación.
-   * Si Passport no encuentra un usuario válido, lanza 401.
-   */
-  handleRequest<TUser = any>(err: any, user: any, _info: any): TUser {
+  handleRequest<TUser = any>(
+    err: any,
+    user: any,
+    _info: any,
+    context?: ExecutionContext,
+  ): TUser {
     if (err || !user) {
       throw err instanceof UnauthorizedException
         ? err
         : new UnauthorizedException(
             'Token de acceso inválido, expirado o no proporcionado',
           );
+    }
+    if (context) {
+      assertPasswordChangeNotPending(context, user);
     }
     return user as TUser;
   }

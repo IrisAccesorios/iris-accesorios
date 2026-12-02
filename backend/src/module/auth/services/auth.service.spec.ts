@@ -32,6 +32,7 @@ describe('AuthService (Pruebas Unitarias de Seguridad)', () => {
 
   const mockUser: User = {
     id: 'user-uuid-123',
+    username: 'juan.perez',
     firstName: 'Juan',
     lastName: 'Pérez',
     email: 'test@example.com',
@@ -53,6 +54,7 @@ describe('AuthService (Pruebas Unitarias de Seguridad)', () => {
     refreshTokens: [],
     passwordResetTokens: [],
     addresses: [],
+    modulePermissions: [],
   };
 
   beforeEach(async () => {
@@ -262,16 +264,19 @@ describe('AuthService (Pruebas Unitarias de Seguridad)', () => {
     const validNewPass = 'NewSecurePass456!';
     const weakNewPass = 'weakpass';
 
-    it('Prueba: cambio de contraseña exitoso y limpieza de must_change_password', async () => {
+    it('Prueba: cambio de contraseña exitoso, incrementa tokenVersion, limpia mustChangePassword y revoca refresh tokens previos', async () => {
       const dbUser = {
         ...mockUser,
         passwordHash: hashedOldPass,
         mustChangePassword: true,
+        failedLoginAttempts: 2,
+        tokenVersion: 1,
       };
 
       const qb = {
         addSelect: jest.fn().mockReturnThis(),
         where: jest.fn().mockReturnThis(),
+        setLock: jest.fn().mockReturnThis(),
         getOne: jest.fn().mockResolvedValue(dbUser),
       };
       userRepository.createQueryBuilder = jest.fn().mockReturnValue(qb);
@@ -280,7 +285,15 @@ describe('AuthService (Pruebas Unitarias de Seguridad)', () => {
 
       expect(dbUser.mustChangePassword).toBe(false);
       expect(dbUser.isBlocked).toBe(false);
+      expect(dbUser.failedLoginAttempts).toBe(0);
+      expect(dbUser.tokenVersion).toBe(2);
+      expect(await bcrypt.compare(oldPass, dbUser.passwordHash)).toBe(false);
+      expect(await bcrypt.compare(validNewPass, dbUser.passwordHash)).toBe(true);
       expect(userRepository.save).toHaveBeenCalledWith(dbUser);
+      expect(refreshTokenRepository.update).toHaveBeenCalledWith(
+        { userId: mockUser.id, revoked: false },
+        { revoked: true },
+      );
     });
 
     it('Prueba: cambio de contraseña con contraseña actual incorrecta', async () => {
@@ -704,6 +717,86 @@ describe('AuthService (Pruebas Unitarias de Seguridad)', () => {
         access_token: 'signed.jwt.token',
         refresh_token: 'signed.jwt.token',
       });
+    });
+
+    it('BE-FIX/EQP01-04: validateAndRotate con DataSource transaccional bloquea fila, rechaza usuario inactivo/eliminado y evita sesiones zombi ante carrera con revocación', async () => {
+      const txRefreshRepo = {
+        createQueryBuilder: jest.fn(),
+        findOneBy: jest.fn(),
+        create: jest.fn((d) => d),
+        save: jest.fn(async (d) => d),
+        update: jest.fn().mockResolvedValue({ affected: 1 }),
+      };
+      const txUserRepo = {
+        findOne: jest.fn(),
+        save: jest.fn(async (u) => u),
+      };
+      const mockManager: any = {
+        getRepository: jest.fn((cls) => {
+          if (cls === RefreshToken) return txRefreshRepo;
+          if (cls === User) return txUserRepo;
+          return null;
+        }),
+      };
+      const mockDataSource: any = {
+        transaction: jest.fn((cb) => cb(mockManager)),
+      };
+      const mockRefreshSvc: any = {
+        revokeAllUserTokens: jest.fn(async (userId: string, mgr?: any) => {
+          const r = mgr ? mgr.getRepository(RefreshToken) : refreshTokenRepository;
+          await r.update({ userId, revoked: false }, { revoked: true });
+        }),
+      };
+
+      const txAuthService = new AuthService(
+        userRepository,
+        cartRepository,
+        refreshTokenRepository,
+        passwordResetTokenRepository,
+        jwtService,
+        configService,
+        hashService,
+        mailService,
+        mockDataSource,
+        mockRefreshSvc,
+      );
+
+      const activeRtHash = txAuthService.hashToken('race.refresh.token');
+      const rtRow: any = {
+        id: 'rt-race-1',
+        userId: 'user-race-1',
+        tokenHash: activeRtHash,
+        expiresAt: new Date(Date.now() + 60000),
+        revoked: false,
+      };
+      const rtQb = {
+        setLock: jest.fn().mockReturnThis(),
+        where: jest.fn().mockReturnThis(),
+        getOne: jest.fn().mockResolvedValue(rtRow),
+      };
+      txRefreshRepo.createQueryBuilder.mockReturnValue(rtQb);
+      jwtService.verifyAsync.mockResolvedValue({ sub: 'user-race-1', type: 'refresh' });
+      jwtService.signAsync.mockResolvedValue('rotated.token');
+
+      txUserRepo.findOne.mockResolvedValueOnce({
+        ...mockUser,
+        id: 'user-race-1',
+        isActive: false,
+      });
+      await expect(
+        txAuthService.validateAndRotate('race.refresh.token'),
+      ).rejects.toThrow(UnauthorizedException);
+      expect(rtQb.setLock).toHaveBeenCalledWith('pessimistic_write');
+
+      rtRow.revoked = true;
+      await expect(
+        txAuthService.validateAndRotate('race.refresh.token'),
+      ).rejects.toThrow(UnauthorizedException);
+      expect(mockRefreshSvc.revokeAllUserTokens).toHaveBeenCalledWith('user-race-1', undefined);
+      expect(refreshTokenRepository.update).toHaveBeenCalledWith(
+        { userId: 'user-race-1', revoked: false },
+        { revoked: true },
+      );
     });
   });
 });
