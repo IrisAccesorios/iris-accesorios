@@ -2,7 +2,7 @@
 
 import VariantCombinationOptions from "@/components/products/VariantCombinationOptions";
 import { useCart } from "@/hooks/cart/useCart";
-import { usesVariantCombinations } from "@/lib/product-variants";
+import { getVariantLabel, usesVariantCombinations } from "@/lib/product-variants";
 import type { Product, ProductVariant } from "@/types/products/product.types";
 import { Minus, Plus, ShoppingCart } from "lucide-react";
 import { useState } from "react";
@@ -10,6 +10,10 @@ import { useState } from "react";
 export default function ProductOptions({ product, variants }: { product: Product; variants: ProductVariant[] }) {
   const { addToCart } = useCart();
   const showCombinations = usesVariantCombinations(variants);
+  const availableCombinations = showCombinations
+    ? variants.filter((variant) => variant.available && variant.stock > 0)
+    : [];
+  const onlyCombination = availableCombinations.length === 1 ? availableCombinations[0] : undefined;
   const colors = Array.from(new Map(variants.map((variant) => [variant.color.name, variant.color])).values());
   const [color, setColor] = useState(colors[0]?.name ?? "");
   const [selectedId, setSelectedId] = useState(() =>
@@ -20,7 +24,7 @@ export default function ProductOptions({ product, variants }: { product: Product
   const [cartError, setCartError] = useState("");
 
   const sizes = variants.filter((variant) => variant.color.name === color);
-  const selected = variants.find((variant) => variant.id === selectedId);
+  const selected = onlyCombination ?? variants.find((variant) => variant.id === selectedId);
   const available = Boolean(selected?.available && selected.stock > 0);
 
   function selectVariant(id?: string) {
@@ -48,7 +52,9 @@ export default function ProductOptions({ product, variants }: { product: Product
 
   return (
     <div className="mt-6 space-y-5">
-      {showCombinations ? (
+      {onlyCombination ? (
+        <p className="text-sm leading-6 text-brand-text-oscuro">{getVariantLabel(onlyCombination)}</p>
+      ) : showCombinations ? (
         <VariantCombinationOptions variants={variants} selectedId={selectedId} onSelect={selectVariant} disabled={isAdding} />
       ) : (
         <>
