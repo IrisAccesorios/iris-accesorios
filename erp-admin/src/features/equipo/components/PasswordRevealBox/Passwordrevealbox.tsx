@@ -41,10 +41,12 @@ export function PasswordRevealBox({ password, expiresInHours = 24 }: PasswordRev
           )}
         </button>
       </div>
-      <p className="mt-3 flex items-center gap-1.5 text-xs text-amber-600">
-        <Clock size={14} />
-        Esta contraseña expira en {expiresInHours} horas.
-      </p>
+      {expiresInHours !== null && (
+        <p className="mt-3 flex items-center gap-1.5 text-xs text-amber-600">
+          <Clock size={14} />
+          Esta contraseña expira en {expiresInHours} horas.
+        </p>
+      )}
     </div>
   );
 }

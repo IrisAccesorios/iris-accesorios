@@ -193,6 +193,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(responseBody, {
       status: backendResponse.status,
+      headers: { "Cache-Control": "no-store" },
     });
   } catch (error) {
     const isTimeout =

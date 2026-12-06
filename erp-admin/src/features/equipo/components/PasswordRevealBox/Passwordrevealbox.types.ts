@@ -1,5 +1,5 @@
 export interface PasswordRevealBoxProps {
   password: string;
-  /** Horas hasta que expire la contraseña temporal. Default: 24. */
-  expiresInHours?: number;
+  /** Horas hasta el vencimiento. Usa null cuando el flujo no informa un plazo. */
+  expiresInHours?: number | null;
 }

@@ -498,13 +498,14 @@ const [toast, setToast] = useState<{
       }
     />
 
-      {/* Resultado de creación e invitación del usuario */}
-      <UsuarioAgregadoModal
-        isOpen={usuarioAgregado !== null}
-        onClose={() => setUsuarioAgregado(null)}
-        usuario={usuarioAgregado?.usuario ?? ""}
-        invitationSent={usuarioAgregado?.invitationSent ?? false}
-      />
+      {usuarioAgregado && (
+        <UsuarioAgregadoModal
+          onClose={() => setUsuarioAgregado(null)}
+          username={usuarioAgregado.username}
+          email={usuarioAgregado.email}
+          temporaryPassword={usuarioAgregado.temporaryPassword}
+        />
+      )}
 
       {/* Éxito: contraseña temporal generada */}
       <ContrasenaTemporalModal
