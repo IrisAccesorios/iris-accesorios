@@ -325,9 +325,7 @@ async function handleNotificationClick(
           />
         </button>
 
-        <div className="hidden min-w-0 sm:block">
-          <Breadcrumb routeAccess={routeAccess} />
-        </div>
+        <Breadcrumb routeAccess={routeAccess} />
       </div>
 
       <div className="flex items-center gap-2 sm:gap-6">

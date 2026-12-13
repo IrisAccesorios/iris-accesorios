@@ -94,6 +94,20 @@ const breadcrumb = load('src/components/layout/topbar/Breadcrumb.tsx', {
   '@/constants/route-permissions': rules,
   '../sidebar/sidebar-items': { sidebarItems },
 });
+const moduleHeader = load('src/components/ui/ModuleHeader.tsx');
+const productsPage = load('src/app/(erp)/productos/page.tsx', {
+  '@/components/ui/ModuleHeader': moduleHeader,
+  '@/features/productos/components/ProductsCatalog': { ProductsCatalog: () => null },
+});
+const { DashboardView } = load('src/features/dashboard/components/DashboardView.tsx', {
+  'lucide-react': icons,
+  '@/features/dashboard/hooks/useDashboard': {
+    useDashboard: () => ({ updating: true, kpis: {} }),
+  },
+  './DashboardDateFilters': { DashboardDateFilters: () => null },
+  './DashboardKpiCard': { DashboardKpiCard: () => null },
+  './DashboardInsights': { DashboardInsights: () => null },
+});
 const authContext = { useAuth: () => auth };
 const unavailable = load('src/features/auth/components/ERPAccessUnavailable.tsx', {
   'next/navigation': navigation,
@@ -260,10 +274,36 @@ test('Contenido exposes only authorized children and survives when only Sucursal
   assert.equal(getFirstAllowedRoute(accessFor(['content_read'])), null);
 });
 
-test('breadcrumbs link only to authorized ancestors', () => {
+test('Dashboard has no breadcrumb or visible heading and keeps its description and refresh indicator', () => {
+  pathname = '/dashboard';
+  assert.equal(render(breadcrumb, { routeAccess: getRouteAccess(admin) }), '');
+  const markup = renderToStaticMarkup(React.createElement(DashboardView));
+  assert.match(markup, /<h1 class="sr-only">Dashboard<\/h1>/);
+  assert.doesNotMatch(markup, /erp-page-title|\bAdmin\b/);
+  assert.match(markup, /Monitorea los indicadores del negocio y del comercio electrónico\./);
+  assert.match(markup, /Actualizando información/);
+  assert.match(markup, /Indicadores principales/);
+});
+
+test('other modules keep their visible heading and breadcrumb without an orphan separator', () => {
+  pathname = '/productos';
+  const markup = render(breadcrumb, { routeAccess: getRouteAccess(admin) });
+  assert.match(markup, /aria-current="page"[^>]*>Productos</);
+  assert.doesNotMatch(markup, /\bAdmin\b|<svg/);
+  assert.match(render(productsPage), /<h1 class="erp-page-title">Productos<\/h1>/);
+});
+
+test('nested breadcrumbs keep only authorized ancestor links', () => {
+  pathname = '/contenido/pagina-inicio/hero-banner';
+  const markup = render(breadcrumb, { routeAccess: getRouteAccess(admin) });
+  assert.deepEqual(hrefs(markup), ['/contenido', '/contenido/pagina-inicio']);
+  assert.match(markup, /aria-current="page"[^>]*>Banner principal</);
+  assert.doesNotMatch(markup, /\bAdmin\b/);
+  assert.equal((markup.match(/<svg\b/g) ?? []).length, 2);
+  assert.deepEqual(hrefs(render(breadcrumb, { routeAccess: accessFor(['branches:read']) })), ['/contenido']);
   pathname = '/contenido/sucursales';
   assert.deepEqual(hrefs(render(breadcrumb, { routeAccess: accessFor(['branches:read']) })), ['/contenido']);
-  assert.deepEqual(hrefs(render(breadcrumb, { routeAccess: getRouteAccess(admin) })), ['/dashboard', '/contenido']);
+  assert.deepEqual(hrefs(render(breadcrumb, { routeAccess: getRouteAccess(admin) })), ['/contenido']);
   pathname = '/punto-venta';
   assert.deepEqual(hrefs(render(breadcrumb, { routeAccess: getRouteAccess(employee) })), []);
 });
