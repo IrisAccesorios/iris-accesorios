@@ -1,5 +1,6 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import * as crypto from 'crypto';
 import {
   collectAllowedFrontendOrigins,
   collectAllowedWebhookOrigins,
@@ -53,6 +54,9 @@ interface InternalWompiSnapshot {
   readonly environment: WompiEnvironment;
   readonly allowSandboxInProd: boolean;
   readonly payAtStoreEnabled: boolean;
+  readonly expectedAppId: string | null;
+  readonly maxInstallments: number | null;
+  readonly capabilitiesCacheTtlSeconds: number;
   readonly endpoints: WompiEndpointsConfig;
   readonly irisUrls: WompiIrisUrlsConfig;
   readonly timings: WompiTimingsConfig;
@@ -226,6 +230,46 @@ export class WompiConfigService {
     const allowBitcoin = this.readStrictBoolFlag('WOMPI_ALLOW_BITCOIN', false);
     const allowQuickpay = this.readStrictBoolFlag('WOMPI_ALLOW_QUICKPAY', false);
 
+    const expectedAppId = this.readStringEnv('WOMPI_EXPECTED_APP_ID') ?? null;
+
+    const rawMaxInstallments = this.readEnv('WOMPI_MAX_INSTALLMENTS');
+    let maxInstallments: number | null = null;
+    if (
+      rawMaxInstallments !== undefined &&
+      rawMaxInstallments !== null &&
+      String(rawMaxInstallments).trim() !== ''
+    ) {
+      const parsedInstallments = parseStrictEnvInteger(rawMaxInstallments, 0);
+      if (
+        typeof parsedInstallments !== 'number' ||
+        !Number.isInteger(parsedInstallments) ||
+        parsedInstallments < WOMPI_TIMING_BOUNDS.MAX_INSTALLMENTS.min ||
+        parsedInstallments > WOMPI_TIMING_BOUNDS.MAX_INSTALLMENTS.max
+      ) {
+        throw new Error(
+          `Configuración Wompi inválida: WOMPI_MAX_INSTALLMENTS debe ser un entero entre ${WOMPI_TIMING_BOUNDS.MAX_INSTALLMENTS.min} y ${WOMPI_TIMING_BOUNDS.MAX_INSTALLMENTS.max}`,
+        );
+      }
+      maxInstallments = parsedInstallments;
+    }
+
+    const capabilitiesCacheTtlSeconds = parseStrictEnvInteger(
+      this.readEnv('WOMPI_CAPABILITIES_CACHE_TTL_SECONDS'),
+      WOMPI_TIMING_BOUNDS.CAPABILITIES_CACHE_TTL_SECONDS.default,
+    );
+    if (
+      typeof capabilitiesCacheTtlSeconds !== 'number' ||
+      !Number.isInteger(capabilitiesCacheTtlSeconds) ||
+      capabilitiesCacheTtlSeconds <
+        WOMPI_TIMING_BOUNDS.CAPABILITIES_CACHE_TTL_SECONDS.min ||
+      capabilitiesCacheTtlSeconds >
+        WOMPI_TIMING_BOUNDS.CAPABILITIES_CACHE_TTL_SECONDS.max
+    ) {
+      throw new Error(
+        `Configuración Wompi inválida: WOMPI_CAPABILITIES_CACHE_TTL_SECONDS debe ser un entero entre ${WOMPI_TIMING_BOUNDS.CAPABILITIES_CACHE_TTL_SECONDS.min} y ${WOMPI_TIMING_BOUNDS.CAPABILITIES_CACHE_TTL_SECONDS.max}`,
+      );
+    }
+
     const clientId = this.readStringEnv('WOMPI_CLIENT_ID') ?? null;
     const clientSecret = this.readStringEnv('WOMPI_CLIENT_SECRET') ?? null;
     const webhookSecret = this.readStringEnv('WOMPI_WEBHOOK_SECRET') ?? null;
@@ -325,6 +369,9 @@ export class WompiConfigService {
       environment,
       allowSandboxInProd: allowSandboxInProdRaw,
       payAtStoreEnabled,
+      expectedAppId,
+      maxInstallments,
+      capabilitiesCacheTtlSeconds,
       endpoints: Object.freeze({ apiUrl, tokenUrl }),
       irisUrls: Object.freeze({ webhookUrl, redirectUrl, returnUrl }),
       timings: Object.freeze({
@@ -406,6 +453,40 @@ export class WompiConfigService {
     if (cfg.allowBitcoin) forms.push('Bitcoin');
     if (cfg.allowQuickpay) forms.push('QuickPay');
     return Object.freeze(forms);
+  }
+
+  public getExpectedAppId(): string | null {
+    return this.snapshot.expectedAppId;
+  }
+
+  public getMaxInstallments(): number | null {
+    return this.snapshot.maxInstallments;
+  }
+
+  public getCapabilitiesCacheTtlSeconds(): number {
+    return this.snapshot.capabilitiesCacheTtlSeconds;
+  }
+
+  /**
+   * Huella SHA-256 no reversible que identifica las credenciales, ambiente y
+   * política comercial vigente sin exponer `clientSecret` ni `clientId`.
+   */
+  public getCapabilitiesCacheFingerprint(): string {
+    return crypto
+      .createHash('sha256')
+      .update(
+        JSON.stringify({
+          enabled: this.snapshot.enabled,
+          environment: this.snapshot.environment,
+          apiUrl: this.snapshot.endpoints.apiUrl,
+          expectedAppId: this.snapshot.expectedAppId,
+          clientId: this.snapshot.credentials.clientId,
+          clientSecret: this.snapshot.credentials.clientSecret,
+          commercialForms: this.snapshot.commercialForms,
+          maxInstallments: this.snapshot.maxInstallments,
+        }),
+      )
+      .digest('hex');
   }
 
   public getCredentialsPresence(): Readonly<{

@@ -307,6 +307,54 @@ export class EnvironmentVariables {
     message: 'WOMPI_ALLOW_QUICKPAY debe ser estrictamente "true" o "false"',
   })
   WOMPI_ALLOW_QUICKPAY: boolean = false;
+
+  @IsOptional()
+  @Transform(({ obj, key }) => {
+    const raw = obj?.[key];
+    return typeof raw === 'string' && raw.trim() !== '' ? raw.trim() : undefined;
+  })
+  @IsString({
+    message: 'WOMPI_EXPECTED_APP_ID debe ser una cadena de texto',
+  })
+  WOMPI_EXPECTED_APP_ID?: string;
+
+  @IsOptional()
+  @Transform(({ obj, key }) => {
+    const raw = obj?.[key];
+    if (raw === undefined || raw === null || String(raw).trim() === '') {
+      return undefined;
+    }
+    return parseStrictEnvInteger(raw, 0);
+  })
+  @IsInt({
+    message: 'WOMPI_MAX_INSTALLMENTS debe ser un número entero positivo',
+  })
+  @Min(WOMPI_TIMING_BOUNDS.MAX_INSTALLMENTS.min, {
+    message: `WOMPI_MAX_INSTALLMENTS debe ser al menos ${WOMPI_TIMING_BOUNDS.MAX_INSTALLMENTS.min}`,
+  })
+  @Max(WOMPI_TIMING_BOUNDS.MAX_INSTALLMENTS.max, {
+    message: `WOMPI_MAX_INSTALLMENTS no debe superar ${WOMPI_TIMING_BOUNDS.MAX_INSTALLMENTS.max}`,
+  })
+  WOMPI_MAX_INSTALLMENTS?: number;
+
+  @Transform(({ obj, key }) =>
+    parseStrictEnvInteger(
+      obj?.[key],
+      WOMPI_TIMING_BOUNDS.CAPABILITIES_CACHE_TTL_SECONDS.default,
+    ),
+  )
+  @IsInt({
+    message:
+      'WOMPI_CAPABILITIES_CACHE_TTL_SECONDS debe ser un número entero positivo',
+  })
+  @Min(WOMPI_TIMING_BOUNDS.CAPABILITIES_CACHE_TTL_SECONDS.min, {
+    message: `WOMPI_CAPABILITIES_CACHE_TTL_SECONDS debe ser al menos ${WOMPI_TIMING_BOUNDS.CAPABILITIES_CACHE_TTL_SECONDS.min} segundos`,
+  })
+  @Max(WOMPI_TIMING_BOUNDS.CAPABILITIES_CACHE_TTL_SECONDS.max, {
+    message: `WOMPI_CAPABILITIES_CACHE_TTL_SECONDS no debe superar ${WOMPI_TIMING_BOUNDS.CAPABILITIES_CACHE_TTL_SECONDS.max} segundos`,
+  })
+  WOMPI_CAPABILITIES_CACHE_TTL_SECONDS: number =
+    WOMPI_TIMING_BOUNDS.CAPABILITIES_CACHE_TTL_SECONDS.default;
 }
 
 export function validate(config: Record<string, unknown>) {

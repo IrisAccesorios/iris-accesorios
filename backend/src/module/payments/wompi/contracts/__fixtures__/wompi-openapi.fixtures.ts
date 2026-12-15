@@ -89,9 +89,18 @@ export const WOMPI_TRANSACTION_APPROVED_FIXTURE: WompiTransactionResponse = {
 };
 
 export const WOMPI_APLICATIVO_FIXTURE: WompiAplicativoResponse = {
-  idAplicativo: 'app-mock-0001',
+  idAplicativo: '11111111-1111-4111-8111-111111111111',
+  clientIdApi: '22222222-2222-4222-8222-222222222222',
+  numeroCuenta: '000012345678',
   nombre: 'Iris Accesorios Test App',
+  urlAplicativo: 'https://tienda.example.invalid',
   estaProductivo: false,
-  esProductiva: false,
-  estado: 'Activo',
+  urlLogo: null,
+  aplicaPagoConPuntos: true,
+  aplicaPagoConBitcoin: true,
+  aplicaPagoConQuickPay: true,
+  cuotasDisponibles: [
+    { cantidadCuotas: 3, tasa: 5 },
+    { cantidadCuotas: 6, tasa: 5.5 },
+  ],
 };

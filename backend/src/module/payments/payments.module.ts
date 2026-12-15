@@ -10,6 +10,7 @@ import {
   MockWompiProvider,
   WOMPI_PROVIDER,
   WompiAuthService,
+  WompiCapabilitiesService,
   WompiConfigService,
   WompiHttpClient,
 } from './wompi';
@@ -22,6 +23,7 @@ import {
     WompiConfigService,
     WompiAuthService,
     WompiHttpClient,
+    WompiCapabilitiesService,
     EcommercePaymentMethodPolicy,
     MockWompiProvider,
     {
@@ -34,6 +36,7 @@ import {
     WompiConfigService,
     WompiAuthService,
     WompiHttpClient,
+    WompiCapabilitiesService,
     EcommercePaymentMethodPolicy,
     WOMPI_PROVIDER,
   ],

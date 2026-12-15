@@ -107,12 +107,28 @@ export interface WompiTransactionResponse {
 }
 
 /**
- * Respuesta externa de `GET /Aplicativo`.
+ * Elemento de `cuotasDisponibles` en `GET /Aplicativo`.
+ */
+export interface WompiCuotaDisponibleDto {
+  readonly cantidadCuotas: number;
+  readonly tasa: number;
+}
+
+/**
+ * Respuesta externa oficial de `GET /Aplicativo`.
  */
 export interface WompiAplicativoResponse {
   readonly idAplicativo: string;
+  readonly clientIdApi?: string | null;
+  readonly numeroCuenta?: string | null;
   readonly nombre?: string | null;
+  readonly urlAplicativo?: string | null;
   readonly estaProductivo?: boolean;
   readonly esProductiva?: boolean;
+  readonly urlLogo?: string | null;
+  readonly aplicaPagoConPuntos?: boolean;
+  readonly aplicaPagoConBitcoin?: boolean;
+  readonly aplicaPagoConQuickPay?: boolean;
+  readonly cuotasDisponibles?: readonly WompiCuotaDisponibleDto[];
   readonly estado?: string | null;
 }

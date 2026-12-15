@@ -307,17 +307,125 @@ export function validateWompiAplicativoResponse(
   payload: unknown,
 ): WompiAplicativoResponse {
   const obj = assertPlainObject(payload, 'GET /Aplicativo');
+
+  for (const boolField of [
+    'estaProductivo',
+    'esProductiva',
+    'aplicaPagoConPuntos',
+    'aplicaPagoConBitcoin',
+    'aplicaPagoConQuickPay',
+  ] as const) {
+    if (
+      obj[boolField] !== undefined &&
+      typeof obj[boolField] !== 'boolean'
+    ) {
+      throw new WompiApiError(
+        WompiApiErrorCode.WOMPI_INVALID_RESPONSE,
+        `El campo '${boolField}' de GET /Aplicativo en Wompi debe ser booleano.`,
+        { retryable: false, ambiguous: false },
+      );
+    }
+  }
+
+  let cuotasDisponibles:
+    | Array<{ cantidadCuotas: number; tasa: number }>
+    | undefined;
+  if (obj.cuotasDisponibles !== undefined && obj.cuotasDisponibles !== null) {
+    if (!Array.isArray(obj.cuotasDisponibles)) {
+      throw new WompiApiError(
+        WompiApiErrorCode.WOMPI_INVALID_RESPONSE,
+        "El campo 'cuotasDisponibles' de GET /Aplicativo debe ser un arreglo.",
+        { retryable: false, ambiguous: false },
+      );
+    }
+    cuotasDisponibles = obj.cuotasDisponibles.map((item, idx) => {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) {
+        throw new WompiApiError(
+          WompiApiErrorCode.WOMPI_INVALID_RESPONSE,
+          `Elemento inválido en cuotasDisponibles[${idx}] de GET /Aplicativo.`,
+          { retryable: false, ambiguous: false },
+        );
+      }
+      const rec = item as Record<string, unknown>;
+      if (
+        typeof rec.cantidadCuotas !== 'number' ||
+        !Number.isInteger(rec.cantidadCuotas) ||
+        rec.cantidadCuotas <= 0
+      ) {
+        throw new WompiApiError(
+          WompiApiErrorCode.WOMPI_INVALID_RESPONSE,
+          `El campo 'cantidadCuotas' en cuotasDisponibles[${idx}] debe ser un entero positivo.`,
+          { retryable: false, ambiguous: false },
+        );
+      }
+      if (
+        typeof rec.tasa !== 'number' ||
+        !Number.isFinite(rec.tasa) ||
+        rec.tasa < 0
+      ) {
+        throw new WompiApiError(
+          WompiApiErrorCode.WOMPI_INVALID_RESPONSE,
+          `El campo 'tasa' en cuotasDisponibles[${idx}] debe ser un número finito >= 0.`,
+          { retryable: false, ambiguous: false },
+        );
+      }
+      return {
+        cantidadCuotas: rec.cantidadCuotas,
+        tasa: rec.tasa,
+      };
+    });
+  }
+
   return {
     idAplicativo: assertRequiredStringField(
       obj.idAplicativo,
       'idAplicativo',
       'GET /Aplicativo',
     ),
-    nombre: typeof obj.nombre === 'string' ? obj.nombre.trim() : null,
-    estaProductivo:
-      typeof obj.estaProductivo === 'boolean' ? obj.estaProductivo : undefined,
-    esProductiva:
-      typeof obj.esProductiva === 'boolean' ? obj.esProductiva : undefined,
-    estado: typeof obj.estado === 'string' ? obj.estado.trim() : null,
+    ...(obj.clientIdApi !== undefined
+      ? {
+          clientIdApi:
+            typeof obj.clientIdApi === 'string' ? obj.clientIdApi.trim() : null,
+        }
+      : {}),
+    ...(obj.numeroCuenta !== undefined
+      ? {
+          numeroCuenta:
+            typeof obj.numeroCuenta === 'string' ? obj.numeroCuenta.trim() : null,
+        }
+      : {}),
+    ...(obj.nombre !== undefined
+      ? { nombre: typeof obj.nombre === 'string' ? obj.nombre.trim() : null }
+      : {}),
+    ...(obj.urlAplicativo !== undefined
+      ? {
+          urlAplicativo:
+            typeof obj.urlAplicativo === 'string'
+              ? obj.urlAplicativo.trim()
+              : null,
+        }
+      : {}),
+    ...(typeof obj.estaProductivo === 'boolean'
+      ? { estaProductivo: obj.estaProductivo }
+      : {}),
+    ...(typeof obj.esProductiva === 'boolean'
+      ? { esProductiva: obj.esProductiva }
+      : {}),
+    ...(obj.urlLogo !== undefined
+      ? { urlLogo: typeof obj.urlLogo === 'string' ? obj.urlLogo.trim() : null }
+      : {}),
+    ...(typeof obj.aplicaPagoConPuntos === 'boolean'
+      ? { aplicaPagoConPuntos: obj.aplicaPagoConPuntos }
+      : {}),
+    ...(typeof obj.aplicaPagoConBitcoin === 'boolean'
+      ? { aplicaPagoConBitcoin: obj.aplicaPagoConBitcoin }
+      : {}),
+    ...(typeof obj.aplicaPagoConQuickPay === 'boolean'
+      ? { aplicaPagoConQuickPay: obj.aplicaPagoConQuickPay }
+      : {}),
+    ...(cuotasDisponibles !== undefined ? { cuotasDisponibles } : {}),
+    ...(obj.estado !== undefined
+      ? { estado: typeof obj.estado === 'string' ? obj.estado.trim() : null }
+      : {}),
   };
 }

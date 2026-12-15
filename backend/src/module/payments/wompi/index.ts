@@ -15,5 +15,8 @@ export * from './contracts/wompi-response.validators';
 export * from './http/wompi-api.errors';
 export * from './http/wompi-log-sanitizer.util';
 export * from './http/wompi-http.client';
+export * from './capabilities/wompi-capabilities.types';
+export * from './capabilities/wompi-capabilities.errors';
+export * from './capabilities/wompi-capabilities.service';
 export * from './policies/ecommerce-payment-method.policy';
 export * from './providers/mock-wompi.provider';
