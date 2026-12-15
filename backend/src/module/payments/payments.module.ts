@@ -19,6 +19,7 @@ import {
   WompiCapabilitiesService,
   WompiConfigService,
   WompiHttpClient,
+  WompiPaymentStateMachineService,
 } from './wompi';
 
 @Module({
@@ -43,6 +44,7 @@ import {
     WompiHttpClient,
     WompiCapabilitiesService,
     EcommercePaymentMethodPolicy,
+    WompiPaymentStateMachineService,
     MockWompiProvider,
     {
       provide: WOMPI_PROVIDER,
@@ -59,6 +61,7 @@ import {
     WompiHttpClient,
     WompiCapabilitiesService,
     EcommercePaymentMethodPolicy,
+    WompiPaymentStateMachineService,
     WOMPI_PROVIDER,
   ],
 })
