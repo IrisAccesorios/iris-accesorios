@@ -14,3 +14,4 @@ export { CreateFavoriteDto } from './create-favorite.dto';
 export * from './favorite-response.dto';
 export * from './favorite-status-response.dto';
 export * from './favorites-query.dto';
+export * from './delete-customer-account.dto';

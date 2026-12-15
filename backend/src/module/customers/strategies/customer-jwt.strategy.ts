@@ -37,7 +37,7 @@ export class CustomerJwtStrategy extends PassportStrategy(
       where: { id: payload.sub },
     });
 
-    if (!customer) {
+    if (!customer || customer.deletedAt) {
       throw new UnauthorizedException({
         code: 'UNAUTHORIZED',
         message: 'Acceso no autorizado. Cliente no encontrado.',

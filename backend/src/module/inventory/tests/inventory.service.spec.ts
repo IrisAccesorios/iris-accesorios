@@ -192,6 +192,64 @@ describe('InventoryService', () => {
         InternalServerErrorException,
       );
     });
+
+    it('FE-04: devuelve isPublished, canPublish y catalogProductId sin consultas N+1', async () => {
+      productRepo.find = jest.fn();
+      inventoryRepository.findAllPaginated!.mockResolvedValue([
+        [
+          {
+            ...mockInventory,
+            id: 'inv-available',
+            status: InventoryStatus.ACTIVE,
+            totalStock: 25,
+            catalogProductId: null,
+          },
+          {
+            ...mockInventory,
+            id: 'inv-published',
+            status: InventoryStatus.ACTIVE,
+            totalStock: 25,
+            catalogProductId: 'prod-cat-99',
+          },
+          {
+            ...mockInventory,
+            id: 'inv-no-stock',
+            status: InventoryStatus.OUT_OF_STOCK,
+            totalStock: 0,
+            catalogProductId: null,
+          },
+        ],
+        3,
+      ]);
+
+      const result = await service.findAll({ search: 'Nike' });
+
+      expect(productRepo.find).not.toHaveBeenCalled();
+      expect(result.data[0]).toEqual(
+        expect.objectContaining({
+          id: 'inv-available',
+          isPublished: false,
+          canPublish: true,
+          catalogProductId: null,
+        }),
+      );
+      expect(result.data[1]).toEqual(
+        expect.objectContaining({
+          id: 'inv-published',
+          isPublished: true,
+          canPublish: false,
+          catalogProductId: 'prod-cat-99',
+        }),
+      );
+      expect(result.data[2]).toEqual(
+        expect.objectContaining({
+          id: 'inv-no-stock',
+          isPublished: false,
+          canPublish: false,
+          catalogProductId: null,
+        }),
+      );
+    });
   });
 
   describe('findOne', () => {

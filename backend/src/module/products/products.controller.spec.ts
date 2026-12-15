@@ -118,4 +118,36 @@ describe('ProductsController', () => {
       ).rejects.toThrow(ConflictException);
     });
   });
+
+  describe('POST /products (FE-04 INVENTORY_ALREADY_PUBLISHED)', () => {
+    it('propaga HTTP 409 con código INVENTORY_ALREADY_PUBLISHED compatible con AllExceptionsFilter', async () => {
+      mockProductsService.create.mockRejectedValueOnce(
+        new ConflictException({
+          code: 'INVENTORY_ALREADY_PUBLISHED',
+          message:
+            'El inventario seleccionado ya se encuentra asociado a un producto activo',
+        }),
+      );
+
+      try {
+        await controller.create(
+          {
+            inventoryId: 'inv-uuid-1',
+            commercialName: 'Audífonos Sony Pro',
+            salePrice: 199.99,
+          },
+          { id: 'admin-1' },
+        );
+        fail('Debió lanzar ConflictException');
+      } catch (err: any) {
+        expect(err).toBeInstanceOf(ConflictException);
+        expect(err.getStatus()).toBe(409);
+        expect(err.getResponse()).toEqual({
+          code: 'INVENTORY_ALREADY_PUBLISHED',
+          message:
+            'El inventario seleccionado ya se encuentra asociado a un producto activo',
+        });
+      }
+    });
+  });
 });

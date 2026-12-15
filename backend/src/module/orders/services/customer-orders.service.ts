@@ -1,10 +1,17 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+  Optional,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { plainToInstance } from 'class-transformer';
 
 import { Order } from '../entities/order.entity';
 import { Customer } from '../../customers/entities/customer.entity';
+import { canCancelOrder } from '../helpers/can-cancel-order.helper';
+import { OrderCancellationCoordinatorService } from './order-cancellation-coordinator.service';
 import {
   CustomerOrderListItemResponseDto,
   OrderItemSummaryDto,
@@ -26,6 +33,8 @@ export class CustomerOrdersService {
     private readonly orderRepository: Repository<Order>,
     @InjectRepository(Customer)
     private readonly customerRepository: Repository<Customer>,
+    @Optional()
+    private readonly cancellationCoordinator?: OrderCancellationCoordinatorService,
   ) {}
 
   /**
@@ -166,6 +175,10 @@ export class CustomerOrdersService {
           'HOME_DELIVERY',
         total: Number(o.totalAmount || 0).toFixed(2),
         itemsCount,
+        canCancel: canCancelOrder(o, {
+          id: customerId,
+          type: 'CUSTOMER',
+        }),
         items: itemsSummary,
       };
       return plainToInstance(CustomerOrderListItemResponseDto, rawMapped, {
@@ -353,6 +366,10 @@ export class CustomerOrdersService {
       ).toFixed(2),
       total: Number(order.totalAmount || 0).toFixed(2),
       itemsCount,
+      canCancel: canCancelOrder(order, {
+        id: customerId,
+        type: 'CUSTOMER',
+      }),
       delivery: mappedDelivery,
       items: mappedItems,
       timeline: mappedTimeline,
@@ -371,5 +388,64 @@ export class CustomerOrdersService {
     orderNumber: string,
   ): Promise<CustomerOrderDetailResponseDto> {
     return this.findOneByOrderNumber(customerId, orderNumber);
+  }
+
+  async cancelCustomerOrder(
+    customerId: string,
+    orderNumber: string,
+    reason?: string,
+  ) {
+    const normalizedOrderNumber = (orderNumber || '').trim().toUpperCase();
+    const actor = { id: customerId, type: 'CUSTOMER' as const };
+    const coordinator =
+      this.cancellationCoordinator ?? new OrderCancellationCoordinatorService();
+
+    return this.orderRepository.manager.transaction(async (tx) => {
+      const lockedOrder = await tx.findOne(Order, {
+        where: { orderNumber: normalizedOrderNumber, customerId },
+        lock: { mode: 'pessimistic_write' },
+      });
+
+      if (!lockedOrder) {
+        throw new NotFoundException({
+          code: 'ORDER_NOT_FOUND',
+          message: `No se encontró la orden con número ${normalizedOrderNumber}`,
+        });
+      }
+
+      const order =
+        (await tx.findOne(Order, {
+          where: { id: lockedOrder.id, customerId },
+          relations: ['items', 'items.product', 'delivery', 'payment'],
+        })) ?? lockedOrder;
+
+      if (!canCancelOrder(order, actor)) {
+        throw new ConflictException({
+          code: 'ORDER_CANNOT_BE_CANCELLED',
+          message:
+            'El pedido no puede cancelarse en su estado actual',
+          details: {
+            orderNumber: order.orderNumber,
+            status: order.status,
+            canCancel: false,
+          },
+        });
+      }
+
+      const outcome = await coordinator.cancelOrder(
+        order,
+        tx,
+        actor,
+        reason,
+      );
+
+      return {
+        id: outcome.order.id,
+        orderNumber: outcome.order.orderNumber,
+        status: outcome.order.status,
+        canCancel: false,
+        financialStatus: outcome.financialStatus,
+      };
+    });
   }
 }

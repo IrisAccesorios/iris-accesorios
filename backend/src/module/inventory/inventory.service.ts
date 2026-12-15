@@ -10,7 +10,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, DataSource, EntityManager, In } from 'typeorm';
+import { Repository, DataSource, EntityManager, In, IsNull } from 'typeorm';
 import { isUUID } from 'class-validator';
 import { Inventory } from './entities/inventory.entity';
 import { InventoryDetail } from './entities/inventory-detail.entity';
@@ -166,6 +166,46 @@ export class InventoryService {
 
   // ── Listado paginado ─────────────────────────────────────────────────────
 
+  private computePublicationFlags(
+    inv: Inventory,
+    totalStock: number,
+    resolvedCatalogProductId: string | null,
+  ): {
+    isPublished: boolean;
+    canPublish: boolean;
+    catalogProductId: string | null;
+  } {
+    const catalogProductId = resolvedCatalogProductId ?? null;
+    const isPublished = catalogProductId !== null;
+    const canPublish =
+      !isPublished &&
+      inv.status !== InventoryStatus.OUT_OF_STOCK &&
+      Number(totalStock) > 0;
+
+    return {
+      isPublished,
+      canPublish,
+      catalogProductId,
+    };
+  }
+
+  private extractInlineCatalogProductId(inv: Inventory): string | null | undefined {
+    if (inv.catalogProductId !== undefined) {
+      return inv.catalogProductId ?? null;
+    }
+    if (inv.product !== undefined) {
+      if (
+        inv.product &&
+        !inv.product.deletedAt &&
+        inv.product.status !== ProductStatus.DISCONTINUED
+      ) {
+        return inv.product.id;
+      }
+      return null;
+    }
+    return undefined;
+  }
+
   async findAll(
     query: InventoryQueryDto = {},
   ): Promise<PaginatedInventoryResponseDto> {
@@ -182,29 +222,70 @@ export class InventoryService {
         await this.inventoryRepo.findAllPaginated(query);
       const totalPages = Math.ceil(total / limit);
 
-      const data = inventories.map((inv) => ({
-        id: inv.id,
-        productName: inv.productName,
-        brand: inv.brand,
-        mainImageUrl: inv.mainImageUrl,
-        status: inv.status,
-        totalStock: inv.totalStock ?? 0,
-        totalVariants: inv.totalVariants ?? 0,
-        totalInventoryCost: inv.totalInventoryCost ?? 0,
-        createdAt: inv.createdAt ? inv.createdAt.toISOString() : null,
-        category: inv.category
-          ? {
-              id: inv.category.id,
-              name:
-                (inv.category as any).nombre ??
-                (inv.category as any).name ??
-                '',
-            }
-          : null,
-        supplier: inv.supplier
-          ? { id: inv.supplier.id, name: (inv.supplier as any).name ?? '' }
-          : null,
-      })) as any;
+      const fallbackCatalogMap = new Map<string, string>();
+      const unresolvedIds = inventories
+        .filter((inv) => this.extractInlineCatalogProductId(inv) === undefined)
+        .map((inv) => inv.id);
+
+      if (
+        unresolvedIds.length > 0 &&
+        typeof this.productRepo?.find === 'function'
+      ) {
+        const linkedProducts = await this.productRepo.find({
+          where: {
+            inventoryId: In(unresolvedIds),
+            deletedAt: IsNull(),
+          },
+          select: ['id', 'inventoryId', 'status'],
+        });
+        for (const prod of linkedProducts || []) {
+          if (
+            prod.inventoryId &&
+            prod.status !== ProductStatus.DISCONTINUED
+          ) {
+            fallbackCatalogMap.set(prod.inventoryId, prod.id);
+          }
+        }
+      }
+
+      const data = inventories.map((inv) => {
+        const totalStock = inv.totalStock ?? 0;
+        const inlineId = this.extractInlineCatalogProductId(inv);
+        const resolvedCatalogId =
+          inlineId !== undefined
+            ? inlineId
+            : (fallbackCatalogMap.get(inv.id) ?? null);
+        const publicationFlags = this.computePublicationFlags(
+          inv,
+          totalStock,
+          resolvedCatalogId,
+        );
+
+        return {
+          id: inv.id,
+          productName: inv.productName,
+          brand: inv.brand,
+          mainImageUrl: inv.mainImageUrl,
+          status: inv.status,
+          totalStock,
+          totalVariants: inv.totalVariants ?? 0,
+          totalInventoryCost: inv.totalInventoryCost ?? 0,
+          ...publicationFlags,
+          createdAt: inv.createdAt ? inv.createdAt.toISOString() : null,
+          category: inv.category
+            ? {
+                id: inv.category.id,
+                name:
+                  (inv.category as any).nombre ??
+                  (inv.category as any).name ??
+                  '',
+              }
+            : null,
+          supplier: inv.supplier
+            ? { id: inv.supplier.id, name: (inv.supplier as any).name ?? '' }
+            : null,
+        };
+      }) as any;
 
       return { data, meta: { total, page, limit, totalPages } };
     } catch (error: any) {
@@ -234,6 +315,26 @@ export class InventoryService {
         .toFixed(2),
     );
 
+    let resolvedCatalogId = this.extractInlineCatalogProductId(inventory);
+    if (
+      resolvedCatalogId === undefined &&
+      typeof this.productRepo?.findOne === 'function'
+    ) {
+      const linkedProduct = await this.productRepo.findOne({
+        where: { inventoryId: inventory.id, deletedAt: IsNull() },
+        select: ['id', 'inventoryId', 'status'],
+      });
+      resolvedCatalogId =
+        linkedProduct && linkedProduct.status !== ProductStatus.DISCONTINUED
+          ? linkedProduct.id
+          : null;
+    }
+    const publicationFlags = this.computePublicationFlags(
+      inventory,
+      totalStock,
+      resolvedCatalogId ?? null,
+    );
+
     const mappedInventory = {
       id: inventory.id,
       productName: inventory.productName,
@@ -243,6 +344,7 @@ export class InventoryService {
       totalStock,
       totalVariants,
       totalInventoryCost,
+      ...publicationFlags,
       createdAt: inventory.createdAt ? inventory.createdAt.toISOString() : null,
       category: inventory.category
         ? {

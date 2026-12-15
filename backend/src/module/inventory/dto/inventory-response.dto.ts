@@ -52,6 +52,29 @@ export class InventoryResponseDto {
   })
   totalInventoryCost!: number;
 
+  @ApiProperty({
+    example: false,
+    description:
+      'Indica si el inventario ya tiene un producto asociado en el catálogo',
+  })
+  isPublished!: boolean;
+
+  @ApiProperty({
+    example: true,
+    description:
+      'Indica si el inventario puede publicarse como nuevo producto en el catálogo',
+  })
+  canPublish!: boolean;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    example: 'a1b2c3d4-5678-90ab-cdef-1234567890ab',
+    description:
+      'ID del producto de catálogo asociado o null cuando no está publicado',
+  })
+  catalogProductId!: string | null;
+
   @ApiProperty({ example: '2026-08-06T20:17:10Z' })
   createdAt!: Date;
 }

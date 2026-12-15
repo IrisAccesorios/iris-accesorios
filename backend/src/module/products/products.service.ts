@@ -222,6 +222,45 @@ export class ProductsService {
     };
   }
 
+  private buildInventoryAlreadyPublishedException(): ConflictException {
+    return new ConflictException({
+      code: 'INVENTORY_ALREADY_PUBLISHED',
+      message:
+        'El inventario seleccionado ya se encuentra asociado a un producto activo',
+    });
+  }
+
+  private isInventoryUniqueViolation(
+    error: any,
+    hasInventoryId: boolean,
+  ): boolean {
+    const pgCode = error?.code ?? error?.driverError?.code;
+    if (pgCode !== '23505') {
+      return false;
+    }
+    const constraint = String(
+      error?.constraint ?? error?.driverError?.constraint ?? '',
+    ).toLowerCase();
+    const detail = String(
+      error?.detail ?? error?.driverError?.detail ?? '',
+    ).toLowerCase();
+    if (constraint || detail) {
+      if (
+        constraint.includes('inventory_detail') ||
+        detail.includes('inventory_detail_id')
+      ) {
+        return false;
+      }
+      if (
+        constraint.includes('inventory') ||
+        detail.includes('inventory_id')
+      ) {
+        return true;
+      }
+    }
+    return hasInventoryId;
+  }
+
   async create(
     createProductDto: CreateProductDto,
     user?: any,
@@ -332,9 +371,7 @@ export class ProductsService {
           .getOne();
 
         if (existingActiveProduct) {
-          throw new ConflictException(
-            'El inventario seleccionado ya se encuentra asociado a un producto activo',
-          );
+          throw this.buildInventoryAlreadyPublishedException();
         }
 
         // Si finalVariantConfigs está vacío, autogeneramos para todos los detalles del inventario
@@ -450,10 +487,17 @@ export class ProductsService {
         ),
       );
     } catch (error: any) {
-      await queryRunner.rollbackTransaction();
+      if (queryRunner.isTransactionActive !== false) {
+        await queryRunner.rollbackTransaction();
+      }
+      if (this.isInventoryUniqueViolation(error, Boolean(inventoryId))) {
+        this.logger.warn(
+          `Conflicto de publicación duplicada (23505) para inventoryId=${inventoryId ?? 'unknown'}`,
+        );
+        throw this.buildInventoryAlreadyPublishedException();
+      }
       this.logger.error(
-        `Error en transacción T7-1 al crear producto: ${error.message}`,
-        error.stack,
+        `Error en transacción T7-1 al crear producto: ${error?.message ?? 'Error desconocido'}`,
       );
       throw error;
     } finally {
@@ -809,15 +853,24 @@ export class ProductsService {
       );
     } else {
       const isPublished = newStatus === ProductStatus.ACTIVE;
-      await this.productRepository.update(
-        { id },
-        {
-          status: newStatus,
-          isPublished,
-          publishedAt: isPublished ? (product.publishedAt ?? new Date()) : null,
-          updatedById: actorId,
-        },
-      );
+      try {
+        await this.productRepository.update(
+          { id },
+          {
+            status: newStatus,
+            isPublished,
+            publishedAt: isPublished ? (product.publishedAt ?? new Date()) : null,
+            updatedById: actorId,
+          },
+        );
+      } catch (error: any) {
+        if (
+          this.isInventoryUniqueViolation(error, Boolean(product.inventoryId))
+        ) {
+          throw this.buildInventoryAlreadyPublishedException();
+        }
+        throw error;
+      }
     }
 
     const updatedProduct = await this.findOneEntityWithDeleted(id);

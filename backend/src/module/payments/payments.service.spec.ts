@@ -182,7 +182,7 @@ describe('PaymentsService', () => {
   });
 
   describe('requestRefund (Formal Gateway Refund)', () => {
-    it('debe solicitar formalmente el reembolso y pasar a REFUNDED si pasarela responde exitosa', async () => {
+    it('debe registrar formalmente la solicitud en REFUND_PENDING sin simular reembolso completado', async () => {
       mockPaymentRepo.manager.transaction.mockImplementationOnce(async (cb) => {
         const mockManager = {
           findOne: jest.fn().mockResolvedValue({
@@ -199,11 +199,11 @@ describe('PaymentsService', () => {
         idempotencyKey: 'idemp-refund-100',
       });
 
-      expect(result.gatewayStatus).toBe('APPROVED');
-      expect(result.payment.status).toBe(PaymentStatus.REFUNDED);
+      expect(result.gatewayStatus).toBe('PENDING');
+      expect(result.payment.status).toBe(PaymentStatus.REFUND_PENDING);
       expect(result.payment.refundIdempotencyKey).toBe('idemp-refund-100');
-      expect(result.payment.refundReference).toBeDefined();
-      expect(result.payment.refundedAt).toBeDefined();
+      expect(result.payment.refundReference).toBeNull();
+      expect(result.payment.refundedAt).toBeNull();
     });
 
     it('debe registrar REFUND_FAILED si la pasarela rechaza la devolucion monetaria', async () => {
@@ -331,7 +331,7 @@ describe('PaymentsService', () => {
       ).rejects.toThrow(BadRequestException);
     });
 
-    it('debe permitir reintento de pasarela RETRY_GATEWAY desde REFUND_FAILED', async () => {
+    it('debe permitir reintento RETRY_GATEWAY desde REFUND_FAILED pasando a REFUND_PENDING trazable sin fabricar referencia falsa', async () => {
       mockPaymentRepo.manager.transaction.mockImplementationOnce(async (cb) => {
         const mockManager = {
           findOne: jest.fn().mockResolvedValue({
@@ -348,8 +348,8 @@ describe('PaymentsService', () => {
         notes: 'Reintento automatico tras recuperacion de conexion con procesador',
       });
 
-      expect(result.status).toBe(PaymentStatus.REFUNDED);
-      expect(result.refundReference).toContain('gw_retry_');
+      expect(result.status).toBe(PaymentStatus.REFUND_PENDING);
+      expect(result.refundReference).toBeNull();
     });
 
     it('debe rechazar conciliacion si el pago se encuentra en estado terminal APPROVED', async () => {

@@ -11,7 +11,9 @@ import {
   BadRequestException,
   HttpCode,
   HttpStatus,
+  Res,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import {
   ApiTags,
   ApiOperation,
@@ -23,6 +25,7 @@ import {
   ApiUnauthorizedResponse,
   ApiBadRequestResponse,
   ApiNotFoundResponse,
+  ApiConflictResponse,
 } from '@nestjs/swagger';
 import { CustomersService } from '../customers.service';
 import { CustomerJwtAuthGuard } from '../guards/customer-jwt-auth.guard';
@@ -36,6 +39,7 @@ import {
   DeleteCustomerAddressResponseDto,
 } from '../dto/customer-address-response.dto';
 import { UpdateCustomerProfileDto } from '../dto/update-customer-profile.dto';
+import { DeleteCustomerAccountDto } from '../dto/delete-customer-account.dto';
 import { CurrentCustomer } from '../decorators/current-customer.decorator';
 import type { CurrentCustomerPayload } from '../decorators/current-customer.decorator';
 
@@ -309,6 +313,83 @@ export class CustomersController {
       success: true,
       message: 'Perfil actualizado correctamente.',
       data: updatedProfile,
+    };
+  }
+
+  @ApiOperation({
+    summary: 'Eliminar cuenta del cliente autenticado (auto-baja lógica)',
+    description:
+      'Ejecuta la auto-baja lógica de la cuenta del comprador autenticado tomando customerId exclusivamente del JWT. ' +
+      'Exige reautenticación mediante currentPassword (validada con bcrypt.compare). ' +
+      'Rechaza con HTTP 409 (CUSTOMER_HAS_PENDING_ORDERS) si existen pedidos no terminales (NEW, PENDING, ON_ROUTE, READY_FOR_PICKUP). ' +
+      'Incrementa credentialVersion, revoca todas las sesiones EcommerceAuthSession, limpia la cookie de refresh y conserva intactos pedidos, ventas y facturas históricas. ' +
+      'Política de email/DUI: tras la baja lógica (deleted_at IS NOT NULL), el correo y el DUI quedan liberados para reutilizarse en un nuevo registro gracias a índices únicos parciales WHERE deleted_at IS NULL.',
+  })
+  @ApiBody({ type: DeleteCustomerAccountDto })
+  @ApiOkResponse({
+    description: 'Cuenta dada de baja exitosamente y sesiones revocadas',
+    schema: {
+      type: 'object',
+      properties: {
+        success: { type: 'boolean', example: true },
+        message: {
+          type: 'string',
+          example: 'Cuenta eliminada correctamente.',
+        },
+        data: {
+          type: 'object',
+          properties: {
+            deletedAt: {
+              type: 'string',
+              format: 'date-time',
+              example: '2026-12-15T16:40:00.000Z',
+            },
+          },
+        },
+      },
+    },
+  })
+  @ApiBadRequestResponse({
+    description: 'Contraseña actual ausente o inválida (VALIDATION_ERROR)',
+  })
+  @ApiUnauthorizedResponse({
+    description:
+      'Token inválido/expirado o contraseña actual incorrecta (UNAUTHORIZED / INVALID_PASSWORD)',
+  })
+  @ApiConflictResponse({
+    description:
+      'El cliente posee pedidos pendientes o en curso no terminales (CUSTOMER_HAS_PENDING_ORDERS)',
+    schema: {
+      example: {
+        success: false,
+        error: {
+          code: 'CUSTOMER_HAS_PENDING_ORDERS',
+          message:
+            'No puedes eliminar tu cuenta mientras tengas pedidos pendientes o en curso',
+          details: { pendingOrdersCount: 1 },
+        },
+      },
+    },
+  })
+  @ApiBearerAuth()
+  @UseGuards(CustomerJwtAuthGuard)
+  @HttpCode(HttpStatus.OK)
+  @Delete('me')
+  async deleteMyAccount(
+    @CurrentCustomer() customer: CurrentCustomerPayload,
+    @Body() dto: DeleteCustomerAccountDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    res.setHeader('Cache-Control', 'no-store');
+    const result = await this.customersService.deleteMyAccount(
+      customer.id,
+      dto.currentPassword,
+    );
+    this.customersService.clearRefreshTokenCookie(res);
+    return {
+      success: true,
+      message: 'Cuenta eliminada correctamente.',
+      data: result,
     };
   }
 

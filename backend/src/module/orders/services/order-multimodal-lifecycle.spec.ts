@@ -580,17 +580,16 @@ describe('OrdersService', () => {
         MOCK_ADMIN_USER,
         'Cliente solicita cancelacion post-pago',
         'corr-cancel-refund-1',
-        { simulateGateway: 'SUCCESS' },
       );
 
       expect(order.status).toBe(OrderStatus.CANCELLED);
-      expect(payment.status).toBe(PaymentStatus.REFUNDED);
+      expect(payment.status).toBe(PaymentStatus.REFUND_PENDING);
       expect(result.restoredItemsCount).toBe(1);
-      expect(result.financialStatus).toBe(PaymentStatus.REFUNDED);
-      expect(payment.refundReference).toBeDefined();
+      expect(result.financialStatus).toBe(PaymentStatus.REFUND_PENDING);
+      expect(payment.refundReference).toBeNull();
     });
 
-    it('Momento 3: Cancelar despues de entregar debe ser terminantemente rechazado con BadRequestException', async () => {
+    it('Momento 3: Cancelar despues de entregar debe ser terminantemente rechazado con ConflictException (409)', async () => {
       const order: Order = {
         id: 'order-already-delivered',
         orderNumber: 'DEL99999',
@@ -605,7 +604,7 @@ describe('OrdersService', () => {
           MOCK_ADMIN_USER,
           'Intento invalido de cancelar pedido entregado',
         ),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(ConflictException);
     });
   });
 

@@ -54,11 +54,15 @@ export class InventoryController {
 
   @Get()
   @RequirePermissions('inventory:read')
-  @ApiOperation({ summary: 'Listado paginado de inventarios' })
+  @ApiOperation({
+    summary:
+      'Listado paginado y búsqueda de inventarios con banderas de publicación (isPublished, canPublish, catalogProductId)',
+  })
   @ApiResponse({
     status: 200,
     type: PaginatedInventoryResponseDto,
-    description: 'Listado paginado de inventarios',
+    description:
+      'Listado paginado de inventarios incluyendo estado de publicación en catálogo',
   })
   @ApiResponse({
     status: 403,

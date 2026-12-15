@@ -9,6 +9,7 @@ import {
   BeforeInsert,
   BeforeUpdate,
   OneToMany,
+  Index,
 } from 'typeorm';
 import { Exclude } from 'class-transformer';
 import { CustomerAddress } from './customer-address.entity';
@@ -17,6 +18,11 @@ import { CustomerFavorite } from './customer-favorite.entity';
 import { Order } from '../../orders/entities/order.entity';
 
 @Entity('customers')
+@Index('UQ_customers_dui_active', ['dui'], {
+  unique: true,
+  where: '"deleted_at" IS NULL',
+})
+@Index('UQ_customers_lower_email_active', { synchronize: false })
 export class Customer {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
@@ -28,7 +34,6 @@ export class Customer {
     name: 'dui',
     type: 'varchar',
     length: 20,
-    unique: true,
     nullable: false,
   })
   dui!: string;
@@ -37,7 +42,6 @@ export class Customer {
     name: 'email',
     type: 'varchar',
     length: 150,
-    unique: true,
     nullable: false,
   })
   email!: string;

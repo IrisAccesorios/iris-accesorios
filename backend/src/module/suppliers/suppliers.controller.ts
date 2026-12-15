@@ -23,7 +23,10 @@ import {
 } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../auth/guards/permissions.guard';
-import { Permissions } from '../auth/decorators/permissions.decorator';
+import {
+  Permissions,
+  RequireAnyPermission,
+} from '../auth/decorators/permissions.decorator';
 import { SuppliersService } from './suppliers.service';
 import { SupplierQueryDto } from './dto/supplier-query.dto';
 import { CreateSupplierDto } from './dto/create-supplier.dto';
@@ -38,7 +41,14 @@ export class SuppliersController {
   constructor(private readonly suppliersService: SuppliersService) {}
 
   @Get()
-  @Permissions('suppliers:read')
+  @RequireAnyPermission(
+    'suppliers:read',
+    'providers:read',
+    'purchases:read',
+    'purchases:create',
+    'purchases:update',
+    'purchases:write',
+  )
   @ApiOperation({
     summary: 'Obtener lista paginada de proveedores con búsqueda opcional',
     description:
@@ -78,6 +88,10 @@ export class SuppliersController {
             phone: '+50375943334',
             email: 'contacto@sansalvador.sv',
             address: 'Calle Principal #123, San Salvador',
+            nrc: '123456-7',
+            taxpayerType: 'GRAN_CONTRIBUYENTE',
+            nit: '0614-290290-101-2',
+            economicActivity: 'Venta al por mayor de accesorios',
             createdAt: '2026-01-01T00:00:00.000Z',
             updatedAt: '2026-01-01T00:00:00.000Z',
           },
@@ -97,7 +111,8 @@ export class SuppliersController {
   })
   @ApiResponse({
     status: 403,
-    description: 'Acceso prohibido: usuario sin el permiso "suppliers:read"',
+    description:
+      'Acceso prohibido: usuario sin permisos de lectura de proveedores o compras',
   })
   async findAll(@Query() queryDto: SupplierQueryDto) {
     const result = await this.suppliersService.findAll(queryDto);
@@ -113,7 +128,14 @@ export class SuppliersController {
   }
 
   @Get(':id')
-  @Permissions('suppliers:read')
+  @RequireAnyPermission(
+    'suppliers:read',
+    'providers:read',
+    'purchases:read',
+    'purchases:create',
+    'purchases:update',
+    'purchases:write',
+  )
   @ApiOperation({
     summary: 'Obtener el detalle completo de un proveedor por ID',
     description:
@@ -136,7 +158,8 @@ export class SuppliersController {
   })
   @ApiResponse({
     status: 403,
-    description: 'Acceso prohibido: usuario sin el permiso "suppliers:read"',
+    description:
+      'Acceso prohibido: usuario sin permisos de lectura de proveedores o compras',
   })
   @ApiResponse({
     status: 404,
@@ -166,7 +189,8 @@ export class SuppliersController {
   })
   @ApiResponse({
     status: 400,
-    description: 'Petición inválida o errores de sintaxis en el cuerpo JSON',
+    description:
+      'Error de validación en los campos del DTO (ej. nombre vacío/null, NRC/NIT/teléfono o email inválido)',
   })
   @ApiResponse({
     status: 403,
@@ -203,7 +227,7 @@ export class SuppliersController {
   @ApiOperation({
     summary: 'Actualizar parcialmente los datos de un proveedor',
     description:
-      'Modifica uno o varios campos de un proveedor existente. Si se actualiza el nombre, se valida la unicidad. Si se modifica el teléfono, se aplica la normalización (+503).',
+      'Modifica parcialmente los campos enviados. Omitir un campo conserva su valor actual; enviar null o cadena vacía limpia únicamente campos opcionales; enviar null o vacío en name devuelve 400.',
   })
   @ApiParam({
     name: 'id',

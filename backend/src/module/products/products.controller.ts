@@ -174,7 +174,17 @@ export class ProductsController {
   @ApiResponse({
     status: 409,
     description:
-      'Conflicto de negocio (ej. inventario sin stock o ya asociado a otro producto activo)',
+      'Conflicto de negocio: INVENTORY_ALREADY_PUBLISHED cuando el inventario ya fue publicado o colisiona en concurrencia, o inventario sin stock disponible',
+    schema: {
+      example: {
+        success: false,
+        error: {
+          code: 'INVENTORY_ALREADY_PUBLISHED',
+          message:
+            'El inventario seleccionado ya se encuentra asociado a un producto activo',
+        },
+      },
+    },
   })
   @ApiResponse({
     status: 422,

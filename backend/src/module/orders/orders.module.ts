@@ -28,6 +28,8 @@ import { InventoryReservation } from '../inventory/entities/inventory-reservatio
 import { InventoryMovement } from '../inventory/entities/inventory-movement.entity';
 import { ProductVariantConfig } from '../products/entities/product-variant-config.entity';
 import { OrderOutbox } from './entities/order-outbox.entity';
+import { Sale } from '../sales/entities/sale.entity';
+import { SaleDetail } from '../sales/entities/sale-detail.entity';
 
 import { User } from '../users/entities/user.entity';
 
@@ -67,6 +69,8 @@ import { InventoryDetail } from '../inventory/entities/inventory-detail.entity';
       OrderOutbox,
       User,
       InventoryDetail,
+      Sale,
+      SaleDetail,
     ]),
   ],
   controllers: [

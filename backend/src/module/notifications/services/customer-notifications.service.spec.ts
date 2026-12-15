@@ -4,6 +4,7 @@ import { NotFoundException, BadRequestException } from '@nestjs/common';
 import { CustomerNotificationsService } from './customer-notifications.service';
 import { CustomerNotification } from '../entities/customer-notification.entity';
 import { CustomerFavorite } from '../../customers/entities/customer-favorite.entity';
+import { Customer } from '../../customers/entities/customer.entity';
 import { NotificationType } from '../enums/notification-type.enum';
 import { NotificationTab } from '../enums/notification-tab.enum';
 
@@ -768,6 +769,84 @@ describe('CustomerNotificationsService', () => {
 
       expect(firstRun).toHaveLength(1);
       expect(secondRun).toHaveLength(0);
+    });
+
+    it('FE-06: excluye clientes dados de baja (deletedAt != null o isActive = false) de notificaciones de pedidos y favoritos', async () => {
+      const deletedCustomerId = 'cust-deleted-1';
+      const activeCustomerId = 'cust-active-1';
+      const mockCustomerRepo = {
+        findOne: jest.fn(async ({ where }: any) => {
+          if (where.id === activeCustomerId) {
+            return { id: activeCustomerId, isActive: true, deletedAt: null };
+          }
+          return null;
+        }),
+        find: jest.fn(async () => [
+          { id: activeCustomerId, isActive: true, deletedAt: null },
+        ]),
+      };
+
+      const isolatedModule: TestingModule = await Test.createTestingModule({
+        providers: [
+          CustomerNotificationsService,
+          {
+            provide: getRepositoryToken(CustomerNotification),
+            useValue: mockNotificationRepo,
+          },
+          {
+            provide: getRepositoryToken(CustomerFavorite),
+            useValue: {
+              find: jest.fn().mockResolvedValue([
+                { customerId: deletedCustomerId },
+                { customerId: activeCustomerId },
+              ]),
+              count: jest.fn().mockResolvedValue(1),
+            },
+          },
+          {
+            provide: getRepositoryToken(Customer),
+            useValue: mockCustomerRepo,
+          },
+        ],
+      }).compile();
+
+      const isolatedService = isolatedModule.get<CustomerNotificationsService>(
+        CustomerNotificationsService,
+      );
+
+      mockNotificationRepo.save.mockClear();
+      mockNotificationRepo.findOne.mockImplementation(async ({ where }: any) => ({
+        ...mockNotificationEntity,
+        customerId: where.customerId,
+      }));
+
+      const skippedOrderNotif =
+        await isolatedService.createOrderStatusNotification({
+          customerId: deletedCustomerId,
+          orderId: 'ord-1',
+          orderNumber: 'ORD00001',
+          newStatus: 'DELIVERED',
+        });
+      expect(skippedOrderNotif).toBeNull();
+
+      const skippedFavNotif =
+        await isolatedService.createFavoritePriceDropNotification({
+          customerId: deletedCustomerId,
+          productId: 'prod-1',
+          commercialName: 'Collar Plata',
+          oldPrice: 50,
+          newPrice: 35,
+        });
+      expect(skippedFavNotif).toBeNull();
+
+      const batchNotifs = await isolatedService.notifyPriceDropForProduct({
+        productId: 'prod-1',
+        commercialName: 'Collar Plata',
+        oldPrice: 50,
+        newPrice: 35,
+      });
+      expect(batchNotifs).toHaveLength(1);
+      expect(batchNotifs[0].customerId).toBe(activeCustomerId);
     });
   });
 });

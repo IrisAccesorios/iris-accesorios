@@ -14,6 +14,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In, EntityManager, IsNull, Brackets } from 'typeorm';
 import * as crypto from 'crypto';
 import { Order } from './entities/order.entity';
+import { Sale } from '../sales/entities/sale.entity';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { OrderItem } from './entities/order-item.entity';
 import { OrderStatus } from './enums/order-status.enum';
@@ -63,6 +64,7 @@ import { FindAdminOrdersQueryDto } from './dto/find-admin-orders-query.dto';
 import { syncInventoryStockAndProduct } from '../inventory/helpers/sync-inventory-stock.helper';
 import { maskSensitiveText } from './utils/pii-masking.util';
 import { validateAndNormalizeContactPhone } from './utils/phone-validator.util';
+import { canCancelOrder } from './helpers/can-cancel-order.helper';
 import { OrderPricingService } from './services/order-pricing.service';
 import { OrderInventoryCoordinatorService } from './services/order-inventory-coordinator.service';
 import { OrderStateTransitionService } from './services/order-state-transition.service';
@@ -137,39 +139,264 @@ export class OrdersService {
     return this.cancellationCoordinator ?? new OrderCancellationCoordinatorService();
   }
 
-  async findAllForAdmin(query: FindAdminOrdersQueryDto) {
+  private assertIdempotencyRecordOwnership(
+    existing: CheckoutIdempotency,
+    expectedCustomerId: string | null,
+  ): void {
+    const recordOwnerId =
+      existing.customerId !== undefined
+        ? existing.customerId
+        : (existing.response as any)?.data?.customerId;
+
+    if (recordOwnerId === undefined) {
+      return;
+    }
+
+    if ((recordOwnerId ?? null) !== (expectedCustomerId ?? null)) {
+      throw new ForbiddenException({
+        success: false,
+        code: 'FORBIDDEN_IDEMPOTENCY_KEY_ACCESS',
+        message:
+          'No está autorizado para reutilizar o consultar la operación idempotente de otro cliente',
+        error: {
+          code: 'FORBIDDEN_IDEMPOTENCY_KEY_ACCESS',
+          message:
+            'No está autorizado para reutilizar o consultar la operación idempotente de otro cliente',
+        },
+      });
+    }
+  }
+
+  private normalizeAdminOrderStatus(rawStatus?: string | null): string | undefined {
+    if (!rawStatus) return undefined;
+    const normalized = String(rawStatus).trim().toUpperCase();
+    if (normalized === 'COMPLETED') {
+      return OrderStatus.DELIVERED;
+    }
+    return normalized;
+  }
+
+  private mapSaleStatusToUnifiedStatus(rawStatus?: string | null): string {
+    const normalized = String(rawStatus || 'COMPLETED').trim().toUpperCase();
+    if (normalized === 'COMPLETED') {
+      return OrderStatus.DELIVERED;
+    }
+    if (normalized === 'CANCELLED' || normalized === 'VOIDED') {
+      return OrderStatus.CANCELLED;
+    }
+    return normalized;
+  }
+
+  private mapOrderToUnifiedAdminItem(
+    order: Order,
+    payment: Payment | undefined,
+    actor?: any,
+  ) {
+    const items = (order.items || []).map((item) => ({
+      id: item.id,
+      itemType: item.kind || 'PRODUCT',
+      name: item.product?.commercialName || 'Producto',
+      sku: item.sku ?? null,
+      quantity: Number(item.quantity || 0),
+      unitPrice: Number(item.unitPrice ?? item.salePriceSnapshot ?? 0),
+      subtotal: Number(item.subtotal ?? 0),
+    }));
+
+    return {
+      id: order.id,
+      channel: 'ECOMMERCE' as const,
+      deliveryType: order.delivery?.deliveryType || order.deliveryMethod,
+      status: order.status,
+      reference: order.orderNumber,
+      orderNumber: order.orderNumber,
+      customerName:
+        order.customerName || order.guestCustomer?.name || 'Cliente',
+      customerEmail:
+        order.customerEmail || order.guestCustomer?.email || null,
+      createdAt: order.createdAt,
+      date: order.createdAt,
+      total: order.totalAmount,
+      items,
+      canCancel: canCancelOrder(order, actor ?? { role: 'ADMIN' }),
+      customerType: order.customerId ? 'REGISTERED' : 'GUEST',
+      legalAcceptances: order.contactSnapshot?.legalAcceptances || [],
+      paymentMethod: payment?.paymentMethod || null,
+      paymentStatus: payment?.status || null,
+    };
+  }
+
+  private mapSaleToUnifiedAdminItem(
+    sale: Sale,
+    customer: Customer | undefined,
+  ) {
+    const items = (sale.details || []).map((detail) => ({
+      id: detail.id,
+      itemType: detail.itemType,
+      name: detail.itemName,
+      sku: detail.sku ?? null,
+      quantity: Number(detail.quantity || 0),
+      unitPrice: Number(detail.unitPrice ?? 0),
+      subtotal: Number(detail.subtotal ?? 0),
+    }));
+
+    const unifiedStatus = this.mapSaleStatusToUnifiedStatus(sale.status);
+
+    return {
+      id: sale.id,
+      channel: 'POS' as const,
+      deliveryType: 'IN_STORE',
+      status: unifiedStatus,
+      reference: sale.saleNumber,
+      orderNumber: sale.saleNumber,
+      customerName: customer?.fullName || 'Cliente de mostrador',
+      customerEmail: customer?.email || null,
+      createdAt: sale.createdAt,
+      date: sale.createdAt,
+      total: sale.totalAmount,
+      items,
+      canCancel: false,
+      customerType: sale.customerId ? 'REGISTERED' : 'GUEST',
+      legalAcceptances: [],
+      paymentMethod: sale.paymentMethod || null,
+      paymentStatus:
+        unifiedStatus === OrderStatus.DELIVERED ? 'APPROVED' : unifiedStatus,
+    };
+  }
+
+  async findAllForAdmin(query: FindAdminOrdersQueryDto, actor?: any) {
     const page = query.page || 1;
     const limit = query.limit || 10;
-    const builder = this.orderRepository
-      .createQueryBuilder('order')
-      .leftJoinAndSelect('order.delivery', 'delivery')
-      .leftJoinAndSelect('order.customer', 'customer')
-      .leftJoinAndSelect('order.guestCustomer', 'guestCustomer')
-      .orderBy('order.createdAt', 'DESC')
-      .skip((page - 1) * limit)
-      .take(limit);
+    const takeCombined = page * limit;
 
-    if (query.status) {
-      builder.andWhere('order.status = :status', { status: query.status });
-    }
-
+    const requestedChannel = query.channel
+      ? String(query.channel).trim().toUpperCase()
+      : undefined;
+    const requestedDeliveryType = query.deliveryType
+      ? String(query.deliveryType).trim().toUpperCase()
+      : undefined;
+    const requestedStatus = this.normalizeAdminOrderStatus(query.status);
     const search = query.search?.trim();
-    if (search) {
-      builder.andWhere(
-        new Brackets((where) => {
-          where
-            .where('order.orderNumber ILIKE :search', { search: `%${search}%` })
-            .orWhere('order.customerName ILIKE :search', {
-              search: `%${search}%`,
-            })
-            .orWhere('order.customerEmail ILIKE :search', {
-              search: `%${search}%`,
-            });
-        }),
-      );
+
+    let includeEcommerce =
+      !requestedChannel || requestedChannel === 'ECOMMERCE';
+    let includePos = !requestedChannel || requestedChannel === 'POS';
+
+    if (requestedDeliveryType) {
+      if (
+        requestedDeliveryType === 'IN_STORE' ||
+        requestedDeliveryType === 'POS'
+      ) {
+        includeEcommerce = false;
+      } else {
+        includePos = false;
+      }
     }
 
-    const [orders, total] = await builder.getManyAndCount();
+    if (
+      requestedStatus &&
+      requestedStatus !== OrderStatus.DELIVERED &&
+      requestedStatus !== OrderStatus.CANCELLED
+    ) {
+      includePos = false;
+    }
+
+    const skipSingle = (page - 1) * limit;
+    const fetchLimit =
+      includeEcommerce && includePos ? takeCombined : limit;
+    const fetchSkip = includeEcommerce && includePos ? 0 : skipSingle;
+
+    let orders: Order[] = [];
+    let ecommerceTotal = 0;
+
+    if (includeEcommerce) {
+      const builder = this.orderRepository
+        .createQueryBuilder('order')
+        .leftJoinAndSelect('order.delivery', 'delivery')
+        .leftJoinAndSelect('order.customer', 'customer')
+        .leftJoinAndSelect('order.guestCustomer', 'guestCustomer')
+        .leftJoinAndSelect('order.items', 'items')
+        .leftJoinAndSelect('items.product', 'product')
+        .orderBy('order.createdAt', 'DESC')
+        .skip(fetchSkip)
+        .take(fetchLimit);
+
+      if (requestedStatus) {
+        builder.andWhere('order.status = :status', {
+          status: requestedStatus,
+        });
+      }
+
+      if (requestedDeliveryType) {
+        builder.andWhere(
+          '(delivery.deliveryType = :deliveryType OR (delivery.id IS NULL AND order.deliveryMethod = :deliveryType))',
+          { deliveryType: requestedDeliveryType },
+        );
+      }
+
+      if (search) {
+        builder.andWhere(
+          new Brackets((where) => {
+            where
+              .where('order.orderNumber ILIKE :search', {
+                search: `%${search}%`,
+              })
+              .orWhere('order.customerName ILIKE :search', {
+                search: `%${search}%`,
+              })
+              .orWhere('order.customerEmail ILIKE :search', {
+                search: `%${search}%`,
+              });
+          }),
+        );
+      }
+
+      [orders, ecommerceTotal] = await builder.getManyAndCount();
+    }
+
+    let sales: Sale[] = [];
+    let posTotal = 0;
+
+    if (includePos) {
+      const saleRepo = this.orderRepository.manager.getRepository(Sale);
+      const saleBuilder = saleRepo
+        .createQueryBuilder('sale')
+        .leftJoinAndSelect('sale.details', 'details')
+        .leftJoin(Customer, 'posCustomer', 'posCustomer.id = sale.customerId')
+        .where('sale.deletedAt IS NULL')
+        .orderBy('sale.createdAt', 'DESC')
+        .skip(fetchSkip)
+        .take(fetchLimit);
+
+      if (requestedStatus === OrderStatus.DELIVERED) {
+        saleBuilder.andWhere('UPPER(sale.status) IN (:...posStatuses)', {
+          posStatuses: ['COMPLETED', 'DELIVERED'],
+        });
+      } else if (requestedStatus === OrderStatus.CANCELLED) {
+        saleBuilder.andWhere('UPPER(sale.status) IN (:...posStatuses)', {
+          posStatuses: ['CANCELLED', 'VOIDED'],
+        });
+      }
+
+      if (search) {
+        saleBuilder.andWhere(
+          new Brackets((where) => {
+            where
+              .where('sale.saleNumber ILIKE :search', {
+                search: `%${search}%`,
+              })
+              .orWhere('posCustomer.fullName ILIKE :search', {
+                search: `%${search}%`,
+              })
+              .orWhere('posCustomer.email ILIKE :search', {
+                search: `%${search}%`,
+              });
+          }),
+        );
+      }
+
+      [sales, posTotal] = await saleBuilder.getManyAndCount();
+    }
+
     const payments = orders.length
       ? await this.orderRepository.manager
           .getRepository(Payment)
@@ -178,6 +405,48 @@ export class OrdersService {
     const paymentByOrder = new Map(
       payments.map((payment) => [payment.orderId, payment]),
     );
+
+    const posCustomerIds = Array.from(
+      new Set(
+        sales
+          .map((sale) => sale.customerId)
+          .filter((id): id is string => Boolean(id)),
+      ),
+    );
+    const posCustomers = posCustomerIds.length
+      ? await this.customerRepository.find({
+          where: { id: In(posCustomerIds) },
+        })
+      : [];
+    const posCustomerById = new Map(
+      posCustomers.map((customer) => [customer.id, customer]),
+    );
+
+    const ecommerceItems = orders.map((order) =>
+      this.mapOrderToUnifiedAdminItem(
+        order,
+        paymentByOrder.get(order.id),
+        actor,
+      ),
+    );
+    const posItems = sales.map((sale) =>
+      this.mapSaleToUnifiedAdminItem(
+        sale,
+        sale.customerId ? posCustomerById.get(sale.customerId) : undefined,
+      ),
+    );
+
+    const combinedItems = [...ecommerceItems, ...posItems].sort(
+      (a, b) =>
+        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+    );
+
+    const paginatedItems =
+      includeEcommerce && includePos
+        ? combinedItems.slice(skipSingle, skipSingle + limit)
+        : combinedItems;
+
+    const total = ecommerceTotal + posTotal;
 
     const statusCounts = await this.orderRepository
       .createQueryBuilder('order')
@@ -192,22 +461,7 @@ export class OrdersService {
     return {
       success: true,
       data: {
-        items: orders.map((order) => ({
-          id: order.id,
-          orderNumber: order.orderNumber,
-          customerName:
-            order.customerName || order.guestCustomer?.name || 'Cliente',
-          customerEmail:
-            order.customerEmail || order.guestCustomer?.email || null,
-          createdAt: order.createdAt,
-          total: order.totalAmount,
-          deliveryType: order.delivery?.deliveryType || order.deliveryMethod,
-          status: order.status,
-          customerType: order.customerId ? 'REGISTERED' : 'GUEST',
-        legalAcceptances: order.contactSnapshot?.legalAcceptances || [],
-          paymentMethod: paymentByOrder.get(order.id)?.paymentMethod || null,
-          paymentStatus: paymentByOrder.get(order.id)?.status || null,
-        })),
+        items: paginatedItems,
         summary: {
           newOrders: counts[OrderStatus.NEW] || 0,
           inProcess:
@@ -231,7 +485,7 @@ export class OrdersService {
     );
   }
 
-  async findOneForAdmin(orderIdentifier: string) {
+  async findOneForAdmin(orderIdentifier: string, actor?: any) {
     const identifier = orderIdentifier.trim();
 
     const where = this.isValidUuid(identifier)
@@ -279,6 +533,7 @@ export class OrdersService {
       success: true,
       data: {
         ...order,
+        canCancel: canCancelOrder(order, actor ?? { role: 'ADMIN' }),
         guestOrderAccessTokenHash: undefined,
         customerType: order.customerId ? 'REGISTERED' : 'GUEST',
         legalAcceptances,
@@ -848,6 +1103,10 @@ export class OrdersService {
     });
 
     if (existing) {
+      this.assertIdempotencyRecordOwnership(
+        existing,
+        customerId ?? userId ?? null,
+      );
       if (existing.requestHash !== requestHash) {
         throw new BadRequestException({
           success: false,
@@ -1883,6 +2142,10 @@ export class OrdersService {
           where: { key: normalizedIdempotencyKey },
         });
         if (existing) {
+          this.assertIdempotencyRecordOwnership(
+            existing,
+            customerId ?? userId ?? null,
+          );
           if (existing.requestHash !== requestHash) {
             throw new BadRequestException({
               success: false,
@@ -2100,8 +2363,10 @@ export class OrdersService {
       });
     }
 
-    // Sanitización de la respuesta (Requerimiento 12)
-    const sanitizedOrder = { ...order };
+    const sanitizedOrder: any = {
+      ...order,
+      canCancel: user ? canCancelOrder(order, user) : false,
+    };
     delete sanitizedOrder.guestOrderAccessTokenHash;
 
     return sanitizedOrder;
@@ -2488,17 +2753,14 @@ export class OrdersService {
     const actorBranchId = actor?.branchId || actor?.assignedBranchId || null;
     const oldStatus = order.status;
 
-    // Idempotencia / No-Op: Si el estado actual es igual al nuevo estado solicitado
+    this.validateCustomerOwnership(actorRole, actorId, order.customerId);
+
+    const orderBranchId = order.delivery?.branchId || null;
+    this.validateBranchScope(actorRole, actorBranchId, orderBranchId);
+
     if (oldStatus === newStatus) {
       return { order, oldStatus, isNoOp: true };
     }
-
-    // 1. Validar propiedad si es un cliente
-    this.validateCustomerOwnership(actorRole, actorId, order.customerId);
-
-    // 2. Validar sucursal si el usuario operativo pertenece a una sucursal específica
-    const orderBranchId = order.delivery?.branchId || null;
-    this.validateBranchScope(actorRole, actorBranchId, orderBranchId);
 
     // 3. Validar transición y roles mediante la máquina de estados centralizada
     const transitionRule = this.getStateMachine().validateTransition(
@@ -4299,9 +4561,90 @@ export class OrdersService {
    * libera reservas activas transicionándolas a RELEASED, decrementa contadores reservados >= 0
    * y emite movimiento Kardex IN bajo bloqueo pesimista ordenado anti-deadlocks.
    */
+  async cancelOrder(
+    orderIdentifier: string,
+    actor?: any,
+    reason?: string,
+  ) {
+    const trimmed = (orderIdentifier || '').trim();
+    const isUuid = this.isValidUuid(trimmed);
+    const actorRole = this.resolveActorRole(actor);
+    const actorId =
+      actor?.id ??
+      actor?.customerId ??
+      actor?.userId ??
+      (typeof actor === 'string' ? actor : null);
+
+    return this.orderRepository.manager.transaction(async (tx) => {
+      const lockedOrder = await tx.findOne(Order, {
+        where: isUuid ? { id: trimmed } : { orderNumber: trimmed.toUpperCase() },
+        lock: { mode: 'pessimistic_write' },
+      });
+
+      if (!lockedOrder) {
+        throw new NotFoundException({
+          success: false,
+          code: 'ORDER_NOT_FOUND',
+          message: 'El pedido solicitado no existe',
+          error: {
+            code: 'ORDER_NOT_FOUND',
+            message: 'El pedido solicitado no existe',
+          },
+        });
+      }
+
+      this.validateCustomerOwnership(
+        actorRole,
+        actorId,
+        lockedOrder.customerId,
+      );
+
+      const order =
+        (await tx.findOne(Order, {
+          where: { id: lockedOrder.id },
+          relations: ['items', 'items.product', 'delivery', 'payment'],
+        })) ?? lockedOrder;
+
+      const orderBranchId = order.delivery?.branchId || null;
+      const actorBranchId = actor?.branchId || actor?.assignedBranchId || null;
+      this.validateBranchScope(actorRole, actorBranchId, orderBranchId);
+
+      const effectiveActor = actor ?? { role: 'ADMIN' };
+      if (!canCancelOrder(order, effectiveActor)) {
+        throw new ConflictException({
+          success: false,
+          code: 'ORDER_CANNOT_BE_CANCELLED',
+          message: 'El pedido no puede cancelarse en su estado actual',
+          error: {
+            code: 'ORDER_CANNOT_BE_CANCELLED',
+            message: 'El pedido no puede cancelarse en su estado actual',
+            details: {
+              orderId: order.id,
+              orderNumber: order.orderNumber,
+              status: order.status,
+              canCancel: false,
+            },
+          },
+        });
+      }
+
+      const outcome = await this.getCancellationCoordinator().cancelOrder(
+        order,
+        tx,
+        effectiveActor,
+        reason,
+      );
+
+      return {
+        ...outcome,
+        canCancel: false,
+      };
+    });
+  }
+
   async cancelStorePickupOrder(
     orderIdOrNumber: string,
-    options?: { changedById?: string; notes?: string },
+    options?: { changedById?: string; notes?: string; actor?: any },
     manager?: EntityManager,
   ): Promise<Order> {
     const runInTx = async (tx: EntityManager) => {
@@ -4355,7 +4698,17 @@ export class OrdersService {
         });
       }
 
-      // 2. Idempotencia: Si la orden ya se encuentra en estado CANCELLED, retornar de forma idempotente
+      if (options?.actor) {
+        const actorRole = this.resolveActorRole(options.actor);
+        const actorId =
+          options.actor?.id ??
+          options.actor?.customerId ??
+          options.actor?.userId ??
+          options.changedById ??
+          null;
+        this.validateCustomerOwnership(actorRole, actorId, order.customerId);
+      }
+
       if (order.status === OrderStatus.CANCELLED) {
         return order;
       }
@@ -4389,8 +4742,18 @@ export class OrdersService {
         await this.releaseOrderReservations(order.id, tx);
       }
 
-      // 5. Inhabilitar cobro si existiera pago en estado PENDING
-      if (typeof tx.update === 'function') {
+      if (payment && payment.status === PaymentStatus.APPROVED) {
+        payment.status = PaymentStatus.REFUND_PENDING;
+        payment.refundPendingAt = new Date();
+        payment.refundReference = null;
+        payment.refundedAt = null;
+        payment.refundIdempotencyKey =
+          payment.refundIdempotencyKey || `ref-pickup-${order.id}`;
+        payment.refundReason =
+          options?.notes ||
+          `Solicitud de reembolso por cancelación de retiro ${order.orderNumber || order.id}`;
+        await tx.save(Payment, payment);
+      } else if (typeof tx.update === 'function') {
         await tx.update(
           Payment,
           { orderId: order.id, status: PaymentStatus.PENDING },

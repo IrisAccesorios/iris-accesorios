@@ -195,8 +195,29 @@ export class AuthorizationService {
     }
 
     const effective = this.getEffectivePermissions(user);
-    // Comparacion exacta de permiso canonico: prohibe startsWith o conversiones ambiguas
     return requiredPermissions.every((perm) =>
+      effective.has(perm.trim().toLowerCase()),
+    );
+  }
+
+  hasAnyPermission(
+    user: SecurityUserContext,
+    requiredPermissions: string[],
+  ): boolean {
+    if (user.isActive === false) {
+      return false;
+    }
+
+    if (!requiredPermissions || requiredPermissions.length === 0) {
+      return true;
+    }
+
+    if (this.isPrivilegedAdmin(user.roles)) {
+      return true;
+    }
+
+    const effective = this.getEffectivePermissions(user);
+    return requiredPermissions.some((perm) =>
       effective.has(perm.trim().toLowerCase()),
     );
   }

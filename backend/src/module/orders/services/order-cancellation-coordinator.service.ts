@@ -1,6 +1,7 @@
 import {
   Injectable,
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
@@ -22,6 +23,7 @@ import { MovementChannel } from '../../inventory/enums/movement-channel.enum';
 import { syncInventoryStockAndProduct } from '../../inventory/helpers/sync-inventory-stock.helper';
 import { Product } from '../../products/entities/product.entity';
 import { maskSensitiveText } from '../utils/pii-masking.util';
+import { canCancelOrder } from '../helpers/can-cancel-order.helper';
 
 export interface CancellationResult {
   order: Order;
@@ -63,12 +65,32 @@ export class OrderCancellationCoordinatorService {
         : Math.random().toString(36).substring(2, 15));
 
     const oldStatus = order.status;
+    const actorRole = this.resolveActorRole(actor);
+    const actorId = actor?.id ?? actor?.customerId ?? actor?.userId ?? null;
 
-    // 1. Idempotencia / No-Op: Si la orden ya está cancelada, no volver a compensar
+    if (actorRole === 'CLIENTE') {
+      if (
+        !actorId ||
+        !order.customerId ||
+        String(order.customerId) !== String(actorId)
+      ) {
+        throw new ForbiddenException({
+          success: false,
+          error: {
+            code: 'FORBIDDEN_RESOURCE_ACCESS',
+            message:
+              'No está autorizado para cancelar un pedido de otro cliente',
+          },
+        });
+      }
+    }
+
     if (oldStatus === OrderStatus.CANCELLED) {
       let existingPayment: Payment | null = null;
       if (typeof tx.findOne === 'function') {
-        existingPayment = await tx.findOne(Payment, { where: { orderId: order.id } });
+        existingPayment = await tx.findOne(Payment, {
+          where: { orderId: order.id },
+        });
       }
       return {
         order,
@@ -84,59 +106,34 @@ export class OrderCancellationCoordinatorService {
       };
     }
 
-    // 2. Bloqueo de cambios en estados terminales irreversibles
-    if (oldStatus === OrderStatus.DELIVERED) {
-      throw new BadRequestException({
+    const effectiveActor = actor ?? { role: 'ADMIN' };
+    const orderForRule =
+      order.status !== undefined
+        ? order
+        : ({ ...order, status: OrderStatus.PENDING } as Order);
+
+    if (!canCancelOrder(orderForRule, effectiveActor)) {
+      throw new ConflictException({
         success: false,
+        code: 'ORDER_CANNOT_BE_CANCELLED',
+        message:
+          oldStatus === OrderStatus.DELIVERED
+            ? 'No se permite cancelar un pedido en estado terminal (DELIVERED)'
+            : 'No es posible cancelar el pedido en su estado actual para este rol',
         error: {
-          code: 'INVALID_STATUS_TRANSITION',
+          code:
+            oldStatus === OrderStatus.DELIVERED
+              ? 'INVALID_STATUS_TRANSITION'
+              : 'ORDER_CANNOT_BE_CANCELLED',
           message:
-            'No se permite cancelar un pedido en estado terminal (DELIVERED)',
+            oldStatus === OrderStatus.DELIVERED
+              ? 'No se permite cancelar un pedido en estado terminal (DELIVERED)'
+              : 'No es posible cancelar el pedido en su estado actual para este rol',
           details: {
             currentStatus: oldStatus,
             requestedStatus: OrderStatus.CANCELLED,
+            canCancel: false,
           },
-        },
-      });
-    }
-
-    // 3. Resolución de rol y autorización de cancelación según estado de despacho
-    const actorRole = this.resolveActorRole(actor);
-    const actorId = actor?.id || actor?.userId || null;
-
-    if (actorRole === 'CLIENTE') {
-      if (order.customerId && actorId && order.customerId !== actorId) {
-        throw new ForbiddenException({
-          success: false,
-          error: {
-            code: 'FORBIDDEN_RESOURCE_ACCESS',
-            message: 'No está autorizado para cancelar un pedido de otro cliente',
-          },
-        });
-      }
-
-      if (
-        oldStatus !== OrderStatus.NEW &&
-        oldStatus !== OrderStatus.PENDING
-      ) {
-        throw new ForbiddenException({
-          success: false,
-          error: {
-            code: 'FORBIDDEN_ROLE_TRANSITION',
-            message:
-              'No es posible cancelar el pedido porque ya se encuentra en preparación avanzada o en ruta',
-          },
-        });
-      }
-    }
-
-    if (oldStatus === OrderStatus.ON_ROUTE && actorRole !== 'ADMIN') {
-      throw new ForbiddenException({
-        success: false,
-        error: {
-          code: 'FORBIDDEN_ROLE_TRANSITION',
-          message:
-            'Solo un administrador puede cancelar un pedido que ya fue despachado en ruta',
         },
       });
     }
@@ -193,9 +190,6 @@ export class OrderCancellationCoordinatorService {
 
       if (payment) {
         if (payment.status === PaymentStatus.APPROVED) {
-          // BE-FIX-ORD-06: Desacoplamiento de stock físico y dinero.
-          // El stock se restauró físicamente en el paso anterior.
-          // El dinero no simula una devolución exitosa sin pasarela.
           const idempotencyKey =
             options?.refundIdempotencyKey ||
             payment.refundIdempotencyKey ||
@@ -204,27 +198,23 @@ export class OrderCancellationCoordinatorService {
           payment.status = PaymentStatus.REFUND_PENDING;
           payment.refundPendingAt = new Date();
           payment.refundIdempotencyKey = idempotencyKey;
+          payment.refundReference = null;
+          payment.refundedAt = null;
           payment.refundReason =
             reason ||
             `Solicitud de reembolso por cancelación de pedido ${order.orderNumber || order.id}`;
 
-          const simulation = options?.simulateGateway;
-          if (simulation === 'FAIL') {
+          if (options?.simulateGateway === 'FAIL') {
             payment.status = PaymentStatus.REFUND_FAILED;
             payment.refundFailedReason =
               'Pasarela externa rechazó el reembolso: Fondos insuficientes en cuenta de liquidación (Error 502)';
             paymentUpdatedStatus = PaymentStatus.REFUND_FAILED;
-          } else if (simulation === 'PENDING') {
-            payment.status = PaymentStatus.REFUND_PENDING;
-            paymentUpdatedStatus = PaymentStatus.REFUND_PENDING;
           } else {
-            payment.status = PaymentStatus.REFUNDED;
-            payment.refundReference = `gw_rf_${activeCorrelationId.substring(0, 8).toUpperCase()}`;
-            payment.refundedAt = new Date();
             payment.refundFailedReason = null;
-            paymentUpdatedStatus = PaymentStatus.REFUNDED;
+            paymentUpdatedStatus = PaymentStatus.REFUND_PENDING;
           }
-          payment.externalReference = payment.externalReference || activeCorrelationId;
+          payment.externalReference =
+            payment.externalReference || activeCorrelationId;
           await tx.save(Payment, payment);
         } else {
           payment.status = PaymentStatus.CANCELLED;

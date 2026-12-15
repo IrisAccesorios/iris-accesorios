@@ -236,13 +236,13 @@ export class OrderStateTransitionService {
     const actorBranchId = actor?.branchId || actor?.assignedBranchId || null;
     const oldStatus = order.status;
 
-    if (oldStatus === newStatus) {
-      return { order, oldStatus, isNoOp: true };
-    }
-
     this.validateCustomerOwnership(actorRole, actorId, order.customerId);
     const orderBranchId = order.delivery?.branchId || null;
     this.validateBranchScope(actorRole, actorBranchId, orderBranchId);
+
+    if (oldStatus === newStatus) {
+      return { order, oldStatus, isNoOp: true };
+    }
 
     const transitionRule = this.getStateMachine().validateTransition(
       oldStatus,

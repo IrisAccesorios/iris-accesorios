@@ -135,12 +135,21 @@ export class PaymentsService {
         throw new NotFoundException(`Pago con ID ${paymentId} no encontrado`);
       }
 
-      // Idempotencia: si ya está REFUNDED, no reintentar cobros
       if (payment.status === PaymentStatus.REFUNDED) {
         return {
           payment,
           gatewayStatus: 'APPROVED',
-          message: 'El pago ya se encuentra completamente reembolsado (operación idempotente)',
+          message:
+            'El pago ya se encuentra completamente reembolsado (operación idempotente)',
+        };
+      }
+
+      if (payment.status === PaymentStatus.REFUND_PENDING) {
+        return {
+          payment,
+          gatewayStatus: 'PENDING',
+          message:
+            'La solicitud de reembolso ya se encuentra registrada en estado REFUND_PENDING',
         };
       }
 
@@ -153,15 +162,14 @@ export class PaymentsService {
 
       payment.status = PaymentStatus.REFUND_PENDING;
       payment.refundPendingAt = new Date();
+      payment.refundReference = null;
+      payment.refundedAt = null;
       payment.refundIdempotencyKey = idempotencyKey;
       if (dto.reason) {
         payment.refundReason = dto.reason;
       }
-      await tx.save(Payment, payment);
 
-      // Simulación determinista / invocación de la pasarela financiera
-      const simulation = dto.simulateGateway;
-      if (simulation === 'FAIL') {
+      if (dto.simulateGateway === 'FAIL') {
         payment.status = PaymentStatus.REFUND_FAILED;
         payment.refundFailedReason =
           'Pasarela bancaria rechazó la devolución: Error 502 / Fondos en balance de liquidación insuficientes';
@@ -169,26 +177,19 @@ export class PaymentsService {
         return {
           payment,
           gatewayStatus: 'FAILED',
-          message: 'La solicitud de reembolso fue rechazada por la pasarela externa',
-        };
-      } else if (simulation === 'PENDING') {
-        return {
-          payment,
-          gatewayStatus: 'PENDING',
-          message: 'Solicitud de reembolso registrada; pendiente de liquidación asíncrona',
-        };
-      } else {
-        payment.status = PaymentStatus.REFUNDED;
-        payment.refundReference = `gw_rf_${Math.random().toString(36).substring(2, 12).toUpperCase()}`;
-        payment.refundedAt = new Date();
-        payment.refundFailedReason = null;
-        await tx.save(Payment, payment);
-        return {
-          payment,
-          gatewayStatus: 'APPROVED',
-          message: 'Reembolso ejecutado y acreditado exitosamente por la pasarela',
+          message:
+            'La solicitud de reembolso fue rechazada por la pasarela externa',
         };
       }
+
+      payment.refundFailedReason = null;
+      await tx.save(Payment, payment);
+      return {
+        payment,
+        gatewayStatus: 'PENDING',
+        message:
+          'Solicitud de reembolso registrada en estado REFUND_PENDING; pendiente de liquidación verificada',
+      };
     });
   }
 
@@ -235,14 +236,15 @@ export class PaymentsService {
             : `Conciliación manual: ${dto.notes}`;
         }
       } else if (dto.action === ReconciliationAction.RETRY_GATEWAY) {
-        payment.status = PaymentStatus.REFUNDED;
-        payment.refundReference = `gw_retry_${Math.random().toString(36).substring(2, 12).toUpperCase()}`;
-        payment.refundedAt = new Date();
+        payment.status = PaymentStatus.REFUND_PENDING;
+        payment.refundPendingAt = new Date();
+        payment.refundReference = null;
+        payment.refundedAt = null;
         payment.refundFailedReason = null;
         if (dto.notes) {
           payment.refundReason = payment.refundReason
-            ? `${payment.refundReason} | Reintento exitoso: ${dto.notes}`
-            : `Reintento pasarela exitoso: ${dto.notes}`;
+            ? `${payment.refundReason} | Reintento solicitado: ${dto.notes}`
+            : `Reintento de reembolso solicitado: ${dto.notes}`;
         }
       } else if (dto.action === ReconciliationAction.MARK_FAILED) {
         payment.status = PaymentStatus.REFUND_FAILED;

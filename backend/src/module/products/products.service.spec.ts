@@ -366,6 +366,60 @@ describe('ProductsService', () => {
       expect(queryRunnerMock.rollbackTransaction).toHaveBeenCalled();
     });
 
+    it('FE-04: incluye código estable INVENTORY_ALREADY_PUBLISHED en prevalidación y en carrera concurrente PostgreSQL 23505 sin exponer SQL crudo', async () => {
+      queryRunnerMock.manager.findOne.mockResolvedValueOnce(mockInventory);
+      managerQueryBuilderMock.getOne.mockResolvedValueOnce({ id: 'otro-prod-id' });
+
+      try {
+        await service.create(validDto);
+        fail('Debió lanzar ConflictException');
+      } catch (err: any) {
+        expect(err).toBeInstanceOf(ConflictException);
+        expect(err.getStatus()).toBe(409);
+        expect(err.getResponse()).toEqual({
+          code: 'INVENTORY_ALREADY_PUBLISHED',
+          message:
+            'El inventario seleccionado ya se encuentra asociado a un producto activo',
+        });
+      }
+
+      queryRunnerMock.manager.findOne
+        .mockResolvedValueOnce(mockInventory)
+        .mockResolvedValueOnce(mockInventoryDetail);
+      managerQueryBuilderMock.getOne.mockResolvedValueOnce(null);
+      const pgUniqueRaceError = Object.assign(
+        new Error(
+          'duplicate key value violates unique constraint "UQ_products_inventory_id" INSERT INTO "products"...',
+        ),
+        {
+          code: '23505',
+          constraint: 'UQ_products_inventory_id',
+          detail: 'Key (inventory_id)=(inv-uuid-1) already exists.',
+          query: 'INSERT INTO "products" ("inventory_id") VALUES ($1)',
+        },
+      );
+      queryRunnerMock.manager.save.mockRejectedValueOnce(pgUniqueRaceError);
+
+      try {
+        await service.create(validDto);
+        fail('Debió mapear 23505 a ConflictException 409');
+      } catch (err: any) {
+        expect(err).toBeInstanceOf(ConflictException);
+        expect(err.getStatus()).toBe(409);
+        const body = err.getResponse();
+        expect(body).toEqual({
+          code: 'INVENTORY_ALREADY_PUBLISHED',
+          message:
+            'El inventario seleccionado ya se encuentra asociado a un producto activo',
+        });
+        expect(JSON.stringify(body)).not.toContain('INSERT INTO');
+        expect(JSON.stringify(body)).not.toContain('UQ_products_inventory_id');
+      }
+
+      expect(queryRunnerMock.rollbackTransaction).toHaveBeenCalled();
+      expect(queryRunnerMock.release).toHaveBeenCalled();
+    });
+
     it('debe lanzar UnprocessableEntityException si hay descuento sin fecha de fin', async () => {
       const dtoDiscountNoDate: CreateProductDto = {
         ...validDto,

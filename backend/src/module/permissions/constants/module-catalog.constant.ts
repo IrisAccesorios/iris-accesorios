@@ -27,6 +27,8 @@ const PURCHASES_PERMISSIONS: readonly string[] = Object.freeze([
   'purchases:approve',
   'purchases:receive',
   'purchases:write',
+  'suppliers:read',
+  'providers:read',
 ]);
 
 const PRODUCTS_PERMISSIONS: readonly string[] = Object.freeze([

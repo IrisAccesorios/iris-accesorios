@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Supplier } from '../entities/supplier.entity';
+import { SUPPLIER_TAXPAYER_TYPES } from './create-supplier.dto';
 
 export class SupplierResponseDto {
   @ApiProperty({
@@ -9,7 +10,7 @@ export class SupplierResponseDto {
   id!: string;
 
   @ApiProperty({
-    description: 'Nombre del proveedor',
+    description: 'Nombre comercial del proveedor',
     example: 'Distribuidora San Salvador',
   })
   name!: string;
@@ -22,8 +23,7 @@ export class SupplierResponseDto {
   contactName?: string | null;
 
   @ApiPropertyOptional({
-    description:
-      'Teléfono de contacto formateado E.164 para El Salvador (+503)',
+    description: 'Teléfono de contacto formateado E.164 para El Salvador (+503)',
     example: '+50375943334',
     nullable: true,
   })
@@ -42,6 +42,35 @@ export class SupplierResponseDto {
     nullable: true,
   })
   address?: string | null;
+
+  @ApiPropertyOptional({
+    description: 'Número de Registro de Contribuyente (NRC)',
+    example: '123456-7',
+    nullable: true,
+  })
+  nrc?: string | null;
+
+  @ApiPropertyOptional({
+    description: 'Tipo de contribuyente',
+    enum: SUPPLIER_TAXPAYER_TYPES,
+    example: 'GRAN_CONTRIBUYENTE',
+    nullable: true,
+  })
+  taxpayerType?: string | null;
+
+  @ApiPropertyOptional({
+    description: 'Número de Identificación Tributaria (NIT)',
+    example: '0614-290290-101-2',
+    nullable: true,
+  })
+  nit?: string | null;
+
+  @ApiPropertyOptional({
+    description: 'Actividad económica o giro del proveedor',
+    example: 'Venta al por mayor de accesorios y bisutería',
+    nullable: true,
+  })
+  economicActivity?: string | null;
 
   @ApiProperty({
     description: 'Fecha de creación del registro',
@@ -63,6 +92,10 @@ export class SupplierResponseDto {
       phone: entity.phone ?? null,
       email: entity.email ?? null,
       address: entity.address ?? null,
+      nrc: entity.nrc ?? null,
+      taxpayerType: entity.taxpayerType ?? null,
+      nit: entity.nit ?? null,
+      economicActivity: entity.economicActivity ?? null,
       createdAt: entity.createdAt,
       updatedAt: entity.updatedAt,
     };

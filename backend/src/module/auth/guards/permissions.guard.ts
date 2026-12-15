@@ -117,6 +117,7 @@ export class PermissionsGuard implements CanActivate {
 
     const userContext = {
       userId: user.userId || user.id,
+      isActive: user.isActive,
       roles: userRoles,
       modulePermissions: userModules,
       permissions: userPermissions,
@@ -133,7 +134,6 @@ export class PermissionsGuard implements CanActivate {
     }
 
     if (hasRequiredPermissions) {
-      // Comparacion exacta de permiso canonico: prohibe startsWith o conversiones ambiguas
       const canAccess = authService.hasAllPermissions(
         userContext,
         requiredPermissions!,
@@ -146,11 +146,9 @@ export class PermissionsGuard implements CanActivate {
     }
 
     if (hasRequiredAnyPermissions) {
-      const userPermSet = new Set(
-        userPermissions.map((p: string) => p.toLowerCase().trim()),
-      );
-      const hasAny = requiredAnyPermissions.some((perm) =>
-        userPermSet.has(perm.toLowerCase().trim()),
+      const hasAny = authService.hasAnyPermission(
+        userContext,
+        requiredAnyPermissions,
       );
       if (!hasAny) {
         throw new ForbiddenException(

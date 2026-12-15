@@ -163,4 +163,37 @@ describe('AuthorizationService (BE-EQP02-06)', () => {
       ).toBe(false);
     });
   });
+
+  describe('FE-03: Módulo Compras permite lectura de proveedores sin escritura', () => {
+    it('otorga suppliers:read y providers:read a purchases, manteniendo bloqueados suppliers:create/update/delete', () => {
+      const purchasesUser = {
+        userId: 'u-purchases',
+        roles: ['EMPLEADO'],
+        modulePermissions: [ModuleCode.PURCHASES],
+        isActive: true,
+        tokenVersion: 1,
+      };
+      const perms = service.getEffectivePermissions(purchasesUser);
+
+      expect(perms.has('purchases:read')).toBe(true);
+      expect(perms.has('suppliers:read')).toBe(true);
+      expect(perms.has('providers:read')).toBe(true);
+      expect(perms.has('suppliers:create')).toBe(false);
+      expect(perms.has('suppliers:update')).toBe(false);
+      expect(perms.has('suppliers:delete')).toBe(false);
+
+      expect(
+        service.hasAnyPermission(purchasesUser, ['suppliers:read', 'purchases:read']),
+      ).toBe(true);
+      expect(
+        service.hasAllPermissions(purchasesUser, ['suppliers:create']),
+      ).toBe(false);
+      expect(
+        service.hasAnyPermission(
+          { userId: 'u-other', roles: ['EMPLEADO'], modulePermissions: ['pos'], isActive: true },
+          ['suppliers:read', 'providers:read', 'purchases:read'],
+        ),
+      ).toBe(false);
+    });
+  });
 });

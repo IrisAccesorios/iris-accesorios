@@ -1,4 +1,8 @@
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+} from '@nestjs/common';
 import { OrderCancellationCoordinatorService } from './order-cancellation-coordinator.service';
 import { Order } from '../entities/order.entity';
 import { OrderStatus } from '../enums/order-status.enum';
@@ -54,10 +58,10 @@ describe('OrderCancellationCoordinatorService', () => {
 
       await expect(
         service.cancelOrder(order as Order, mockTx, { role: 'ADMIN' }, 'Prueba'),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(ConflictException);
     });
 
-    it('debe rechazar cancelacion de un pedido ON_ROUTE si el solicitante es CLIENTE', async () => {
+    it('debe rechazar con 409 ConflictException cancelacion de un pedido ON_ROUTE si el solicitante es CLIENTE propietario', async () => {
       const order: Partial<Order> = {
         id: 'ord-102',
         orderNumber: 'ORD-102',
@@ -74,7 +78,7 @@ describe('OrderCancellationCoordinatorService', () => {
           { role: 'CLIENTE', id: 'customer-1' },
           'No quiero el pedido',
         ),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(ConflictException);
     });
 
     it('debe permitir cancelacion de un pedido ON_ROUTE si el solicitante es ADMIN', async () => {
@@ -130,7 +134,7 @@ describe('OrderCancellationCoordinatorService', () => {
   });
 
   describe('cancelOrder - CARD Orders (PHYSICAL_STOCK_RESTORE)', () => {
-    it('debe restaurar stock fisico en InventoryDetail, crear Kardex IN y marcar pago como REFUNDED', async () => {
+    it('debe restaurar stock fisico en InventoryDetail, crear Kardex IN y dejar pago APPROVED en REFUND_PENDING sin simular reembolso falso', async () => {
       const item1: Partial<OrderItem> = {
         id: 'item-1',
         sku: 'SKU-SHIRT-M',
@@ -209,10 +213,11 @@ describe('OrderCancellationCoordinatorService', () => {
       expect(movement.data.stockBefore).toBe(5);
       expect(movement.data.stockAfter).toBe(7);
 
-      // Verificar actualizacion de pago
-      expect(existingPayment.status).toBe(PaymentStatus.REFUNDED);
-      expect(existingPayment.refundReference).toBeDefined();
+      expect(existingPayment.status).toBe(PaymentStatus.REFUND_PENDING);
+      expect(existingPayment.refundReference).toBeNull();
+      expect(existingPayment.refundedAt).toBeNull();
       expect(existingPayment.refundIdempotencyKey).toBeDefined();
+      expect(result.financialStatus).toBe('REFUND_PENDING');
 
       // Verificar historial de auditoria
       const history = createdEntities.find((e) => e.entityClass === OrderStatusHistory);

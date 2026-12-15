@@ -183,7 +183,7 @@ export class EcommerceAuthController {
   })
   @ApiConflictResponse({
     description:
-      'El correo o DUI ya se encuentra registrado (EMAIL_ALREADY_EXISTS / DUI_ALREADY_EXISTS)',
+      'El correo o DUI ya se encuentra registrado en una cuenta activa (EMAIL_ALREADY_EXISTS / DUI_ALREADY_EXISTS). Los correos y DUI de cuentas dadas de baja (deleted_at IS NOT NULL) pueden reutilizarse en un nuevo registro.',
     schema: {
       type: 'object',
       properties: {

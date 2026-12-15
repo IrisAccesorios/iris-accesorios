@@ -222,6 +222,27 @@ export class OrdersController {
     return this.ordersService.updateStatus(id, updateOrderStatusDto, req?.user);
   }
 
+  @Post(':id/cancel')
+  @UseGuards(OrderStatusAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Cancelar una orden aplicando propiedad y regla canCancelOrder',
+  })
+  @ApiResponse({ status: 200, description: 'Orden cancelada exitosamente' })
+  @ApiResponse({ status: 403, description: 'Intento de cancelar orden ajena' })
+  @ApiResponse({ status: 404, description: 'Orden no encontrada' })
+  @ApiResponse({
+    status: 409,
+    description: 'El pedido no puede cancelarse en su estado actual (ORDER_CANNOT_BE_CANCELLED)',
+  })
+  cancelOrder(
+    @Param('id') id: string,
+    @Body('reason') reason?: string,
+    @Req() req?: any,
+  ) {
+    return this.ordersService.cancelOrder(id, req?.user, reason);
+  }
+
   @Get(':id/composite-status')
   @ApiOperation({
     summary: 'Consultar estado compuesto de orden, stock y pasarela de pago',

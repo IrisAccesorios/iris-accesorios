@@ -12,11 +12,15 @@ import {
   forwardRef,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { IsNull, Repository, EntityManager } from 'typeorm';
+import { In, IsNull, Repository, EntityManager } from 'typeorm';
+import * as bcrypt from 'bcrypt';
 import { Response } from 'express';
 import { Customer } from './entities/customer.entity';
 import { CustomerAddress } from './entities/customer-address.entity';
+import { CustomerFavorite } from './entities/customer-favorite.entity';
 import { EcommerceAuthSession } from './entities/ecommerce-auth-session.entity';
+import { Order } from '../orders/entities/order.entity';
+import { OrderStatus } from '../orders/enums/order-status.enum';
 import { CustomerFavoritesService } from './customer-favorites.service';
 import { LocationsService } from '../locations/locations.service';
 import { JwtService } from '@nestjs/jwt';
@@ -141,9 +145,36 @@ export class CustomersService {
     }
   }
 
-  /**
-   * Crea un nuevo cliente validando unicidad a nivel de negocio.
-   */
+  private mapUniqueCustomerConstraintError(
+    error: any,
+    email: string,
+    dui: string,
+  ): never {
+    const pgCode = error?.code ?? error?.driverError?.code;
+    if (pgCode === '23505') {
+      const constraint = String(
+        error?.constraint ?? error?.driverError?.constraint ?? '',
+      ).toLowerCase();
+      const detail = String(
+        error?.detail ?? error?.driverError?.detail ?? '',
+      ).toLowerCase();
+      if (constraint.includes('dui') || detail.includes('(dui)')) {
+        throw new ConflictException({
+          code: 'DUI_ALREADY_EXISTS',
+          message: 'El DUI ya está registrado por otro cliente activo',
+          details: { dui: this.normalizeDui(dui) },
+        });
+      }
+      throw new ConflictException({
+        code: 'EMAIL_ALREADY_EXISTS',
+        message:
+          'El correo electrónico ya está registrado por otro cliente activo',
+        details: { email: this.normalizeEmail(email) },
+      });
+    }
+    throw error;
+  }
+
   async create(data: Partial<Customer>): Promise<Customer> {
     await this.validateUniqueness(data.email || '', data.dui || '');
 
@@ -205,9 +236,15 @@ export class CustomersService {
       });
     }
 
-    // 4. Ejecutar la creación en una transacción única de base de datos
-    const result = await this.customerRepository.manager.transaction(
-      async (manager) => {
+    let result: {
+      customer: Customer;
+      accessToken: string;
+      rawRefreshToken: string;
+      cookieMaxAge: number | undefined;
+    };
+    try {
+      result = await this.customerRepository.manager.transaction(
+        async (manager) => {
         const customer = manager.create(Customer, {
           fullName: dto.fullName,
           email: dto.email,
@@ -284,14 +321,17 @@ export class CustomersService {
         // rememberMe es false por defecto en el registro
         const cookieMaxAge = COOKIE_TTL_SHORT;
 
-        return {
-          customer: savedCustomer,
-          accessToken,
-          rawRefreshToken,
-          cookieMaxAge,
-        };
-      },
-    );
+          return {
+            customer: savedCustomer,
+            accessToken,
+            rawRefreshToken,
+            cookieMaxAge,
+          };
+        },
+      );
+    } catch (error: any) {
+      this.mapUniqueCustomerConstraintError(error, dto.email, dto.dui);
+    }
 
     if (result?.customer && this.eventsPublisher) {
       this.eventsPublisher.publishCustomerRegistered(
@@ -1142,10 +1182,10 @@ export class CustomersService {
   ): Promise<Customer> {
     const normalizedEmail = this.normalizeEmail(email);
     const customer = await this.customerRepository.findOne({
-      where: { email: normalizedEmail },
+      where: { email: normalizedEmail, deletedAt: IsNull() },
     });
 
-    if (!customer) {
+    if (!customer || customer.deletedAt) {
       throw new UnauthorizedException({
         code: 'INVALID_CREDENTIALS',
         message: 'Las credenciales proporcionadas no son válidas',
@@ -1338,5 +1378,103 @@ export class CustomersService {
     await this.customerRepository.restore(customerId);
     customer.isActive = true;
     return await this.customerRepository.save(customer);
+  }
+
+  async deleteMyAccount(
+    customerId: string,
+    currentPassword: string,
+  ): Promise<{ deletedAt: string }> {
+    if (
+      !currentPassword ||
+      typeof currentPassword !== 'string' ||
+      currentPassword.trim().length === 0
+    ) {
+      throw new BadRequestException({
+        code: 'VALIDATION_ERROR',
+        message: 'La contraseña actual es obligatoria',
+      });
+    }
+
+    const nonTerminalOrderStatuses: OrderStatus[] = [
+      OrderStatus.NEW,
+      OrderStatus.PENDING,
+      OrderStatus.ON_ROUTE,
+      OrderStatus.READY_FOR_PICKUP,
+    ];
+
+    const outcome = await this.customerRepository.manager.transaction(
+      async (manager) => {
+        const customer = await manager.findOne(Customer, {
+          where: { id: customerId, deletedAt: IsNull() },
+          lock: { mode: 'pessimistic_write' },
+        });
+
+        if (!customer || customer.deletedAt || !customer.isActive) {
+          throw new NotFoundException({
+            code: 'CUSTOMER_NOT_FOUND',
+            message: 'La cuenta del cliente no existe o ya fue eliminada',
+          });
+        }
+
+        const isBcryptHash = /^\$2[aby]\$/.test(customer.passwordHash || '');
+        const isPasswordValid = isBcryptHash
+          ? await bcrypt.compare(currentPassword, customer.passwordHash)
+          : await this.hashService.comparePassword(
+              currentPassword,
+              customer.passwordHash,
+            );
+
+        if (!isPasswordValid) {
+          throw new UnauthorizedException({
+            code: 'INVALID_PASSWORD',
+            message: 'La contraseña actual es incorrecta',
+          });
+        }
+
+        const pendingOrdersCount = await manager.count(Order, {
+          where: {
+            customerId: customer.id,
+            status: In(nonTerminalOrderStatuses),
+          },
+        });
+
+        if (pendingOrdersCount > 0) {
+          throw new ConflictException({
+            code: 'CUSTOMER_HAS_PENDING_ORDERS',
+            message:
+              'No puedes eliminar tu cuenta mientras tengas pedidos pendientes o en curso',
+            details: { pendingOrdersCount },
+          });
+        }
+
+        const now = new Date();
+        customer.isActive = false;
+        customer.deletedAt = now;
+        customer.credentialVersion = (customer.credentialVersion ?? 0) + 1;
+        await manager.save(Customer, customer);
+
+        await manager.update(
+          EcommerceAuthSession,
+          { customerId: customer.id, revokedAt: IsNull() },
+          { revokedAt: now },
+        );
+
+        await manager.delete(CustomerFavorite, { customerId: customer.id });
+
+        return { deletedAt: now.toISOString() };
+      },
+    );
+
+    if (this.favoritesService) {
+      await this.favoritesService
+        .handleCustomerDeletion(customerId)
+        .catch(() => undefined);
+    }
+
+    this.logger.log(
+      `[CustomerSelfDelete] Auto-baja completada para customerId=${customerId}`,
+    );
+
+    return outcome;
   }
 }
