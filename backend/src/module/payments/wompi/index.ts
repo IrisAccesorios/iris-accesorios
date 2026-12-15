@@ -30,4 +30,5 @@ export * from './domain/wompi-domain-errors';
 export * from './domain/wompi-payment-state-machine.service';
 export * from './webhook/wompi-webhook-payload-sanitizer.util';
 export * from './webhook/wompi-webhook-dedup.util';
+export * from './webhook/wompi-webhook-signature.service';
 export * from './providers/mock-wompi.provider';

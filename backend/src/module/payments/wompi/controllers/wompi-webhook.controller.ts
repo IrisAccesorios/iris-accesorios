@@ -19,6 +19,7 @@ import type { Request } from 'express';
 import { PaymentProvider } from '../../enums/payment-provider.enum';
 import { PaymentWebhookEventRepository } from '../../repositories/payment-webhook-event.repository';
 import { sanitizeWompiLogString } from '../http/wompi-log-sanitizer.util';
+import { WompiWebhookSignatureService } from '../webhook/wompi-webhook-signature.service';
 
 export const DEFAULT_WOMPI_WEBHOOK_MAX_BODY_BYTES = 262_144; // 256 KB
 
@@ -33,6 +34,7 @@ export class WompiWebhookController {
 
   constructor(
     private readonly webhookEventRepository: PaymentWebhookEventRepository,
+    private readonly signatureService: WompiWebhookSignatureService,
     @Optional()
     private readonly configService?: ConfigService,
   ) {}
@@ -94,6 +96,9 @@ export class WompiWebhookController {
         message: 'El encabezado wompi_hash es obligatorio.',
       });
     }
+
+    // Validar criptográficamente HMAC-SHA256 sobre rawBody ANTES de persistir o encolar
+    this.signatureService.verifySignatureOrThrow(rawBuffer, wompiHash);
 
     const parsedPayload = this.resolvePlainJsonPayload(req, rawBuffer);
     const correlationId =

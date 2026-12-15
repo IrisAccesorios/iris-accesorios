@@ -549,6 +549,27 @@ export class WompiConfigService {
     });
   }
 
+  /**
+   * Retorna el secreto de verificación de firma HMAC-SHA256 de webhooks por ambiente.
+   * Prioriza `WOMPI_WEBHOOK_SECRET` y usa `WOMPI_CLIENT_SECRET` como respaldo explícito.
+   */
+  public getWebhookVerificationSecret(): string {
+    if (!this.snapshot.enabled) {
+      throw new Error(
+        'No se puede verificar firma de webhook Wompi cuando WOMPI_ENABLED=false',
+      );
+    }
+    const secret =
+      this.snapshot.credentials.webhookSecret ||
+      this.snapshot.credentials.clientSecret;
+    if (!secret) {
+      throw new Error(
+        'Secreto de webhook Wompi no configurado (WOMPI_WEBHOOK_SECRET / WOMPI_CLIENT_SECRET)',
+      );
+    }
+    return secret;
+  }
+
   public toJSON() {
     return {
       enabled: this.snapshot.enabled,

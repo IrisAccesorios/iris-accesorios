@@ -15,6 +15,9 @@ import * as crypto from 'crypto';
 import request from 'supertest';
 import { PaymentProvider } from '../../enums/payment-provider.enum';
 import { PaymentWebhookEventRepository } from '../../repositories/payment-webhook-event.repository';
+import { WompiConfigService } from '../config/wompi-config.service';
+import { WompiEnvironment } from '../config/wompi-env.validators';
+import { WompiWebhookSignatureService } from '../webhook/wompi-webhook-signature.service';
 import { WompiWebhookController } from './wompi-webhook.controller';
 
 class DummyDto {
@@ -32,6 +35,7 @@ class DummyRegressionController {
 
 describe('WompiWebhookController (BE-WOMPI-21)', () => {
   let app: INestApplication;
+  const webhookSecret = 'test-webhook-secret';
   const mockWebhookRepo = {
     recordInboundEvent: jest.fn(),
   };
@@ -40,6 +44,10 @@ describe('WompiWebhookController (BE-WOMPI-21)', () => {
       if (key === 'WOMPI_WEBHOOK_MAX_BODY_BYTES') return 1024;
       return undefined;
     }),
+  };
+  const mockWompiConfig = {
+    getWebhookVerificationSecret: jest.fn().mockReturnValue(webhookSecret),
+    getEnvironment: jest.fn().mockReturnValue(WompiEnvironment.TEST),
   };
 
   beforeEach(async () => {
@@ -52,6 +60,8 @@ describe('WompiWebhookController (BE-WOMPI-21)', () => {
     const moduleRef = await Test.createTestingModule({
       controllers: [WompiWebhookController, DummyRegressionController],
       providers: [
+        WompiWebhookSignatureService,
+        { provide: WompiConfigService, useValue: mockWompiConfig },
         { provide: PaymentWebhookEventRepository, useValue: mockWebhookRepo },
         { provide: ConfigService, useValue: mockConfig },
       ],
@@ -157,11 +167,36 @@ describe('WompiWebhookController (BE-WOMPI-21)', () => {
       new Error('DB connection lost'),
     );
 
+    const payload = JSON.stringify({ IdTransaccion: 'TX-DB-FAIL' });
+    const sig = crypto
+      .createHmac('sha256', webhookSecret)
+      .update(payload)
+      .digest('hex');
+
     await request(app.getHttpServer())
       .post('/api/v1/payments/wompi/webhook')
       .set('Content-Type', 'application/json')
-      .set('wompi_hash', 'valid-hash-123')
-      .send({ IdTransaccion: 'TX-DB-FAIL' })
+      .set('wompi_hash', sig)
+      .send(payload)
       .expect(500);
+  });
+
+  it('rechaza con 401 y no persiste si la firma wompi_hash es inválida o el body fue alterado', async () => {
+    const original = JSON.stringify({ IdTransaccion: 'TX-ORIG', Monto: 44.0 });
+    const sig = crypto
+      .createHmac('sha256', webhookSecret)
+      .update(original)
+      .digest('hex');
+
+    const altered = JSON.stringify({ IdTransaccion: 'TX-ORIG', Monto: 1.0 });
+
+    await request(app.getHttpServer())
+      .post('/api/v1/payments/wompi/webhook')
+      .set('Content-Type', 'application/json')
+      .set('wompi_hash', sig)
+      .send(altered)
+      .expect(401);
+
+    expect(mockWebhookRepo.recordInboundEvent).not.toHaveBeenCalled();
   });
 });
