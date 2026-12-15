@@ -13,6 +13,8 @@ import { OrderStatusHistory } from '../entities/order-status-history.entity';
 import { Payment } from '../../payments/entities/payment.entity';
 import { PaymentMethod } from '../../payments/enums/payment-method.enum';
 import { PaymentStatus } from '../../payments/enums/payment-status.enum';
+import { PaymentAttempt } from '../../payments/entities/payment-attempt.entity';
+import { PaymentAttemptStatus } from '../../payments/enums/payment-attempt-status.enum';
 import { InventoryReservation } from '../../inventory/entities/inventory-reservation.entity';
 import { ReservationStatus } from '../../inventory/enums/reservation-status.enum';
 import { Inventory } from '../../inventory/entities/inventory.entity';
@@ -142,6 +144,32 @@ export class OrderCancellationCoordinatorService {
     let payment: Payment | null = null;
     if (typeof tx.findOne === 'function') {
       payment = await tx.findOne(Payment, { where: { orderId: order.id } });
+    }
+
+    if (
+      payment?.paymentMethod === PaymentMethod.WOMPI &&
+      payment.id &&
+      typeof tx.find === 'function'
+    ) {
+      const attempts = await tx.find(PaymentAttempt, {
+        where: { paymentId: payment.id },
+      });
+      const hasUncertainAttempt =
+        Array.isArray(attempts) &&
+        attempts.some((a) => a.status === PaymentAttemptStatus.UNKNOWN);
+      if (hasUncertainAttempt) {
+        throw new ConflictException({
+          success: false,
+          code: 'ORDER_CANCELLATION_BLOCKED_BY_PAYMENT',
+          message:
+            'No se puede cancelar el pedido mientras el cobro WOMPI permanezca en estado UNKNOWN o bajo conciliación.',
+          error: {
+            code: 'ORDER_CANCELLATION_BLOCKED_BY_PAYMENT',
+            message:
+              'No se puede cancelar el pedido mientras el cobro WOMPI permanezca en estado UNKNOWN o bajo conciliación.',
+          },
+        });
+      }
     }
 
     const isPayAtStore =

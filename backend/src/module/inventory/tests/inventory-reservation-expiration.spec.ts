@@ -8,6 +8,11 @@ import { ProductVariantConfig } from '../../products/entities/product-variant-co
 import { ReservationStatus } from '../enums/reservation-status.enum';
 import { Order } from '../../orders/entities/order.entity';
 import { OrderStatus } from '../../orders/enums/order-status.enum';
+import { Payment } from '../../payments/entities/payment.entity';
+import { PaymentMethod } from '../../payments/enums/payment-method.enum';
+import { PaymentStatus } from '../../payments/enums/payment-status.enum';
+import { PaymentAttempt } from '../../payments/entities/payment-attempt.entity';
+import { PaymentAttemptStatus } from '../../payments/enums/payment-attempt-status.enum';
 import { InventoryEventsPublisherService } from '../services/inventory-events-publisher.service';
 import { DataSource } from 'typeorm';
 
@@ -335,6 +340,67 @@ describe('InventoryAvailabilityService - BE-FIX-INV-06: Expiración Automática 
       expect(worker2Result.expiredCount).toBe(1);
       expect(batch1Res.status).toBe(ReservationStatus.EXPIRED);
       expect(batch2Res.status).toBe(ReservationStatus.EXPIRED);
+    });
+
+    it('BE-WOMPI-16: debe excluir reservas WOMPI cuyo pago esté APPROVED o con intento UNKNOWN / en conciliación activa', async () => {
+      const now = new Date('2026-10-27T12:00:00Z');
+      const resUnknown = {
+        id: 'res-wmp-unk',
+        orderId: 'ord-wmp-unk',
+        status: ReservationStatus.ACTIVE,
+        quantity: 1,
+        expiresAt: new Date('2026-10-27T10:00:00Z'),
+        inventoryId: 'inv-1',
+      };
+
+      mockDataSource.transaction.mockImplementation(async (cb: any) => {
+        const fakeTx: any = {
+          createQueryBuilder: jest.fn().mockReturnValue({
+            setLock: jest.fn().mockReturnThis(),
+            setOnLocked: jest.fn().mockReturnThis(),
+            where: jest.fn().mockReturnThis(),
+            andWhere: jest.fn().mockReturnThis(),
+            orderBy: jest.fn().mockReturnThis(),
+            limit: jest.fn().mockReturnThis(),
+            getMany: jest.fn().mockResolvedValue([resUnknown]),
+          }),
+          findOne: jest.fn().mockImplementation((cls: any) => {
+            if (cls === Order) {
+              return Promise.resolve({ id: 'ord-wmp-unk', status: OrderStatus.NEW });
+            }
+            if (cls === Payment) {
+              return Promise.resolve({
+                id: 'pay-wmp-unk',
+                orderId: 'ord-wmp-unk',
+                paymentMethod: PaymentMethod.WOMPI,
+                status: PaymentStatus.PENDING,
+              });
+            }
+            return Promise.resolve(null);
+          }),
+          find: jest.fn().mockImplementation((cls: any) => {
+            if (cls === PaymentAttempt) {
+              return Promise.resolve([
+                {
+                  id: 'att-wmp-unk',
+                  paymentId: 'pay-wmp-unk',
+                  status: PaymentAttemptStatus.UNKNOWN,
+                  nextReconcileAt: new Date('2026-10-27T12:05:00Z'),
+                },
+              ]);
+            }
+            return Promise.resolve([]);
+          }),
+          save: jest.fn(),
+        };
+        return cb(fakeTx);
+      });
+
+      const result = await service.expireAbandonedReservations({ now });
+      expect(result.evaluatedCount).toBe(1);
+      expect(result.skippedCount).toBe(1);
+      expect(result.expiredCount).toBe(0);
+      expect(resUnknown.status).toBe(ReservationStatus.ACTIVE);
     });
   });
 });

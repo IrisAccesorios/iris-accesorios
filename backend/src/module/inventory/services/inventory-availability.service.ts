@@ -35,6 +35,11 @@ import { InventoryEventsPublisherService } from './inventory-events-publisher.se
 import { InventoryAvailabilityUpdatedEvent } from '../events/inventory-availability-updated.event';
 import { Order } from '../../orders/entities/order.entity';
 import { OrderStatus } from '../../orders/enums/order-status.enum';
+import { Payment } from '../../payments/entities/payment.entity';
+import { PaymentMethod } from '../../payments/enums/payment-method.enum';
+import { PaymentStatus } from '../../payments/enums/payment-status.enum';
+import { PaymentAttempt } from '../../payments/entities/payment-attempt.entity';
+import { PaymentAttemptStatus } from '../../payments/enums/payment-attempt-status.enum';
 import { RESERVATION_CONFIG } from '../config/reservation.config';
 
 @Injectable()
@@ -880,14 +885,44 @@ export class InventoryAvailabilityService {
           continue;
         }
 
-        // Guarda de exclusión: omitir reservas vinculadas a órdenes entregadas o en consumo
-        if (res.orderId) {
+        // Guarda de exclusión: omitir reservas vinculadas a órdenes entregadas o pagos WOMPI aprobados/en conciliación
+        if (res.orderId && typeof tx.findOne === 'function') {
           const linkedOrder = await tx.findOne(Order, {
             where: { id: res.orderId },
           });
           if (linkedOrder && linkedOrder.status === OrderStatus.DELIVERED) {
             skippedCount++;
             continue;
+          }
+
+          const linkedPayment = await tx.findOne(Payment, {
+            where: { orderId: res.orderId },
+          });
+          if (linkedPayment?.paymentMethod === PaymentMethod.WOMPI) {
+            if (linkedPayment.status === PaymentStatus.APPROVED) {
+              skippedCount++;
+              continue;
+            }
+            if (linkedPayment.id && typeof tx.find === 'function') {
+              const attempts = await tx.find(PaymentAttempt, {
+                where: { paymentId: linkedPayment.id },
+              });
+              const hasActiveOrUncertainReconciliation =
+                Array.isArray(attempts) &&
+                attempts.some(
+                  (a) =>
+                    a.status === PaymentAttemptStatus.APPROVED ||
+                    a.status === PaymentAttemptStatus.UNKNOWN ||
+                    (a.nextReconcileAt !== null &&
+                      a.nextReconcileAt !== undefined &&
+                      (a.status === PaymentAttemptStatus.CREATING ||
+                        a.status === PaymentAttemptStatus.ACTIVE)),
+                );
+              if (hasActiveOrUncertainReconciliation) {
+                skippedCount++;
+                continue;
+              }
+            }
           }
         }
 
