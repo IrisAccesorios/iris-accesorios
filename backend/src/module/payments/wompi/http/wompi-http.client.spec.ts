@@ -10,6 +10,7 @@ import { User } from '../../../users/entities/user.entity';
 import { Payment } from '../../entities/payment.entity';
 import { PaymentAttempt } from '../../entities/payment-attempt.entity';
 import { PaymentReceipt } from '../../entities/payment-receipt.entity';
+import { PaymentWebhookEvent } from '../../entities/payment-webhook-event.entity';
 import { PaymentsModule } from '../../payments.module';
 import { WompiAuthService } from '../auth/wompi-auth.service';
 import {
@@ -180,6 +181,8 @@ describe('WompiHttpClient & Error/Log Security (BE-WOMPI-04)', () => {
         .overrideProvider(getRepositoryToken(PaymentAttempt))
         .useValue(mockRepo)
         .overrideProvider(getRepositoryToken(PaymentReceipt))
+        .useValue(mockRepo)
+        .overrideProvider(getRepositoryToken(PaymentWebhookEvent))
         .useValue(mockRepo)
         .overrideProvider(getRepositoryToken(Order))
         .useValue(mockRepo)

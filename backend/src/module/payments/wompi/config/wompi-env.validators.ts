@@ -22,6 +22,7 @@ export const WOMPI_TIMING_BOUNDS = {
   LINK_GRACE_MINUTES: { default: 5, min: 1, max: 60 },
   HTTP_TIMEOUT_MS: { default: 10000, min: 1000, max: 30000 },
   CAPABILITIES_CACHE_TTL_SECONDS: { default: 300, min: 30, max: 3600 },
+  WEBHOOK_RETENTION_DAYS: { default: 90, min: 30, max: 3650 },
   MAX_INSTALLMENTS: { min: 1, max: 48 },
 } as const;
 

@@ -57,6 +57,7 @@ interface InternalWompiSnapshot {
   readonly expectedAppId: string | null;
   readonly maxInstallments: number | null;
   readonly capabilitiesCacheTtlSeconds: number;
+  readonly webhookRetentionDays: number;
   readonly endpoints: WompiEndpointsConfig;
   readonly irisUrls: WompiIrisUrlsConfig;
   readonly timings: WompiTimingsConfig;
@@ -270,6 +271,21 @@ export class WompiConfigService {
       );
     }
 
+    const webhookRetentionDays = parseStrictEnvInteger(
+      this.readEnv('WOMPI_WEBHOOK_RETENTION_DAYS'),
+      WOMPI_TIMING_BOUNDS.WEBHOOK_RETENTION_DAYS.default,
+    );
+    if (
+      typeof webhookRetentionDays !== 'number' ||
+      !Number.isInteger(webhookRetentionDays) ||
+      webhookRetentionDays < WOMPI_TIMING_BOUNDS.WEBHOOK_RETENTION_DAYS.min ||
+      webhookRetentionDays > WOMPI_TIMING_BOUNDS.WEBHOOK_RETENTION_DAYS.max
+    ) {
+      throw new Error(
+        `Configuración Wompi inválida: WOMPI_WEBHOOK_RETENTION_DAYS debe ser un entero entre ${WOMPI_TIMING_BOUNDS.WEBHOOK_RETENTION_DAYS.min} y ${WOMPI_TIMING_BOUNDS.WEBHOOK_RETENTION_DAYS.max}`,
+      );
+    }
+
     const clientId = this.readStringEnv('WOMPI_CLIENT_ID') ?? null;
     const clientSecret = this.readStringEnv('WOMPI_CLIENT_SECRET') ?? null;
     const webhookSecret = this.readStringEnv('WOMPI_WEBHOOK_SECRET') ?? null;
@@ -372,6 +388,7 @@ export class WompiConfigService {
       expectedAppId,
       maxInstallments,
       capabilitiesCacheTtlSeconds,
+      webhookRetentionDays,
       endpoints: Object.freeze({ apiUrl, tokenUrl }),
       irisUrls: Object.freeze({ webhookUrl, redirectUrl, returnUrl }),
       timings: Object.freeze({
@@ -465,6 +482,10 @@ export class WompiConfigService {
 
   public getCapabilitiesCacheTtlSeconds(): number {
     return this.snapshot.capabilitiesCacheTtlSeconds;
+  }
+
+  public getWebhookRetentionDays(): number {
+    return this.snapshot.webhookRetentionDays;
   }
 
   /**

@@ -355,6 +355,25 @@ export class EnvironmentVariables {
   })
   WOMPI_CAPABILITIES_CACHE_TTL_SECONDS: number =
     WOMPI_TIMING_BOUNDS.CAPABILITIES_CACHE_TTL_SECONDS.default;
+
+  @Transform(({ obj, key }) =>
+    parseStrictEnvInteger(
+      obj?.[key],
+      WOMPI_TIMING_BOUNDS.WEBHOOK_RETENTION_DAYS.default,
+    ),
+  )
+  @IsInt({
+    message:
+      'WOMPI_WEBHOOK_RETENTION_DAYS debe ser un número entero positivo',
+  })
+  @Min(WOMPI_TIMING_BOUNDS.WEBHOOK_RETENTION_DAYS.min, {
+    message: `WOMPI_WEBHOOK_RETENTION_DAYS debe ser al menos ${WOMPI_TIMING_BOUNDS.WEBHOOK_RETENTION_DAYS.min} días`,
+  })
+  @Max(WOMPI_TIMING_BOUNDS.WEBHOOK_RETENTION_DAYS.max, {
+    message: `WOMPI_WEBHOOK_RETENTION_DAYS no debe superar ${WOMPI_TIMING_BOUNDS.WEBHOOK_RETENTION_DAYS.max} días`,
+  })
+  WOMPI_WEBHOOK_RETENTION_DAYS: number =
+    WOMPI_TIMING_BOUNDS.WEBHOOK_RETENTION_DAYS.default;
 }
 
 export function validate(config: Record<string, unknown>) {

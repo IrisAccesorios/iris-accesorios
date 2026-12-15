@@ -21,4 +21,6 @@ export * from './capabilities/wompi-capabilities.service';
 export * from './policies/ecommerce-payment-method.policy';
 export * from './domain/payment-attempt-state.policy';
 export * from './domain/payment-receipt-metadata.validator';
+export * from './webhook/wompi-webhook-payload-sanitizer.util';
+export * from './webhook/wompi-webhook-dedup.util';
 export * from './providers/mock-wompi.provider';

@@ -5,8 +5,10 @@ import { PaymentsService } from './payments.service';
 import { Payment } from './entities/payment.entity';
 import { PaymentAttempt } from './entities/payment-attempt.entity';
 import { PaymentReceipt } from './entities/payment-receipt.entity';
+import { PaymentWebhookEvent } from './entities/payment-webhook-event.entity';
 import { PaymentAttemptRepository } from './repositories/payment-attempt.repository';
 import { PaymentReceiptRepository } from './repositories/payment-receipt.repository';
+import { PaymentWebhookEventRepository } from './repositories/payment-webhook-event.repository';
 import { Order } from '../orders/entities/order.entity';
 import { AuthModule } from '../auth/auth.module';
 import {
@@ -21,7 +23,13 @@ import {
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Payment, PaymentAttempt, PaymentReceipt, Order]),
+    TypeOrmModule.forFeature([
+      Payment,
+      PaymentAttempt,
+      PaymentReceipt,
+      PaymentWebhookEvent,
+      Order,
+    ]),
     AuthModule,
   ],
   controllers: [PaymentsController],
@@ -29,6 +37,7 @@ import {
     PaymentsService,
     PaymentAttemptRepository,
     PaymentReceiptRepository,
+    PaymentWebhookEventRepository,
     WompiConfigService,
     WompiAuthService,
     WompiHttpClient,
@@ -44,6 +53,7 @@ import {
     PaymentsService,
     PaymentAttemptRepository,
     PaymentReceiptRepository,
+    PaymentWebhookEventRepository,
     WompiConfigService,
     WompiAuthService,
     WompiHttpClient,
