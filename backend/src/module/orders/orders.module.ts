@@ -45,6 +45,10 @@ import { OrderPricingService } from './services/order-pricing.service';
 import { OrderInventoryCoordinatorService } from './services/order-inventory-coordinator.service';
 import { OrderStateTransitionService } from './services/order-state-transition.service';
 import { InventoryDetail } from '../inventory/entities/inventory-detail.entity';
+import {
+  PAYMENT_FINALIZATION_PORT,
+  WompiPaymentFinalizationService,
+} from '../payments/wompi';
 
 @Module({
   imports: [
@@ -94,6 +98,11 @@ import { InventoryDetail } from '../inventory/entities/inventory-detail.entity';
     OrderPricingService,
     OrderInventoryCoordinatorService,
     OrderStateTransitionService,
+    WompiPaymentFinalizationService,
+    {
+      provide: PAYMENT_FINALIZATION_PORT,
+      useExisting: WompiPaymentFinalizationService,
+    },
   ],
   exports: [
     OrdersService,
@@ -108,6 +117,8 @@ import { InventoryDetail } from '../inventory/entities/inventory-detail.entity';
     OrderPricingService,
     OrderInventoryCoordinatorService,
     OrderStateTransitionService,
+    WompiPaymentFinalizationService,
+    PAYMENT_FINALIZATION_PORT,
   ],
 })
 export class OrdersModule {}

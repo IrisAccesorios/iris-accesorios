@@ -14,6 +14,7 @@ export * from './contracts/wompi-request-serializer';
 export * from './contracts/wompi-link-builder.service';
 export * from './services/wompi-link-initiation.service';
 export * from './services/wompi-transaction-verification.service';
+export * from './services/wompi-payment-finalization.service';
 export * from './controllers/wompi-webhook.controller';
 export * from './contracts/wompi-response.validators';
 export * from './http/wompi-api.errors';
