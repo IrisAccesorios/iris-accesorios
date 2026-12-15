@@ -1,4 +1,4 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, OmitType } from '@nestjs/swagger';
 import {
   IsEnum,
   IsUUID,
@@ -229,8 +229,9 @@ export class CheckoutDto {
 
   @ApiProperty({
     enum: PaymentMethod,
-    description: 'Método de pago de la orden',
-    example: PaymentMethod.CARD,
+    description:
+      'Método de pago de la orden (WOMPI o PAY_AT_STORE en STORE_PICKUP; CARD está deshabilitado)',
+    example: PaymentMethod.WOMPI,
   })
   @IsEnum(PaymentMethod)
   paymentMethod!: PaymentMethod;
@@ -268,4 +269,18 @@ export class CheckoutDto {
   @ValidateNested({ each: true })
   @Type(() => LegalAcceptanceItemDto)
   legalAcceptances?: LegalAcceptanceItemDto[];
+}
+
+export class CheckoutPreviewDto extends OmitType(CheckoutDto, [
+  'paymentMethod',
+] as const) {
+  @ApiPropertyOptional({
+    enum: PaymentMethod,
+    description:
+      'Método de pago opcional a validar en la previsualización (WOMPI o PAY_AT_STORE según modalidad; CARD está deshabilitado)',
+    example: PaymentMethod.WOMPI,
+  })
+  @IsOptional()
+  @IsEnum(PaymentMethod)
+  paymentMethod?: PaymentMethod;
 }

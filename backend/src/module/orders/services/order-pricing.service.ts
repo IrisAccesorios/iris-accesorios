@@ -3,14 +3,21 @@ import {
   NotFoundException,
   BadRequestException,
   ConflictException,
+  UnprocessableEntityException,
+  Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, IsNull, EntityManager } from 'typeorm';
-import { CheckoutDto } from '../dto/checkout.dto';
+import { CheckoutDto, CheckoutPreviewDto } from '../dto/checkout.dto';
 import { CheckoutSource } from '../enums/checkout-source.enum';
 import { DeliveryType } from '../enums/delivery-type.enum';
 import { DeliveryMethod } from '../enums/delivery-method.enum';
 import { PaymentMethod } from '../../payments/enums/payment-method.enum';
+import {
+  EcommercePaymentMethodPolicy,
+  TargetEcommercePaymentMethod,
+} from '../../payments/wompi/policies/ecommerce-payment-method.policy';
+import { OrderErrorCode } from '../enums/order-error-code.enum';
 import { Customer } from '../../customers/entities/customer.entity';
 import { Branch } from '../../branches/entities/branch.entity';
 import { Product } from '../../products/entities/product.entity';
@@ -35,6 +42,9 @@ export interface PriceCalculationResult {
   lineDiscountTotal: number;
 }
 
+export const ECOMMERCE_CHECKOUT_CURRENCY = 'USD';
+export const WOMPI_MINIMUM_AMOUNT_USD = 0.01;
+
 @Injectable()
 export class OrderPricingService {
   constructor(
@@ -46,6 +56,8 @@ export class OrderPricingService {
     private readonly productRepository: Repository<Product>,
     @InjectRepository(ProductVariantConfig)
     private readonly variantConfigRepository: Repository<ProductVariantConfig>,
+    @Optional()
+    private readonly paymentMethodPolicy?: EcommercePaymentMethodPolicy,
   ) {}
 
   /**
@@ -112,30 +124,23 @@ export class OrderPricingService {
    * Revalida stock, pertenencias, promociones activas y precios finales del checkout.
    */
   async checkoutPreview(
-    checkoutDto: CheckoutDto,
+    checkoutDto: CheckoutDto | CheckoutPreviewDto,
     userId?: string,
     xCartToken?: string,
     manager?: EntityManager,
   ): Promise<any> {
     const { source, items, contact, delivery, paymentMethod } = checkoutDto;
+    const policy =
+      this.paymentMethodPolicy ?? new EcommercePaymentMethodPolicy();
 
-    // 1. Validar combinación prohibida de método de pago y tipo de entrega
-    if (paymentMethod === PaymentMethod.WOMPI) {
-      throw new BadRequestException({
-        message:
-          'El método de pago WOMPI aún no está habilitado en este flujo de checkout.',
-        code: 'WOMPI_CHECKOUT_NOT_ACTIVE',
-      });
-    }
+    // 1. Validar método seleccionado (si viene en el payload) mediante política única Ecommerce
+    const hasSelectedPaymentMethod =
+      paymentMethod !== undefined &&
+      paymentMethod !== null &&
+      String(paymentMethod).trim() !== '';
 
-    if (
-      paymentMethod === PaymentMethod.PAY_AT_STORE &&
-      delivery.deliveryType === DeliveryType.HOME_DELIVERY
-    ) {
-      throw new BadRequestException({
-        message: 'Combinación de método de pago y tipo de entrega no permitida',
-        code: 'INVALID_PAYMENT_COMBINATION',
-      });
+    if (hasSelectedPaymentMethod) {
+      policy.assertAllowedForNewCheckout(paymentMethod, delivery.deliveryType);
     }
 
     // 2. Normalizar y validar datos de contacto
@@ -524,13 +529,49 @@ export class OrderPricingService {
       });
     }
 
-    // 7. Calcular costo de envío y total
+    // 7. Calcular costo de envío, total y elegibilidad monetaria Wompi (USD >= 0.01)
     const shipping = this.calculateShippingCost(deliveryMethod, totalEffective);
-    const total = totalEffective + Number(shipping.shippingTotal);
+    const total = Number(
+      (totalEffective + Number(shipping.shippingTotal)).toFixed(2),
+    );
+    const wompiEligible = total >= WOMPI_MINIMUM_AMOUNT_USD;
+
+    if (
+      hasSelectedPaymentMethod &&
+      String(paymentMethod).trim().toUpperCase() ===
+        TargetEcommercePaymentMethod.WOMPI &&
+      !wompiEligible
+    ) {
+      throw new UnprocessableEntityException({
+        success: false,
+        code: OrderErrorCode.PAYMENT_METHOD_NOT_ALLOWED,
+        message:
+          'El monto mínimo para pagos en línea con Wompi es de 0.01 USD.',
+        details: {
+          currency: ECOMMERCE_CHECKOUT_CURRENCY,
+          total: total.toFixed(2),
+          minimumAmount: WOMPI_MINIMUM_AMOUNT_USD.toFixed(2),
+          paymentMethod: TargetEcommercePaymentMethod.WOMPI,
+        },
+      });
+    }
+
+    const rawAvailableMethods = policy.getAvailableMethodsForDelivery(
+      delivery.deliveryType,
+    );
+    const availablePaymentMethods = wompiEligible
+      ? rawAvailableMethods
+      : rawAvailableMethods.filter(
+          (method) => method !== TargetEcommercePaymentMethod.WOMPI,
+        );
 
     return {
       success: true,
       data: {
+        currency: ECOMMERCE_CHECKOUT_CURRENCY,
+        minimumOnlineAmount: WOMPI_MINIMUM_AMOUNT_USD.toFixed(2),
+        wompiEligible,
+        availablePaymentMethods,
         subtotal: totalSubtotal.toFixed(2),
         discountTotal: totalDiscount.toFixed(2),
         shippingTotal: shipping.shippingTotal,

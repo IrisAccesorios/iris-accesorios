@@ -97,6 +97,32 @@ export class EcommercePaymentMethodPolicy {
     return this.allowPayAtStoreFlag;
   }
 
+  public getAvailableMethodsForDelivery(
+    deliveryType: DeliveryType | 'HOME_DELIVERY' | 'STORE_PICKUP',
+    options?: EcommercePaymentMethodPolicyOptions,
+  ): Array<
+    | TargetEcommercePaymentMethod.WOMPI
+    | TargetEcommercePaymentMethod.PAY_AT_STORE
+  > {
+    const methods: Array<
+      | TargetEcommercePaymentMethod.WOMPI
+      | TargetEcommercePaymentMethod.PAY_AT_STORE
+    > = [];
+
+    if (this.isWompiEnabled(options)) {
+      methods.push(TargetEcommercePaymentMethod.WOMPI);
+    }
+
+    if (
+      deliveryType === DeliveryType.STORE_PICKUP &&
+      this.isPayAtStoreAuthorized(options)
+    ) {
+      methods.push(TargetEcommercePaymentMethod.PAY_AT_STORE);
+    }
+
+    return methods;
+  }
+
   /**
    * Determina si un método persistido corresponde a un registro histórico de solo lectura.
    */
