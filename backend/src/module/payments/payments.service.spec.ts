@@ -179,6 +179,28 @@ describe('PaymentsService', () => {
         service.processCardPayment('payment-uuid-1', dto),
       ).rejects.toThrow(BadRequestException);
     });
+
+    it('should throw BadRequestException if trying to process a WOMPI payment via legacy processCardPayment', async () => {
+      const dto = {
+        cardLastFour: '4321',
+        cardBrand: 'Visa',
+      };
+
+      mockPaymentRepo.manager.transaction.mockImplementationOnce(async (cb) => {
+        const mockManager = {
+          findOne: jest.fn().mockResolvedValue({
+            ...mockPayment,
+            paymentMethod: PaymentMethod.WOMPI,
+            status: PaymentStatus.PENDING,
+          }),
+        };
+        return cb(mockManager);
+      });
+
+      await expect(
+        service.processCardPayment('payment-uuid-1', dto),
+      ).rejects.toThrow(BadRequestException);
+    });
   });
 
   describe('requestRefund (Formal Gateway Refund)', () => {

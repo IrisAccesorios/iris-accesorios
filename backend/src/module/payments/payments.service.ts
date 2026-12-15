@@ -13,6 +13,7 @@ import { ProcessCardPaymentDto } from './dto/process-card-payment.dto';
 import { RequestRefundDto } from './dto/request-refund.dto';
 import { ReconcilePaymentDto, ReconciliationAction } from './dto/reconcile-payment.dto';
 import { PaymentStatus } from './enums/payment-status.enum';
+import { PaymentMethod } from './enums/payment-method.enum';
 
 @Injectable()
 export class PaymentsService {
@@ -87,6 +88,12 @@ export class PaymentsService {
       });
       if (!payment) {
         throw new NotFoundException(`Pago con ID ${paymentId} no encontrado`);
+      }
+
+      if (payment.paymentMethod === PaymentMethod.WOMPI) {
+        throw new BadRequestException(
+          'Los pagos con método WOMPI no pueden procesarse ni aprobarse mediante el endpoint legado process-card.',
+        );
       }
 
       if (payment.status !== PaymentStatus.PENDING) {

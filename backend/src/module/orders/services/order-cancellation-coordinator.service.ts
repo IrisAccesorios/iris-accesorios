@@ -150,8 +150,14 @@ export class OrderCancellationCoordinatorService {
       (order as any).paymentMethod === PaymentMethod.PAY_AT_STORE ||
       Boolean(order.paymentDeadline);
 
+    const isUnpaidWompi =
+      (payment?.paymentMethod === PaymentMethod.WOMPI ||
+        order.payment?.paymentMethod === PaymentMethod.WOMPI ||
+        (order as any).paymentMethod === PaymentMethod.WOMPI) &&
+      payment?.status !== PaymentStatus.APPROVED;
+
     let strategy: 'PHYSICAL_STOCK_RESTORE' | 'LOGICAL_RESERVATION_RELEASE' =
-      isPayAtStore
+      isPayAtStore || isUnpaidWompi
         ? 'LOGICAL_RESERVATION_RELEASE'
         : 'PHYSICAL_STOCK_RESTORE';
 

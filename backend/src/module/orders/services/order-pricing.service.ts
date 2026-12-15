@@ -120,6 +120,14 @@ export class OrderPricingService {
     const { source, items, contact, delivery, paymentMethod } = checkoutDto;
 
     // 1. Validar combinación prohibida de método de pago y tipo de entrega
+    if (paymentMethod === PaymentMethod.WOMPI) {
+      throw new BadRequestException({
+        message:
+          'El método de pago WOMPI aún no está habilitado en este flujo de checkout.',
+        code: 'WOMPI_CHECKOUT_NOT_ACTIVE',
+      });
+    }
+
     if (
       paymentMethod === PaymentMethod.PAY_AT_STORE &&
       delivery.deliveryType === DeliveryType.HOME_DELIVERY
