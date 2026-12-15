@@ -79,6 +79,7 @@ import { PaymentProvider } from '../payments/enums/payment-provider.enum';
 import { PaymentAttemptStatus } from '../payments/enums/payment-attempt-status.enum';
 import { PaymentAttemptDomainError } from '../payments/wompi/domain/payment-attempt-state.policy';
 import { sanitizeWompiLogPayload } from '../payments/wompi/http/wompi-log-sanitizer.util';
+import { WompiLinkInitiationService } from '../payments/wompi/services/wompi-link-initiation.service';
 import { OrderPricingService } from './services/order-pricing.service';
 import { OrderInventoryCoordinatorService } from './services/order-inventory-coordinator.service';
 import { OrderStateTransitionService } from './services/order-state-transition.service';
@@ -135,6 +136,8 @@ export class OrdersService {
     private readonly paymentAttemptRepository?: PaymentAttemptRepository,
     @Optional()
     private readonly wompiConfigService?: WompiConfigService,
+    @Optional()
+    private readonly wompiLinkInitiationService?: WompiLinkInitiationService,
   ) {}
 
   public getPricingService(): OrderPricingService | undefined {
@@ -2233,7 +2236,52 @@ export class OrdersService {
           },
         };
 
-        if (normalizedIdempotencyKey) {
+        if (
+        paymentMethod === PaymentMethod.WOMPI &&
+        this.wompiLinkInitiationService &&
+        createdOrder &&
+        (result as any)?.data?.paymentAttemptId &&
+        (result as any)?.data?.paymentId
+      ) {
+        const linkResult =
+          await this.wompiLinkInitiationService.initiateLinkForAttempt({
+            order: {
+              id: createdOrder.id,
+              orderNumber: createdOrder.orderNumber,
+              totalAmount: createdOrder.totalAmount,
+            },
+            payment: {
+              id: (result as any).data.paymentId,
+              amount: createdOrder.totalAmount,
+              currency: 'USD',
+              status: PaymentStatus.PENDING,
+            },
+            paymentAttemptId: (result as any).data.paymentAttemptId,
+            reservationExpiresAt: (result as any).data.reservationExpiresAt
+              ? new Date((result as any).data.reservationExpiresAt)
+              : null,
+            onDefinitiveFailure: async (failedOrderId: string) => {
+              if (this.inventoryCoordinator) {
+                await this.inventoryCoordinator.releaseOrderReservations(
+                  failedOrderId,
+                  undefined,
+                  checkoutCorrelationId ?? undefined,
+                );
+              }
+            },
+          });
+
+        (result as any).data = {
+          ...(result as any).data,
+          paymentAttemptStatus: linkResult.paymentAttemptStatus,
+          externalLinkId: linkResult.externalLinkId,
+          paymentUrl: linkResult.paymentUrl,
+          paymentLinkExpiresAt: linkResult.paymentLinkExpiresAt,
+          pendingExternalSync: linkResult.pendingExternalSync,
+        };
+      }
+
+      if (normalizedIdempotencyKey) {
           if (typeof tx.update === 'function') {
             await tx.update(
               CheckoutIdempotency,
@@ -2304,6 +2352,51 @@ export class OrdersService {
 
       for (const item of updatedInventories) {
         this.checkAndEmitInventoryStockEvent(item.inventory, item.productId);
+      }
+
+      if (
+        paymentMethod === PaymentMethod.WOMPI &&
+        this.wompiLinkInitiationService &&
+        createdOrder &&
+        (result as any)?.data?.paymentAttemptId &&
+        (result as any)?.data?.paymentId
+      ) {
+        const linkResult =
+          await this.wompiLinkInitiationService.initiateLinkForAttempt({
+            order: {
+              id: createdOrder.id,
+              orderNumber: createdOrder.orderNumber,
+              totalAmount: createdOrder.totalAmount,
+            },
+            payment: {
+              id: (result as any).data.paymentId,
+              amount: createdOrder.totalAmount,
+              currency: 'USD',
+              status: PaymentStatus.PENDING,
+            },
+            paymentAttemptId: (result as any).data.paymentAttemptId,
+            reservationExpiresAt: (result as any).data.reservationExpiresAt
+              ? new Date((result as any).data.reservationExpiresAt)
+              : null,
+            onDefinitiveFailure: async (failedOrderId: string) => {
+              if (this.inventoryCoordinator) {
+                await this.inventoryCoordinator.releaseOrderReservations(
+                  failedOrderId,
+                  undefined,
+                  checkoutCorrelationId ?? undefined,
+                );
+              }
+            },
+          });
+
+        (result as any).data = {
+          ...(result as any).data,
+          paymentAttemptStatus: linkResult.paymentAttemptStatus,
+          externalLinkId: linkResult.externalLinkId,
+          paymentUrl: linkResult.paymentUrl,
+          paymentLinkExpiresAt: linkResult.paymentLinkExpiresAt,
+          pendingExternalSync: linkResult.pendingExternalSync,
+        };
       }
 
       if (normalizedIdempotencyKey) {
