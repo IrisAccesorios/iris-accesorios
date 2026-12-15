@@ -9,6 +9,7 @@ import {
   EcommercePaymentMethodPolicy,
   MockWompiProvider,
   WOMPI_PROVIDER,
+  WompiConfigService,
 } from './wompi';
 
 @Module({
@@ -16,6 +17,7 @@ import {
   controllers: [PaymentsController],
   providers: [
     PaymentsService,
+    WompiConfigService,
     EcommercePaymentMethodPolicy,
     MockWompiProvider,
     {
@@ -23,6 +25,11 @@ import {
       useExisting: MockWompiProvider,
     },
   ],
-  exports: [PaymentsService, EcommercePaymentMethodPolicy, WOMPI_PROVIDER],
+  exports: [
+    PaymentsService,
+    WompiConfigService,
+    EcommercePaymentMethodPolicy,
+    WOMPI_PROVIDER,
+  ],
 })
 export class PaymentsModule {}

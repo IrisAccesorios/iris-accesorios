@@ -3,6 +3,8 @@ import { ConfigService } from '@nestjs/config';
 import { DeliveryType } from '../../../orders/enums/delivery-type.enum';
 import { PaymentMethod } from '../../enums/payment-method.enum';
 import { PaymentStatus } from '../../enums/payment-status.enum';
+import { WompiConfigService } from '../config/wompi-config.service';
+import { parseStrictEnvBoolean } from '../config/wompi-env.validators';
 
 /**
  * Taxonomía objetivo de métodos de pago para el canal Ecommerce tras la migración BE-WOMPI-06.
@@ -21,6 +23,10 @@ export interface EcommercePaymentMethodPolicyOptions {
    * Cuando está habilitado, solo puede usarse con `STORE_PICKUP`.
    */
   allowPayAtStore?: boolean;
+  /**
+   * Permite sobreescribir el feature flag `WOMPI_ENABLED` en pruebas unitarias aisladas.
+   */
+  wompiEnabled?: boolean;
 }
 
 export interface HistoricalPaymentReadView {
@@ -38,25 +44,48 @@ export interface HistoricalPaymentReadView {
  * Política de dominio desacoplada para validar métodos de pago del canal Ecommerce.
  * Lista para enchufarse en `OrdersService` / `OrderPricingService` en BE-WOMPI-13
  * sin acoplarse al canal POS (`PosPaymentMethod`).
+ *
+ * Regla de fallo seguro:
+ * - Si `WOMPI_ENABLED=false`, rechaza `WOMPI` como no disponible y mantiene
+ *   bloqueado `CARD` de forma permanente (nunca vuelve a aprobar `CARD` simulado).
  */
 @Injectable()
 export class EcommercePaymentMethodPolicy {
   private readonly allowPayAtStoreFlag: boolean;
+  private readonly wompiEnabledFlag: boolean;
 
   constructor(
     @Optional()
     private readonly configService?: ConfigService,
+    @Optional()
+    private readonly wompiConfigService?: WompiConfigService,
   ) {
-    const rawConfigValue = this.configService?.get<string | boolean>(
-      'ECOMMERCE_ALLOW_PAY_AT_STORE',
-    );
-    if (typeof rawConfigValue === 'boolean') {
-      this.allowPayAtStoreFlag = rawConfigValue;
-    } else if (typeof rawConfigValue === 'string') {
-      this.allowPayAtStoreFlag = rawConfigValue.trim().toLowerCase() === 'true';
-    } else {
-      this.allowPayAtStoreFlag = false;
+    if (this.wompiConfigService) {
+      this.allowPayAtStoreFlag = this.wompiConfigService.isPayAtStoreEnabled();
+      this.wompiEnabledFlag = this.wompiConfigService.isEnabled();
+      return;
     }
+
+    const rawPayAtStore =
+      this.configService?.get<unknown>('ECOMMERCE_PAY_AT_STORE_ENABLED') ??
+      this.configService?.get<unknown>('ECOMMERCE_ALLOW_PAY_AT_STORE');
+    const parsedPayAtStore = parseStrictEnvBoolean(rawPayAtStore, false);
+    this.allowPayAtStoreFlag =
+      typeof parsedPayAtStore === 'boolean' ? parsedPayAtStore : false;
+
+    const rawWompiEnabled = this.configService?.get<unknown>('WOMPI_ENABLED');
+    const parsedWompiEnabled = parseStrictEnvBoolean(rawWompiEnabled, false);
+    this.wompiEnabledFlag =
+      typeof parsedWompiEnabled === 'boolean' ? parsedWompiEnabled : false;
+  }
+
+  public isWompiEnabled(
+    options?: EcommercePaymentMethodPolicyOptions,
+  ): boolean {
+    if (options?.wompiEnabled !== undefined) {
+      return options.wompiEnabled;
+    }
+    return this.wompiEnabledFlag;
   }
 
   public isPayAtStoreAuthorized(
@@ -87,7 +116,8 @@ export class EcommercePaymentMethodPolicy {
 
   /**
    * Valida si un método de pago está permitido para una nueva compra Ecommerce
-   * según el canal, la modalidad de entrega y la autorización de `PAY_AT_STORE`.
+   * según el canal, el feature flag `WOMPI_ENABLED`, la modalidad de entrega y
+   * la autorización de `PAY_AT_STORE`.
    */
   public assertAllowedForNewCheckout(
     method: string | null | undefined,
@@ -96,16 +126,23 @@ export class EcommercePaymentMethodPolicy {
   ): TargetEcommercePaymentMethod.WOMPI | TargetEcommercePaymentMethod.PAY_AT_STORE {
     const normalized = String(method || '').trim().toUpperCase();
 
-    if (normalized === TargetEcommercePaymentMethod.WOMPI) {
-      return TargetEcommercePaymentMethod.WOMPI;
-    }
-
     if (normalized === TargetEcommercePaymentMethod.CARD) {
       throw new BadRequestException({
         code: 'HISTORICAL_PAYMENT_METHOD_DEPRECATED',
         message:
-          'El método de pago CARD es histórico de solo lectura y no está permitido para nuevas compras en Ecommerce. Use WOMPI.',
+          'El método de pago CARD es histórico de solo lectura y está deshabilitado permanentemente para nuevas compras en Ecommerce.',
       });
+    }
+
+    if (normalized === TargetEcommercePaymentMethod.WOMPI) {
+      if (!this.isWompiEnabled(options)) {
+        throw new BadRequestException({
+          code: 'WOMPI_PAYMENT_DISABLED',
+          message:
+            'El pago en línea con Wompi está deshabilitado temporalmente (WOMPI_ENABLED=false).',
+        });
+      }
+      return TargetEcommercePaymentMethod.WOMPI;
     }
 
     if (normalized === TargetEcommercePaymentMethod.PAY_AT_STORE) {

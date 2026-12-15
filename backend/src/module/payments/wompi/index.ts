@@ -3,5 +3,7 @@ export * from './interfaces/wompi-provider.interface';
 export * from './interfaces/payment-initiation.port';
 export * from './interfaces/payment-finalization.port';
 export * from './interfaces/payment-receipt.port';
+export * from './config/wompi-env.validators';
+export * from './config/wompi-config.service';
 export * from './policies/ecommerce-payment-method.policy';
 export * from './providers/mock-wompi.provider';

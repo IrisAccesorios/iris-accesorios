@@ -133,13 +133,14 @@ describe('BE-WOMPI-01 Architecture & Channel Limits', () => {
   });
 
   describe('EcommercePaymentMethodPolicy channel rules', () => {
-    it('should allow WOMPI for both HOME_DELIVERY and STORE_PICKUP', () => {
+    it('should allow WOMPI for both HOME_DELIVERY and STORE_PICKUP when WOMPI_ENABLED=true', () => {
       const policy = new EcommercePaymentMethodPolicy();
 
       expect(
         policy.assertAllowedForNewCheckout(
           TargetEcommercePaymentMethod.WOMPI,
           DeliveryType.HOME_DELIVERY,
+          { wompiEnabled: true },
         ),
       ).toBe(TargetEcommercePaymentMethod.WOMPI);
 
@@ -147,6 +148,7 @@ describe('BE-WOMPI-01 Architecture & Channel Limits', () => {
         policy.assertAllowedForNewCheckout(
           TargetEcommercePaymentMethod.WOMPI,
           DeliveryType.STORE_PICKUP,
+          { wompiEnabled: true },
         ),
       ).toBe(TargetEcommercePaymentMethod.WOMPI);
     });
