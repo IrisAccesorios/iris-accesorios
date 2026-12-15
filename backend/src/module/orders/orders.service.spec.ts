@@ -32,6 +32,15 @@ import { OrderStatus } from './enums/order-status.enum';
 import { DeliveryMethod } from './enums/delivery-method.enum';
 import { CheckoutIdempotencyStatus } from './enums/checkout-idempotency-status.enum';
 import { OrderErrorCode } from './enums/order-error-code.enum';
+import { CartItem } from '../cart/entities/cart-item.entity';
+import { Cart } from '../cart/entities/cart.entity';
+import { CartStatus } from '../cart/enums/cart-status.enum';
+import { EcommercePaymentMethodPolicy } from '../payments/wompi/policies/ecommerce-payment-method.policy';
+import { WompiConfigService } from '../payments/wompi/config/wompi-config.service';
+import { PaymentAttemptStatus } from '../payments/enums/payment-attempt-status.enum';
+import { PaymentAttemptEnvironment } from '../payments/enums/payment-attempt-environment.enum';
+import { PaymentProvider } from '../payments/enums/payment-provider.enum';
+import { ConfigService } from '@nestjs/config';
 jest.mock(
   '../../../common/utils/address.util',
   () => ({
@@ -966,7 +975,7 @@ describe('OrdersService - Orquestación Atómica de Checkout e Idempotencia Rigu
             city: 'San Salvador',
             addressLine: 'Calle 1',
           },
-          paymentMethod: PaymentMethod.CARD,
+          paymentMethod: PaymentMethod.WOMPI,
         };
 
         const mockProduct = {
@@ -1006,7 +1015,7 @@ describe('OrdersService - Orquestación Atómica de Checkout e Idempotencia Rigu
             city: 'San Salvador',
             addressLine: 'Calle 1',
           },
-          paymentMethod: PaymentMethod.CARD,
+          paymentMethod: PaymentMethod.WOMPI,
         };
 
         const mockProduct = {
@@ -1119,6 +1128,401 @@ describe('OrdersService - Orquestación Atómica de Checkout e Idempotencia Rigu
             error: expect.objectContaining({ code: 'ORDER_FORBIDDEN' }),
           }),
         });
+      });
+    });
+
+    describe('BE-WOMPI-13: Creación transaccional de pedido pendiente WOMPI', () => {
+      const validKey = '223e4567-e89b-12d3-a456-426614174000';
+
+      const createWompiTestService = () => {
+        const configMock = {
+          get: jest.fn((key: string) => {
+            if (key === 'WOMPI_ENABLED') return 'true';
+            if (key === 'WOMPI_ENV') return 'test';
+            if (key === 'WOMPI_CLIENT_ID') return 'client-id-unit-xyz';
+            if (key === 'WOMPI_CLIENT_SECRET') return 'client-secret-unit-xyz';
+            if (key === 'WOMPI_WEBHOOK_SECRET') return 'webhook-secret-unit-xyz';
+            if (key === 'WOMPI_WEBHOOK_URL') {
+              return 'https://api.iris.sv/api/v1/payments/wompi/webhook';
+            }
+            if (key === 'WOMPI_REDIRECT_URL') {
+              return 'https://iris.sv/checkout/resultado';
+            }
+            if (key === 'WOMPI_RETURN_URL') {
+              return 'https://iris.sv/checkout/retorno';
+            }
+            if (key === 'APP_BASE_URL') {
+              return 'https://api.iris.sv';
+            }
+            if (key === 'WOMPI_ALLOWED_RETURN_ORIGINS') {
+              return 'https://iris.sv';
+            }
+            if (key === 'WOMPI_RESERVATION_TTL_MINUTES') return '15';
+            if (key === 'ECOMMERCE_PAY_AT_STORE_ENABLED') return 'true';
+            return undefined;
+          }),
+        } as unknown as ConfigService;
+
+        const wompiConfig = new WompiConfigService(configMock);
+        const policy = new EcommercePaymentMethodPolicy(configMock, wompiConfig);
+        const attemptRepoMock = {
+          resolveConfiguredEnvironment: jest
+            .fn()
+            .mockReturnValue(PaymentAttemptEnvironment.TEST),
+          createAttempt: jest.fn(async (input: any) => ({
+            id: 'attempt-wompi-1',
+            paymentId: input.paymentId,
+            provider: input.provider ?? PaymentProvider.WOMPI,
+            merchantReference: input.merchantReference,
+            status: PaymentAttemptStatus.CREATING,
+            expiresAt: input.expiresAt,
+            environment: input.environment,
+          })),
+        };
+        const outboxMock = {
+          enqueue: jest.fn(),
+          processPendingEvents: jest.fn().mockResolvedValue(undefined),
+        };
+        const eventsPublisherMock = {
+          publishOrderStatusChanged: jest.fn(),
+        };
+
+        const wompiService = new OrdersService(
+          mockOrderRepo as any,
+          mockUserRepo as any,
+          mockGuestCustomerRepo as any,
+          mockBranchRepo as any,
+          mockProductRepo as any,
+          mockVariantConfigRepo as any,
+          mockIdempotencyRepo as any,
+          eventsPublisherMock as any,
+          undefined,
+          undefined,
+          undefined,
+          outboxMock as any,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          policy,
+          attemptRepoMock as any,
+          wompiConfig,
+        );
+
+        return { wompiService, attemptRepoMock, outboxMock, eventsPublisherMock };
+      };
+
+      it('crea atómicamente Order (NEW), Payment (WOMPI/PENDING), reservas activas y PaymentAttempt (CREATING) sin descuento físico, Kardex, métricas ni vaciado de carrito, cerrando tx antes de HTTP', async () => {
+        const {
+          wompiService,
+          attemptRepoMock,
+          outboxMock,
+          eventsPublisherMock,
+        } = createWompiTestService();
+        mockIdempotencyRepo.findOne.mockResolvedValue(null);
+
+        const customerEntity = {
+          id: 'cust-wompi-1',
+          email: 'cliente@iris.sv',
+          fullName: 'Lucía Morales',
+          phone: '+50371234567',
+          isActive: true,
+          totalOrders: 2,
+          totalSpent: '50.00',
+        };
+        mockUserRepo.findOne.mockResolvedValue(customerEntity);
+
+        const cartEntity = {
+          id: 'cart-wompi-1',
+          customerId: 'cust-wompi-1',
+          status: CartStatus.ACTIVE,
+          items: [
+            {
+              variantId: 'var-wompi-1',
+              quantity: 2,
+              product: { id: 'prod-wompi-1' },
+              variantConfig: {
+                inventoryDetail: {
+                  id: 'detail-wompi-1',
+                  sku: 'SKU-WOMPI-1',
+                  size: 'M',
+                  color: 'Dorado',
+                },
+              },
+            },
+          ],
+        };
+
+        const inventoryRecord = {
+          id: 'inv-wompi-1',
+          stock: 10,
+          reserved: 0,
+        };
+        const inventoryDetailRecord = {
+          id: 'detail-wompi-1',
+          inventoryId: 'inv-wompi-1',
+          sku: 'SKU-WOMPI-1',
+          size: 'M',
+          color: 'Dorado',
+          stock: 10,
+          unitCost: 8.0,
+        };
+        const productRecord = {
+          id: 'prod-wompi-1',
+          commercialName: 'Collar Dorado',
+          status: ProductStatus.ACTIVE,
+          isActive: true,
+          isPublished: true,
+          deletedAt: null,
+          salePrice: 25.0,
+          discount: 0,
+          inventory: inventoryRecord,
+        };
+
+        const savedEntities: Array<{ cls: any; entity: any }> = [];
+        const deletedEntities: any[] = [];
+        let txCommitted = false;
+
+        mockOrderRepo.manager.transaction.mockImplementationOnce(
+          async (cb: any) => {
+            const tx: any = {
+              createQueryBuilder: jest.fn().mockImplementation((cls?: any) => ({
+                insert: jest.fn().mockReturnThis(),
+                into: jest.fn().mockReturnThis(),
+                values: jest.fn().mockReturnThis(),
+                execute: jest.fn().mockResolvedValue({ affected: 1 }),
+                setLock: jest.fn().mockReturnThis(),
+                where: jest.fn().mockReturnThis(),
+                andWhere: jest.fn().mockReturnThis(),
+                getOne: jest
+                  .fn()
+                  .mockResolvedValue(
+                    cls === Inventory ? inventoryRecord : inventoryDetailRecord,
+                  ),
+                getMany: jest.fn().mockResolvedValue([]),
+              })),
+              findOne: jest.fn().mockImplementation(async (cls: any) => {
+                if (cls === Cart) return cartEntity;
+                if (cls === Customer) return customerEntity;
+                if (cls === ProductVariantConfig) {
+                  return {
+                    id: 'var-wompi-1',
+                    productId: 'prod-wompi-1',
+                    inventoryDetailId: 'detail-wompi-1',
+                    product: productRecord,
+                    inventoryDetail: inventoryDetailRecord,
+                  };
+                }
+                return null;
+              }),
+              create: jest.fn().mockImplementation((_cls: any, data: any) => ({
+                ...data,
+              })),
+              save: jest.fn().mockImplementation(async (cls: any, entity: any) => {
+                const persisted = {
+                  id:
+                    entity.id ||
+                    (cls === Order
+                      ? 'ord-wompi-1'
+                      : cls === Payment
+                        ? 'pay-wompi-1'
+                        : 'ent-1'),
+                  ...entity,
+                };
+                savedEntities.push({ cls, entity: persisted });
+                return persisted;
+              }),
+              update: jest.fn().mockResolvedValue({ affected: 1 }),
+              delete: jest.fn().mockImplementation(async (cls: any) => {
+                deletedEntities.push(cls);
+                return { affected: 1 };
+              }),
+            };
+            const out = await cb(tx);
+            txCommitted = true;
+            return out;
+          },
+        );
+
+        const result = await wompiService.checkout(
+          {
+            source: CheckoutSource.CART,
+            contact: {
+              fullName: 'Lucía Morales',
+              email: 'cliente@iris.sv',
+              phone: '+50371234567',
+            },
+            delivery: {
+              deliveryType: DeliveryType.HOME_DELIVERY,
+              departmentId: '06',
+              districtId: '0614',
+              city: 'San Salvador',
+              addressLine: 'Colonia Escalón #45',
+            },
+            paymentMethod: PaymentMethod.WOMPI,
+          },
+          'cust-wompi-1',
+          validKey,
+        );
+
+        expect(txCommitted).toBe(true);
+        expect(result.success).toBe(true);
+        expect(result.data.status).toBe(OrderStatus.NEW);
+        expect(result.data.paymentMethod).toBe(PaymentMethod.WOMPI);
+        expect(result.data.paymentStatus).toBe(PaymentStatus.PENDING);
+        expect(result.data.paymentAttemptId).toBe('attempt-wompi-1');
+        expect(result.data.paymentAttemptStatus).toBe(
+          PaymentAttemptStatus.CREATING,
+        );
+        expect(result.data.merchantReference).toContain('IRIS-');
+        expect(result.data.currency).toBe('USD');
+
+        expect(attemptRepoMock.createAttempt).toHaveBeenCalledTimes(1);
+        expect(attemptRepoMock.createAttempt).toHaveBeenCalledWith(
+          expect.objectContaining({
+            paymentId: 'pay-wompi-1',
+            provider: PaymentProvider.WOMPI,
+            environment: PaymentAttemptEnvironment.TEST,
+          }),
+          expect.any(Object),
+        );
+
+        expect(inventoryDetailRecord.stock).toBe(10);
+        expect(
+          savedEntities.filter((e) => e.cls === InventoryMovement),
+        ).toHaveLength(0);
+        expect(
+          savedEntities.filter((e) => e.cls === InventoryReservation),
+        ).toHaveLength(1);
+        expect(deletedEntities).not.toContain(CartItem);
+        expect(customerEntity.totalOrders).toBe(2);
+        expect(customerEntity.totalSpent).toBe('50.00');
+        expect(outboxMock.enqueue).not.toHaveBeenCalled();
+        expect(
+          eventsPublisherMock.publishOrderStatusChanged,
+        ).not.toHaveBeenCalled();
+      });
+
+      it('hace rollback completo ante stock insuficiente o fallo inesperado de BD sin exponer SQL crudo', async () => {
+        const { wompiService, attemptRepoMock } = createWompiTestService();
+        mockIdempotencyRepo.findOne.mockResolvedValue(null);
+
+        mockOrderRepo.manager.transaction.mockImplementationOnce(
+          async (cb: any) => {
+            const tx: any = {
+              createQueryBuilder: jest.fn().mockImplementation((cls?: any) => ({
+                insert: jest.fn().mockReturnThis(),
+                into: jest.fn().mockReturnThis(),
+                values: jest.fn().mockReturnThis(),
+                execute: jest.fn().mockResolvedValue({ affected: 1 }),
+                setLock: jest.fn().mockReturnThis(),
+                where: jest.fn().mockReturnThis(),
+                andWhere: jest.fn().mockReturnThis(),
+                getOne: jest.fn().mockResolvedValue(
+                  cls === Inventory
+                    ? { id: 'inv-1', stock: 1, reserved: 0 }
+                    : {
+                        id: 'detail-1',
+                        inventoryId: 'inv-1',
+                        sku: 'SKU-LOW',
+                        stock: 1,
+                        unitCost: 5,
+                      },
+                ),
+                getMany: jest.fn().mockResolvedValue([]),
+              })),
+              findOne: jest.fn().mockImplementation(async (cls: any) => {
+                if (cls === ProductVariantConfig) {
+                  return {
+                    id: 'var-1',
+                    productId: 'prod-1',
+                    inventoryDetailId: 'detail-1',
+                    product: {
+                      id: 'prod-1',
+                      commercialName: 'Aretes',
+                      status: ProductStatus.ACTIVE,
+                      isActive: true,
+                      isPublished: true,
+                      deletedAt: null,
+                      salePrice: 15,
+                      inventory: { id: 'inv-1' },
+                    },
+                    inventoryDetail: {
+                      id: 'detail-1',
+                      inventoryId: 'inv-1',
+                      sku: 'SKU-LOW',
+                      stock: 1,
+                      unitCost: 5,
+                    },
+                  };
+                }
+                return null;
+              }),
+              create: jest.fn((_c: any, d: any) => d),
+              save: jest.fn(),
+            };
+            return cb(tx);
+          },
+        );
+
+        await expect(
+          wompiService.checkout(
+            {
+              source: CheckoutSource.BUY_NOW,
+              items: [{ variantId: 'var-1', quantity: 5 }],
+              contact: {
+                fullName: 'Lucía Morales',
+                email: 'cliente@iris.sv',
+                phone: '+50371234567',
+              },
+              delivery: {
+                deliveryType: DeliveryType.HOME_DELIVERY,
+                departmentId: '06',
+                districtId: '0614',
+                city: 'San Salvador',
+                addressLine: 'Colonia Escalón #45',
+              },
+              paymentMethod: PaymentMethod.WOMPI,
+            },
+            undefined,
+            validKey,
+          ),
+        ).rejects.toThrow(ConflictException);
+        expect(attemptRepoMock.createAttempt).not.toHaveBeenCalled();
+
+        mockOrderRepo.manager.transaction.mockRejectedValueOnce(
+          new Error('FATAL: INSERT INTO "orders" violated relation constraint'),
+        );
+
+        try {
+          await wompiService.checkout(
+            {
+              source: CheckoutSource.BUY_NOW,
+              items: [{ variantId: 'var-1', quantity: 1 }],
+              contact: {
+                fullName: 'Lucía Morales',
+                email: 'cliente@iris.sv',
+                phone: '+50371234567',
+              },
+              delivery: {
+                deliveryType: DeliveryType.HOME_DELIVERY,
+                departmentId: '06',
+                districtId: '0614',
+                city: 'San Salvador',
+                addressLine: 'Colonia Escalón #45',
+              },
+              paymentMethod: PaymentMethod.WOMPI,
+            },
+            undefined,
+            validKey,
+          );
+          fail('Debió normalizar el error de persistencia');
+        } catch (err: any) {
+          const body = err.getResponse();
+          expect(body.code).toBe('CHECKOUT_PERSISTENCE_ERROR');
+          expect(JSON.stringify(body)).not.toContain('INSERT INTO');
+        }
       });
     });
   });

@@ -10,6 +10,7 @@ import { OrderStatus } from '../enums/order-status.enum';
 import { DeliveryMethod } from '../enums/delivery-method.enum';
 import { UpdateOrderStatusDto } from '../dto/update-order-status.dto';
 import { Payment } from '../../payments/entities/payment.entity';
+import { PaymentMethod } from '../../payments/enums/payment-method.enum';
 import { PaymentStatus } from '../../payments/enums/payment-status.enum';
 import { OrderStatusHistory } from '../entities/order-status-history.entity';
 import { OrderStateMachineService, OrderSideEffect } from './order-state-machine.service';
@@ -250,6 +251,31 @@ export class OrderStateTransitionService {
       order.deliveryMethod,
       actorRole,
     );
+
+    if (
+      oldStatus === OrderStatus.NEW &&
+      newStatus !== OrderStatus.CANCELLED &&
+      typeof tx.findOne === 'function'
+    ) {
+      const orderPayment =
+        order.payment ??
+        (await tx.findOne(Payment, { where: { orderId: order.id } }));
+      if (
+        orderPayment &&
+        orderPayment.orderId === order.id &&
+        orderPayment.paymentMethod === PaymentMethod.WOMPI &&
+        orderPayment.status !== PaymentStatus.APPROVED
+      ) {
+        throw new BadRequestException({
+          success: false,
+          error: {
+            code: 'ORDER_NOT_PAID',
+            message:
+              'No se puede pasar a preparación o despacho un pedido WOMPI con pago pendiente.',
+          },
+        });
+      }
+    }
 
     const correlationId = crypto.randomUUID
       ? crypto.randomUUID()

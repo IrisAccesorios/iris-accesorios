@@ -8,6 +8,7 @@ import {
   ForbiddenException,
   UnauthorizedException,
   MethodNotAllowedException,
+  HttpException,
   Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -70,6 +71,12 @@ import {
   assertNoForbiddenCardFields,
   MAX_CHECKOUT_ITEM_QUANTITY,
 } from './utils/checkout-payload-guard.util';
+import { EcommercePaymentMethodPolicy } from '../payments/wompi/policies/ecommerce-payment-method.policy';
+import { PaymentAttemptRepository } from '../payments/repositories/payment-attempt.repository';
+import { WompiConfigService } from '../payments/wompi/config/wompi-config.service';
+import { PaymentProvider } from '../payments/enums/payment-provider.enum';
+import { PaymentAttemptStatus } from '../payments/enums/payment-attempt-status.enum';
+import { PaymentAttemptDomainError } from '../payments/wompi/domain/payment-attempt-state.policy';
 import { OrderPricingService } from './services/order-pricing.service';
 import { OrderInventoryCoordinatorService } from './services/order-inventory-coordinator.service';
 import { OrderStateTransitionService } from './services/order-state-transition.service';
@@ -118,6 +125,12 @@ export class OrdersService {
     private readonly inventoryAvailabilityService?: InventoryAvailabilityService,
     @Optional()
     private readonly legalAcceptanceService?: LegalAcceptanceService,
+    @Optional()
+    private readonly paymentMethodPolicy?: EcommercePaymentMethodPolicy,
+    @Optional()
+    private readonly paymentAttemptRepository?: PaymentAttemptRepository,
+    @Optional()
+    private readonly wompiConfigService?: WompiConfigService,
   ) {}
 
   public getPricingService(): OrderPricingService | undefined {
@@ -996,22 +1009,27 @@ export class OrdersService {
       saveAddress,
     } = checkoutDto;
 
-    // 1. Validar combinación prohibida de método de pago y tipo de entrega
-    if (paymentMethod === PaymentMethod.WOMPI) {
-      throw new BadRequestException({
-        message:
-          'El método de pago WOMPI aún no está habilitado en este flujo de checkout.',
-        code: 'WOMPI_CHECKOUT_NOT_ACTIVE',
-      });
-    }
-
-    if (
+    // 1. Validar método de pago según política Ecommerce y modalidad de entrega
+    if (this.paymentMethodPolicy) {
+      this.paymentMethodPolicy.assertAllowedForNewCheckout(
+        paymentMethod,
+        delivery.deliveryType,
+      );
+    } else if (
       paymentMethod === PaymentMethod.PAY_AT_STORE &&
       delivery.deliveryType === DeliveryType.HOME_DELIVERY
     ) {
       throw new BadRequestException({
         message: 'Combinación de método de pago y tipo de entrega no permitida',
         code: 'INVALID_PAYMENT_COMBINATION',
+      });
+    } else if (
+      paymentMethod !== PaymentMethod.WOMPI &&
+      paymentMethod !== PaymentMethod.PAY_AT_STORE
+    ) {
+      throw new BadRequestException({
+        message: `El método de pago '${paymentMethod}' no está soportado para nuevas compras en Ecommerce.`,
+        code: 'UNSUPPORTED_ECOMMERCE_PAYMENT_METHOD',
       });
     }
 
@@ -1361,10 +1379,16 @@ export class OrdersService {
           });
         }
 
-        // Calcular plazo de pago a 3 días (72 horas) para PAY_AT_STORE
+        // Calcular plazo de pago / TTL de reserva según método
+        const isWompiCheckout = paymentMethod === PaymentMethod.WOMPI;
+        const wompiReservationTtlMinutes =
+          this.wompiConfigService?.getTimings().reservationTtlMinutes ?? 15;
+        const reservationExpiresAt = isWompiCheckout
+          ? new Date(Date.now() + wompiReservationTtlMinutes * 60 * 1000)
+          : new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
         const paymentDeadline =
           paymentMethod === PaymentMethod.PAY_AT_STORE
-            ? new Date(Date.now() + 3 * 24 * 60 * 60 * 1000)
+            ? reservationExpiresAt
             : null;
 
         // Validación y resolución estricta de la sucursal dentro de la transacción final
@@ -1797,25 +1821,54 @@ export class OrdersService {
           order.items.push(orderItem);
         }
 
-        // E. Si viene de CART, vaciar el carrito
-        if (source === CheckoutSource.CART && userCart) {
-          await tx.delete(CartItem, { cart: { id: userCart.id } });
-        }
-
-        // F. Cálculo de totales
+        // F. Cálculo de totales y verificación de consistencia con detalle
         const calculatedSubtotal = totalSubtotal;
         const calculatedDiscountTotal = totalDiscount;
 
         let shippingTotal = '0.00';
         if (deliveryMethod === DeliveryMethod.HOME_DELIVERY) {
           shippingTotal = (
-            calculatedSubtotal >= CHECKOUT_CONFIG.FREE_SHIPPING_THRESHOLD
+            totalEffective >= CHECKOUT_CONFIG.FREE_SHIPPING_THRESHOLD
               ? 0
               : CHECKOUT_CONFIG.STANDARD_SHIPPING_FEE
           ).toFixed(2);
         }
 
-        const total = totalEffective + Number(shippingTotal);
+        const total = Number(
+          (totalEffective + Number(shippingTotal)).toFixed(2),
+        );
+        const detailItemsSum = Number(
+          order.items
+            .reduce((sum, item) => sum + Number(item.subtotal || 0), 0)
+            .toFixed(2),
+        );
+        const expectedTotalFromDetails = Number(
+          (detailItemsSum + Number(shippingTotal)).toFixed(2),
+        );
+        if (Math.abs(expectedTotalFromDetails - total) > 0.005) {
+          throw new ConflictException({
+            success: false,
+            code: OrderErrorCode.PAYMENT_INVARIANT_VIOLATION,
+            message:
+              'Inconsistencia entre la suma del detalle y el total calculado por el servidor.',
+          });
+        }
+
+        if (isWompiCheckout && total < 0.01) {
+          throw new UnprocessableEntityException({
+            success: false,
+            code: OrderErrorCode.PAYMENT_METHOD_NOT_ALLOWED,
+            message:
+              'El monto mínimo para pagos en línea con Wompi es de 0.01 USD.',
+            details: {
+              currency: 'USD',
+              total: total.toFixed(2),
+              minimumAmount: '0.01',
+              paymentMethod: PaymentMethod.WOMPI,
+            },
+          });
+        }
+
         order.subtotal = calculatedSubtotal.toFixed(2);
         order.discountTotal = calculatedDiscountTotal.toFixed(2);
         order.deliveryCost = shippingTotal;
@@ -1850,91 +1903,52 @@ export class OrdersService {
           );
         }
 
-        // I. Aplicar comportamiento de inventario según paymentMethod (Requerimientos 3 y 4)
+        // I. Reservas atómicas de inventario por variante y línea (sin descuento físico ni Kardex definitivo en checkout pendiente)
         for (const loaded of loadedItemsData) {
           const { product, inventory, inventoryDetail, itemDto } = loaded;
 
-          if (paymentMethod === PaymentMethod.PAY_AT_STORE) {
-            // PAY_AT_STORE -> Reserva atómica por línea vinculada a OrderItem, sucursal y variante
-            const matchingOrderItem = savedOrder.items?.find(
-              (oi) =>
-                oi.sku === inventoryDetail.sku ||
-                (oi.size === inventoryDetail.size &&
-                  oi.color === inventoryDetail.color),
-            );
+          const matchingOrderItem = savedOrder.items?.find(
+            (oi) =>
+              oi.sku === inventoryDetail.sku ||
+              (oi.size === inventoryDetail.size &&
+                oi.color === inventoryDetail.color),
+          );
 
-            if (this.inventoryAvailabilityService) {
-              await this.inventoryAvailabilityService.reserveVariantStock(
-                {
-                  orderId: savedOrder.id,
-                  orderItemId: matchingOrderItem?.id || null,
-                  productId: product.id,
-                  productVariantId: itemDto.variantId,
-                  variantId: itemDto.variantId,
-                  quantity: itemDto.quantity,
-                  expiresAt: paymentDeadline!,
-                  branchId: delivery?.branchId ?? inventoryDetail.branchId ?? null,
-                },
-                tx,
-              );
-            } else {
-              inventory.reserved =
-                Number(inventory.reserved || 0) + itemDto.quantity;
-              await tx.save(Inventory, inventory);
-
-              const reservation = tx.create(InventoryReservation, {
+          if (this.inventoryAvailabilityService) {
+            await this.inventoryAvailabilityService.reserveVariantStock(
+              {
                 orderId: savedOrder.id,
                 orderItemId: matchingOrderItem?.id || null,
                 productId: product.id,
-                inventoryId: inventory.id,
                 productVariantId: itemDto.variantId,
                 variantId: itemDto.variantId,
-                inventoryDetailId: inventoryDetail.id,
-                branchId: delivery?.branchId ?? inventoryDetail.branchId ?? null,
-                sku: inventoryDetail.sku,
-                isAmbiguous: false,
                 quantity: itemDto.quantity,
-                status: ReservationStatus.ACTIVE,
-                expiresAt: paymentDeadline!,
-              });
-              await tx.save(InventoryReservation, reservation);
-            }
-          } else {
-            // CARD / Pago Aprobado -> inventory_details es la fuente de verdad.
-            const stockBefore = Number(inventory.stock || 0);
-
-            inventoryDetail.stock =
-              Number(inventoryDetail.stock) - itemDto.quantity;
-            await tx.save(InventoryDetail, inventoryDetail);
-
-            // Recalcula SUM(details.stock), LOW_STOCK/OUT_OF_STOCK y publicación
-            // del producto dentro de la MISMA transacción del checkout.
-            const syncedInventory = await syncInventoryStockAndProduct(
-              inventory.id,
+                expiresAt: reservationExpiresAt,
+                branchId: delivery?.branchId ?? inventoryDetail.branchId ?? null,
+              },
               tx,
             );
+          } else {
+            inventory.reserved =
+              Number(inventory.reserved || 0) + itemDto.quantity;
+            await tx.save(Inventory, inventory);
 
-            const stockAfter = Number(syncedInventory?.stock ?? 0);
-
-            if (syncedInventory) {
-              updatedInventories.push({
-                inventory: syncedInventory,
-                productId: product.id,
-              });
-            }
-
-            // Registrar movimiento Kardex definitivo
-            const movement = tx.create(InventoryMovement, {
-              type: MovementType.OUT,
-              quantity: itemDto.quantity,
-              stockBefore,
-              stockAfter,
-              notes: `Consumo definitivo por checkout e-commerce (Pago Tarjeta) | CorrelationId: ${checkoutCorrelationId}`,
-              referenceId: savedOrder.id,
-              channel: MovementChannel.ECOMMERCE,
+            const reservation = tx.create(InventoryReservation, {
+              orderId: savedOrder.id,
+              orderItemId: matchingOrderItem?.id || null,
               productId: product.id,
+              inventoryId: inventory.id,
+              productVariantId: itemDto.variantId,
+              variantId: itemDto.variantId,
+              inventoryDetailId: inventoryDetail.id,
+              branchId: delivery?.branchId ?? inventoryDetail.branchId ?? null,
+              sku: inventoryDetail.sku,
+              isAmbiguous: false,
+              quantity: itemDto.quantity,
+              status: ReservationStatus.ACTIVE,
+              expiresAt: reservationExpiresAt,
             });
-            await tx.save(InventoryMovement, movement);
+            await tx.save(InventoryReservation, reservation);
           }
         }
 
@@ -2002,11 +2016,12 @@ export class OrdersService {
 
         const initialPaymentStatus = PaymentStatus.PENDING;
 
-        // K. Crear pago asociado sin almacenar ni simular datos de tarjeta (BE-WOMPI-12)
+        // K. Crear pago asociado en estado PENDING (BE-WOMPI-13)
         const payment = tx.create(Payment, {
           orderId: savedOrder.id,
           paymentMethod,
           amount: savedOrder.totalAmount,
+          currency: 'USD',
           status: initialPaymentStatus,
           cardLastFour: null,
           cardBrand: null,
@@ -2014,7 +2029,47 @@ export class OrdersService {
           approvedAt: null,
           responseCode: 'PENDING',
         });
-        await tx.save(Payment, payment);
+        const savedPayment = (await tx.save(Payment, payment)) || payment;
+
+        let createdAttempt: {
+          id: string;
+          merchantReference: string;
+          status: PaymentAttemptStatus;
+          expiresAt: Date;
+        } | null = null;
+
+        if (isWompiCheckout) {
+          const merchantReference = `IRIS-${savedOrder.orderNumber}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+          if (this.paymentAttemptRepository) {
+            const environment =
+              this.paymentAttemptRepository.resolveConfiguredEnvironment();
+            const persistedAttempt =
+              await this.paymentAttemptRepository.createAttempt(
+                {
+                  paymentId: savedPayment.id,
+                  provider: PaymentProvider.WOMPI,
+                  merchantReference,
+                  expiresAt: reservationExpiresAt,
+                  environment,
+                },
+                tx,
+              );
+            if (!persistedAttempt?.id) {
+              throw new InternalServerErrorException({
+                success: false,
+                code: 'PAYMENT_ATTEMPT_PERSISTENCE_FAILED',
+                message:
+                  'No fue posible registrar el intento de pago para la orden.',
+              });
+            }
+            createdAttempt = {
+              id: persistedAttempt.id,
+              merchantReference: persistedAttempt.merchantReference,
+              status: persistedAttempt.status,
+              expiresAt: persistedAttempt.expiresAt,
+            };
+          }
+        }
 
         // J. Guardar dirección permanente si corresponde
         if (
@@ -2042,26 +2097,27 @@ export class OrdersService {
           await tx.save(CustomerAddress, address);
         }
 
-        // K. Si source = CART, vaciar/marcar el carrito como CHECKED_OUT (Requerimiento 11 y 12)
-        if (source === CheckoutSource.CART && userCart) {
-          await tx.delete(CartItem, { cart: { id: userCart.id } });
-        }
+        // K. Vaciar carrito y actualizar métricas únicamente en flujos no-WOMPI (en WOMPI se pospone a confirmación por webhook)
+        if (!isWompiCheckout) {
+          if (source === CheckoutSource.CART && userCart) {
+            await tx.delete(CartItem, { cart: { id: userCart.id } });
+          }
 
-        // L. Actualizar métricas de Customer una sola vez con marca de conteo (Requerimientos 13 y 14)
-        if (customerId && !savedOrder.customerMetricsCountedAt) {
-          savedOrder.customerMetricsCountedAt = new Date();
-          await tx.save(Order, savedOrder);
+          if (customerId && !savedOrder.customerMetricsCountedAt) {
+            savedOrder.customerMetricsCountedAt = new Date();
+            await tx.save(Order, savedOrder);
 
-          const userObj = await tx.findOne(Customer, {
-            where: { id: customerId },
-          });
-          if (userObj) {
-            userObj.totalOrders = Number(userObj.totalOrders || 0) + 1;
-            const currentSpent = Number(userObj.totalSpent || 0);
-            const orderTotal = Number(savedOrder.totalAmount || 0);
-            userObj.totalSpent = (currentSpent + orderTotal).toFixed(2);
-            userObj.lastOrderAt = savedOrder.createdAt || new Date();
-            await tx.save(Customer, userObj);
+            const userObj = await tx.findOne(Customer, {
+              where: { id: customerId },
+            });
+            if (userObj) {
+              userObj.totalOrders = Number(userObj.totalOrders || 0) + 1;
+              const currentSpent = Number(userObj.totalSpent || 0);
+              const orderTotal = Number(savedOrder.totalAmount || 0);
+              userObj.totalSpent = (currentSpent + orderTotal).toFixed(2);
+              userObj.lastOrderAt = savedOrder.createdAt || new Date();
+              await tx.save(Customer, userObj);
+            }
           }
         }
 
@@ -2069,14 +2125,15 @@ export class OrdersService {
           (savedOrder as any).guestOrderAccessToken = rawGuestAccessToken;
         }
 
-        // M. Construir y guardar responseBody inmutable en la Idempotencia (Requerimientos 15, 16 y 17)
+        // M. Construir y guardar responseBody inmutable en la Idempotencia
         const responseBody = {
           success: true,
           data: {
             orderNumber: savedOrder.orderNumber,
             status: savedOrder.status,
             paymentMethod,
-            paymentStatus: payment.status,
+            paymentStatus: savedPayment.status,
+            currency: 'USD',
             paymentDeadline: savedOrder.paymentDeadline
               ? savedOrder.paymentDeadline.toISOString()
               : null,
@@ -2084,6 +2141,15 @@ export class OrdersService {
             discountTotal: savedOrder.discountTotal,
             shippingTotal: savedOrder.deliveryCost,
             total: savedOrder.totalAmount,
+            ...(createdAttempt
+              ? {
+                  paymentId: savedPayment.id,
+                  paymentAttemptId: createdAttempt.id,
+                  paymentAttemptStatus: createdAttempt.status,
+                  merchantReference: createdAttempt.merchantReference,
+                  reservationExpiresAt: createdAttempt.expiresAt.toISOString(),
+                }
+              : {}),
             ...(rawGuestAccessToken
               ? { guestOrderAccessToken: rawGuestAccessToken }
               : {}),
@@ -2116,8 +2182,8 @@ export class OrdersService {
           }
         }
 
-        // Persistir en Outbox dentro de la misma transacción atómica
-        if (this.outboxService) {
+        // Persistir en Outbox solo cuando la compra no queda pendiente de pago online (WOMPI emite tras webhook)
+        if (!isWompiCheckout && this.outboxService) {
           await this.outboxService.enqueue(tx, {
             aggregateId: savedOrder.id,
             eventType: ORDER_STATUS_CHANGED,
@@ -2139,21 +2205,23 @@ export class OrdersService {
         return responseBody;
       });
 
-      if (this.outboxService) {
-        this.outboxService.processPendingEvents().catch(() => {});
-      }
+      if (paymentMethod !== PaymentMethod.WOMPI) {
+        if (this.outboxService) {
+          this.outboxService.processPendingEvents().catch(() => {});
+        }
 
-      if (createdOrder) {
-        const domainEvent = new OrderStatusChangedEvent({
-          orderId: createdOrder.id,
-          orderNumber: createdOrder.orderNumber,
-          customerId: createdOrder.customerId ?? null,
-          previousStatus: OrderStatus.NEW,
-          newStatus: createdOrder.status || OrderStatus.NEW,
-          changedById: userId || null,
-          correlationId: checkoutCorrelationId ?? undefined,
-        });
-        this.eventsPublisher?.publishOrderStatusChanged(domainEvent);
+        if (createdOrder) {
+          const domainEvent = new OrderStatusChangedEvent({
+            orderId: createdOrder.id,
+            orderNumber: createdOrder.orderNumber,
+            customerId: createdOrder.customerId ?? null,
+            previousStatus: OrderStatus.NEW,
+            newStatus: createdOrder.status || OrderStatus.NEW,
+            changedById: userId || null,
+            correlationId: checkoutCorrelationId ?? undefined,
+          });
+          this.eventsPublisher?.publishOrderStatusChanged(domainEvent);
+        }
       }
 
       for (const item of updatedInventories) {
@@ -2207,7 +2275,33 @@ export class OrdersService {
           }
         }
       }
-      throw err;
+      if (err instanceof HttpException) {
+        throw err;
+      }
+      if (err instanceof PaymentAttemptDomainError) {
+        throw new ConflictException({
+          success: false,
+          code: OrderErrorCode.PAYMENT_INVARIANT_VIOLATION,
+          message:
+            'No fue posible inicializar el intento de pago para la orden.',
+          error: {
+            code: OrderErrorCode.PAYMENT_INVARIANT_VIOLATION,
+            message:
+              'No fue posible inicializar el intento de pago para la orden.',
+          },
+        });
+      }
+      throw new InternalServerErrorException({
+        success: false,
+        code: 'CHECKOUT_PERSISTENCE_ERROR',
+        message:
+          'No fue posible completar el registro del pedido. Intente nuevamente.',
+        error: {
+          code: 'CHECKOUT_PERSISTENCE_ERROR',
+          message:
+            'No fue posible completar el registro del pedido. Intente nuevamente.',
+        },
+      });
     }
   }
 
@@ -3014,22 +3108,27 @@ export class OrdersService {
 
     const { source, items, contact, delivery, paymentMethod } = checkoutDto;
 
-    // 1. Validar combinación prohibida de método de pago y tipo de entrega
-    if (paymentMethod === PaymentMethod.WOMPI) {
-      throw new BadRequestException({
-        message:
-          'El método de pago WOMPI aún no está habilitado en este flujo de checkout.',
-        code: 'WOMPI_CHECKOUT_NOT_ACTIVE',
-      });
-    }
-
-    if (
+    // 1. Validar método de pago según política Ecommerce y modalidad de entrega
+    if (this.paymentMethodPolicy) {
+      this.paymentMethodPolicy.assertAllowedForNewCheckout(
+        paymentMethod,
+        delivery.deliveryType,
+      );
+    } else if (
       paymentMethod === PaymentMethod.PAY_AT_STORE &&
       delivery.deliveryType === DeliveryType.HOME_DELIVERY
     ) {
       throw new BadRequestException({
         message: 'Combinación de método de pago y tipo de entrega no permitida',
         code: 'INVALID_PAYMENT_COMBINATION',
+      });
+    } else if (
+      paymentMethod !== PaymentMethod.WOMPI &&
+      paymentMethod !== PaymentMethod.PAY_AT_STORE
+    ) {
+      throw new BadRequestException({
+        message: `El método de pago '${paymentMethod}' no está soportado para nuevas compras en Ecommerce.`,
+        code: 'UNSUPPORTED_ECOMMERCE_PAYMENT_METHOD',
       });
     }
 
