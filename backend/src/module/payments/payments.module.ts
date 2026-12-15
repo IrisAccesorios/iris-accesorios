@@ -22,6 +22,7 @@ import {
   WompiLinkBuilderService,
   WompiLinkInitiationService,
   WompiPaymentStateMachineService,
+  WompiWebhookController,
 } from './wompi';
 
 @Module({
@@ -35,7 +36,7 @@ import {
     ]),
     AuthModule,
   ],
-  controllers: [PaymentsController],
+  controllers: [PaymentsController, WompiWebhookController],
   providers: [
     PaymentsService,
     PaymentAttemptRepository,
