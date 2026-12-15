@@ -31,6 +31,10 @@ import { CHECKOUT_CONFIG } from '../config/checkout.config';
 import { hashGuestToken } from '../../../common/utils/security.util';
 import { validateAndNormalizeContactPhone } from '../utils/phone-validator.util';
 import { ProductSpecification } from '../../products/helpers/product-specification.helper';
+import {
+  assertNoForbiddenCardFields,
+  MAX_CHECKOUT_ITEM_QUANTITY,
+} from '../utils/checkout-payload-guard.util';
 
 export interface PriceCalculationResult {
   salePrice: number;
@@ -130,6 +134,8 @@ export class OrderPricingService {
     manager?: EntityManager,
   ): Promise<any> {
     const { source, items, contact, delivery, paymentMethod } = checkoutDto;
+    assertNoForbiddenCardFields(checkoutDto);
+
     const policy =
       this.paymentMethodPolicy ?? new EcommercePaymentMethodPolicy();
 
@@ -278,6 +284,18 @@ export class OrderPricingService {
         throw new BadRequestException(
           'Los ítems son obligatorios cuando source es BUY_NOW',
         );
+      }
+      for (const item of items) {
+        if (
+          !Number.isInteger(item.quantity) ||
+          item.quantity < 1 ||
+          item.quantity > MAX_CHECKOUT_ITEM_QUANTITY
+        ) {
+          throw new BadRequestException({
+            code: OrderErrorCode.VALIDATION_ERROR,
+            message: `La cantidad debe ser un entero entre 1 y ${MAX_CHECKOUT_ITEM_QUANTITY}`,
+          });
+        }
       }
       itemsToProcess = items.map((item) => ({
         productId: (item as any).productId,

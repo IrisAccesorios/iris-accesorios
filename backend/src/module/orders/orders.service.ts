@@ -65,6 +65,11 @@ import { syncInventoryStockAndProduct } from '../inventory/helpers/sync-inventor
 import { maskSensitiveText } from './utils/pii-masking.util';
 import { validateAndNormalizeContactPhone } from './utils/phone-validator.util';
 import { canCancelOrder } from './helpers/can-cancel-order.helper';
+import { OrderErrorCode } from './enums/order-error-code.enum';
+import {
+  assertNoForbiddenCardFields,
+  MAX_CHECKOUT_ITEM_QUANTITY,
+} from './utils/checkout-payload-guard.util';
 import { OrderPricingService } from './services/order-pricing.service';
 import { OrderInventoryCoordinatorService } from './services/order-inventory-coordinator.service';
 import { OrderStateTransitionService } from './services/order-state-transition.service';
@@ -903,6 +908,44 @@ export class OrdersService {
     clientIp?: string,
     userAgent?: string,
   ): Promise<any> {
+    assertNoForbiddenCardFields(checkoutDto);
+
+    if (
+      checkoutDto.source !== CheckoutSource.CART &&
+      checkoutDto.source !== CheckoutSource.BUY_NOW
+    ) {
+      throw new BadRequestException({
+        success: false,
+        code: OrderErrorCode.VALIDATION_ERROR,
+        message: 'El origen del checkout debe ser CART o BUY_NOW',
+      });
+    }
+
+    if (checkoutDto.paymentMethod === PaymentMethod.CARD) {
+      throw new BadRequestException({
+        success: false,
+        code: OrderErrorCode.HISTORICAL_PAYMENT_METHOD_DEPRECATED,
+        message:
+          'El método de pago CARD es histórico de solo lectura y está deshabilitado permanentemente para nuevas compras en Ecommerce.',
+      });
+    }
+
+    if (checkoutDto.source === CheckoutSource.BUY_NOW) {
+      for (const item of checkoutDto.items || []) {
+        if (
+          !Number.isInteger(item.quantity) ||
+          item.quantity < 1 ||
+          item.quantity > MAX_CHECKOUT_ITEM_QUANTITY
+        ) {
+          throw new BadRequestException({
+            success: false,
+            code: OrderErrorCode.VALIDATION_ERROR,
+            message: `La cantidad debe ser un entero entre 1 y ${MAX_CHECKOUT_ITEM_QUANTITY}`,
+          });
+        }
+      }
+    }
+
     // BE-03 & BE-04: Controles de aceptación legal en checkout
     if (this.legalAcceptanceService) {
       if (userId) {
@@ -950,7 +993,6 @@ export class OrdersService {
       contact,
       delivery,
       paymentMethod,
-      card,
       saveAddress,
     } = checkoutDto;
 
@@ -1958,39 +2000,19 @@ export class OrdersService {
         }
         await tx.save(OrderDelivery, orderDelivery);
 
-        // Evaluar resultado de pago simulado para CARD (Requerimiento 1, 3, 4)
-        if (
-          paymentMethod === PaymentMethod.CARD &&
-          card?.simulateSuccess === false
-        ) {
-          throw new BadRequestException({
-            success: false,
-            error: {
-              code: 'PAYMENT_FAILED',
-              message:
-                'El pago con tarjeta fue rechazado por la entidad emisora',
-            },
-          });
-        }
+        const initialPaymentStatus = PaymentStatus.PENDING;
 
-        const initialPaymentStatus =
-          paymentMethod === PaymentMethod.CARD
-            ? PaymentStatus.APPROVED
-            : PaymentStatus.PENDING;
-
-        // K. Crear pago asociado con metadatos permitidos (sin PAN ni CVV)
+        // K. Crear pago asociado sin almacenar ni simular datos de tarjeta (BE-WOMPI-12)
         const payment = tx.create(Payment, {
           orderId: savedOrder.id,
           paymentMethod,
           amount: savedOrder.totalAmount,
           status: initialPaymentStatus,
-          cardLastFour: card?.cardLastFour || null,
-          cardBrand: card?.cardBrand || null,
+          cardLastFour: null,
+          cardBrand: null,
           externalReference: checkoutCorrelationId,
-          approvedAt:
-            initialPaymentStatus === PaymentStatus.APPROVED ? new Date() : null,
-          responseCode:
-            initialPaymentStatus === PaymentStatus.APPROVED ? '200' : 'PENDING',
+          approvedAt: null,
+          responseCode: 'PENDING',
         });
         await tx.save(Payment, payment);
 

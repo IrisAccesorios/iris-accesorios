@@ -62,6 +62,23 @@ export class OrderErrorResponseDto {
  * Snapshots y ejemplos de respuestas de error documentados para OpenAPI / Swagger.
  */
 export const ORDER_ERROR_RESPONSE_EXAMPLES = {
+  CARD_DATA_NOT_ALLOWED: {
+    summary: '400 Bad Request - Datos de tarjeta o simulación no permitidos',
+    description:
+      'Ocurre cuando el cliente envía card, cardNumber, pan, cvv, cardLastFour, cardBrand, cardToken o simulateSuccess en el checkout online.',
+    value: {
+      success: false,
+      error: {
+        code: OrderErrorCode.CARD_DATA_NOT_ALLOWED,
+        message:
+          'No se permite enviar datos de tarjeta ni banderas de simulación en el checkout online.',
+        details: {
+          forbiddenFields: ['card'],
+        },
+      },
+      timestamp: '2026-12-15T19:56:00.000Z',
+    },
+  },
   INVALID_CONTACT_PHONE: {
     summary: '400 Bad Request - Teléfono de contacto inválido',
     description: 'Ocurre cuando el número de teléfono no cumple con los formatos permitidos de El Salvador.',

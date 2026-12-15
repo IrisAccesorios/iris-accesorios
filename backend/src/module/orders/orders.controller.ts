@@ -37,7 +37,7 @@ export class OrdersController {
   @ApiOperation({
     summary: 'Procesar el checkout definitivo de una orden',
     description:
-      'Crea la orden de compra y el pago, consumiendo stock de forma atómica e idempotente. Soporta origen CART y BUY_NOW para usuarios autenticados o invitados.',
+      'Crea la orden de compra y el pago en estado inicial pendiente, consumiendo/reservando stock de forma atómica e idempotente. Soporta origen CART y BUY_NOW con PaymentMethod.WOMPI (sin datos de tarjeta/PAN/CVV) o PAY_AT_STORE según política. La identidad del comprador registrado proviene exclusivamente del JWT.',
   })
   @ApiHeader({
     name: 'Idempotency-Key',
@@ -58,7 +58,17 @@ export class OrdersController {
     status: 400,
     type: OrderErrorResponseDto,
     description:
-      'Error por clave de idempotencia ausente/inválida, teléfono de contacto inválido (INVALID_CONTACT_PHONE) o formato de datos inválido',
+      'Error por clave de idempotencia ausente/inválida, datos de tarjeta prohibidos (CARD_DATA_NOT_ALLOWED), método histórico rechazado (HISTORICAL_PAYMENT_METHOD_DEPRECATED), teléfono inválido (INVALID_CONTACT_PHONE), datos de entrega incompletos o combinación inválida de pago y entrega',
+  })
+  @ApiResponse({
+    status: 401,
+    type: OrderErrorResponseDto,
+    description: 'No autorizado / token de acceso inválido',
+  })
+  @ApiResponse({
+    status: 403,
+    type: OrderErrorResponseDto,
+    description: 'Acceso prohibido al recurso o mismatch de cliente',
   })
   @ApiResponse({
     status: 409,

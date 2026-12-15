@@ -172,17 +172,19 @@ describe('OrdersService - Orquestación Atómica de Checkout e Idempotencia Rigu
         phone: '+50370000000',
       },
       delivery: {
-        deliveryType: DeliveryType.HOME_DELIVERY,
-        departmentId: 'SS',
-        districtId: 'San_Salvador',
-        city: 'San Salvador',
-        addressLine: 'Calle 1',
+        deliveryType: DeliveryType.STORE_PICKUP,
+        branchId: 'branch-1',
       },
-      paymentMethod: PaymentMethod.CARD,
+      paymentMethod: PaymentMethod.PAY_AT_STORE,
     };
     const validKey = '123e4567-e89b-12d3-a456-426614174000';
 
     it('debe lanzar BadRequestException IDEMPOTENCY_KEY_REUSED si se reutiliza la key con diferente payload', async () => {
+      mockBranchRepo.findOne.mockResolvedValueOnce({
+        id: 'branch-1',
+        isActive: true,
+        allowsPickup: true,
+      });
       mockIdempotencyRepo.findOne.mockResolvedValue({
         key: validKey,
         requestHash: 'diferente-hash-payload',
@@ -200,6 +202,11 @@ describe('OrdersService - Orquestación Atómica de Checkout e Idempotencia Rigu
     });
 
     it('debe lanzar ConflictException CHECKOUT_ALREADY_PROCESSING si la key está en estado PROCESSING', async () => {
+      mockBranchRepo.findOne.mockResolvedValueOnce({
+        id: 'branch-1',
+        isActive: true,
+        allowsPickup: true,
+      });
       const computedHash = (service as any).generateRequestHash(checkoutDto);
       mockIdempotencyRepo.findOne.mockResolvedValue({
         key: validKey,
@@ -218,6 +225,11 @@ describe('OrdersService - Orquestación Atómica de Checkout e Idempotencia Rigu
     });
 
     it('debe retornar la respuesta almacenada sin re-procesar el checkout si la key está COMPLETED con el mismo hash', async () => {
+      mockBranchRepo.findOne.mockResolvedValueOnce({
+        id: 'branch-1',
+        isActive: true,
+        allowsPickup: true,
+      });
       const computedHash = (service as any).generateRequestHash(checkoutDto);
       const cachedResponseBody = {
         success: true,
@@ -1038,6 +1050,75 @@ describe('OrdersService - Orquestación Atómica de Checkout e Idempotencia Rigu
         };
 
         await expect(service.checkoutPreview(dto, undefined)).rejects.toThrow();
+      });
+    });
+
+    describe('BE-WOMPI-12: Blindaje de checkout contra campos de tarjeta, CARD y acceso de invitado', () => {
+      const validKey = '123e4567-e89b-12d3-a456-426614174000';
+      const baseWompiDto: any = {
+        source: CheckoutSource.BUY_NOW,
+        items: [{ variantId: 'prod-uuid-1', quantity: 1 }],
+        contact: {
+          fullName: 'María Pérez',
+          email: 'maria@example.com',
+          phone: '+50371234567',
+        },
+        delivery: {
+          deliveryType: DeliveryType.HOME_DELIVERY,
+          departmentId: '06',
+          districtId: '0614',
+          city: 'San Salvador',
+          addressLine: 'Colonia Escalón #123',
+        },
+        paymentMethod: PaymentMethod.WOMPI,
+      };
+
+      it('rechaza con CARD_DATA_NOT_ALLOWED cualquier payload con card, pan, cvv o simulateSuccess sin tocar BD', async () => {
+        for (const forbidden of [
+          { card: { cardLastFour: '4242', cardBrand: 'Visa', simulateSuccess: true } },
+          { pan: '4242424242424242' },
+          { cvv: '123' },
+          { simulateSuccess: false },
+        ]) {
+          await expect(
+            service.checkout({ ...baseWompiDto, ...forbidden }, undefined, validKey),
+          ).rejects.toMatchObject({
+            response: expect.objectContaining({ code: 'CARD_DATA_NOT_ALLOWED' }),
+          });
+        }
+        expect(mockOrderRepo.manager.transaction).not.toHaveBeenCalled();
+      });
+
+      it('rechaza PaymentMethod.CARD en checkout con HISTORICAL_PAYMENT_METHOD_DEPRECATED sin tocar BD', async () => {
+        await expect(
+          service.checkout(
+            { ...baseWompiDto, paymentMethod: PaymentMethod.CARD },
+            undefined,
+            validKey,
+          ),
+        ).rejects.toMatchObject({
+          response: expect.objectContaining({
+            code: 'HISTORICAL_PAYMENT_METHOD_DEPRECATED',
+          }),
+        });
+        expect(mockOrderRepo.manager.transaction).not.toHaveBeenCalled();
+      });
+
+      it('impide a un invitado consultar una orden ajena si X-Order-Access-Token no coincide', async () => {
+        mockOrderRepo.findOne.mockResolvedValueOnce({
+          id: 'ord-guest-1',
+          orderNumber: 'GST12345',
+          customerId: null,
+          guestOrderAccessTokenHash: 'expected-sha256-hash',
+        });
+
+        await expect(
+          service.findOneByOrderNumber('GST12345', undefined, 'token-incorrecto'),
+        ).rejects.toMatchObject({
+          response: expect.objectContaining({
+            error: expect.objectContaining({ code: 'ORDER_FORBIDDEN' }),
+          }),
+        });
       });
     });
   });
