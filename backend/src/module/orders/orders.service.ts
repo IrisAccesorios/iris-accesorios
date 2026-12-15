@@ -10,6 +10,7 @@ import {
   MethodNotAllowedException,
   HttpException,
   Optional,
+  Logger,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In, EntityManager, IsNull, Brackets } from 'typeorm';
@@ -77,6 +78,7 @@ import { WompiConfigService } from '../payments/wompi/config/wompi-config.servic
 import { PaymentProvider } from '../payments/enums/payment-provider.enum';
 import { PaymentAttemptStatus } from '../payments/enums/payment-attempt-status.enum';
 import { PaymentAttemptDomainError } from '../payments/wompi/domain/payment-attempt-state.policy';
+import { sanitizeWompiLogPayload } from '../payments/wompi/http/wompi-log-sanitizer.util';
 import { OrderPricingService } from './services/order-pricing.service';
 import { OrderInventoryCoordinatorService } from './services/order-inventory-coordinator.service';
 import { OrderStateTransitionService } from './services/order-state-transition.service';
@@ -90,6 +92,8 @@ import { InventoryAvailabilityService } from '../inventory/services/inventory-av
 
 @Injectable()
 export class OrdersService {
+  private readonly logger = new Logger(OrdersService.name);
+
   constructor(
     @InjectRepository(Order)
     private readonly orderRepository: Repository<Order>,
@@ -1156,14 +1160,19 @@ export class OrdersService {
       customerId || userId,
     );
 
-    // Eliminar registro expirado si lo hubiere
+    // Limpiar únicamente registros PROCESSING huérfanos expirados sin orden creada,
+    // preservando siempre la identidad financiera de órdenes/intentos existentes.
     await this.idempotencyRepository
       .createQueryBuilder()
       .delete()
-      .where('key = :key AND expiresAt <= :now', {
-        key: normalizedIdempotencyKey,
-        now: new Date(),
-      })
+      .where(
+        'key = :key AND status = :processingStatus AND orderId IS NULL AND expiresAt <= :now',
+        {
+          key: normalizedIdempotencyKey,
+          processingStatus: CheckoutIdempotencyStatus.PROCESSING,
+          now: new Date(),
+        },
+      )
       .execute();
 
     const existing = await this.idempotencyRepository.findOne({
@@ -1176,33 +1185,50 @@ export class OrdersService {
         customerId ?? userId ?? null,
       );
       if (existing.requestHash !== requestHash) {
-        throw new BadRequestException({
+        this.logCheckoutIdempotencyEvent(
+          'checkout_idempotency_conflict',
+          {
+            idempotencyKey: normalizedIdempotencyKey,
+            orderId: existing.orderId ?? null,
+            code: OrderErrorCode.IDEMPOTENCY_KEY_REUSED,
+          },
+          [xCartToken],
+        );
+        throw new ConflictException({
           success: false,
-          code: 'IDEMPOTENCY_KEY_REUSED',
+          code: OrderErrorCode.IDEMPOTENCY_KEY_REUSED,
           message:
             'La Idempotency-Key especificada ya fue utilizada con un payload diferente',
           error: {
-            code: 'IDEMPOTENCY_KEY_REUSED',
+            code: OrderErrorCode.IDEMPOTENCY_KEY_REUSED,
             message:
               'La Idempotency-Key especificada ya fue utilizada con un payload diferente',
           },
         });
       }
       if (existing.status === CheckoutIdempotencyStatus.PROCESSING) {
+        this.logCheckoutIdempotencyEvent(
+          'checkout_idempotency_processing',
+          {
+            idempotencyKey: normalizedIdempotencyKey,
+            orderId: existing.orderId ?? null,
+          },
+          [xCartToken],
+        );
         throw new ConflictException({
           success: false,
-          code: 'CHECKOUT_ALREADY_PROCESSING',
+          code: OrderErrorCode.CHECKOUT_ALREADY_PROCESSING,
           message:
             'El checkout asociado a esta solicitud todavía está siendo procesado',
           error: {
-            code: 'CHECKOUT_ALREADY_PROCESSING',
+            code: OrderErrorCode.CHECKOUT_ALREADY_PROCESSING,
             message:
               'El checkout asociado a esta solicitud todavía está siendo procesado',
           },
         });
       }
       if (existing.status === CheckoutIdempotencyStatus.COMPLETED) {
-        return existing.response;
+        return this.resolveIdempotentCheckoutReplay(existing, xCartToken);
       }
     }
 
@@ -2228,6 +2254,28 @@ export class OrdersService {
         this.checkAndEmitInventoryStockEvent(item.inventory, item.productId);
       }
 
+      if (normalizedIdempotencyKey) {
+        const createdData = (result as any)?.data;
+        const guestToken =
+          typeof createdData?.guestOrderAccessToken === 'string'
+            ? createdData.guestOrderAccessToken
+            : null;
+        this.logCheckoutIdempotencyEvent(
+          'checkout_idempotency_created',
+          {
+            idempotencyKey: normalizedIdempotencyKey,
+            correlationId: checkoutCorrelationId,
+            orderId: createdOrder?.id ?? null,
+            orderNumber: createdData?.orderNumber ?? null,
+            paymentId: createdData?.paymentId ?? null,
+            paymentAttemptId: createdData?.paymentAttemptId ?? null,
+            paymentAttemptStatus: createdData?.paymentAttemptStatus ?? null,
+            merchantReference: createdData?.merchantReference ?? null,
+          },
+          [guestToken, xCartToken],
+        );
+      }
+
       return result;
     } catch (err: any) {
       if (
@@ -2245,33 +2293,50 @@ export class OrdersService {
             customerId ?? userId ?? null,
           );
           if (existing.requestHash !== requestHash) {
-            throw new BadRequestException({
+            this.logCheckoutIdempotencyEvent(
+              'checkout_idempotency_conflict',
+              {
+                idempotencyKey: normalizedIdempotencyKey,
+                orderId: existing.orderId ?? null,
+                code: OrderErrorCode.IDEMPOTENCY_KEY_REUSED,
+              },
+              [xCartToken],
+            );
+            throw new ConflictException({
               success: false,
-              code: 'IDEMPOTENCY_KEY_REUSED',
+              code: OrderErrorCode.IDEMPOTENCY_KEY_REUSED,
               message:
                 'La Idempotency-Key ya ha sido utilizada con un payload diferente.',
               error: {
-                code: 'IDEMPOTENCY_KEY_REUSED',
+                code: OrderErrorCode.IDEMPOTENCY_KEY_REUSED,
                 message:
                   'La Idempotency-Key ya ha sido utilizada con un payload diferente.',
               },
             });
           }
           if (existing.status === CheckoutIdempotencyStatus.PROCESSING) {
+            this.logCheckoutIdempotencyEvent(
+              'checkout_idempotency_race_processing',
+              {
+                idempotencyKey: normalizedIdempotencyKey,
+                orderId: existing.orderId ?? null,
+              },
+              [xCartToken],
+            );
             throw new ConflictException({
               success: false,
-              code: 'CHECKOUT_ALREADY_PROCESSING',
+              code: OrderErrorCode.CHECKOUT_ALREADY_PROCESSING,
               message:
                 'El checkout asociado a esta solicitud todavía está siendo procesado.',
               error: {
-                code: 'CHECKOUT_ALREADY_PROCESSING',
+                code: OrderErrorCode.CHECKOUT_ALREADY_PROCESSING,
                 message:
                   'El checkout asociado a esta solicitud todavía está siendo procesado.',
               },
             });
           }
           if (existing.status === CheckoutIdempotencyStatus.COMPLETED) {
-            return existing.response;
+            return this.resolveIdempotentCheckoutReplay(existing, xCartToken);
           }
         }
       }
@@ -2305,12 +2370,145 @@ export class OrdersService {
     }
   }
 
+  private logCheckoutIdempotencyEvent(
+    event: string,
+    payload: Record<string, unknown>,
+    extraSecrets: readonly (string | null | undefined)[] = [],
+  ): void {
+    const sanitized = sanitizeWompiLogPayload(
+      { event, ...payload },
+      extraSecrets,
+    );
+    this.logger.log(JSON.stringify(sanitized));
+  }
+
+  private async resolveIdempotentCheckoutReplay(
+    existing: CheckoutIdempotency,
+    xCartToken?: string,
+  ): Promise<any> {
+    const baseResponse = existing.response;
+    const baseData =
+      baseResponse && typeof baseResponse === 'object' ? baseResponse.data : null;
+    const guestToken =
+      typeof baseData?.guestOrderAccessToken === 'string'
+        ? baseData.guestOrderAccessToken
+        : null;
+    const secrets = [guestToken, xCartToken];
+    const paymentId =
+      typeof baseData?.paymentId === 'string' ? baseData.paymentId : null;
+
+    if (!paymentId || !this.paymentAttemptRepository) {
+      this.logCheckoutIdempotencyEvent(
+        'checkout_idempotency_replay',
+        {
+          idempotencyKey: existing.key,
+          orderId: existing.orderId ?? null,
+          orderNumber: baseData?.orderNumber ?? null,
+          merchantReference: baseData?.merchantReference ?? null,
+        },
+        secrets,
+      );
+      return baseResponse;
+    }
+
+    const attempts = await this.paymentAttemptRepository.findByPaymentId(paymentId);
+    const latestAttempt =
+      Array.isArray(attempts) && attempts.length > 0
+        ? attempts[attempts.length - 1]
+        : null;
+
+    if (!latestAttempt) {
+      this.logCheckoutIdempotencyEvent(
+        'checkout_idempotency_replay',
+        {
+          idempotencyKey: existing.key,
+          orderId: existing.orderId ?? null,
+          orderNumber: baseData?.orderNumber ?? null,
+          paymentId,
+          merchantReference: baseData?.merchantReference ?? null,
+        },
+        secrets,
+      );
+      return baseResponse;
+    }
+
+    const expiresMs =
+      latestAttempt.expiresAt instanceof Date
+        ? latestAttempt.expiresAt.getTime()
+        : new Date(latestAttempt.expiresAt).getTime();
+    const isWithinUtcValidity =
+      Number.isFinite(expiresMs) && expiresMs > Date.now();
+
+    let replayData: Record<string, unknown> = {
+      ...(baseData || {}),
+      paymentAttemptId: latestAttempt.id,
+      paymentAttemptStatus: latestAttempt.status,
+      merchantReference: latestAttempt.merchantReference,
+    };
+
+    if (latestAttempt.status === PaymentAttemptStatus.ACTIVE) {
+      if (isWithinUtcValidity && latestAttempt.paymentUrl) {
+        replayData = {
+          ...replayData,
+          paymentUrl: latestAttempt.paymentUrl,
+          paymentLinkExpiresAt: new Date(expiresMs).toISOString(),
+          paymentLinkExpired: false,
+        };
+      } else {
+        replayData = {
+          ...replayData,
+          paymentUrl: null,
+          paymentLinkExpired: true,
+        };
+      }
+    } else if (
+      latestAttempt.status === PaymentAttemptStatus.CREATING ||
+      latestAttempt.status === PaymentAttemptStatus.UNKNOWN
+    ) {
+      replayData = {
+        ...replayData,
+        paymentUrl: null,
+        pendingExternalSync: true,
+      };
+    } else if (
+      latestAttempt.status === PaymentAttemptStatus.EXPIRED ||
+      latestAttempt.status === PaymentAttemptStatus.FAILED ||
+      latestAttempt.status === PaymentAttemptStatus.DISABLED
+    ) {
+      replayData = {
+        ...replayData,
+        paymentUrl: null,
+        paymentLinkExpired: latestAttempt.status === PaymentAttemptStatus.EXPIRED,
+      };
+    }
+
+    this.logCheckoutIdempotencyEvent(
+      'checkout_idempotency_replay',
+      {
+        idempotencyKey: existing.key,
+        orderId: existing.orderId ?? null,
+        orderNumber: baseData?.orderNumber ?? null,
+        paymentId,
+        paymentAttemptId: latestAttempt.id,
+        paymentAttemptStatus: latestAttempt.status,
+        merchantReference: latestAttempt.merchantReference,
+      },
+      secrets,
+    );
+
+    return {
+      ...baseResponse,
+      data: replayData,
+    };
+  }
+
   private generateRequestHash(
     checkoutDto: CheckoutDto,
     customerIdentifier?: string | null,
   ): string {
     const normalize = (obj: any): any => {
       if (obj === null || obj === undefined) return null;
+      if (obj instanceof Date) return obj.toISOString();
       if (Array.isArray(obj)) {
         return obj.map(normalize);
       }
@@ -2318,6 +2516,7 @@ export class OrdersService {
         const sortedKeys = Object.keys(obj).sort();
         const result: any = {};
         for (const key of sortedKeys) {
+          if (obj[key] === undefined) continue;
           result[key] = normalize(obj[key]);
         }
         return result;

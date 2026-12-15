@@ -188,7 +188,7 @@ describe('OrdersService - Orquestación Atómica de Checkout e Idempotencia Rigu
     };
     const validKey = '123e4567-e89b-12d3-a456-426614174000';
 
-    it('debe lanzar BadRequestException IDEMPOTENCY_KEY_REUSED si se reutiliza la key con diferente payload', async () => {
+    it('debe lanzar ConflictException IDEMPOTENCY_KEY_REUSED si se reutiliza la key con diferente payload', async () => {
       mockBranchRepo.findOne.mockResolvedValueOnce({
         id: 'branch-1',
         isActive: true,
@@ -202,9 +202,9 @@ describe('OrdersService - Orquestación Atómica de Checkout e Idempotencia Rigu
 
       try {
         await service.checkout(checkoutDto, undefined, validKey);
-        fail('Debería haber lanzado BadRequestException');
+        fail('Debería haber lanzado ConflictException');
       } catch (error: any) {
-        expect(error).toBeInstanceOf(BadRequestException);
+        expect(error).toBeInstanceOf(ConflictException);
         const res = error.getResponse();
         expect(res.error.code).toBe('IDEMPOTENCY_KEY_REUSED');
       }
