@@ -167,7 +167,10 @@ describe('WompiWebhookController (BE-WOMPI-21)', () => {
       new Error('DB connection lost'),
     );
 
-    const payload = JSON.stringify({ IdTransaccion: 'TX-DB-FAIL' });
+    const payload = JSON.stringify({
+      IdTransaccion: 'TX-DB-FAIL',
+      EnlacePago: { Id: 9001 },
+    });
     const sig = crypto
       .createHmac('sha256', webhookSecret)
       .update(payload)
@@ -179,6 +182,49 @@ describe('WompiWebhookController (BE-WOMPI-21)', () => {
       .set('wompi_hash', sig)
       .send(payload)
       .expect(500);
+  });
+
+  it('rechaza con 400 un evento autenticado sin identificadores necesarios (IdTransaccion / EnlacePago) sin persistir', async () => {
+    const payload = JSON.stringify({ Monto: 44.0 });
+    const sig = crypto
+      .createHmac('sha256', webhookSecret)
+      .update(payload)
+      .digest('hex');
+
+    await request(app.getHttpServer())
+      .post('/api/v1/payments/wompi/webhook')
+      .set('Content-Type', 'application/json')
+      .set('wompi_hash', sig)
+      .send(payload)
+      .expect(400);
+
+    expect(mockWebhookRepo.recordInboundEvent).not.toHaveBeenCalled();
+  });
+
+  it('responde 200 idempotentemente ante un reenvío DUPLICATE ya registrado', async () => {
+    mockWebhookRepo.recordInboundEvent.mockResolvedValueOnce({
+      status: 'DUPLICATE',
+      event: { id: 'evt-existing-1' },
+    });
+
+    const payload = JSON.stringify({
+      IdTransaccion: 'TX-DUP-1',
+      EnlacePago: { Id: 9001 },
+    });
+    const sig = crypto
+      .createHmac('sha256', webhookSecret)
+      .update(payload)
+      .digest('hex');
+
+    const res = await request(app.getHttpServer())
+      .post('/api/v1/payments/wompi/webhook')
+      .set('Content-Type', 'application/json')
+      .set('wompi_hash', sig)
+      .send(payload)
+      .expect(200);
+
+    expect(res.body.status).toBe('DUPLICATE');
+    expect(res.body.eventId).toBe('evt-existing-1');
   });
 
   it('rechaza con 401 y no persiste si la firma wompi_hash es inválida o el body fue alterado', async () => {

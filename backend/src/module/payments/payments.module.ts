@@ -23,6 +23,7 @@ import {
   WompiLinkInitiationService,
   WompiPaymentStateMachineService,
   WompiWebhookController,
+  WompiWebhookProcessorService,
   WompiWebhookSignatureService,
 } from './wompi';
 
@@ -52,6 +53,7 @@ import {
     EcommercePaymentMethodPolicy,
     WompiPaymentStateMachineService,
     WompiWebhookSignatureService,
+    WompiWebhookProcessorService,
     MockWompiProvider,
     {
       provide: WOMPI_PROVIDER,
@@ -72,6 +74,7 @@ import {
     EcommercePaymentMethodPolicy,
     WompiPaymentStateMachineService,
     WompiWebhookSignatureService,
+    WompiWebhookProcessorService,
     WOMPI_PROVIDER,
   ],
 })

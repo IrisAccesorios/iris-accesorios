@@ -19,6 +19,10 @@ import type { Request } from 'express';
 import { PaymentProvider } from '../../enums/payment-provider.enum';
 import { PaymentWebhookEventRepository } from '../../repositories/payment-webhook-event.repository';
 import { sanitizeWompiLogString } from '../http/wompi-log-sanitizer.util';
+import {
+  extractWompiWebhookCorrelationMeta,
+  sanitizeWompiWebhookPayload,
+} from '../webhook/wompi-webhook-payload-sanitizer.util';
 import { WompiWebhookSignatureService } from '../webhook/wompi-webhook-signature.service';
 
 export const DEFAULT_WOMPI_WEBHOOK_MAX_BODY_BYTES = 262_144; // 256 KB
@@ -101,6 +105,7 @@ export class WompiWebhookController {
     this.signatureService.verifySignatureOrThrow(rawBuffer, wompiHash);
 
     const parsedPayload = this.resolvePlainJsonPayload(req, rawBuffer);
+    this.validateAuthenticatedWebhookDto(parsedPayload);
     const correlationId =
       this.extractHeaderCaseInsensitive(
         req.headers as Record<string, unknown>,
@@ -226,5 +231,32 @@ export class WompiWebhookController {
     }
 
     return candidate as Record<string, unknown>;
+  }
+
+  /**
+   * Valida identificadores mínimos del evento autenticado sin confiar en el monto
+   * del webhook como evidencia única de aprobación bancaria (verificado luego vía API).
+   */
+  private validateAuthenticatedWebhookDto(
+    payload: Record<string, unknown>,
+  ): void {
+    const sanitized = sanitizeWompiWebhookPayload(payload);
+    const meta = extractWompiWebhookCorrelationMeta(sanitized);
+
+    if (!meta.transactionId) {
+      throw new BadRequestException({
+        code: 'INVALID_WOMPI_WEBHOOK_PAYLOAD',
+        message:
+          'El evento webhook autenticado debe incluir IdTransaccion válido.',
+      });
+    }
+
+    if (!meta.externalLinkId && !meta.merchantReference) {
+      throw new BadRequestException({
+        code: 'INVALID_WOMPI_WEBHOOK_PAYLOAD',
+        message:
+          'El evento webhook autenticado debe incluir referencia de enlace o comercio (EnlacePago.Id o IdentificadorEnlaceComercio).',
+      });
+    }
   }
 }
