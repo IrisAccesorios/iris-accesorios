@@ -3,6 +3,7 @@ import {
   NotFoundException,
   BadRequestException,
   ConflictException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, EntityManager } from 'typeorm';
@@ -14,6 +15,10 @@ import { RequestRefundDto } from './dto/request-refund.dto';
 import { ReconcilePaymentDto, ReconciliationAction } from './dto/reconcile-payment.dto';
 import { PaymentStatus } from './enums/payment-status.enum';
 import { PaymentMethod } from './enums/payment-method.enum';
+import {
+  PaymentTransitionOrigin,
+  VerifiedWompiPaymentEvidence,
+} from './wompi/domain/wompi-domain.contracts';
 
 @Injectable()
 export class PaymentsService {
@@ -142,6 +147,14 @@ export class PaymentsService {
         throw new NotFoundException(`Pago con ID ${paymentId} no encontrado`);
       }
 
+      if (payment.paymentMethod === PaymentMethod.WOMPI) {
+        throw new BadRequestException({
+          code: 'WOMPI_SIMULATED_REFUND_NOT_SUPPORTED',
+          message:
+            'El reembolso simulado o automático no está soportado para pagos WOMPI.',
+        });
+      }
+
       if (payment.status === PaymentStatus.REFUNDED) {
         return {
           payment,
@@ -218,6 +231,14 @@ export class PaymentsService {
         throw new NotFoundException(`Pago con ID ${paymentId} no encontrado`);
       }
 
+      if (payment.paymentMethod === PaymentMethod.WOMPI) {
+        throw new BadRequestException({
+          code: 'WOMPI_LEGACY_RECONCILE_NOT_SUPPORTED',
+          message:
+            'La conciliación manual legada no está soportada para pagos WOMPI; requiere verificación bancaria oficial.',
+        });
+      }
+
       if (
         payment.status !== PaymentStatus.REFUND_PENDING &&
         payment.status !== PaymentStatus.REFUND_FAILED
@@ -278,12 +299,13 @@ export class PaymentsService {
   }
 
   /**
-   * Transiciona un pago a APPROVED
+   * Transiciona un pago a APPROVED (bloquea WOMPI sin evidencia bancaria verificada).
    */
   async markAsApproved(
     paymentId: string,
     details: Partial<Payment>,
     externalManager?: EntityManager,
+    verifiedEvidence?: VerifiedWompiPaymentEvidence,
   ): Promise<Payment> {
     const manager = externalManager || this.paymentRepository.manager;
     return await manager.transaction(async (transactionalEntityManager) => {
@@ -297,6 +319,7 @@ export class PaymentsService {
         payment,
         details,
         transactionalEntityManager,
+        verifiedEvidence,
       );
     });
   }
@@ -365,6 +388,14 @@ export class PaymentsService {
         throw new NotFoundException(`Pago con ID ${paymentId} no encontrado`);
       }
 
+      if (payment.paymentMethod === PaymentMethod.WOMPI) {
+        throw new BadRequestException({
+          code: 'WOMPI_SIMULATED_REFUND_NOT_SUPPORTED',
+          message:
+            'El reembolso simulado o manual no está soportado para pagos WOMPI.',
+        });
+      }
+
       this.validateTransition(payment.status, PaymentStatus.REFUNDED);
 
       payment.status = PaymentStatus.REFUNDED;
@@ -390,11 +421,43 @@ export class PaymentsService {
 
   // --- MÉTODOS INTERNOS Y MÁQUINA DE ESTADOS FINANCIERA ---
 
+  private assertAllowedApprovalOrigin(
+    payment: Payment,
+    verifiedEvidence?: VerifiedWompiPaymentEvidence,
+  ): void {
+    if (payment.paymentMethod !== PaymentMethod.WOMPI) {
+      return;
+    }
+
+    const isAllowedOrigin =
+      verifiedEvidence &&
+      (verifiedEvidence.source ===
+        PaymentTransitionOrigin.WEBHOOK_VERIFIED_VIA_API ||
+        verifiedEvidence.source ===
+          PaymentTransitionOrigin.RECONCILIATION_VERIFIED_VIA_API) &&
+      typeof verifiedEvidence.transactionId === 'string' &&
+      verifiedEvidence.transactionId.trim().length > 0 &&
+      typeof verifiedEvidence.authorizationCode === 'string' &&
+      verifiedEvidence.authorizationCode.trim().length > 0 &&
+      Number.isInteger(verifiedEvidence.verifiedAmountCents) &&
+      verifiedEvidence.verifiedAmountCents > 0;
+
+    if (!isAllowedOrigin) {
+      throw new ForbiddenException({
+        code: 'PAYMENT_APPROVAL_EVIDENCE_REQUIRED',
+        message:
+          'Los pagos WOMPI no pueden aprobarse manualmente sin evidencia bancaria externa verificada.',
+      });
+    }
+  }
+
   private async markAsApprovedInternal(
     payment: Payment,
     details: Partial<Payment>,
     manager: EntityManager,
+    verifiedEvidence?: VerifiedWompiPaymentEvidence,
   ): Promise<Payment> {
+    this.assertAllowedApprovalOrigin(payment, verifiedEvidence);
     this.validateTransition(payment.status, PaymentStatus.APPROVED);
 
     payment.status = PaymentStatus.APPROVED;

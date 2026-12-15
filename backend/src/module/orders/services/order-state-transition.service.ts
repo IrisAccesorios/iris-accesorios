@@ -253,7 +253,6 @@ export class OrderStateTransitionService {
     );
 
     if (
-      oldStatus === OrderStatus.NEW &&
       newStatus !== OrderStatus.CANCELLED &&
       typeof tx.findOne === 'function'
     ) {
@@ -271,7 +270,7 @@ export class OrderStateTransitionService {
           error: {
             code: 'ORDER_NOT_PAID',
             message:
-              'No se puede pasar a preparación o despacho un pedido WOMPI con pago pendiente.',
+              'No se puede pasar a preparación, despacho o entrega un pedido WOMPI con pago pendiente o no aprobado.',
           },
         });
       }
@@ -298,7 +297,10 @@ export class OrderStateTransitionService {
 
       if (payment && payment.orderId === order.id) {
         if (payment.status === PaymentStatus.PENDING) {
-          if (updateStatusDto.confirmPayment) {
+          if (
+            updateStatusDto.confirmPayment &&
+            payment.paymentMethod !== PaymentMethod.WOMPI
+          ) {
             payment.status = PaymentStatus.APPROVED;
             payment.approvedAt = new Date();
             if (updateStatusDto.paymentReference) {

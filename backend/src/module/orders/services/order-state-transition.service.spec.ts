@@ -284,5 +284,46 @@ describe('OrderStateTransitionService', () => {
       ).toHaveBeenCalledWith(order.id, mockTx, expect.any(String));
       expect(mockOutboxService.enqueue).toHaveBeenCalled();
     });
+
+    it('BE-WOMPI-20: bloquea que un administrador pase a preparación/despacho/entrega una orden WOMPI con pago PENDING (incluso con confirmPayment=true)', async () => {
+      const wompiPendingOrder = {
+        id: 'ord-wmp-pending',
+        status: OrderStatus.PENDING,
+        deliveryMethod: DeliveryMethod.PICKUP,
+        paymentMethod: PaymentMethod.WOMPI,
+        delivery: { branchId: 'branch-1' },
+      } as any;
+
+      const mockTx: any = {
+        findOne: jest.fn().mockResolvedValue({
+          id: 'pay-wmp-pending',
+          orderId: 'ord-wmp-pending',
+          paymentMethod: PaymentMethod.WOMPI,
+          status: PaymentStatus.PENDING,
+        }),
+        save: jest.fn(),
+        create: jest.fn(),
+      };
+
+      await expect(
+        service.processOrderStateTransition(
+          wompiPendingOrder,
+          { status: OrderStatus.READY_FOR_PICKUP },
+          { roles: [{ name: 'ADMIN' }] },
+          mockTx,
+        ),
+      ).rejects.toThrow(BadRequestException);
+
+      await expect(
+        service.processOrderStateTransition(
+          wompiPendingOrder,
+          { status: OrderStatus.DELIVERED, confirmPayment: true },
+          { roles: [{ name: 'ADMIN' }] },
+          mockTx,
+        ),
+      ).rejects.toThrow(BadRequestException);
+
+      expect(mockTx.save).not.toHaveBeenCalled();
+    });
   });
 });
