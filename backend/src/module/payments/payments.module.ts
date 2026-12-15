@@ -11,6 +11,7 @@ import {
   WOMPI_PROVIDER,
   WompiAuthService,
   WompiConfigService,
+  WompiHttpClient,
 } from './wompi';
 
 @Module({
@@ -20,6 +21,7 @@ import {
     PaymentsService,
     WompiConfigService,
     WompiAuthService,
+    WompiHttpClient,
     EcommercePaymentMethodPolicy,
     MockWompiProvider,
     {
@@ -31,6 +33,7 @@ import {
     PaymentsService,
     WompiConfigService,
     WompiAuthService,
+    WompiHttpClient,
     EcommercePaymentMethodPolicy,
     WOMPI_PROVIDER,
   ],
