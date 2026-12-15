@@ -22,9 +22,11 @@ import {
   WompiLinkBuilderService,
   WompiLinkInitiationService,
   WompiPaymentStateMachineService,
+  WompiTransactionVerificationService,
   WompiWebhookController,
   WompiWebhookProcessorService,
   WompiWebhookSignatureService,
+  HttpWompiProvider,
 } from './wompi';
 
 @Module({
@@ -50,6 +52,8 @@ import {
     WompiCapabilitiesService,
     WompiLinkBuilderService,
     WompiLinkInitiationService,
+    WompiTransactionVerificationService,
+    HttpWompiProvider,
     EcommercePaymentMethodPolicy,
     WompiPaymentStateMachineService,
     WompiWebhookSignatureService,
@@ -71,6 +75,8 @@ import {
     WompiCapabilitiesService,
     WompiLinkBuilderService,
     WompiLinkInitiationService,
+    WompiTransactionVerificationService,
+    HttpWompiProvider,
     EcommercePaymentMethodPolicy,
     WompiPaymentStateMachineService,
     WompiWebhookSignatureService,
