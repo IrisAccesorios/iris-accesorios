@@ -562,4 +562,41 @@ export class PaymentAttemptRepository {
       .take(safeLimit)
       .getMany();
   }
+
+  public async scheduleReconciliationRetry(
+    attemptId: string,
+    input: {
+      readonly reconcileAttempts: number;
+      readonly nextReconcileAt: Date;
+      readonly failureReason?: string | null;
+      readonly expectedEnvironment?: PaymentAttemptEnvironment;
+    },
+    manager?: EntityManager,
+  ): Promise<PaymentAttempt> {
+    const expectedEnv = this.resolveConfiguredEnvironment(
+      input.expectedEnvironment,
+    );
+    const sanitizedFailure = sanitizePaymentAttemptFailureReason(
+      input.failureReason,
+    );
+
+    return this.runInTransaction(manager, async (txManager) => {
+      const attempt = await txManager.findOne(PaymentAttempt, {
+        where: { id: attemptId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!attempt) {
+        throw new PaymentAttemptNotFoundError(
+          `PaymentAttempt con ID ${attemptId} no encontrado.`,
+        );
+      }
+      assertPaymentAttemptEnvironmentMatch(attempt.environment, expectedEnv);
+      attempt.reconcileAttempts = input.reconcileAttempts;
+      attempt.nextReconcileAt = input.nextReconcileAt;
+      if (sanitizedFailure !== undefined) {
+        attempt.failureReason = sanitizedFailure;
+      }
+      return txManager.save(PaymentAttempt, attempt);
+    });
+  }
 }

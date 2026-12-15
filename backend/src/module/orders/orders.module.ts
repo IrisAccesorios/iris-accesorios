@@ -48,6 +48,7 @@ import { InventoryDetail } from '../inventory/entities/inventory-detail.entity';
 import {
   PAYMENT_FINALIZATION_PORT,
   WompiPaymentFinalizationService,
+  WompiReconciliationSchedulerService,
 } from '../payments/wompi';
 
 @Module({
@@ -99,6 +100,7 @@ import {
     OrderInventoryCoordinatorService,
     OrderStateTransitionService,
     WompiPaymentFinalizationService,
+    WompiReconciliationSchedulerService,
     {
       provide: PAYMENT_FINALIZATION_PORT,
       useExisting: WompiPaymentFinalizationService,
@@ -118,6 +120,7 @@ import {
     OrderInventoryCoordinatorService,
     OrderStateTransitionService,
     WompiPaymentFinalizationService,
+    WompiReconciliationSchedulerService,
     PAYMENT_FINALIZATION_PORT,
   ],
 })
