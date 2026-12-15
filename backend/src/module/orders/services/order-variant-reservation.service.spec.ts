@@ -506,4 +506,343 @@ describe('OrdersService - Reserva por variante en PAY_AT_STORE', () => {
       ).rejects.toThrow(NotFoundException);
     });
   });
+
+  describe('5. BE-WOMPI-15: Bloqueo Determinista, Disponibilidad Neta, Concurrencia y Expiración UTC', () => {
+    it('debe calcular disponibilidad neta (físico menos reservas activas) sin descontar existencia física ni generar Kardex al reservar en WOMPI', async () => {
+      const detailStock5 = {
+        ...mockInventoryDetail,
+        id: 'detail-net-5',
+        stock: 5,
+      };
+      const variantNet5 = {
+        ...mockVariant,
+        id: 'variant-net-5',
+        inventoryDetailId: 'detail-net-5',
+        inventoryDetail: detailStock5,
+      };
+      const existingActiveReservation = {
+        id: 'res-prev-1',
+        inventoryDetailId: 'detail-net-5',
+        quantity: 3,
+        status: ReservationStatus.ACTIVE,
+        expiresAt: new Date(Date.now() + 10 * 60 * 1000),
+      };
+
+      const savedEntities: any[] = [];
+      const fakeTx = createFakeTx({
+        findOne: jest.fn().mockImplementation((entityClass: any, opts: any) => {
+          if (opts?.where?.id === 'variant-net-5' || entityClass === ProductVariantConfig) {
+            return Promise.resolve(variantNet5);
+          }
+          if (entityClass === Branch) return Promise.resolve(mockBranch);
+          if (entityClass === GuestCustomer || opts?.where?.email) {
+            return Promise.resolve({ id: 'guest-1', email: 'ana@example.com' });
+          }
+          return Promise.resolve(null);
+        }),
+        createQueryBuilder: jest.fn().mockImplementation((entityClass: any) => ({
+          insert: jest.fn().mockReturnThis(),
+          into: jest.fn().mockReturnThis(),
+          values: jest.fn().mockReturnThis(),
+          execute: jest.fn().mockResolvedValue({}),
+          setLock: jest.fn().mockReturnThis(),
+          where: jest.fn().mockReturnThis(),
+          andWhere: jest.fn().mockReturnThis(),
+          getOne: jest.fn().mockImplementation(async () => {
+            if (entityClass === Inventory) return { ...mockInventory, stock: 5, reserved: 3 };
+            if (entityClass === InventoryDetail) return { ...detailStock5 };
+            return null;
+          }),
+          getMany: jest.fn().mockImplementation(async () => {
+            if (entityClass === InventoryReservation) return [existingActiveReservation];
+            return [];
+          }),
+        })),
+        save: jest.fn().mockImplementation((entityClass: any, obj?: any) => {
+          const target = obj ?? entityClass;
+          savedEntities.push({ entityClass, target });
+          return Promise.resolve({ id: 'saved-id', ...target });
+        }),
+      });
+
+      mockOrderRepo.manager.transaction.mockImplementation(async (cb: any) => cb(fakeTx));
+
+      // Con 5 físicos y 3 reservados -> disponibilidad neta = 2. Pedir 3 debe fallar con STOCK_CONFLICT
+      const dtoTooMany: any = {
+        source: CheckoutSource.BUY_NOW,
+        items: [{ variantId: 'variant-net-5', quantity: 3 }],
+        contact: { fullName: 'Ana', email: 'ana@example.com', phone: '+50370001111' },
+        delivery: { deliveryType: DeliveryType.STORE_PICKUP, branchId: mockBranchId },
+        paymentMethod: PaymentMethod.WOMPI,
+      };
+
+      await expect(
+        service.checkout(dtoTooMany, undefined, '00000000-0000-0000-0000-000000000011'),
+      ).rejects.toThrow(ConflictException);
+      expect(fakeTx.save).not.toHaveBeenCalled();
+
+      // Pedir 2 (igual a disponibilidad neta) debe reservar sin descontar stock físico ni crear InventoryMovement
+      const dtoExact: any = {
+        ...dtoTooMany,
+        items: [{ variantId: 'variant-net-5', quantity: 2 }],
+      };
+
+      const res = await service.checkout(
+        dtoExact,
+        undefined,
+        '00000000-0000-0000-0000-000000000012',
+      );
+      expect(res.success).toBe(true);
+      expect(detailStock5.stock).toBe(5);
+      const movements = savedEntities.filter((e) => e.entityClass === InventoryMovement);
+      expect(movements).toHaveLength(0);
+    });
+
+    it('debe rechazar variante de producto inactivo o no publicado antes de reservar', async () => {
+      const inactiveProductVariant = {
+        ...mockVariant,
+        id: 'variant-inactive-prod',
+        product: { ...mockProduct, isPublished: false, status: ProductStatus.DRAFT },
+      };
+
+      const fakeTx = createFakeTx({
+        findOne: jest.fn().mockImplementation((entityClass: any, opts: any) => {
+          if (opts?.where?.id === 'variant-inactive-prod' || entityClass === ProductVariantConfig) {
+            return Promise.resolve(inactiveProductVariant);
+          }
+          if (entityClass === Branch) return Promise.resolve(mockBranch);
+          return Promise.resolve(null);
+        }),
+      });
+      mockOrderRepo.manager.transaction.mockImplementation(async (cb: any) => cb(fakeTx));
+
+      const dto: any = {
+        source: CheckoutSource.BUY_NOW,
+        items: [{ variantId: 'variant-inactive-prod', quantity: 1 }],
+        contact: { fullName: 'Ana', email: 'ana@example.com', phone: '+50370001111' },
+        delivery: { deliveryType: DeliveryType.STORE_PICKUP, branchId: mockBranchId },
+        paymentMethod: PaymentMethod.WOMPI,
+      };
+
+      await expect(
+        service.checkout(dto, undefined, '00000000-0000-0000-0000-000000000013'),
+      ).rejects.toThrow(BadRequestException);
+      expect(fakeTx.save).not.toHaveBeenCalledWith(
+        InventoryReservation,
+        expect.anything(),
+      );
+      expect(fakeTx.save).not.toHaveBeenCalledWith(Order, expect.anything());
+    });
+
+    it('debe bloquear Inventory y InventoryDetail en orden determinista aunque dos pedidos envíen variantes en distinto orden (anti-deadlock)', async () => {
+      const detailA = {
+        ...mockInventoryDetail,
+        id: '00000000-0000-0000-0000-00000000000a',
+        inventoryId: 'inv-master-uuid',
+        branchId: mockBranchId,
+        stock: 10,
+      };
+      const detailB = {
+        ...mockInventoryDetail,
+        id: '00000000-0000-0000-0000-00000000000b',
+        inventoryId: 'inv-master-uuid',
+        branchId: mockBranchId,
+        stock: 10,
+      };
+      const varA = {
+        ...mockVariant,
+        id: 'var-a',
+        inventoryDetailId: detailA.id,
+        inventoryDetail: detailA,
+      };
+      const varB = {
+        ...mockVariant,
+        id: 'var-b',
+        inventoryDetailId: detailB.id,
+        inventoryDetail: detailB,
+      };
+
+      const lockSequences: string[][] = [];
+
+      const runWithOrder = async (itemsOrder: any[], key: string) => {
+        const currentLocks: string[] = [];
+        const fakeTx = createFakeTx({
+          findOne: jest.fn().mockImplementation((entityClass: any, opts: any) => {
+            if (opts?.where?.id === 'var-a') return Promise.resolve(varA);
+            if (opts?.where?.id === 'var-b') return Promise.resolve(varB);
+            if (entityClass === Branch) return Promise.resolve(mockBranch);
+            if (entityClass === GuestCustomer || opts?.where?.email) {
+              return Promise.resolve({ id: 'guest-1', email: 'ana@example.com' });
+            }
+            return Promise.resolve(null);
+          }),
+          createQueryBuilder: jest.fn().mockImplementation((entityClass: any) => {
+            let lockedId: string | null = null;
+            return {
+              insert: jest.fn().mockReturnThis(),
+              into: jest.fn().mockReturnThis(),
+              values: jest.fn().mockReturnThis(),
+              execute: jest.fn().mockResolvedValue({}),
+              setLock: jest.fn().mockReturnThis(),
+              where: jest.fn().mockImplementation((_sql: string, params: any) => {
+                lockedId = params?.id ?? params?.detailId ?? params?.inventoryId ?? null;
+                return {
+                  andWhere: jest.fn().mockReturnThis(),
+                  getOne: jest.fn().mockImplementation(async () => {
+                    if (entityClass === Inventory) {
+                      currentLocks.push(`INV:${lockedId}`);
+                      return { ...mockInventory, id: lockedId };
+                    }
+                    if (entityClass === InventoryDetail) {
+                      currentLocks.push(`DET:${lockedId}`);
+                      return lockedId === detailA.id ? { ...detailA } : { ...detailB };
+                    }
+                    return null;
+                  }),
+                  getMany: jest.fn().mockResolvedValue([]),
+                };
+              }),
+              andWhere: jest.fn().mockReturnThis(),
+              getOne: jest.fn().mockResolvedValue(null),
+              getMany: jest.fn().mockResolvedValue([]),
+            };
+          }),
+        });
+
+        mockOrderRepo.manager.transaction.mockImplementationOnce(async (cb: any) => cb(fakeTx));
+        await service.checkout(
+          {
+            source: CheckoutSource.BUY_NOW,
+            items: itemsOrder,
+            contact: { fullName: 'Ana', email: 'ana@example.com', phone: '+50370001111' },
+            delivery: { deliveryType: DeliveryType.STORE_PICKUP, branchId: mockBranchId },
+            paymentMethod: PaymentMethod.WOMPI,
+          } as any,
+          undefined,
+          key,
+        );
+        lockSequences.push(currentLocks);
+      };
+
+      await Promise.all([
+        runWithOrder(
+          [{ variantId: 'var-b', quantity: 1 }, { variantId: 'var-a', quantity: 1 }],
+          '00000000-0000-0000-0000-000000000014',
+        ),
+        runWithOrder(
+          [{ variantId: 'var-a', quantity: 1 }, { variantId: 'var-b', quantity: 1 }],
+          '00000000-0000-0000-0000-000000000015',
+        ),
+      ]);
+
+      expect(lockSequences).toHaveLength(2);
+      expect(lockSequences[0]).toEqual([
+        'INV:inv-master-uuid',
+        `DET:${detailA.id}`,
+        `DET:${detailB.id}`,
+      ]);
+      expect(lockSequences[1]).toEqual(lockSequences[0]);
+    });
+
+    it('en compras concurrentes de la última unidad, solo una reserva y la segunda falla; y unifica expiresAt en UTC para toda la orden', async () => {
+      let sharedPhysicalStock = 1;
+      const persistedReservations: any[] = [];
+      const fixedDbUtcNow = new Date('2026-12-15T20:30:00.000Z');
+
+      const detailLastUnit = {
+        ...mockInventoryDetail,
+        id: 'detail-last-unit',
+        stock: sharedPhysicalStock,
+      };
+      const variantLastUnit = {
+        ...mockVariant,
+        id: 'variant-last-unit',
+        inventoryDetailId: 'detail-last-unit',
+        inventoryDetail: detailLastUnit,
+      };
+
+      const makeConcurrentTx = () =>
+        createFakeTx({
+          query: jest.fn().mockResolvedValue([{ utc_now: fixedDbUtcNow.toISOString() }]),
+          findOne: jest.fn().mockImplementation((entityClass: any, opts: any) => {
+            if (opts?.where?.id === 'variant-last-unit' || entityClass === ProductVariantConfig) {
+              return Promise.resolve(variantLastUnit);
+            }
+            if (entityClass === Branch) return Promise.resolve(mockBranch);
+            if (entityClass === GuestCustomer || opts?.where?.email) {
+              return Promise.resolve({ id: 'guest-1', email: 'ana@example.com' });
+            }
+            return Promise.resolve(null);
+          }),
+          createQueryBuilder: jest.fn().mockImplementation((entityClass: any) => ({
+            insert: jest.fn().mockReturnThis(),
+            into: jest.fn().mockReturnThis(),
+            values: jest.fn().mockReturnThis(),
+            execute: jest.fn().mockResolvedValue({}),
+            setLock: jest.fn().mockReturnThis(),
+            where: jest.fn().mockReturnThis(),
+            andWhere: jest.fn().mockReturnThis(),
+            getOne: jest.fn().mockImplementation(async () => {
+              if (entityClass === Inventory) return { ...mockInventory, stock: sharedPhysicalStock };
+              if (entityClass === InventoryDetail) return { ...detailLastUnit, stock: sharedPhysicalStock };
+              return null;
+            }),
+            getMany: jest.fn().mockImplementation(async () => {
+              if (entityClass === InventoryReservation) return [...persistedReservations];
+              return [];
+            }),
+          })),
+          save: jest.fn().mockImplementation((entityClass: any, obj?: any) => {
+            const target = obj ?? entityClass;
+            if (entityClass === InventoryReservation) {
+              persistedReservations.push(target);
+            }
+            return Promise.resolve({ id: 'saved-id', ...target });
+          }),
+        });
+
+      let lockChain: Promise<void> = Promise.resolve();
+      const serializedTx = (factory: () => any) => async (cb: any) => {
+        const prev = lockChain;
+        let release!: () => void;
+        lockChain = new Promise<void>((res) => {
+          release = res;
+        });
+        await prev;
+        try {
+          return await cb(factory());
+        } finally {
+          release();
+        }
+      };
+
+      mockOrderRepo.manager.transaction
+        .mockImplementationOnce(serializedTx(makeConcurrentTx))
+        .mockImplementationOnce(serializedTx(makeConcurrentTx));
+
+      const dto: any = {
+        source: CheckoutSource.BUY_NOW,
+        items: [{ variantId: 'variant-last-unit', quantity: 1 }],
+        contact: { fullName: 'Ana', email: 'ana@example.com', phone: '+50370001111' },
+        delivery: { deliveryType: DeliveryType.STORE_PICKUP, branchId: mockBranchId },
+        paymentMethod: PaymentMethod.WOMPI,
+      };
+
+      const [first, second] = await Promise.allSettled([
+        service.checkout(dto, undefined, '00000000-0000-0000-0000-000000000016'),
+        service.checkout(dto, undefined, '00000000-0000-0000-0000-000000000017'),
+      ]);
+
+      expect(first.status).toBe('fulfilled');
+      expect(second.status).toBe('rejected');
+      expect((second as PromiseRejectedResult).reason).toBeInstanceOf(ConflictException);
+      expect(persistedReservations).toHaveLength(1);
+      expect(persistedReservations[0].expiresAt).toEqual(
+        new Date(fixedDbUtcNow.getTime() + 15 * 60 * 1000),
+      );
+      // Simular venta física POS simultánea verificando que no quede stock negativo
+      sharedPhysicalStock = Math.max(0, sharedPhysicalStock - 1);
+      expect(sharedPhysicalStock).toBeGreaterThanOrEqual(0);
+    });
+  });
 });

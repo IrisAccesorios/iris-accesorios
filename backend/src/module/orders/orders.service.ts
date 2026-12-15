@@ -1237,7 +1237,8 @@ export class OrdersService {
     const updatedInventories: { inventory: Inventory; productId: string }[] = [];
 
     try {
-      const result = await this.orderRepository.manager.transaction(async (tx) => {
+      const result = await withDeadlockRetry(() =>
+        this.orderRepository.manager.transaction(async (tx) => {
         //Insertar atómicamente la key en estado PROCESSING dentro de la transacción
         if (idempotencyKey) {
           const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24h TTL
@@ -1405,13 +1406,16 @@ export class OrdersService {
           });
         }
 
-        // Calcular plazo de pago / TTL de reserva según método
+        // Calcular plazo de pago / TTL de reserva según método usando reloj UTC de BD unificado
+        const checkoutUtcNow = await this.resolveTransactionUtcNow(tx);
         const isWompiCheckout = paymentMethod === PaymentMethod.WOMPI;
         const wompiReservationTtlMinutes =
           this.wompiConfigService?.getTimings().reservationTtlMinutes ?? 15;
         const reservationExpiresAt = isWompiCheckout
-          ? new Date(Date.now() + wompiReservationTtlMinutes * 60 * 1000)
-          : new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
+          ? new Date(
+              checkoutUtcNow.getTime() + wompiReservationTtlMinutes * 60 * 1000,
+            )
+          : new Date(checkoutUtcNow.getTime() + 3 * 24 * 60 * 60 * 1000);
         const paymentDeadline =
           paymentMethod === PaymentMethod.PAY_AT_STORE
             ? reservationExpiresAt
@@ -1568,6 +1572,16 @@ export class OrdersService {
           reservedStock?: number;
         }[] = [];
 
+        const resolvedVariantEntries: {
+          itemDto: (typeof itemsToProcess)[0];
+          variant: ProductVariantConfig;
+          product: Product;
+          inventoryId: string;
+          inventoryDetailId: string;
+        }[] = [];
+
+        const lockTargets: InventoryLockTarget[] = [];
+
         for (const itemDto of itemsToProcess) {
           const variant = await tx.findOne(ProductVariantConfig, {
             where: { id: itemDto.variantId },
@@ -1605,53 +1619,82 @@ export class OrdersService {
             );
           }
 
-          const inventory = await tx
-            .createQueryBuilder(Inventory, 'inventory')
-            .setLock('pessimistic_write')
-            .where('inventory.id = :inventoryId', {
-              inventoryId: variant.inventoryDetail.inventoryId,
-            })
-            .getOne();
+          // 5.2 Verificar pertenencia de la variante a la sucursal seleccionada antes de adquirir locks
+          const selectedBranchId = delivery?.branchId;
+          if (
+            selectedBranchId &&
+            variant.inventoryDetail.branchId &&
+            variant.inventoryDetail.branchId !== selectedBranchId
+          ) {
+            throw new ConflictException({
+              success: false,
+              error: {
+                code: 'BRANCH_MISMATCH',
+                message: `La variante "${variant.inventoryDetail.sku || itemDto.variantId}" no pertenece a la sucursal seleccionada.`,
+                details: {
+                  variantId: itemDto.variantId,
+                  sku: variant.inventoryDetail.sku,
+                  selectedBranchId,
+                  variantBranchId: variant.inventoryDetail.branchId,
+                },
+              },
+            });
+          }
+
+          const inventoryId =
+            variant.inventoryDetail.inventoryId ||
+            variant.inventoryDetail.inventory?.id ||
+            variant.product?.inventory?.id;
+          if (!inventoryId) {
+            throw new BadRequestException(
+              `El producto ${product.id} no tiene inventario asignado`,
+            );
+          }
+          const inventoryDetailId =
+            variant.inventoryDetailId || variant.inventoryDetail.id;
+
+          resolvedVariantEntries.push({
+            itemDto,
+            variant,
+            product,
+            inventoryId,
+            inventoryDetailId,
+          });
+
+          lockTargets.push({
+            branchId:
+              variant.inventoryDetail.branchId ?? delivery?.branchId ?? null,
+            inventoryId,
+            inventoryDetailId,
+            productVariantId: itemDto.variantId,
+            productId: product.id,
+            quantity: itemDto.quantity,
+          });
+        }
+
+        // Adquirir bloqueos pesimistas en orden canónico determinista (branchId -> inventoryId -> detailId)
+        const {
+          inventories: lockedInventories,
+          details: lockedDetails,
+        } = await acquireCanonicalInventoryLocks(tx, lockTargets);
+
+        const reservedInTxByDetail = new Map<string, number>();
+
+        for (const entry of resolvedVariantEntries) {
+          const { itemDto, product, inventoryId, inventoryDetailId } = entry;
+          const inventory = lockedInventories.get(inventoryId);
           if (!inventory) {
             throw new BadRequestException(
               `El producto ${product.id} no tiene inventario asignado`,
             );
           }
 
-          const inventoryDetail = await tx
-            .createQueryBuilder(InventoryDetail, 'detail')
-            .setLock('pessimistic_write')
-            .where('detail.id = :detailId', {
-              detailId: variant.inventoryDetailId,
-            })
-            .getOne();
+          const inventoryDetail = lockedDetails.get(inventoryDetailId);
           if (!inventoryDetail) {
             throw new BadRequestException({
               code: 'VARIANT_NOT_FOUND',
               message:
                 'La variante seleccionada no tiene inventario disponible',
-            });
-          }
-
-          // 5.2 Verificar pertenencia de la variante a la sucursal seleccionada
-          const selectedBranchId = delivery?.branchId;
-          if (
-            selectedBranchId &&
-            inventoryDetail.branchId &&
-            inventoryDetail.branchId !== selectedBranchId
-          ) {
-            throw new ConflictException({
-              success: false,
-              error: {
-                code: 'BRANCH_MISMATCH',
-                message: `La variante "${inventoryDetail.sku || itemDto.variantId}" no pertenece a la sucursal seleccionada.`,
-                details: {
-                  variantId: itemDto.variantId,
-                  sku: inventoryDetail.sku,
-                  selectedBranchId,
-                  variantBranchId: inventoryDetail.branchId,
-                },
-              },
             });
           }
 
@@ -1673,7 +1716,7 @@ export class OrdersService {
                   .andWhere('res.status = :activeStatus', {
                     activeStatus: ReservationStatus.ACTIVE,
                   })
-                  .andWhere('res.expiresAt > :now', { now: new Date() })
+                  .andWhere('res.expiresAt > :now', { now: checkoutUtcNow })
                   .getMany();
               } else if (typeof tx.find === 'function') {
                 activeReservations = await tx.find(InventoryReservation, {
@@ -1695,10 +1738,13 @@ export class OrdersService {
             activeReservations = [];
           }
 
-          const reservedForVariant = activeReservations.reduce(
+          const reservedPreviously = activeReservations.reduce(
             (acc, r) => acc + Number(r.quantity || 0),
             0,
           );
+          const reservedInCurrentTx =
+            reservedInTxByDetail.get(inventoryDetail.id) ?? 0;
+          const reservedForVariant = reservedPreviously + reservedInCurrentTx;
 
           const physicalStock = Number(inventoryDetail.stock || 0);
           const netAvailableStock = physicalStock - reservedForVariant;
@@ -1715,6 +1761,11 @@ export class OrdersService {
               physicalStock,
               reservedStock: reservedForVariant,
             });
+          } else {
+            reservedInTxByDetail.set(
+              inventoryDetail.id,
+              reservedInCurrentTx + itemDto.quantity,
+            );
           }
 
           // Recálculo canónico de precios y descuentos vigentes
@@ -2229,7 +2280,8 @@ export class OrdersService {
         }
 
         return responseBody;
-      });
+      }),
+      );
 
       if (paymentMethod !== PaymentMethod.WOMPI) {
         if (this.outboxService) {
@@ -2368,6 +2420,24 @@ export class OrdersService {
         },
       });
     }
+  }
+
+  private async resolveTransactionUtcNow(tx: EntityManager): Promise<Date> {
+    if (typeof (tx as any)?.query === 'function') {
+      try {
+        const rows = await (tx as any).query('SELECT NOW() AS utc_now');
+        const raw = Array.isArray(rows) ? rows[0]?.utc_now : undefined;
+        if (raw) {
+          const parsed = new Date(raw);
+          if (Number.isFinite(parsed.getTime())) {
+            return parsed;
+          }
+        }
+      } catch {
+        // Fallback seguro a reloj UTC del proceso cuando el mock no soporta SQL crudo
+      }
+    }
+    return new Date();
   }
 
   private logCheckoutIdempotencyEvent(

@@ -214,7 +214,10 @@ export async function acquireCanonicalInventoryLocks(
         `Inventario con ID ${invEntry.inventoryId} no encontrado para bloqueo pesimista`,
       );
     }
-    lockedInventories.set(inventory.id, inventory);
+    lockedInventories.set(invEntry.inventoryId, inventory);
+    if (inventory.id) {
+      lockedInventories.set(inventory.id, inventory);
+    }
   }
 
   // 5. Bloquear Detalles de Inventario después (ASC)
@@ -238,7 +241,12 @@ export async function acquireCanonicalInventoryLocks(
         `Detalle de inventario con ID ${detEntry.inventoryDetailId} no encontrado para bloqueo pesimista`,
       );
     }
-    lockedDetails.set(detail.id, detail);
+    if (detEntry.inventoryDetailId) {
+      lockedDetails.set(detEntry.inventoryDetailId, detail);
+    }
+    if (detail.id) {
+      lockedDetails.set(detail.id, detail);
+    }
   }
 
   return {
