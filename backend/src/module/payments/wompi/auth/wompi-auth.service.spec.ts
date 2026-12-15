@@ -9,6 +9,7 @@ import { RefreshToken } from '../../../users/entities/refresh-token.entity';
 import { User } from '../../../users/entities/user.entity';
 import { Payment } from '../../entities/payment.entity';
 import { PaymentAttempt } from '../../entities/payment-attempt.entity';
+import { PaymentReceipt } from '../../entities/payment-receipt.entity';
 import { PaymentsModule } from '../../payments.module';
 import { WompiConfigService } from '../config/wompi-config.service';
 import { WompiAuthError, WompiAuthErrorCode } from './wompi-auth.errors';
@@ -86,6 +87,8 @@ describe('WompiAuthService (BE-WOMPI-03)', () => {
         .useValue(mockRepo)
         .overrideProvider(getRepositoryToken(PaymentAttempt))
         .useValue(mockRepo)
+        .overrideProvider(getRepositoryToken(PaymentReceipt))
+        .useValue(mockRepo)
         .overrideProvider(getRepositoryToken(Order))
         .useValue(mockRepo)
         .overrideProvider(getRepositoryToken(User))
@@ -131,6 +134,8 @@ describe('WompiAuthService (BE-WOMPI-03)', () => {
         .overrideProvider(getRepositoryToken(Payment))
         .useValue(mockRepo)
         .overrideProvider(getRepositoryToken(PaymentAttempt))
+        .useValue(mockRepo)
+        .overrideProvider(getRepositoryToken(PaymentReceipt))
         .useValue(mockRepo)
         .overrideProvider(getRepositoryToken(Order))
         .useValue(mockRepo)

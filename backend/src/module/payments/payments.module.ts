@@ -4,7 +4,9 @@ import { PaymentsController } from './payments.controller';
 import { PaymentsService } from './payments.service';
 import { Payment } from './entities/payment.entity';
 import { PaymentAttempt } from './entities/payment-attempt.entity';
+import { PaymentReceipt } from './entities/payment-receipt.entity';
 import { PaymentAttemptRepository } from './repositories/payment-attempt.repository';
+import { PaymentReceiptRepository } from './repositories/payment-receipt.repository';
 import { Order } from '../orders/entities/order.entity';
 import { AuthModule } from '../auth/auth.module';
 import {
@@ -18,11 +20,15 @@ import {
 } from './wompi';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Payment, PaymentAttempt, Order]), AuthModule],
+  imports: [
+    TypeOrmModule.forFeature([Payment, PaymentAttempt, PaymentReceipt, Order]),
+    AuthModule,
+  ],
   controllers: [PaymentsController],
   providers: [
     PaymentsService,
     PaymentAttemptRepository,
+    PaymentReceiptRepository,
     WompiConfigService,
     WompiAuthService,
     WompiHttpClient,
@@ -37,6 +43,7 @@ import {
   exports: [
     PaymentsService,
     PaymentAttemptRepository,
+    PaymentReceiptRepository,
     WompiConfigService,
     WompiAuthService,
     WompiHttpClient,

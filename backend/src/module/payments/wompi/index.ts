@@ -20,4 +20,5 @@ export * from './capabilities/wompi-capabilities.errors';
 export * from './capabilities/wompi-capabilities.service';
 export * from './policies/ecommerce-payment-method.policy';
 export * from './domain/payment-attempt-state.policy';
+export * from './domain/payment-receipt-metadata.validator';
 export * from './providers/mock-wompi.provider';

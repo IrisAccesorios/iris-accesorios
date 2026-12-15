@@ -13,6 +13,7 @@ import { RefreshToken } from '../../users/entities/refresh-token.entity';
 import { User } from '../../users/entities/user.entity';
 import { Payment } from '../entities/payment.entity';
 import { PaymentAttempt } from '../entities/payment-attempt.entity';
+import { PaymentReceipt } from '../entities/payment-receipt.entity';
 import { PaymentMethod } from '../enums/payment-method.enum';
 import { PaymentStatus } from '../enums/payment-status.enum';
 import { PaymentsModule } from '../payments.module';
@@ -60,6 +61,8 @@ describe('BE-WOMPI-01 Architecture & Channel Limits', () => {
         .overrideProvider(getRepositoryToken(Payment))
         .useValue(mockRepository)
         .overrideProvider(getRepositoryToken(PaymentAttempt))
+        .useValue(mockRepository)
+        .overrideProvider(getRepositoryToken(PaymentReceipt))
         .useValue(mockRepository)
         .overrideProvider(getRepositoryToken(Order))
         .useValue(mockRepository)
