@@ -1,9 +1,14 @@
 import { Injectable, Optional } from '@nestjs/common';
 import * as crypto from 'crypto';
 import { DataSource, EntityManager } from 'typeorm';
+import { CartItem } from '../../../cart/entities/cart-item.entity';
+import { Customer } from '../../../customers/entities/customer.entity';
 import { InventoryReservation } from '../../../inventory/entities/inventory-reservation.entity';
 import { ReservationStatus } from '../../../inventory/enums/reservation-status.enum';
+import { CheckoutIdempotency } from '../../../orders/entities/checkout-idempotency.entity';
+import { OrderItem } from '../../../orders/entities/order-item.entity';
 import { Order } from '../../../orders/entities/order.entity';
+import { CheckoutSource } from '../../../orders/enums/checkout-source.enum';
 import { OrderStatus } from '../../../orders/enums/order-status.enum';
 import { OrderInventoryCoordinatorService } from '../../../orders/services/order-inventory-coordinator.service';
 import { OrderOutboxService } from '../../../orders/services/order-outbox.service';
@@ -24,7 +29,10 @@ import {
   PaymentTransitionOrigin,
   VerifiedWompiPaymentEvidence,
 } from '../domain/wompi-domain.contracts';
-import { WOMPI_OUTBOX_EVENTS } from '../domain/wompi-outbox-events.constants';
+import {
+  buildWompiOutboxIdempotencyKey,
+  WOMPI_OUTBOX_EVENTS,
+} from '../domain/wompi-outbox-events.constants';
 import { WompiPaymentStateMachineService } from '../domain/wompi-payment-state-machine.service';
 import {
   FinalizePaymentFromGatewayInput,
@@ -216,7 +224,7 @@ export class WompiPaymentFinalizationService implements PaymentFinalizationPort 
       );
     }
 
-    return this.dataSource.transaction(async (tx: EntityManager) => {
+    const result = await this.dataSource.transaction(async (tx: EntityManager) => {
       // 1. Bloqueos pesimistas deterministas: Order -> Payment -> PaymentAttempt
       const order = await tx.findOne(Order, {
         where: { id: orderId },
@@ -385,14 +393,29 @@ export class WompiPaymentFinalizationService implements PaymentFinalizationPort 
         );
       }
 
-      // 8. Emitir evento Outbox dentro de la misma transacción (si falla, rollback completo)
+      // 8. Actualizar métricas de cliente de forma idempotente (una sola vez vía customerMetricsCountedAt)
+      const metricsCounted = await this.applyIdempotentCustomerMetrics(
+        order,
+        tx,
+      );
+
+      // 9. Vaciado selectivo e idempotente del carrito (solo CheckoutSource.CART; nunca BUY_NOW)
+      await this.applySelectiveCartCleanup(order, tx);
+
+      // 10. Emitir evento Outbox dentro de la misma transacción con clave determinista por evento/pedido
+      const outboxDedupeKey = buildWompiOutboxIdempotencyKey(
+        WOMPI_OUTBOX_EVENTS.PAYMENT_WOMPI_APPROVED,
+        order.id,
+        evidence.transactionId,
+      );
       if (this.outboxService) {
         await this.outboxService.enqueue(tx, {
           aggregateId: order.id,
           eventType: WOMPI_OUTBOX_EVENTS.PAYMENT_WOMPI_APPROVED,
-          correlationId,
+          correlationId: outboxDedupeKey,
           payload: {
-            eventId: crypto.randomUUID(),
+            eventId: outboxDedupeKey,
+            idempotencyKey: outboxDedupeKey,
             orderId: order.id,
             paymentId: payment.id,
             paymentAttemptId: attempt.id,
@@ -412,9 +435,126 @@ export class WompiPaymentFinalizationService implements PaymentFinalizationPort 
         paymentStatus: PaymentStatus.APPROVED,
         alreadyFinalized: false,
         stockCommitted: true,
-        metricsCounted: false,
+        metricsCounted,
         correlationId,
       };
     });
+
+    // Despacho post-commit del Outbox (fuera de la transacción ya confirmada)
+    if (this.outboxService && !result.alreadyFinalized && result.stockCommitted) {
+      this.outboxService.processPendingEvents().catch(() => {});
+    }
+
+    return result;
+  }
+
+  private async applyIdempotentCustomerMetrics(
+    order: Order,
+    tx: EntityManager,
+  ): Promise<boolean> {
+    if (!order.customerId || order.customerMetricsCountedAt) {
+      return false;
+    }
+
+    const customer = await tx.findOne(Customer, {
+      where: { id: order.customerId },
+      lock: { mode: 'pessimistic_write' },
+    });
+    if (!customer) {
+      return false;
+    }
+
+    customer.totalOrders = Number(customer.totalOrders || 0) + 1;
+    const currentSpent = Number(customer.totalSpent || 0);
+    const orderTotal = Number(order.totalAmount || 0);
+    customer.totalSpent = (currentSpent + orderTotal).toFixed(2);
+    customer.lastOrderAt = order.createdAt || new Date();
+    await tx.save(Customer, customer);
+
+    order.customerMetricsCountedAt = new Date();
+    await tx.save(Order, order);
+    return true;
+  }
+
+  private async applySelectiveCartCleanup(
+    order: Order,
+    tx: EntityManager,
+  ): Promise<void> {
+    if (typeof tx.findOne !== 'function' || typeof tx.find !== 'function') {
+      return;
+    }
+
+    const idemp = await tx.findOne(CheckoutIdempotency, {
+      where: { orderId: order.id },
+    });
+    if (!idemp || idemp.source !== CheckoutSource.CART || !idemp.cartId) {
+      return;
+    }
+
+    const cartItems = await tx.find(CartItem, {
+      where: { cart: { id: idemp.cartId } },
+    });
+    if (!Array.isArray(cartItems) || cartItems.length === 0) {
+      idemp.cartId = null;
+      await tx.save(CheckoutIdempotency, idemp);
+      return;
+    }
+
+    const orderItems =
+      Array.isArray(order.items) && order.items.length > 0
+        ? order.items
+        : await tx.find(OrderItem, {
+            where: { order: { id: order.id } },
+          });
+
+    const purchasedQtyByVariant = new Map<string, number>();
+    if (Array.isArray(orderItems) && orderItems.length > 0) {
+      for (const oi of orderItems) {
+        const key = (oi as any).variantId || oi.product?.id;
+        if (key) {
+          purchasedQtyByVariant.set(
+            key,
+            (purchasedQtyByVariant.get(key) ?? 0) + Number(oi.quantity || 0),
+          );
+        }
+      }
+    } else if (Array.isArray(idemp.cartSnapshot)) {
+      for (const snap of idemp.cartSnapshot) {
+        const key = snap?.variantId || snap?.productId;
+        if (key) {
+          purchasedQtyByVariant.set(
+            key,
+            (purchasedQtyByVariant.get(key) ?? 0) + Number(snap?.quantity || 0),
+          );
+        }
+      }
+    }
+
+    for (const cartItem of cartItems) {
+      const key =
+        (cartItem as any).variantId ||
+        (cartItem as any).productVariantId ||
+        (cartItem as any).product?.id ||
+        null;
+      if (!key) continue;
+
+      const purchasedQty = purchasedQtyByVariant.get(key) ?? 0;
+      if (purchasedQty <= 0) {
+        // Artículo agregado después del checkout pendiente: conservar intacto
+        continue;
+      }
+
+      const currentQty = Number(cartItem.quantity || 0);
+      if (currentQty > purchasedQty) {
+        cartItem.quantity = currentQty - purchasedQty;
+        await tx.save(CartItem, cartItem);
+      } else if (typeof tx.delete === 'function') {
+        await tx.delete(CartItem, { id: cartItem.id });
+      }
+    }
+
+    // Marcar limpieza ejecutada para idempotencia
+    idemp.cartId = null;
+    await tx.save(CheckoutIdempotency, idemp);
   }
 }
