@@ -5,5 +5,8 @@ export * from './interfaces/payment-finalization.port';
 export * from './interfaces/payment-receipt.port';
 export * from './config/wompi-env.validators';
 export * from './config/wompi-config.service';
+export * from './auth/wompi-auth.types';
+export * from './auth/wompi-auth.errors';
+export * from './auth/wompi-auth.service';
 export * from './policies/ecommerce-payment-method.policy';
 export * from './providers/mock-wompi.provider';

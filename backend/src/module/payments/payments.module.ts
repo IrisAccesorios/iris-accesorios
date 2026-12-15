@@ -9,6 +9,7 @@ import {
   EcommercePaymentMethodPolicy,
   MockWompiProvider,
   WOMPI_PROVIDER,
+  WompiAuthService,
   WompiConfigService,
 } from './wompi';
 
@@ -18,6 +19,7 @@ import {
   providers: [
     PaymentsService,
     WompiConfigService,
+    WompiAuthService,
     EcommercePaymentMethodPolicy,
     MockWompiProvider,
     {
@@ -28,6 +30,7 @@ import {
   exports: [
     PaymentsService,
     WompiConfigService,
+    WompiAuthService,
     EcommercePaymentMethodPolicy,
     WOMPI_PROVIDER,
   ],
