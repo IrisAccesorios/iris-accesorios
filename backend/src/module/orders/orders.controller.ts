@@ -23,6 +23,7 @@ import { OrdersService } from './orders.service';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { UpdateOrderStatusDto } from './dto/update-order-status.dto';
 import { CheckoutDto } from './dto/checkout.dto';
+import { CheckoutResponseDto } from './dto/checkout-response.dto';
 import { OptionalCustomerJwtAuthGuard } from '../customers/guards/optional-customer-jwt-auth.guard';
 import { OrderStatusAuthGuard } from './guards/order-status-auth.guard';
 import { OrderErrorResponseDto } from './dto/order-error-response.dto';
@@ -37,7 +38,7 @@ export class OrdersController {
   @ApiOperation({
     summary: 'Procesar el checkout definitivo de una orden',
     description:
-      'Crea la orden de compra y el pago en estado inicial pendiente, consumiendo/reservando stock de forma atómica e idempotente. Soporta origen CART y BUY_NOW con PaymentMethod.WOMPI (sin datos de tarjeta/PAN/CVV) o PAY_AT_STORE según política. La identidad del comprador registrado proviene exclusivamente del JWT.',
+      'Crea la orden de compra y el pago en estado inicial pendiente, reservando stock de forma atómica e idempotente. Soporta origen CART y BUY_NOW con PaymentMethod.WOMPI (sin datos de tarjeta/PAN/CVV) o PAY_AT_STORE según política. Para WOMPI devuelve paymentStatus=PENDING y entrega paymentUrl HTTPS únicamente cuando attemptStatus=ACTIVE; si attemptStatus es CREATING o UNKNOWN (pendingExternalSync=true), paymentUrl es null y Frontend debe consultar el estado real de la orden sin repetir POST /orders/checkout ni confiar en query params de redirección como confirmación final.',
   })
   @ApiHeader({
     name: 'Idempotency-Key',
@@ -52,7 +53,9 @@ export class OrdersController {
   })
   @ApiResponse({
     status: 201,
-    description: 'Orden y pago creados exitosamente',
+    type: CheckoutResponseDto,
+    description:
+      'Orden y pago creados exitosamente (paymentStatus=PENDING en WOMPI; paymentUrl solo en attemptStatus=ACTIVE)',
   })
   @ApiResponse({
     status: 400,
@@ -74,13 +77,19 @@ export class OrdersController {
     status: 409,
     type: OrderErrorResponseDto,
     description:
-      'Conflicto de inventario o concurrencia (STOCK_CONFLICT, PRICE_CHANGED, IDEMPOTENCY_KEY_REUSED)',
+      'Conflicto de inventario, enlace expirado o concurrencia (STOCK_CONFLICT, PRICE_CHANGED, IDEMPOTENCY_KEY_REUSED, PAYMENT_LINK_EXPIRED)',
   })
   @ApiResponse({
     status: 422,
     type: OrderErrorResponseDto,
     description:
       'Pago rechazado por la pasarela (PAYMENT_FAILED) o sucursal no habilitada para retiro',
+  })
+  @ApiResponse({
+    status: 503,
+    type: OrderErrorResponseDto,
+    description:
+      'Proveedor de pagos temporalmente no disponible (PAYMENT_PROVIDER_UNAVAILABLE); consultar estado del pedido o reintentar según política',
   })
   async checkout(
     @Body() checkoutDto: CheckoutDto,

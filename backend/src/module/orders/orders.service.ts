@@ -40,6 +40,7 @@ import { InventoryStockEvent } from '../inventory/events/inventory-stock.event';
 import { TECHNICAL_NOTIFICATION_EVENTS } from '../notifications/constants/technical-events.constant';
 import { CheckoutSource } from './enums/checkout-source.enum';
 import { CheckoutDto } from './dto/checkout.dto';
+import { CheckoutResponseDto } from './dto/checkout-response.dto';
 import { DeliveryType } from './enums/delivery-type.enum';
 import { PaymentMethod } from '../payments/enums/payment-method.enum';
 import { Inventory } from '../inventory/entities/inventory.entity';
@@ -2206,8 +2207,8 @@ export class OrdersService {
         }
 
         // M. Construir y guardar responseBody inmutable en la Idempotencia
-        const responseBody = {
-          success: true,
+        const responseBody = CheckoutResponseDto.buildSafeResponse({
+          isGuest: !customerId,
           data: {
             orderNumber: savedOrder.orderNumber,
             status: savedOrder.status,
@@ -2221,20 +2222,31 @@ export class OrdersService {
             discountTotal: savedOrder.discountTotal,
             shippingTotal: savedOrder.deliveryCost,
             total: savedOrder.totalAmount,
+            delivery: {
+              deliveryMethod,
+              deliveryType: delivery.deliveryType,
+              branchId: delivery.branchId ?? null,
+              departmentId: delivery.departmentId ?? null,
+              districtId: delivery.districtId ?? null,
+              city: delivery.city ?? null,
+            },
             ...(createdAttempt
               ? {
                   paymentId: savedPayment.id,
                   paymentAttemptId: createdAttempt.id,
+                  attemptStatus: createdAttempt.status,
                   paymentAttemptStatus: createdAttempt.status,
                   merchantReference: createdAttempt.merchantReference,
+                  expiresAt: createdAttempt.expiresAt.toISOString(),
                   reservationExpiresAt: createdAttempt.expiresAt.toISOString(),
+                  paymentUrl: null,
                 }
-              : {}),
+              : { paymentUrl: null }),
             ...(rawGuestAccessToken
               ? { guestOrderAccessToken: rawGuestAccessToken }
               : {}),
           },
-        };
+        });
 
         if (
         paymentMethod === PaymentMethod.WOMPI &&
@@ -2271,14 +2283,21 @@ export class OrdersService {
             },
           });
 
-        (result as any).data = {
-          ...(result as any).data,
-          paymentAttemptStatus: linkResult.paymentAttemptStatus,
-          externalLinkId: linkResult.externalLinkId,
-          paymentUrl: linkResult.paymentUrl,
-          paymentLinkExpiresAt: linkResult.paymentLinkExpiresAt,
-          pendingExternalSync: linkResult.pendingExternalSync,
-        };
+        (result as any).data = CheckoutResponseDto.buildSafeResponse({
+          isGuest: !customerId,
+          data: {
+            ...(result as any).data,
+            attemptStatus: linkResult.paymentAttemptStatus,
+            paymentAttemptStatus: linkResult.paymentAttemptStatus,
+            paymentUrl: linkResult.paymentUrl,
+            expiresAt:
+              linkResult.paymentLinkExpiresAt ??
+              (result as any).data.expiresAt ??
+              (result as any).data.reservationExpiresAt,
+            paymentLinkExpiresAt: linkResult.paymentLinkExpiresAt,
+            pendingExternalSync: linkResult.pendingExternalSync,
+          },
+        }).data;
       }
 
       if (normalizedIdempotencyKey) {
@@ -2389,14 +2408,21 @@ export class OrdersService {
             },
           });
 
-        (result as any).data = {
-          ...(result as any).data,
-          paymentAttemptStatus: linkResult.paymentAttemptStatus,
-          externalLinkId: linkResult.externalLinkId,
-          paymentUrl: linkResult.paymentUrl,
-          paymentLinkExpiresAt: linkResult.paymentLinkExpiresAt,
-          pendingExternalSync: linkResult.pendingExternalSync,
-        };
+        (result as any).data = CheckoutResponseDto.buildSafeResponse({
+          isGuest: !customerId,
+          data: {
+            ...(result as any).data,
+            attemptStatus: linkResult.paymentAttemptStatus,
+            paymentAttemptStatus: linkResult.paymentAttemptStatus,
+            paymentUrl: linkResult.paymentUrl,
+            expiresAt:
+              linkResult.paymentLinkExpiresAt ??
+              (result as any).data.expiresAt ??
+              (result as any).data.reservationExpiresAt,
+            paymentLinkExpiresAt: linkResult.paymentLinkExpiresAt,
+            pendingExternalSync: linkResult.pendingExternalSync,
+          },
+        }).data;
       }
 
       if (normalizedIdempotencyKey) {
