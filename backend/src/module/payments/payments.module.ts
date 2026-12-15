@@ -3,6 +3,8 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { PaymentsController } from './payments.controller';
 import { PaymentsService } from './payments.service';
 import { Payment } from './entities/payment.entity';
+import { PaymentAttempt } from './entities/payment-attempt.entity';
+import { PaymentAttemptRepository } from './repositories/payment-attempt.repository';
 import { Order } from '../orders/entities/order.entity';
 import { AuthModule } from '../auth/auth.module';
 import {
@@ -16,10 +18,11 @@ import {
 } from './wompi';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Payment, Order]), AuthModule],
+  imports: [TypeOrmModule.forFeature([Payment, PaymentAttempt, Order]), AuthModule],
   controllers: [PaymentsController],
   providers: [
     PaymentsService,
+    PaymentAttemptRepository,
     WompiConfigService,
     WompiAuthService,
     WompiHttpClient,
@@ -33,6 +36,7 @@ import {
   ],
   exports: [
     PaymentsService,
+    PaymentAttemptRepository,
     WompiConfigService,
     WompiAuthService,
     WompiHttpClient,

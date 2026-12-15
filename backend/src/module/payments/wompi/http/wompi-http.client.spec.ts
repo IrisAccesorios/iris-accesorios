@@ -8,6 +8,7 @@ import { PasswordResetToken } from '../../../users/entities/password-reset-token
 import { RefreshToken } from '../../../users/entities/refresh-token.entity';
 import { User } from '../../../users/entities/user.entity';
 import { Payment } from '../../entities/payment.entity';
+import { PaymentAttempt } from '../../entities/payment-attempt.entity';
 import { PaymentsModule } from '../../payments.module';
 import { WompiAuthService } from '../auth/wompi-auth.service';
 import {
@@ -174,6 +175,8 @@ describe('WompiHttpClient & Error/Log Security (BE-WOMPI-04)', () => {
         ],
       })
         .overrideProvider(getRepositoryToken(Payment))
+        .useValue(mockRepo)
+        .overrideProvider(getRepositoryToken(PaymentAttempt))
         .useValue(mockRepo)
         .overrideProvider(getRepositoryToken(Order))
         .useValue(mockRepo)
