@@ -22,6 +22,7 @@ import {
   WompiLinkBuilderService,
   WompiLinkInitiationService,
   WompiPaymentStateMachineService,
+  WompiReceiptRetrievalService,
   WompiStatusController,
   WompiStatusService,
   WompiTransactionVerificationService,
@@ -61,6 +62,7 @@ import {
     WompiWebhookSignatureService,
     WompiWebhookProcessorService,
     WompiStatusService,
+    WompiReceiptRetrievalService,
     MockWompiProvider,
     {
       provide: WOMPI_PROVIDER,
@@ -85,6 +87,7 @@ import {
     WompiWebhookSignatureService,
     WompiWebhookProcessorService,
     WompiStatusService,
+    WompiReceiptRetrievalService,
     WOMPI_PROVIDER,
   ],
 })

@@ -7,6 +7,7 @@ import {
 import { WompiApiError, WompiApiErrorCode } from '../http/wompi-api.errors';
 import { WompiHttpClient } from '../http/wompi-http.client';
 import { WompiProvider } from '../interfaces/wompi-provider.interface';
+import { validateWompiReceiptBinary } from '../services/wompi-receipt-retrieval.service';
 import {
   CreateWompiLinkInput,
   WompiLinkDetails,
@@ -188,11 +189,15 @@ export class HttpWompiProvider implements WompiProvider {
     }
 
     const file = await this.wompiHttp.getComprobanteTransaccion(cleanId);
+    const { mimeType, extension } = validateWompiReceiptBinary(
+      file.content,
+      file.contentType,
+    );
     return {
       transactionId: cleanId,
-      fileName: `wompi-receipt-${cleanId}.pdf`,
-      contentType: file.contentType,
-      content: file.content,
+      fileName: `wompi-receipt-${cleanId}.${extension}`,
+      contentType: mimeType,
+      content: Buffer.from(file.content),
       byteLength: file.byteLength,
     };
   }

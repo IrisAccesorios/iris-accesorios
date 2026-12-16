@@ -19,6 +19,7 @@ export * from './services/wompi-reconciliation-scheduler.service';
 export * from './services/wompi-link-expiration.service';
 export * from './services/wompi-status.service';
 export * from './services/wompi-retry.service';
+export * from './services/wompi-receipt-retrieval.service';
 export * from './dto/wompi-status.dto';
 export * from './controllers/wompi-webhook.controller';
 export * from './controllers/wompi-status.controller';
