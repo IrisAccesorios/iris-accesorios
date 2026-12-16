@@ -47,6 +47,7 @@ import { OrderStateTransitionService } from './services/order-state-transition.s
 import { InventoryDetail } from '../inventory/entities/inventory-detail.entity';
 import {
   PAYMENT_FINALIZATION_PORT,
+  WompiLinkExpirationService,
   WompiPaymentFinalizationService,
   WompiReconciliationSchedulerService,
 } from '../payments/wompi';
@@ -101,6 +102,7 @@ import {
     OrderStateTransitionService,
     WompiPaymentFinalizationService,
     WompiReconciliationSchedulerService,
+    WompiLinkExpirationService,
     {
       provide: PAYMENT_FINALIZATION_PORT,
       useExisting: WompiPaymentFinalizationService,
@@ -121,6 +123,7 @@ import {
     OrderStateTransitionService,
     WompiPaymentFinalizationService,
     WompiReconciliationSchedulerService,
+    WompiLinkExpirationService,
     PAYMENT_FINALIZATION_PORT,
   ],
 })

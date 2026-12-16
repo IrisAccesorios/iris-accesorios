@@ -9,6 +9,8 @@ import { OrderStatus } from '../enums/order-status.enum';
 import { OrderItem } from '../entities/order-item.entity';
 import { OrderStatusHistory } from '../entities/order-status-history.entity';
 import { Payment } from '../../payments/entities/payment.entity';
+import { PaymentAttempt } from '../../payments/entities/payment-attempt.entity';
+import { PaymentAttemptStatus } from '../../payments/enums/payment-attempt-status.enum';
 import { PaymentMethod } from '../../payments/enums/payment-method.enum';
 import { PaymentStatus } from '../../payments/enums/payment-status.enum';
 import { InventoryReservation } from '../../inventory/entities/inventory-reservation.entity';
@@ -399,6 +401,7 @@ describe('OrderCancellationCoordinatorService', () => {
 
       const order: Partial<Order> = {
         id: 'ord-store-1',
+        customerId: 'client-1',
         orderNumber: 'ORD-STORE-1',
         status: OrderStatus.PENDING,
         paymentMethod: PaymentMethod.PAY_AT_STORE,
@@ -587,6 +590,96 @@ describe('OrderCancellationCoordinatorService', () => {
       expect(repeatedResult.restoredItemsCount).toBe(0);
       expect(detail1.stock).toBe(11); // No incrementa de nuevo
       expect(detail2.stock).toBe(6);
+    });
+  });
+
+  describe('BE-WOMPI-28: Bloqueo de cancelación en UNKNOWN/APPROVED y desactivación de intento ACTIVE', () => {
+    it('rechaza cancelar una orden WOMPI si su PaymentAttempt está en estado UNKNOWN o APPROVED', async () => {
+      const order: Partial<Order> = {
+        id: 'ord-wmp-cancel-blocked',
+        orderNumber: 'ORD-WMP-BLK',
+        status: OrderStatus.NEW,
+        paymentMethod: PaymentMethod.WOMPI,
+        items: [],
+      };
+
+      const makeTxWithAttempt = (attemptStatus: PaymentAttemptStatus) =>
+        ({
+          findOne: jest.fn().mockImplementation((cls: any) => {
+            if (cls === Payment) {
+              return Promise.resolve({
+                id: 'pay-wmp-blk',
+                orderId: 'ord-wmp-cancel-blocked',
+                paymentMethod: PaymentMethod.WOMPI,
+                status: PaymentStatus.PENDING,
+              });
+            }
+            return Promise.resolve(null);
+          }),
+          find: jest.fn().mockImplementation((cls: any) => {
+            if (cls === PaymentAttempt) {
+              return Promise.resolve([
+                { id: 'att-blk', paymentId: 'pay-wmp-blk', status: attemptStatus },
+              ]);
+            }
+            return Promise.resolve([]);
+          }),
+          save: jest.fn(),
+        }) as any;
+
+      await expect(
+        service.cancelOrder(
+          order as Order,
+          makeTxWithAttempt(PaymentAttemptStatus.UNKNOWN),
+          { role: 'ADMIN' },
+        ),
+      ).rejects.toThrow(ConflictException);
+
+      await expect(
+        service.cancelOrder(
+          order as Order,
+          makeTxWithAttempt(PaymentAttemptStatus.APPROVED),
+          { role: 'ADMIN' },
+        ),
+      ).rejects.toThrow(ConflictException);
+    });
+
+    it('marca intento ACTIVE como DISABLED dentro del lock al cancelar orden WOMPI sin cobro', async () => {
+      const order: Partial<Order> = {
+        id: 'ord-wmp-cancel-ok',
+        orderNumber: 'ORD-WMP-OK',
+        status: OrderStatus.NEW,
+        paymentMethod: PaymentMethod.WOMPI,
+        items: [],
+      };
+      const activeAttempt: any = {
+        id: 'att-act-1',
+        paymentId: 'pay-wmp-ok',
+        status: PaymentAttemptStatus.ACTIVE,
+      };
+      const mockTx: any = {
+        findOne: jest.fn().mockImplementation((cls: any) => {
+          if (cls === Payment) {
+            return Promise.resolve({
+              id: 'pay-wmp-ok',
+              orderId: 'ord-wmp-cancel-ok',
+              paymentMethod: PaymentMethod.WOMPI,
+              status: PaymentStatus.PENDING,
+            });
+          }
+          return Promise.resolve(null);
+        }),
+        find: jest.fn().mockImplementation((cls: any) => {
+          if (cls === PaymentAttempt) return Promise.resolve([activeAttempt]);
+          return Promise.resolve([]);
+        }),
+        save: jest.fn().mockImplementation((_cls: any, d: any) => Promise.resolve(d)),
+        create: jest.fn().mockImplementation((_cls: any, d: any) => d),
+      };
+
+      const res = await service.cancelOrder(order as Order, mockTx, { role: 'ADMIN' });
+      expect(res.order.status).toBe(OrderStatus.CANCELLED);
+      expect(activeAttempt.status).toBe(PaymentAttemptStatus.DISABLED);
     });
   });
 });

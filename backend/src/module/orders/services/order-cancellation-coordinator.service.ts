@@ -151,24 +151,51 @@ export class OrderCancellationCoordinatorService {
       payment.id &&
       typeof tx.find === 'function'
     ) {
-      const attempts = await tx.find(PaymentAttempt, {
-        where: { paymentId: payment.id },
-      });
-      const hasUncertainAttempt =
+      const attempts =
+        typeof tx.createQueryBuilder === 'function'
+          ? await tx
+              .createQueryBuilder(PaymentAttempt, 'pa')
+              .setLock('pessimistic_write')
+              .where('pa.paymentId = :paymentId', { paymentId: payment.id })
+              .orderBy('pa.attemptNumber', 'ASC')
+              .getMany()
+          : await tx.find(PaymentAttempt, {
+              where: { paymentId: payment.id },
+            });
+
+      const hasBlockedAttempt =
         Array.isArray(attempts) &&
-        attempts.some((a) => a.status === PaymentAttemptStatus.UNKNOWN);
-      if (hasUncertainAttempt) {
+        attempts.some(
+          (a) =>
+            a.status === PaymentAttemptStatus.UNKNOWN ||
+            a.status === PaymentAttemptStatus.APPROVED,
+        );
+      if (hasBlockedAttempt) {
         throw new ConflictException({
           success: false,
           code: 'ORDER_CANCELLATION_BLOCKED_BY_PAYMENT',
           message:
-            'No se puede cancelar el pedido mientras el cobro WOMPI permanezca en estado UNKNOWN o bajo conciliación.',
+            'No se puede cancelar el pedido mientras el cobro WOMPI permanezca aprobado, en estado UNKNOWN o bajo conciliación.',
           error: {
             code: 'ORDER_CANCELLATION_BLOCKED_BY_PAYMENT',
             message:
-              'No se puede cancelar el pedido mientras el cobro WOMPI permanezca en estado UNKNOWN o bajo conciliación.',
+              'No se puede cancelar el pedido mientras el cobro WOMPI permanezca aprobado, en estado UNKNOWN o bajo conciliación.',
           },
         });
+      }
+
+      if (Array.isArray(attempts)) {
+        for (const attempt of attempts) {
+          if (
+            attempt.status === PaymentAttemptStatus.ACTIVE ||
+            attempt.status === PaymentAttemptStatus.CREATING
+          ) {
+            attempt.status = PaymentAttemptStatus.DISABLED;
+            attempt.failureReason =
+              'Cancelación de orden ejecutada sin cobro confirmado';
+            await tx.save(PaymentAttempt, attempt);
+          }
+        }
       }
     }
 
