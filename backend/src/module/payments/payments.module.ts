@@ -22,6 +22,8 @@ import {
   WompiLinkBuilderService,
   WompiLinkInitiationService,
   WompiPaymentStateMachineService,
+  WompiStatusController,
+  WompiStatusService,
   WompiTransactionVerificationService,
   WompiWebhookController,
   WompiWebhookProcessorService,
@@ -40,7 +42,7 @@ import {
     ]),
     AuthModule,
   ],
-  controllers: [PaymentsController, WompiWebhookController],
+  controllers: [PaymentsController, WompiWebhookController, WompiStatusController],
   providers: [
     PaymentsService,
     PaymentAttemptRepository,
@@ -58,6 +60,7 @@ import {
     WompiPaymentStateMachineService,
     WompiWebhookSignatureService,
     WompiWebhookProcessorService,
+    WompiStatusService,
     MockWompiProvider,
     {
       provide: WOMPI_PROVIDER,
@@ -81,6 +84,7 @@ import {
     WompiPaymentStateMachineService,
     WompiWebhookSignatureService,
     WompiWebhookProcessorService,
+    WompiStatusService,
     WOMPI_PROVIDER,
   ],
 })
