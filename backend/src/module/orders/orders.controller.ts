@@ -10,7 +10,10 @@ import {
   BadRequestException,
   UseGuards,
   ParseUUIDPipe,
+  Optional,
+  Res,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import {
   ApiTags,
   ApiOperation,
@@ -27,11 +30,19 @@ import { CheckoutResponseDto } from './dto/checkout-response.dto';
 import { OptionalCustomerJwtAuthGuard } from '../customers/guards/optional-customer-jwt-auth.guard';
 import { OrderStatusAuthGuard } from './guards/order-status-auth.guard';
 import { OrderErrorResponseDto } from './dto/order-error-response.dto';
+import {
+  OrderReceiptMetadataDto,
+  WompiOrderReceiptService,
+} from '../payments/wompi/services/wompi-order-receipt.service';
 
 @ApiTags('orders')
 @Controller('orders')
 export class OrdersController {
-  constructor(private readonly ordersService: OrdersService) {}
+  constructor(
+    private readonly ordersService: OrdersService,
+    @Optional()
+    private readonly wompiOrderReceiptService?: WompiOrderReceiptService,
+  ) {}
 
   @UseGuards(OptionalCustomerJwtAuthGuard)
   @Post('checkout')
@@ -370,5 +381,74 @@ export class OrdersController {
       req?.user,
       accessToken,
     );
+  }
+
+  @Get(':id/receipt')
+  @UseGuards(OptionalCustomerJwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Consultar estado y metadatos seguros del comprobante oficial de pago',
+    description:
+      'Autorizado exclusivamente para el propietario de la orden o comprador invitado con X-Order-Access-Token válido. Nunca expone storageKey ni rutas internas S3.',
+  })
+  @ApiParam({ name: 'id', description: 'UUID v4 o orderNumber de la orden' })
+  @ApiHeader({ name: 'X-Order-Access-Token', required: false })
+  @ApiResponse({
+    status: 200,
+    type: OrderReceiptMetadataDto,
+    description: 'Metadatos y estado del comprobante (PENDING, READY, FAILED)',
+  })
+  @ApiResponse({ status: 401, description: 'Autenticación o token de invitado requerido/expirado' })
+  @ApiResponse({ status: 403, description: 'Acceso prohibido (anti-IDOR)' })
+  @ApiResponse({ status: 404, description: 'Orden no encontrada' })
+  @ApiResponse({ status: 409, description: 'Comprobante no disponible o referencia inconsistente' })
+  async getOrderReceipt(
+    @Param('id') id: string,
+    @Req() req: any,
+    @Headers('x-order-access-token') accessToken?: string,
+  ): Promise<OrderReceiptMetadataDto> {
+    return this.wompiOrderReceiptService!.getReceiptMetadata({
+      orderIdentifier: id,
+      user: req?.user ?? null,
+      guestAccessToken: accessToken ?? null,
+    });
+  }
+
+  @Get(':id/receipt/download')
+  @UseGuards(OptionalCustomerJwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Descargar comprobante oficial Wompi (solo cuando status=READY)',
+    description:
+      'Sirve el binario privado desde NeonStorageService con cabeceras anti-caché y Content-Disposition sanitizado. Rechaza con 409 si está PENDING o FAILED.',
+  })
+  @ApiParam({ name: 'id', description: 'UUID v4 o orderNumber de la orden' })
+  @ApiHeader({ name: 'X-Order-Access-Token', required: false })
+  @ApiResponse({ status: 200, description: 'Archivo binario del comprobante' })
+  @ApiResponse({ status: 401, description: 'Autenticación o token de invitado requerido/expirado' })
+  @ApiResponse({ status: 403, description: 'Acceso prohibido (anti-IDOR)' })
+  @ApiResponse({ status: 404, description: 'Orden o archivo no encontrado' })
+  @ApiResponse({ status: 409, description: 'Comprobante aún en PENDING o FAILED (RECEIPT_NOT_READY)' })
+  async downloadOrderReceipt(
+    @Param('id') id: string,
+    @Req() req: any,
+    @Res() res: Response,
+    @Headers('x-order-access-token') accessToken?: string,
+  ): Promise<void> {
+    const payload = await this.wompiOrderReceiptService!.downloadReceiptFile({
+      orderIdentifier: id,
+      user: req?.user ?? null,
+      guestAccessToken: accessToken ?? null,
+    });
+
+    res.setHeader('Content-Type', payload.contentType);
+    res.setHeader('Content-Disposition', payload.contentDisposition);
+    res.setHeader('Content-Length', String(payload.byteLength));
+    res.setHeader(
+      'Cache-Control',
+      'no-store, no-cache, must-revalidate, private',
+    );
+    res.setHeader('Pragma', 'no-cache');
+    res.status(200).send(payload.content);
   }
 }
