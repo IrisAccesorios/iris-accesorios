@@ -12,6 +12,7 @@ export type EditablePurchase = {
   reference: string;
   date: string;
   supplierId: string;
+  supplierName?: string;
   product: {
     id: string;
     name: string;
