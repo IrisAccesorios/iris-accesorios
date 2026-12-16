@@ -1,5 +1,7 @@
-import { BadRequestException, Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import * as crypto from 'crypto';
+import { Readable } from 'node:stream';
 import {
   DeleteObjectCommand,
   GetObjectCommand,
@@ -36,7 +38,7 @@ export class NeonStorageService {
     });
   }
 
-  /** Impide rutas arbitrarias y claves malformadas en URLs externas. */
+  /** Impide rutas arbitrarias y claves malformadas en URLs externas públicas (/uploads/*). */
   normalizeKey(key: string): string {
     const normalized = key.replace(/^\/+/, '');
     if (
@@ -46,9 +48,29 @@ export class NeonStorageService {
     ) {
       throw new BadRequestException('Ruta de archivo no válida');
     }
-    // Solo se exponen los espacios de nombres usados por este backend.
+    if (/^private\//i.test(normalized)) {
+      throw new ForbiddenException('Acceso denegado a almacenamiento privado');
+    }
+    // Solo se exponen los espacios de nombres públicos usados por este backend.
     if (!/^(products|invoices|content)\//.test(normalized)) {
       throw new BadRequestException('Ruta de archivo no permitida');
+    }
+    return normalized;
+  }
+
+  /** Valida estrictamente rutas del espacio de nombres privado (comprobantes Wompi). */
+  normalizePrivateKey(key: string): string {
+    const normalized = String(key || '').replace(/^\/+/, '');
+    if (
+      !normalized ||
+      normalized.length > 512 ||
+      /[\\\x00-\x1f\x7f?#]/.test(normalized) ||
+      normalized.split('/').some((part) => !part || part === '.' || part === '..')
+    ) {
+      throw new BadRequestException('Ruta privada de archivo no válida');
+    }
+    if (!/^private\/wompi-receipts\//.test(normalized)) {
+      throw new ForbiddenException('Prefijo privado de comprobantes no permitido');
     }
     return normalized;
   }
@@ -100,6 +122,117 @@ export class NeonStorageService {
       Bucket: this.bucket,
       Key: this.normalizeKey(key),
     }));
+  }
+
+  /** Sube un comprobante al prefijo privado sin ACL pública ni URL pública. */
+  async uploadPrivate(
+    buffer: Buffer,
+    key: string,
+    contentType: string,
+  ): Promise<{ storageKey: string; sha256: string; fileSize: number; contentType: string }> {
+    const validKey = this.normalizePrivateKey(key);
+    if (!buffer?.length) {
+      throw new BadRequestException('El archivo privado está vacío');
+    }
+    const sha256 = crypto.createHash('sha256').update(buffer).digest('hex');
+    const sse = this.config.get<string>('AWS_S3_SERVER_SIDE_ENCRYPTION')?.trim();
+
+    try {
+      await this.s3.send(
+        new PutObjectCommand({
+          Bucket: this.bucket,
+          Key: validKey,
+          Body: buffer,
+          ContentType: contentType || 'application/octet-stream',
+          ContentDisposition: 'attachment',
+          CacheControl: 'no-store',
+          ...(sse ? { ServerSideEncryption: sse as any } : {}),
+        }),
+      );
+      return {
+        storageKey: validKey,
+        sha256,
+        fileSize: buffer.byteLength,
+        contentType,
+      };
+    } catch (error) {
+      this.logger.error(
+        `No se pudo subir objeto privado ${validKey}`,
+        error instanceof Error ? error.stack : String(error),
+      );
+      throw new ServiceUnavailableException(
+        'No se pudo almacenar el comprobante privado en Neon Storage',
+      );
+    }
+  }
+
+  async getPrivateObject(key: string, range?: string) {
+    return this.s3.send(
+      new GetObjectCommand({
+        Bucket: this.bucket,
+        Key: this.normalizePrivateKey(key),
+        ...(range ? { Range: range } : {}),
+      }),
+    );
+  }
+
+  async headPrivateObject(key: string) {
+    return this.s3.send(
+      new HeadObjectCommand({
+        Bucket: this.bucket,
+        Key: this.normalizePrivateKey(key),
+      }),
+    );
+  }
+
+  async existsPrivate(key: string): Promise<boolean> {
+    try {
+      await this.headPrivateObject(key);
+      return true;
+    } catch (error) {
+      if (this.isNotFound(error)) return false;
+      throw error;
+    }
+  }
+
+  async getPrivateSignedDownloadUrl(
+    key: string,
+    expiresInSeconds = 300,
+  ): Promise<string> {
+    const seconds = Math.min(Math.max(expiresInSeconds, 60), 900);
+    return getSignedUrl(
+      this.s3,
+      new GetObjectCommand({
+        Bucket: this.bucket,
+        Key: this.normalizePrivateKey(key),
+      }),
+      { expiresIn: seconds },
+    );
+  }
+
+  async verifyPrivateObjectSha256(
+    key: string,
+    expectedSha256: string,
+  ): Promise<boolean> {
+    const obj = await this.getPrivateObject(key);
+    const body = (obj as any)?.Body;
+    if (!body) return false;
+
+    let buf: Buffer;
+    if (Buffer.isBuffer(body)) {
+      buf = body;
+    } else if (typeof body.transformToByteArray === 'function') {
+      buf = Buffer.from(await body.transformToByteArray());
+    } else {
+      const chunks: Buffer[] = [];
+      for await (const chunk of body as Readable) {
+        chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+      }
+      buf = Buffer.concat(chunks);
+    }
+
+    const actual = crypto.createHash('sha256').update(buf).digest('hex');
+    return actual === expectedSha256.toLowerCase();
   }
 
   async exists(key: string): Promise<boolean> {

@@ -20,6 +20,7 @@ export * from './services/wompi-link-expiration.service';
 export * from './services/wompi-status.service';
 export * from './services/wompi-retry.service';
 export * from './services/wompi-receipt-retrieval.service';
+export * from './services/wompi-receipt-storage.service';
 export * from './dto/wompi-status.dto';
 export * from './controllers/wompi-webhook.controller';
 export * from './controllers/wompi-status.controller';

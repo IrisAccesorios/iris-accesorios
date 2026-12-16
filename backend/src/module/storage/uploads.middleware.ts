@@ -16,8 +16,17 @@ export function createNeonUploadsMiddleware(storage: NeonStorageService) {
 
     let key: string;
     try {
-      key = storage.normalizeKey(decodeURIComponent(req.path.replace(/^\/+/, '')));
-    } catch {
+      const rawPath = decodeURIComponent(req.path.replace(/^\/+/, ''));
+      if (/^private\//i.test(rawPath)) {
+        res.status(403).send('Acceso denegado');
+        return;
+      }
+      key = storage.normalizeKey(rawPath);
+    } catch (err: any) {
+      if (err?.status === 403 || err?.getStatus?.() === 403) {
+        res.status(403).send('Acceso denegado');
+        return;
+      }
       res.status(400).send('Ruta de archivo no válida');
       return;
     }
