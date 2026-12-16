@@ -21,6 +21,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { CheckCircle2, Eye, EyeOff, Mail } from "lucide-react";
 import Link from "next/link";
 import BrandLogo from "@/components/layout/BrandLogo";
+import RegistrationLoginLink from "@/components/auth/RegistrationLoginLink";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
@@ -317,6 +318,7 @@ function RegistrationForm({ draft }: { draft?: RegistrationDraft }) {
               {isSubmitting ? "Creando cuenta..." : "Crear cuenta"}
             </button>
           </div>
+          <RegistrationLoginLink />
         </main>
       ) : (
         <>
@@ -468,6 +470,7 @@ function RegistrationForm({ draft }: { draft?: RegistrationDraft }) {
                 {step < 2 ? "Siguiente" : "Revisar datos"}
               </button>
             </div>
+            <RegistrationLoginLink />
           </form>
         </main>
         </>
