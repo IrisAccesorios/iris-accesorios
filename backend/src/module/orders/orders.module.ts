@@ -50,6 +50,8 @@ import {
   WompiLinkExpirationService,
   WompiPaymentFinalizationService,
   WompiReconciliationSchedulerService,
+  WompiRetryController,
+  WompiRetryService,
 } from '../payments/wompi';
 
 @Module({
@@ -86,6 +88,7 @@ import {
     EcommerceCheckoutController,
     AdminOrdersController,
     CustomerOrdersController,
+    WompiRetryController,
   ],
   providers: [
     OrdersService,
@@ -103,6 +106,7 @@ import {
     WompiPaymentFinalizationService,
     WompiReconciliationSchedulerService,
     WompiLinkExpirationService,
+    WompiRetryService,
     {
       provide: PAYMENT_FINALIZATION_PORT,
       useExisting: WompiPaymentFinalizationService,
@@ -124,6 +128,7 @@ import {
     WompiPaymentFinalizationService,
     WompiReconciliationSchedulerService,
     WompiLinkExpirationService,
+    WompiRetryService,
     PAYMENT_FINALIZATION_PORT,
   ],
 })
