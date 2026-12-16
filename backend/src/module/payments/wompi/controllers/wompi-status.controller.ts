@@ -2,7 +2,10 @@ import {
   Controller,
   Get,
   Headers,
+  Optional,
   Param,
+  ParseUUIDPipe,
+  Post,
   Query,
   Req,
   UseGuards,
@@ -17,13 +20,21 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { OptionalCustomerJwtAuthGuard } from '../../../customers/guards/optional-customer-jwt-auth.guard';
+import { Roles } from '../../../auth/decorators/roles.decorator';
+import { JwtAuthGuard } from '../../../auth/guards/jwt-auth.guard';
+import { RolesGuard } from '../../../auth/guards/roles.guard';
 import { WompiPaymentStatusResponseDto } from '../dto/wompi-status.dto';
+import { WompiReceiptWorkerService } from '../services/wompi-receipt-worker.service';
 import { WompiStatusService } from '../services/wompi-status.service';
 
 @ApiTags('Pagos - Estado y Retorno Wompi')
 @Controller('payments/wompi')
 export class WompiStatusController {
-  constructor(private readonly wompiStatusService: WompiStatusService) {}
+  constructor(
+    private readonly wompiStatusService: WompiStatusService,
+    @Optional()
+    private readonly receiptWorkerService?: WompiReceiptWorkerService,
+  ) {}
 
   @Get('status/:orderNumber')
   @UseGuards(OptionalCustomerJwtAuthGuard)
@@ -76,5 +87,24 @@ export class WompiStatusController {
         hash,
       },
     });
+  }
+
+  @Post('receipts/:receiptId/reprocess')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN', 'SUPERADMIN')
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Reprocesar de forma idempotente un comprobante Wompi PENDING o FAILED (solo ADMIN/SUPERADMIN)',
+    description:
+      'Recupera y almacena el comprobante oficial sin generar ningún nuevo cobro ni enlace Wompi.',
+  })
+  @ApiParam({ name: 'receiptId', description: 'UUID del comprobante' })
+  @ApiResponse({ status: 200, description: 'Reproceso ejecutado idempotentemente' })
+  @ApiResponse({ status: 403, description: 'Requiere rol ADMIN o SUPERADMIN' })
+  @ApiResponse({ status: 404, description: 'Comprobante no encontrado' })
+  public async reprocessReceipt(
+    @Param('receiptId', ParseUUIDPipe) receiptId: string,
+  ) {
+    return this.receiptWorkerService!.reprocessReceiptForAdmin(receiptId);
   }
 }

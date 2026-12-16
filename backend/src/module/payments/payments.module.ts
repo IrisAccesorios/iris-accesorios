@@ -24,6 +24,7 @@ import {
   WompiPaymentStateMachineService,
   WompiReceiptRetrievalService,
   WompiReceiptStorageService,
+  WompiReceiptWorkerService,
   WompiStatusController,
   WompiStatusService,
   WompiTransactionVerificationService,
@@ -65,6 +66,7 @@ import {
     WompiStatusService,
     WompiReceiptRetrievalService,
     WompiReceiptStorageService,
+    WompiReceiptWorkerService,
     MockWompiProvider,
     {
       provide: WOMPI_PROVIDER,
@@ -91,6 +93,7 @@ import {
     WompiStatusService,
     WompiReceiptRetrievalService,
     WompiReceiptStorageService,
+    WompiReceiptWorkerService,
     WOMPI_PROVIDER,
   ],
 })
