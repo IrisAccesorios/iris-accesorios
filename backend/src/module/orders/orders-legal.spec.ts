@@ -46,12 +46,7 @@ describe('Orders Legal Acceptance Integration (*.spec.ts)', () => {
       city: 'San Salvador',
       addressLine: 'Colonia Escalón',
     },
-    paymentMethod: PaymentMethod.CARD,
-    card: {
-      cardLastFour: '4242',
-      cardBrand: 'Visa',
-      simulateSuccess: true,
-    },
+    paymentMethod: PaymentMethod.WOMPI,
     legalAcceptances: [
       { type: LegalDocType.TERMS, versionId: 'terms-v1', accepted: true },
       { type: LegalDocType.PRIVACY, versionId: 'privacy-v1', accepted: true },

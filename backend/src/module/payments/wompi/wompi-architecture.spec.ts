@@ -1,7 +1,10 @@
 import { BadRequestException } from '@nestjs/common';
+import { Global, Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
+import { DataSource } from 'typeorm';
+import { NeonStorageService } from '../../storage/neon-storage.service';
 import { instanceToPlain } from 'class-transformer';
 import { Cart } from '../../cart/entities/cart.entity';
 import { Order } from '../../orders/entities/order.entity';
@@ -43,6 +46,23 @@ describe('BE-WOMPI-01 Architecture & Channel Limits', () => {
         },
       };
 
+      @Global()
+      @Module({
+        providers: [
+          {
+            provide: DataSource,
+            useValue: {
+              transaction: jest.fn(),
+              getRepository: jest.fn(() => mockRepository),
+              createQueryRunner: jest.fn(),
+            },
+          },
+          { provide: NeonStorageService, useValue: { upload: jest.fn(), getObject: jest.fn(), headObject: jest.fn(), getSignedDownloadUrl: jest.fn() } },
+        ],
+        exports: [DataSource, NeonStorageService],
+      })
+      class MockDataSourceModule {}
+
       moduleRef = await Test.createTestingModule({
         imports: [
           ConfigModule.forRoot({
@@ -56,6 +76,7 @@ describe('BE-WOMPI-01 Architecture & Channel Limits', () => {
               }),
             ],
           }),
+          MockDataSourceModule,
           PaymentsModule,
         ],
       })

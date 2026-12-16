@@ -1,7 +1,9 @@
-import { Logger } from '@nestjs/common';
+import { Global, Logger, Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
+import { DataSource } from 'typeorm';
+import { NeonStorageService } from '../../../storage/neon-storage.service';
 import { Cart } from '../../../cart/entities/cart.entity';
 import { Order } from '../../../orders/entities/order.entity';
 import { PasswordResetToken } from '../../../users/entities/password-reset-token.entity';
@@ -66,6 +68,21 @@ describe('WompiAuthService (BE-WOMPI-03)', () => {
       manager: { transaction: jest.fn() },
     });
 
+    const mockDataSource = {
+      transaction: jest.fn(),
+      getRepository: jest.fn(),
+      createQueryRunner: jest.fn(),
+    };
+    @Global()
+    @Module({
+      providers: [
+        { provide: DataSource, useValue: mockDataSource },
+        { provide: NeonStorageService, useValue: { upload: jest.fn(), getObject: jest.fn(), headObject: jest.fn(), getSignedDownloadUrl: jest.fn() } },
+      ],
+      exports: [DataSource, NeonStorageService],
+    })
+    class MockDataSourceModule {}
+
     it('debe resolver WompiAuthService desde PaymentsModule con WOMPI_ENABLED=false sin solicitar tokens y fallar de forma controlada si se invoca', async () => {
       const mockRepo = createRepoMock();
       const moduleRef: TestingModule = await Test.createTestingModule({
@@ -81,6 +98,7 @@ describe('WompiAuthService (BE-WOMPI-03)', () => {
               }),
             ],
           }),
+          MockDataSourceModule,
           PaymentsModule,
         ],
       })
@@ -131,6 +149,7 @@ describe('WompiAuthService (BE-WOMPI-03)', () => {
               }),
             ],
           }),
+          MockDataSourceModule,
           PaymentsModule,
         ],
       })

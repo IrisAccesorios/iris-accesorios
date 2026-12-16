@@ -1,6 +1,9 @@
+import { Global, Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
+import { DataSource } from 'typeorm';
+import { NeonStorageService } from '../../../storage/neon-storage.service';
 import { Cart } from '../../../cart/entities/cart.entity';
 import { Order } from '../../../orders/entities/order.entity';
 import { PasswordResetToken } from '../../../users/entities/password-reset-token.entity';
@@ -83,6 +86,23 @@ describe('WompiCapabilitiesService (BE-WOMPI-05)', () => {
         manager: { transaction: jest.fn() },
       };
 
+      @Global()
+      @Module({
+        providers: [
+          {
+            provide: DataSource,
+            useValue: {
+              transaction: jest.fn(),
+              getRepository: jest.fn(() => mockRepo),
+              createQueryRunner: jest.fn(),
+            },
+          },
+          { provide: NeonStorageService, useValue: { upload: jest.fn(), getObject: jest.fn(), headObject: jest.fn(), getSignedDownloadUrl: jest.fn() } },
+        ],
+        exports: [DataSource, NeonStorageService],
+      })
+      class MockDataSourceModule {}
+
       const moduleRef: TestingModule = await Test.createTestingModule({
         imports: [
           ConfigModule.forRoot({
@@ -96,6 +116,7 @@ describe('WompiCapabilitiesService (BE-WOMPI-05)', () => {
               }),
             ],
           }),
+          MockDataSourceModule,
           PaymentsModule,
         ],
       })

@@ -17,6 +17,7 @@ import { OrderStatusHistory } from '../entities/order-status-history.entity';
 import { Payment } from '../../payments/entities/payment.entity';
 import { PaymentStatus } from '../../payments/enums/payment-status.enum';
 import { PaymentMethod } from '../../payments/enums/payment-method.enum';
+import { EcommercePaymentMethodPolicy } from '../../payments/wompi/policies/ecommerce-payment-method.policy';
 import { Branch } from '../../branches/entities/branch.entity';
 import { Product } from '../../products/entities/product.entity';
 import { Customer } from '../../customers/entities/customer.entity';
@@ -193,6 +194,14 @@ describe('OrdersService', () => {
         {
           provide: OrderEventsPublisherService,
           useValue: mockEventsPublisher,
+        },
+        {
+          provide: EcommercePaymentMethodPolicy,
+          useValue: {
+            assertAllowedForNewCheckout: jest.fn(),
+            isPayAtStoreAuthorized: jest.fn().mockReturnValue(true),
+            isWompiEnabled: jest.fn().mockReturnValue(true),
+          },
         },
       ],
     }).compile();
