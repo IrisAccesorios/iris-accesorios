@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { PaymentProvider } from '../../enums/payment-provider.enum';
 import { PaymentAttemptRepository } from '../../repositories/payment-attempt.repository';
 import { WompiConfigService } from '../config/wompi-config.service';
@@ -11,6 +11,7 @@ import {
   VerifiedWompiPaymentEvidence,
 } from '../domain/wompi-domain.contracts';
 import { WompiHttpClient } from '../http/wompi-http.client';
+import { WompiObservabilityService } from '../observability/wompi-observability.service';
 import { WompiTransactionStatus } from '../types/wompi.types';
 
 export interface VerifyWompiTransactionInput {
@@ -63,6 +64,8 @@ export class WompiTransactionVerificationService {
     private readonly wompiHttp: WompiHttpClient,
     private readonly wompiConfig: WompiConfigService,
     private readonly paymentAttemptRepository: PaymentAttemptRepository,
+    @Optional()
+    private readonly observability?: WompiObservabilityService,
   ) {}
 
   public async verifyTransaction(
@@ -96,6 +99,12 @@ export class WompiTransactionVerificationService {
     // 3. Verificación estricta de ambiente (esReal vs WompiConfigService)
     const expectedProd = this.wompiConfig.getExpectedEstaProductivo();
     if (tx.esReal !== expectedProd) {
+      this.observability?.recordDiscrepancyAlert('ENVIRONMENT', {
+        orderId: input.order.id,
+        paymentAttemptId: input.paymentAttempt.id,
+        merchantReference: input.paymentAttempt.merchantReference,
+        transactionId: cleanTxId,
+      });
       throw new WompiDomainException(
         WompiDomainErrorCode.PAYMENT_INVARIANT_VIOLATION,
         `Ambiente incompatible en transacción Wompi: esReal=${String(tx.esReal)} vs expected=${String(expectedProd)}.`,
@@ -164,6 +173,14 @@ export class WompiTransactionVerificationService {
       txCents !== orderCents ||
       txCents !== paymentCents
     ) {
+      this.observability?.recordDiscrepancyAlert('AMOUNT', {
+        orderId: input.order.id,
+        paymentAttemptId: input.paymentAttempt.id,
+        merchantReference: input.paymentAttempt.merchantReference,
+        transactionId: cleanTxId,
+        txCents,
+        orderCents,
+      });
       throw new WompiDomainException(
         WompiDomainErrorCode.PAYMENT_INVARIANT_VIOLATION,
         `Discrepancia exacta de monto: Wompi=${txCents}c, Order=${orderCents}c, Payment=${paymentCents}c.`,

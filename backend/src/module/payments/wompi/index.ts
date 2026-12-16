@@ -23,6 +23,7 @@ export * from './services/wompi-receipt-retrieval.service';
 export * from './services/wompi-receipt-storage.service';
 export * from './services/wompi-receipt-worker.service';
 export * from './services/wompi-order-receipt.service';
+export * from './observability/wompi-observability.service';
 export * from './dto/wompi-status.dto';
 export * from './controllers/wompi-webhook.controller';
 export * from './controllers/wompi-status.controller';
