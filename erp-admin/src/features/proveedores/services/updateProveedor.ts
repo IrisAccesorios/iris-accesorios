@@ -7,6 +7,7 @@ import { buildProveedorPayload } from "./proveedor-payload";
 export async function updateProveedor(
   id: string,
   data: SupplierForm,
+  original: SupplierForm,
 ): Promise<ProveedorMutationResponse> {
   const { response, body } = await requestProveedores(
     `/api/proveedores/${encodeURIComponent(id)}`,
@@ -15,7 +16,7 @@ export async function updateProveedor(
       headers: {
         "Content-Type": "application/json",
       },
-      body: JSON.stringify(buildProveedorPayload(data)),
+      body: JSON.stringify(buildProveedorPayload(data, { mode: "update", original })),
     },
   );
 

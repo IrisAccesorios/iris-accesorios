@@ -14,7 +14,7 @@ export async function createProveedor(
       headers: {
         "Content-Type": "application/json",
       },
-      body: JSON.stringify(buildProveedorPayload(data)),
+      body: JSON.stringify(buildProveedorPayload(data, { mode: "create" })),
     },
   );
 

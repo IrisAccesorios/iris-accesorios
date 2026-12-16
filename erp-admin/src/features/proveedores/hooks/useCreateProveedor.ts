@@ -1,21 +1,17 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type { SupplierForm } from "@/features/proveedores/schemas/supplierSchema";
 import { createProveedor } from "@/features/proveedores/services/createProveedor";
+import { singleFlight } from "@/features/proveedores/services/single-flight";
 
 export function useCreateProveedor() {
   const [loading, setLoading] = useState(false);
-
-  const create = async (data: SupplierForm) => {
-    try {
+  const request = useMemo(() => singleFlight(async (data: SupplierForm) => {
       setLoading(true);
+      try { return await createProveedor(data); }
+      finally { setLoading(false); }
+    }), []);
 
-      const response = await createProveedor(data);
-
-      return response;
-    } finally {
-      setLoading(false);
-    }
-  };
+  const create = (data: SupplierForm) => request(data);
 
   return {
     create,
