@@ -91,5 +91,9 @@ export interface InventoryProductView {
 
   totalStock: number;
 
+  isPublished: boolean;
+  canPublish: boolean;
+  catalogProductId: string | null;
+
   variants: InventoryVariantView[];
 }

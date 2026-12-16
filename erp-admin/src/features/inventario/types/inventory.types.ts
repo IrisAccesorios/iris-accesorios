@@ -13,6 +13,9 @@ export interface InventoryResponseDto {
   readonly totalStock: number;
   readonly totalVariants: number;
   readonly totalInventoryCost: number;
+  readonly isPublished: boolean;
+  readonly canPublish: boolean;
+  readonly catalogProductId: string | null;
   readonly createdAt: string;
 }
 

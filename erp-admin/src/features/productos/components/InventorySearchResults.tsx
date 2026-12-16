@@ -8,6 +8,7 @@ import {
 import type {
   InventoryProductView,
 } from "@/features/productos/types/product-form.types";
+import { getInventoryPublicationLabel, isInventoryPublicationBlocked } from "@/features/productos/utils/inventory-publication";
 
 interface InventorySearchResultsProps {
   results:
@@ -102,6 +103,8 @@ export function InventorySearchResults({
           const isOutOfStock =
             inventory.inventoryStatus ===
             "OUT_OF_STOCK";
+          const isPublicationBlocked = isInventoryPublicationBlocked(inventory);
+          const publicationLabel = getInventoryPublicationLabel(inventory);
 
           return (
             <button
@@ -109,14 +112,9 @@ export function InventorySearchResults({
                 inventory.inventoryId
               }
               type="button"
-              disabled={
-                isOutOfStock
-              }
-              onClick={() =>
-                onSelect(
-                  inventory,
-                )
-              }
+              disabled={isOutOfStock || isPublicationBlocked}
+              aria-disabled={isPublicationBlocked || undefined}
+              onClick={() => { if (!isOutOfStock && !isPublicationBlocked) onSelect(inventory); }}
               className="flex w-full items-center justify-between gap-4 border-b border-gray-100 px-4 py-3 text-left transition-colors last:border-0 hover:bg-gray-50 disabled:cursor-not-allowed disabled:bg-gray-50 disabled:opacity-60"
             >
               <div className="min-w-0">
@@ -137,7 +135,11 @@ export function InventorySearchResults({
                 </p>
               </div>
 
-              {isOutOfStock ? (
+              {isPublicationBlocked ? (
+                <span className="shrink-0 rounded-md bg-slate-100 px-2 py-1 text-xs font-medium text-slate-600">
+                  {publicationLabel ?? "No disponible"}
+                </span>
+              ) : isOutOfStock ? (
                 <span className="shrink-0 rounded-md bg-red-50 px-2 py-1 text-xs font-medium text-red-600">
                   Sin stock
                 </span>

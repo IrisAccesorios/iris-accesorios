@@ -33,6 +33,15 @@ export function mapInventoryToProductView(
     totalStock:
       inventory.totalStock,
 
+    isPublished:
+      inventory.isPublished,
+
+    canPublish:
+      inventory.canPublish,
+
+    catalogProductId:
+      inventory.catalogProductId,
+
     variants:
       (inventory.details ?? []).map(
         (detail) => ({
