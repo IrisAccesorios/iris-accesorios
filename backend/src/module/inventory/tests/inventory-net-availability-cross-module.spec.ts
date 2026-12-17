@@ -54,7 +54,9 @@ describe('InventoryAvailabilityService - Unificación de Disponibilidad Neta (BE
       ],
     }).compile();
 
-    service = module.get<InventoryAvailabilityService>(InventoryAvailabilityService);
+    service = module.get<InventoryAvailabilityService>(
+      InventoryAvailabilityService,
+    );
     dataSource = module.get<DataSource>(DataSource);
   });
 

@@ -237,7 +237,11 @@ export class AuthService {
       await saveFn(targetUser);
     };
 
-    if (this.dataSource && typeof this.dataSource.transaction === 'function' && user.id) {
+    if (
+      this.dataSource &&
+      typeof this.dataSource.transaction === 'function' &&
+      user.id
+    ) {
       try {
         await this.dataSource.transaction(async (em) => {
           const locked = await em.findOne(User, {
@@ -268,10 +272,7 @@ export class AuthService {
   }
 
   async handleSuccessfulLogin(user: User): Promise<void> {
-    if (
-      user.failedLoginAttempts > 0 ||
-      user.lockedUntil !== null
-    ) {
+    if (user.failedLoginAttempts > 0 || user.lockedUntil !== null) {
       user.failedLoginAttempts = 0;
       user.lockedUntil = null;
       user.tokenVersion = (user.tokenVersion || 0) + 1;
@@ -314,14 +315,17 @@ export class AuthService {
     }
 
     let branchIds = Array.from(new Set(explicitIds.filter(Boolean)));
-    let branch: { id: string; code?: string | null; name?: string | null } | null =
-      user?.branch?.id
-        ? {
-            id: String(user.branch.id),
-            code: user.branch.code ?? null,
-            name: user.branch.name ?? null,
-          }
-        : null;
+    let branch: {
+      id: string;
+      code?: string | null;
+      name?: string | null;
+    } | null = user?.branch?.id
+      ? {
+          id: String(user.branch.id),
+          code: user.branch.code ?? null,
+          name: user.branch.name ?? null,
+        }
+      : null;
 
     const roles = Array.isArray(user?.roles)
       ? user.roles
@@ -514,9 +518,7 @@ export class AuthService {
     );
   }
 
-  async validateAndRotate(
-    rawToken: string,
-  ): Promise<{
+  async validateAndRotate(rawToken: string): Promise<{
     access_token: string;
     refresh_token: string;
     branchId?: string | null;
@@ -635,10 +637,7 @@ export class AuthService {
       };
     };
 
-    if (
-      this.dataSource &&
-      typeof this.dataSource.transaction === 'function'
-    ) {
+    if (this.dataSource && typeof this.dataSource.transaction === 'function') {
       return this.dataSource.transaction(executeRotation);
     }
 
@@ -697,10 +696,7 @@ export class AuthService {
       await this.revokeAllUserTokens(user.id, manager);
     };
 
-    if (
-      this.dataSource &&
-      typeof this.dataSource.transaction === 'function'
-    ) {
+    if (this.dataSource && typeof this.dataSource.transaction === 'function') {
       await this.dataSource.transaction(executeChange);
       return;
     }

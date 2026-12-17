@@ -61,8 +61,7 @@ export class FavoriteProductSummaryDto extends PublicProductResponseDto {
 
     // 1. Identificación y Nombres (Whitelist)
     summary.id = publicDto.id;
-    summary.commercialName =
-      publicDto.commercialName ?? publicDto.name ?? '';
+    summary.commercialName = publicDto.commercialName ?? publicDto.name ?? '';
     summary.name = publicDto.name ?? summary.commercialName;
     summary.slug =
       publicDto.slug ||
@@ -75,8 +74,7 @@ export class FavoriteProductSummaryDto extends PublicProductResponseDto {
     const sourceCategory =
       publicDto.category ?? publicDto.inventory?.category ?? null;
     if (sourceCategory) {
-      const catName =
-        sourceCategory.name ?? publicDto.categoryName ?? '';
+      const catName = sourceCategory.name ?? publicDto.categoryName ?? '';
       summary.category = {
         id: sourceCategory.id,
         name: catName,
@@ -109,15 +107,15 @@ export class FavoriteProductSummaryDto extends PublicProductResponseDto {
       publicDto.discount && typeof publicDto.discount === 'object';
     if (isDiscountObj) {
       summary.discount = {
-        percentage: Number((publicDto.discount as any).percentage ?? 0),
-        isActive: Boolean((publicDto.discount as any).isActive),
-      } as any;
+        percentage: Number(publicDto.discount.percentage ?? 0),
+        isActive: Boolean(publicDto.discount.isActive),
+      };
     } else {
       summary.discount = publicDto.discount ?? null;
     }
     summary.hasDiscount =
       publicDto.hasDiscount ??
-      Boolean(isDiscountObj && (publicDto.discount as any).isActive);
+      Boolean(isDiscountObj && publicDto.discount.isActive);
     summary.discountStartsAt = publicDto.discountStartsAt
       ? new Date(publicDto.discountStartsAt).toISOString()
       : null;
@@ -133,8 +131,7 @@ export class FavoriteProductSummaryDto extends PublicProductResponseDto {
       : [];
     summary.images = imagesArray;
     summary.primaryImage =
-      publicDto.primaryImage ??
-      (imagesArray.length ? imagesArray[0] : null);
+      publicDto.primaryImage ?? (imagesArray.length ? imagesArray[0] : null);
     summary.imageUrl =
       publicDto.imageUrl ??
       summary.primaryImage ??
@@ -193,9 +190,7 @@ export class FavoriteProductSummaryDto extends PublicProductResponseDto {
       variantDto.stockStatus =
         v.stockStatus ?? (v.stock > 0 ? 'IN_STOCK' : 'OUT_OF_STOCK');
       variantDto.branchId = v.branchId ?? null;
-      variantDto.availableInOtherBranches = Boolean(
-        v.availableInOtherBranches,
-      );
+      variantDto.availableInOtherBranches = Boolean(v.availableInOtherBranches);
       return variantDto;
     });
 

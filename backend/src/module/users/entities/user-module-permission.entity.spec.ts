@@ -1,4 +1,8 @@
-import { ModuleCode, VALID_MODULE_CODES, isValidModuleCode } from '../enums/module-code.enum';
+import {
+  ModuleCode,
+  VALID_MODULE_CODES,
+  isValidModuleCode,
+} from '../enums/module-code.enum';
 import { UserModulePermission } from './user-module-permission.entity';
 import { User } from './user.entity';
 
@@ -21,7 +25,9 @@ describe('UserModulePermission Entity y Catálogo Canónico (BE-EQP02-02)', () =
 
       expect(VALID_MODULE_CODES).toHaveLength(11);
       expect(Object.values(ModuleCode)).toEqual(expectedModules);
-      expect(VALID_MODULE_CODES).toEqual(expect.arrayContaining(expectedModules));
+      expect(VALID_MODULE_CODES).toEqual(
+        expect.arrayContaining(expectedModules),
+      );
     });
 
     it('debe validar positivamente cada código de módulo canónico', () => {

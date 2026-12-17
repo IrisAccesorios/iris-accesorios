@@ -85,7 +85,7 @@ export class InventoryService {
           productId: inventory.productId || inventory.id,
           currentStock,
           minStock,
-          eventType: TECHNICAL_NOTIFICATION_EVENTS.INVENTORY_OUT_OF_STOCK as any,
+          eventType: TECHNICAL_NOTIFICATION_EVENTS.INVENTORY_OUT_OF_STOCK,
         }),
       );
     } else if (currentStock <= minStock) {
@@ -95,7 +95,7 @@ export class InventoryService {
           productId: inventory.productId || inventory.id,
           currentStock,
           minStock,
-          eventType: TECHNICAL_NOTIFICATION_EVENTS.INVENTORY_LOW_STOCK as any,
+          eventType: TECHNICAL_NOTIFICATION_EVENTS.INVENTORY_LOW_STOCK,
         }),
       );
     }
@@ -150,7 +150,9 @@ export class InventoryService {
         pauseReason: null,
       })
       .where('inventory_id = :inventoryId', { inventoryId })
-      .andWhere('status = :pausedStatus', { pausedStatus: ProductStatus.PAUSED })
+      .andWhere('status = :pausedStatus', {
+        pausedStatus: ProductStatus.PAUSED,
+      })
       .andWhere('pause_reason = :pauseReason', {
         pauseReason: ProductPauseReason.OUT_OF_STOCK,
       })
@@ -189,7 +191,9 @@ export class InventoryService {
     };
   }
 
-  private extractInlineCatalogProductId(inv: Inventory): string | null | undefined {
+  private extractInlineCatalogProductId(
+    inv: Inventory,
+  ): string | null | undefined {
     if (inv.catalogProductId !== undefined) {
       return inv.catalogProductId ?? null;
     }
@@ -239,10 +243,7 @@ export class InventoryService {
           select: ['id', 'inventoryId', 'status'],
         });
         for (const prod of linkedProducts || []) {
-          if (
-            prod.inventoryId &&
-            prod.status !== ProductStatus.DISCONTINUED
-          ) {
+          if (prod.inventoryId && prod.status !== ProductStatus.DISCONTINUED) {
             fallbackCatalogMap.set(prod.inventoryId, prod.id);
           }
         }
@@ -556,8 +557,7 @@ export class InventoryService {
       qb.andWhere('m.productVariantId = :productVariantId', {
         productVariantId,
       });
-    if (branchId)
-      qb.andWhere('m.branchId = :branchId', { branchId });
+    if (branchId) qb.andWhere('m.branchId = :branchId', { branchId });
     if (referenceType)
       qb.andWhere('m.referenceType = :referenceType', { referenceType });
     if (referenceId)
@@ -653,13 +653,21 @@ export class InventoryService {
       );
     }
 
-    if (!dto.notes || typeof dto.notes !== 'string' || dto.notes.trim().length < 5) {
+    if (
+      !dto.notes ||
+      typeof dto.notes !== 'string' ||
+      dto.notes.trim().length < 5
+    ) {
       throw new BadRequestException(
         'La justificación del ajuste es obligatoria y debe contener al menos 5 caracteres',
       );
     }
 
-    if (!dto.quantity || !Number.isInteger(dto.quantity) || dto.quantity === 0) {
+    if (
+      !dto.quantity ||
+      !Number.isInteger(dto.quantity) ||
+      dto.quantity === 0
+    ) {
       throw new BadRequestException(
         'La cantidad del ajuste debe ser un número entero diferente de cero (0)',
       );
@@ -674,9 +682,12 @@ export class InventoryService {
     // 2. Comprobar idempotencia previa
     const idempotencyKey = dto.idempotencyKey?.trim();
     if (idempotencyKey) {
-      const existing = await this.dataSource.manager.findOne(InventoryMovement, {
-        where: { idempotencyKey },
-      });
+      const existing = await this.dataSource.manager.findOne(
+        InventoryMovement,
+        {
+          where: { idempotencyKey },
+        },
+      );
       if (existing) {
         return {
           status: 'APPLIED',
@@ -691,10 +702,13 @@ export class InventoryService {
     let inventory: Inventory | null = null;
 
     if (!detailId && dto.productVariantId) {
-      const variantConfig = await this.dataSource.manager.findOne(ProductVariantConfig, {
-        where: { id: dto.productVariantId },
-        relations: ['inventoryDetail'],
-      });
+      const variantConfig = await this.dataSource.manager.findOne(
+        ProductVariantConfig,
+        {
+          where: { id: dto.productVariantId },
+          relations: ['inventoryDetail'],
+        },
+      );
       if (variantConfig) {
         detailId = variantConfig.inventoryDetailId;
         detail = variantConfig.inventoryDetail;
@@ -708,7 +722,10 @@ export class InventoryService {
           relations: ['inventory'],
         });
       }
-      if (!detail && typeof this.dataSource.manager.createQueryBuilder === 'function') {
+      if (
+        !detail &&
+        typeof this.dataSource.manager.createQueryBuilder === 'function'
+      ) {
         detail = await this.dataSource.manager
           .createQueryBuilder(InventoryDetail, 'd')
           .where('d.id = :id', { id: detailId })
@@ -741,8 +758,10 @@ export class InventoryService {
 
     // 4. Aislamiento Estricto Multi-Sucursal (Tenant Isolation)
     const targetBranchId = detail?.branchId ?? dto.branchId ?? null;
-    const userBranchId = currentUser?.branchId || currentUser?.assignedBranchId || null;
-    const userRoles: string[] = currentUser?.roles || [currentUser?.rol].filter(Boolean) || [];
+    const userBranchId =
+      currentUser?.branchId || currentUser?.assignedBranchId || null;
+    const userRoles: string[] =
+      currentUser?.roles || [currentUser?.rol].filter(Boolean) || [];
     const userPermissions: string[] = currentUser?.permissions || [];
 
     const isGlobalAdmin =
@@ -751,7 +770,12 @@ export class InventoryService {
       userPermissions.includes('*') ||
       userPermissions.includes('inventory:adjust:all-branches');
 
-    if (!isGlobalAdmin && userBranchId && targetBranchId && userBranchId !== targetBranchId) {
+    if (
+      !isGlobalAdmin &&
+      userBranchId &&
+      targetBranchId &&
+      userBranchId !== targetBranchId
+    ) {
       throw new ForbiddenException(
         `Acceso denegado: no tiene permisos para ajustar el inventario de la sucursal "${targetBranchId}" ajena a su asignación ("${userBranchId}")`,
       );
@@ -768,22 +792,32 @@ export class InventoryService {
 
     if (Math.abs(dto.quantity) > DEFAULT_THRESHOLD && !isSupervisor) {
       // Registrar solicitud pendiente de aprobación sin alterar existencias físicas
-      const pendingMovement = this.dataSource.manager.create(InventoryMovement, {
-        productId: inventory?.productId ?? dto.productId ?? null,
-        inventoryDetailId: detail?.id ?? null,
-        productVariantId: dto.productVariantId ?? null,
-        type: MovementType.ADJUST,
-        quantity: dto.quantity,
-        stockBefore: detail ? Number(detail.stock) : Number(inventory?.stock ?? 0),
-        stockAfter: detail ? Number(detail.stock) : Number(inventory?.stock ?? 0),
-        notes: `[PENDING_APPROVAL] [MOTIVO: ${dto.reason}] ${dto.notes}`,
-        channel: MovementChannel.TIENDA_FISICA,
-        createdById: currentUser?.userId || currentUser?.id || null,
-        branchId: targetBranchId,
-        idempotencyKey: idempotencyKey ?? null,
-      });
+      const pendingMovement = this.dataSource.manager.create(
+        InventoryMovement,
+        {
+          productId: inventory?.productId ?? dto.productId ?? null,
+          inventoryDetailId: detail?.id ?? null,
+          productVariantId: dto.productVariantId ?? null,
+          type: MovementType.ADJUST,
+          quantity: dto.quantity,
+          stockBefore: detail
+            ? Number(detail.stock)
+            : Number(inventory?.stock ?? 0),
+          stockAfter: detail
+            ? Number(detail.stock)
+            : Number(inventory?.stock ?? 0),
+          notes: `[PENDING_APPROVAL] [MOTIVO: ${dto.reason}] ${dto.notes}`,
+          channel: MovementChannel.TIENDA_FISICA,
+          createdById: currentUser?.userId || currentUser?.id || null,
+          branchId: targetBranchId,
+          idempotencyKey: idempotencyKey ?? null,
+        },
+      );
 
-      const savedPending = await this.dataSource.manager.save(InventoryMovement, pendingMovement);
+      const savedPending = await this.dataSource.manager.save(
+        InventoryMovement,
+        pendingMovement,
+      );
 
       return {
         status: 'PENDING_APPROVAL',
@@ -808,7 +842,9 @@ export class InventoryService {
           await acquireCanonicalInventoryLocks(tx, lockTargets);
 
         const lockedInv = lockedInvs.get(inventory!.id) ?? inventory!;
-        const lockedDetail = detail ? (lockedDetails.get(detail.id) ?? detail) : null;
+        const lockedDetail = detail
+          ? (lockedDetails.get(detail.id) ?? detail)
+          : null;
 
         // 7. Protección de Reservas Activas ante Ajustes Negativos
         if (dto.quantity < 0 && lockedDetail) {
@@ -828,10 +864,15 @@ export class InventoryService {
                     variantId: dto.productVariantId || lockedDetail.id,
                   },
                 )
-                .andWhere('res.status = :status', { status: ReservationStatus.ACTIVE })
+                .andWhere('res.status = :status', {
+                  status: ReservationStatus.ACTIVE,
+                })
                 .andWhere('res.expiresAt > :now', { now })
                 .getRawOne();
-              activeReserved = Math.max(0, parseInt(String(raw?.totalReserved ?? '0'), 10) || 0);
+              activeReserved = Math.max(
+                0,
+                parseInt(String(raw?.totalReserved ?? '0'), 10) || 0,
+              );
             }
           } catch {
             activeReserved = 0;
@@ -1087,9 +1128,19 @@ export class InventoryService {
       // Optimización N1-04: Batch lookup y guardado en lote masivo
       const productIds = items.map((i) => i.productId);
       const existingInventories = manager.find
-        ? await manager.find(Inventory, { where: { productId: In(productIds) } })
-        : (await Promise.all(productIds.map((pId) => manager.findOne(Inventory, { where: { productId: pId } })))).filter(Boolean) as Inventory[];
-      const inventoryMap = new Map(existingInventories.map((inv) => [inv.productId, inv]));
+        ? await manager.find(Inventory, {
+            where: { productId: In(productIds) },
+          })
+        : ((
+            await Promise.all(
+              productIds.map((pId) =>
+                manager.findOne(Inventory, { where: { productId: pId } }),
+              ),
+            )
+          ).filter(Boolean) as Inventory[]);
+      const inventoryMap = new Map(
+        existingInventories.map((inv) => [inv.productId, inv]),
+      );
 
       const inventoriesToSave: Inventory[] = [];
       const movementsToSave: InventoryMovement[] = [];
@@ -1311,7 +1362,9 @@ export class InventoryService {
         const distinctInvIds = [
           ...new Set(
             reservations
-              .filter((r) => r.status === ReservationStatus.ACTIVE && r.inventoryId)
+              .filter(
+                (r) => r.status === ReservationStatus.ACTIVE && r.inventoryId,
+              )
               .map((r) => r.inventoryId),
           ),
         ].sort();
@@ -1345,7 +1398,9 @@ export class InventoryService {
           }
 
           if (res.status === ReservationStatus.ACTIVE) {
-            const inventory = res.inventoryId ? invMap.get(res.inventoryId) : null;
+            const inventory = res.inventoryId
+              ? invMap.get(res.inventoryId)
+              : null;
 
             if (inventory) {
               const currentReserved = Number(inventory.reserved || 0);

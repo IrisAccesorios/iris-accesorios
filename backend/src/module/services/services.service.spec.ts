@@ -39,7 +39,9 @@ describe('PosServicesService', () => {
     }).compile();
 
     service = module.get<PosServicesService>(PosServicesService);
-    repository = module.get<Repository<PosService>>(getRepositoryToken(PosService));
+    repository = module.get<Repository<PosService>>(
+      getRepositoryToken(PosService),
+    );
     jest.clearAllMocks();
     mockRepository.createQueryBuilder.mockReturnValue(mockQueryBuilder);
   });
@@ -59,19 +61,28 @@ describe('PosServicesService', () => {
 
       expect(result.data).toHaveLength(1);
       expect(result.data[0].name).toBe('Instalación POS');
-      expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith('s.status = :status', {
-        status: ServiceStatus.ACTIVE,
-      });
+      expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith(
+        's.status = :status',
+        {
+          status: ServiceStatus.ACTIVE,
+        },
+      );
     });
 
     it('debe filtrar por término de búsqueda y estado', async () => {
       mockQueryBuilder.getManyAndCount.mockResolvedValue([[], 0]);
 
-      await service.findAll({ search: 'Instalación', status: ServiceStatus.INACTIVE });
-
-      expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith('s.status = :status', {
+      await service.findAll({
+        search: 'Instalación',
         status: ServiceStatus.INACTIVE,
       });
+
+      expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith(
+        's.status = :status',
+        {
+          status: ServiceStatus.INACTIVE,
+        },
+      );
       expect(mockQueryBuilder.orderBy).toHaveBeenCalledWith('s.name', 'ASC');
     });
   });
@@ -113,7 +124,9 @@ describe('PosServicesService', () => {
         name: 'Soporte Técnico POS',
       };
 
-      await expect(service.create(createDto)).rejects.toThrow(ConflictException);
+      await expect(service.create(createDto)).rejects.toThrow(
+        ConflictException,
+      );
     });
   });
 });

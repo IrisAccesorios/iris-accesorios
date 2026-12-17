@@ -49,7 +49,10 @@ export class InventoryReconciliationService {
     const isDryRun = dto.dryRun ?? true;
     const cutoffDate = dto.cutoffDate
       ? new Date(dto.cutoffDate)
-      : new Date(process.env.INVENTORY_LEDGER_CUTOFF_DATE || '2026-01-01T00:00:00.000Z');
+      : new Date(
+          process.env.INVENTORY_LEDGER_CUTOFF_DATE ||
+            '2026-01-01T00:00:00.000Z',
+        );
 
     const details = await this.fetchDetailsForReconciliation(dto);
     const discrepancies: ReconciliationDiscrepancy[] = [];
@@ -64,15 +67,20 @@ export class InventoryReconciliationService {
       const persistedStock = Number(detail.stock || 0);
       const discrepancy = persistedStock - ledgerCalculatedStock;
 
-      const lastMovement = movements.length > 0 ? movements[movements.length - 1] : null;
-      const lastMovementDate = lastMovement?.createdAt ? new Date(lastMovement.createdAt) : null;
+      const lastMovement =
+        movements.length > 0 ? movements[movements.length - 1] : null;
+      const lastMovementDate = lastMovement?.createdAt
+        ? new Date(lastMovement.createdAt)
+        : null;
 
       const cutoffClassification: CutoffClassification =
         !lastMovementDate || lastMovementDate <= cutoffDate
           ? 'PRE_MIGRATION'
           : 'POST_MIGRATION';
 
-      const activeReservationsCount = await this.getActiveReservationsForDetail(detail.id);
+      const activeReservationsCount = await this.getActiveReservationsForDetail(
+        detail.id,
+      );
 
       if (discrepancy !== 0) {
         if (cutoffClassification === 'PRE_MIGRATION') {
@@ -94,7 +102,8 @@ export class InventoryReconciliationService {
           ledgerCalculatedStock,
           discrepancy,
           cutoffClassification,
-          lastMovementReference: lastMovement?.referenceId ?? lastMovement?.referenceType ?? null,
+          lastMovementReference:
+            lastMovement?.referenceId ?? lastMovement?.referenceType ?? null,
           lastMovementDate,
           activeReservationsCount,
         });
@@ -103,7 +112,8 @@ export class InventoryReconciliationService {
 
     const report: ReconciliationReport = {
       totalEvaluated: details.length,
-      discrepanciesCount: discrepancies.filter((d) => d.discrepancy !== 0).length,
+      discrepanciesCount: discrepancies.filter((d) => d.discrepancy !== 0)
+        .length,
       preMigrationCount,
       postMigrationCount,
       netDiscrepancyUnits,
@@ -186,7 +196,11 @@ export class InventoryReconciliationService {
 
     return withDeadlockRetry(async () => {
       return this.dataSource.transaction(async (tx) => {
-        let detailsToRepair: { detailId: string; targetStock?: number; notes?: string }[] = [];
+        let detailsToRepair: {
+          detailId: string;
+          targetStock?: number;
+          notes?: string;
+        }[] = [];
 
         if (dto.details && dto.details.length > 0) {
           detailsToRepair = dto.details.map((d) => ({
@@ -231,7 +245,9 @@ export class InventoryReconciliationService {
           if (typeof qb.innerJoinAndSelect === 'function') {
             qb.innerJoinAndSelect('d.inventory', 'inv');
           }
-          rawDetails = await qb.where('d.id IN (:...detailIds)', { detailIds }).getMany();
+          rawDetails = await qb
+            .where('d.id IN (:...detailIds)', { detailIds })
+            .getMany();
         }
 
         const detailMap = new Map(rawDetails.map((d) => [d.id, d]));
@@ -265,7 +281,8 @@ export class InventoryReconciliationService {
           const diff = currentStock - ledgerStock;
 
           // Target stock: si se especificó, usarlo; de lo contrario alinear con el ledger
-          const targetStock = item.targetStock !== undefined ? item.targetStock : ledgerStock;
+          const targetStock =
+            item.targetStock !== undefined ? item.targetStock : ledgerStock;
 
           // Si el detalle ya está cuadrado y el stock coincide con targetStock, omitir (idempotente)
           if (diff === 0 && targetStock === currentStock) {
@@ -275,7 +292,8 @@ export class InventoryReconciliationService {
 
           // Protección de stock comprometido en reservas activas si se reduce el stock
           if (targetStock < currentStock) {
-            const activeReservations = await this.getActiveReservationsForDetail(detail.id, tx);
+            const activeReservations =
+              await this.getActiveReservationsForDetail(detail.id, tx);
             if (targetStock < activeReservations) {
               throw new ConflictException(
                 `Reconciliación rechazada para variante ${detail.sku}: el nuevo stock (${targetStock}) invadiría reservas activas vigentes (${activeReservations} unidades comprometidas)`,
@@ -300,11 +318,14 @@ export class InventoryReconciliationService {
             referenceType: 'RECONCILIATION',
             referenceId: detail.id,
             inventoryDetailId: detail.id,
-            branchId: detail.branchId || (detail.inventory as any)?.branchId || null,
+            branchId:
+              detail.branchId || (detail.inventory as any)?.branchId || null,
             productVariantId: (detail as any).productVariantId || null,
             createdById: user?.userId || user?.id || null,
             channel: MovementChannel.TIENDA_FISICA,
-            idempotencyKey: dto.idempotencyKey ? `${dto.idempotencyKey}-${detail.id}` : null,
+            idempotencyKey: dto.idempotencyKey
+              ? `${dto.idempotencyKey}-${detail.id}`
+              : null,
           });
 
           const savedMov = await tx.save(InventoryMovement, movementEntity);
@@ -403,7 +424,9 @@ export class InventoryReconciliationService {
     detailId: string,
     manager?: EntityManager,
   ): Promise<InventoryMovement[]> {
-    const repo = (manager ?? this.dataSource.manager).getRepository(InventoryMovement);
+    const repo = (manager ?? this.dataSource.manager).getRepository(
+      InventoryMovement,
+    );
     return repo.find({
       where: { inventoryDetailId: detailId },
       order: { createdAt: 'ASC' },
@@ -430,11 +453,15 @@ export class InventoryReconciliationService {
 
   private assertReconciliationAuthorization(user: any): void {
     if (!user) {
-      throw new ForbiddenException('Se requiere usuario autenticado para reconciliación');
+      throw new ForbiddenException(
+        'Se requiere usuario autenticado para reconciliación',
+      );
     }
 
     const roles: string[] = (user.roles || []).map((r: any) =>
-      typeof r === 'string' ? r.toUpperCase() : String(r.name || '').toUpperCase(),
+      typeof r === 'string'
+        ? r.toUpperCase()
+        : String(r.name || '').toUpperCase(),
     );
     const permissions: string[] = user.permissions || [];
 

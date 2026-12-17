@@ -422,8 +422,7 @@ export class CustomerOrdersService {
       if (!canCancelOrder(order, actor)) {
         throw new ConflictException({
           code: 'ORDER_CANNOT_BE_CANCELLED',
-          message:
-            'El pedido no puede cancelarse en su estado actual',
+          message: 'El pedido no puede cancelarse en su estado actual',
           details: {
             orderNumber: order.orderNumber,
             status: order.status,
@@ -432,12 +431,7 @@ export class CustomerOrdersService {
         });
       }
 
-      const outcome = await coordinator.cancelOrder(
-        order,
-        tx,
-        actor,
-        reason,
-      );
+      const outcome = await coordinator.cancelOrder(order, tx, actor, reason);
 
       return {
         id: outcome.order.id,

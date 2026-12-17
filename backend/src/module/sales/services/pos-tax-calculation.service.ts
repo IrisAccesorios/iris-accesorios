@@ -77,7 +77,7 @@ export class PosTaxCalculationService {
       const remainders = rawDiscounts.map((rd, i) => rd - baseDiscounts[i]);
 
       const sumBase = baseDiscounts.reduce((a, b) => a + b, 0);
-      let unassignedCents = discountCents - sumBase;
+      const unassignedCents = discountCents - sumBase;
 
       const indexed = remainders.map((rem, idx) => ({
         index: idx,
@@ -112,7 +112,8 @@ export class PosTaxCalculationService {
       const origSubCents = lineSubtotalsCents[i];
       const discCents = lineDiscountsCents[i];
       const finalSubCents = origSubCents - discCents;
-      const classification = item.taxClassification ?? TaxClassification.TAXABLE;
+      const classification =
+        item.taxClassification ?? TaxClassification.TAXABLE;
 
       let lineIvaCents = 0;
       if (classification === TaxClassification.TAXABLE) {

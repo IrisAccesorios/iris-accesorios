@@ -13,6 +13,8 @@ import { OrderStatusHistory } from '../entities/order-status-history.entity';
 import { Payment } from '../../payments/entities/payment.entity';
 import { PaymentMethod } from '../../payments/enums/payment-method.enum';
 import { PaymentStatus } from '../../payments/enums/payment-status.enum';
+import { PaymentAttempt } from '../../payments/entities/payment-attempt.entity';
+import { PaymentAttemptStatus } from '../../payments/enums/payment-attempt-status.enum';
 import { InventoryReservation } from '../../inventory/entities/inventory-reservation.entity';
 import { ReservationStatus } from '../../inventory/enums/reservation-status.enum';
 import { Inventory } from '../../inventory/entities/inventory.entity';
@@ -27,14 +29,22 @@ import { canCancelOrder } from '../helpers/can-cancel-order.helper';
 
 export interface CancellationResult {
   order: Order;
-  compensationStrategy: 'PHYSICAL_STOCK_RESTORE' | 'LOGICAL_RESERVATION_RELEASE';
+  compensationStrategy:
+    | 'PHYSICAL_STOCK_RESTORE'
+    | 'LOGICAL_RESERVATION_RELEASE';
   restoredItemsCount: number;
   releasedReservationsCount: number;
   paymentUpdatedStatus: PaymentStatus | null;
   refundReference?: string | null;
   refundIdempotencyKey?: string | null;
   refundFailedReason?: string | null;
-  financialStatus: 'UNPAID' | 'PAID' | 'REFUND_PENDING' | 'REFUNDED' | 'REFUND_FAILED' | 'VOIDED';
+  financialStatus:
+    | 'UNPAID'
+    | 'PAID'
+    | 'REFUND_PENDING'
+    | 'REFUNDED'
+    | 'REFUND_FAILED'
+    | 'VOIDED';
   correlationId: string;
 }
 
@@ -144,14 +154,73 @@ export class OrderCancellationCoordinatorService {
       payment = await tx.findOne(Payment, { where: { orderId: order.id } });
     }
 
+    if (
+      payment?.paymentMethod === PaymentMethod.WOMPI &&
+      payment.id &&
+      typeof tx.find === 'function'
+    ) {
+      const attempts =
+        typeof tx.createQueryBuilder === 'function'
+          ? await tx
+              .createQueryBuilder(PaymentAttempt, 'pa')
+              .setLock('pessimistic_write')
+              .where('pa.paymentId = :paymentId', { paymentId: payment.id })
+              .orderBy('pa.attemptNumber', 'ASC')
+              .getMany()
+          : await tx.find(PaymentAttempt, {
+              where: { paymentId: payment.id },
+            });
+
+      const hasBlockedAttempt =
+        Array.isArray(attempts) &&
+        attempts.some(
+          (a) =>
+            a.status === PaymentAttemptStatus.UNKNOWN ||
+            a.status === PaymentAttemptStatus.APPROVED,
+        );
+      if (hasBlockedAttempt) {
+        throw new ConflictException({
+          success: false,
+          code: 'ORDER_CANCELLATION_BLOCKED_BY_PAYMENT',
+          message:
+            'No se puede cancelar el pedido mientras el cobro WOMPI permanezca aprobado, en estado UNKNOWN o bajo conciliación.',
+          error: {
+            code: 'ORDER_CANCELLATION_BLOCKED_BY_PAYMENT',
+            message:
+              'No se puede cancelar el pedido mientras el cobro WOMPI permanezca aprobado, en estado UNKNOWN o bajo conciliación.',
+          },
+        });
+      }
+
+      if (Array.isArray(attempts)) {
+        for (const attempt of attempts) {
+          if (
+            attempt.status === PaymentAttemptStatus.ACTIVE ||
+            attempt.status === PaymentAttemptStatus.CREATING
+          ) {
+            attempt.status = PaymentAttemptStatus.DISABLED;
+            attempt.failureReason =
+              'Cancelación de orden ejecutada sin cobro confirmado';
+            await tx.save(PaymentAttempt, attempt);
+          }
+        }
+      }
+    }
+
     const isPayAtStore =
       payment?.paymentMethod === PaymentMethod.PAY_AT_STORE ||
       order.payment?.paymentMethod === PaymentMethod.PAY_AT_STORE ||
       (order as any).paymentMethod === PaymentMethod.PAY_AT_STORE ||
       Boolean(order.paymentDeadline);
 
-    let strategy: 'PHYSICAL_STOCK_RESTORE' | 'LOGICAL_RESERVATION_RELEASE' =
-      isPayAtStore
+    const isUnpaidWompi =
+      (payment?.paymentMethod === PaymentMethod.WOMPI ||
+        order.payment?.paymentMethod === PaymentMethod.WOMPI ||
+        (order as any).paymentMethod === PaymentMethod.WOMPI) &&
+      payment?.status !== PaymentStatus.APPROVED;
+
+    const strategy: 'PHYSICAL_STOCK_RESTORE' | 'LOGICAL_RESERVATION_RELEASE' =
+      isPayAtStore || isUnpaidWompi
         ? 'LOGICAL_RESERVATION_RELEASE'
         : 'PHYSICAL_STOCK_RESTORE';
 
@@ -218,7 +287,8 @@ export class OrderCancellationCoordinatorService {
           await tx.save(Payment, payment);
         } else {
           payment.status = PaymentStatus.CANCELLED;
-          payment.externalReference = payment.externalReference || activeCorrelationId;
+          payment.externalReference =
+            payment.externalReference || activeCorrelationId;
           paymentUpdatedStatus = PaymentStatus.CANCELLED;
           await tx.save(Payment, payment);
         }
@@ -235,15 +305,20 @@ export class OrderCancellationCoordinatorService {
     // 6. Mutación del estado y persistencia del historial con auditoría
     order.status = OrderStatus.CANCELLED;
 
-    const auditReason =
+    const baseReason =
       reason ||
       `Cancelación de pedido ejecutada por ${actorRole} [Estrategia: ${strategy}] [Estado Financiero: ${paymentUpdatedStatus || 'SIN_PAGO'}]`;
+    const auditReason =
+      actorRole === 'CLIENTE' && actorId
+        ? `${baseReason} [actor=CUSTOMER:${actorId}]`
+        : baseReason;
+    const historyChangedById = actorRole === 'CLIENTE' ? null : actorId;
 
     const historyEntry = tx.create(OrderStatusHistory, {
       order,
       statusBefore: oldStatus,
       statusAfter: OrderStatus.CANCELLED,
-      changedById: actorId,
+      changedById: historyChangedById,
       notes: maskSensitiveText(auditReason),
       correlationId: activeCorrelationId,
     });
@@ -475,21 +550,38 @@ export class OrderCancellationCoordinatorService {
       roles.push(actor.rol);
     }
     if (actor.role) {
-      roles.push(typeof actor.role === 'string' ? actor.role : actor.role?.name || '');
+      roles.push(
+        typeof actor.role === 'string' ? actor.role : actor.role?.name || '',
+      );
     }
 
     const norm = roles.map((r) => r.toUpperCase());
     if (norm.some((r) => r === 'CLIENTE' || r === 'CUSTOMER')) return 'CLIENTE';
-    if (norm.some((r) => r === 'ADMIN' || r === 'SUPERADMIN' || r === 'ADMINISTRADOR')) return 'ADMIN';
-    if (norm.some((r) => r === 'CAJERO' || r === 'CASHIER' || r === 'VENDEDOR')) return 'CAJERO';
-    if (norm.some((r) => r === 'BODEGA' || r === 'WAREHOUSE' || r === 'EMPLEADO')) return 'BODEGA';
+    if (
+      norm.some(
+        (r) => r === 'ADMIN' || r === 'SUPERADMIN' || r === 'ADMINISTRADOR',
+      )
+    )
+      return 'ADMIN';
+    if (norm.some((r) => r === 'CAJERO' || r === 'CASHIER' || r === 'VENDEDOR'))
+      return 'CAJERO';
+    if (
+      norm.some((r) => r === 'BODEGA' || r === 'WAREHOUSE' || r === 'EMPLEADO')
+    )
+      return 'BODEGA';
 
     return 'OTHER';
   }
 
   private mapPaymentToFinancialStatus(
     payment: Payment | null,
-  ): 'UNPAID' | 'PAID' | 'REFUND_PENDING' | 'REFUNDED' | 'REFUND_FAILED' | 'VOIDED' {
+  ):
+    | 'UNPAID'
+    | 'PAID'
+    | 'REFUND_PENDING'
+    | 'REFUNDED'
+    | 'REFUND_FAILED'
+    | 'VOIDED' {
     if (!payment) return 'UNPAID';
     switch (payment.status) {
       case PaymentStatus.APPROVED:

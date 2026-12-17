@@ -35,6 +35,7 @@ import { User } from '../users/entities/user.entity';
 
 import { InventoryModule } from '../inventory/inventory.module';
 import { LegalModule } from '../legal/legal.module';
+import { PaymentsModule } from '../payments/payments.module';
 
 import { OrderStatusAuthGuard } from './guards/order-status-auth.guard';
 import { OrderStateMachineService } from './services/order-state-machine.service';
@@ -43,7 +44,16 @@ import { OrderStatusHistorySubscriber } from './subscribers/order-status-history
 import { OrderPricingService } from './services/order-pricing.service';
 import { OrderInventoryCoordinatorService } from './services/order-inventory-coordinator.service';
 import { OrderStateTransitionService } from './services/order-state-transition.service';
+import { WompiWebhookOrderBridgeService } from './services/wompi-webhook-order-bridge.service';
 import { InventoryDetail } from '../inventory/entities/inventory-detail.entity';
+import {
+  PAYMENT_FINALIZATION_PORT,
+  WompiLinkExpirationService,
+  WompiPaymentFinalizationService,
+  WompiReconciliationSchedulerService,
+  WompiRetryController,
+  WompiRetryService,
+} from '../payments/wompi';
 
 @Module({
   imports: [
@@ -51,6 +61,7 @@ import { InventoryDetail } from '../inventory/entities/inventory-detail.entity';
     forwardRef(() => InventoryModule),
     NotificationsModule,
     LegalModule,
+    PaymentsModule,
     TypeOrmModule.forFeature([
       Order,
       OrderItem,
@@ -78,6 +89,7 @@ import { InventoryDetail } from '../inventory/entities/inventory-detail.entity';
     EcommerceCheckoutController,
     AdminOrdersController,
     CustomerOrdersController,
+    WompiRetryController,
   ],
   providers: [
     OrdersService,
@@ -92,6 +104,15 @@ import { InventoryDetail } from '../inventory/entities/inventory-detail.entity';
     OrderPricingService,
     OrderInventoryCoordinatorService,
     OrderStateTransitionService,
+    WompiPaymentFinalizationService,
+    WompiReconciliationSchedulerService,
+    WompiLinkExpirationService,
+    WompiRetryService,
+    WompiWebhookOrderBridgeService,
+    {
+      provide: PAYMENT_FINALIZATION_PORT,
+      useExisting: WompiPaymentFinalizationService,
+    },
   ],
   exports: [
     OrdersService,
@@ -106,6 +127,11 @@ import { InventoryDetail } from '../inventory/entities/inventory-detail.entity';
     OrderPricingService,
     OrderInventoryCoordinatorService,
     OrderStateTransitionService,
+    WompiPaymentFinalizationService,
+    WompiReconciliationSchedulerService,
+    WompiLinkExpirationService,
+    WompiRetryService,
+    PAYMENT_FINALIZATION_PORT,
   ],
 })
 export class OrdersModule {}

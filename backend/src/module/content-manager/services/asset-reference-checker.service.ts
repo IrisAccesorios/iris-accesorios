@@ -32,7 +32,9 @@ export class AssetReferenceCheckerService {
     this.referenceProviders.push(provider);
   }
 
-  async getActiveReferences(assetId: string): Promise<ActiveSectionReference[]> {
+  async getActiveReferences(
+    assetId: string,
+  ): Promise<ActiveSectionReference[]> {
     const references: ActiveSectionReference[] = [];
 
     for (const provider of this.referenceProviders) {

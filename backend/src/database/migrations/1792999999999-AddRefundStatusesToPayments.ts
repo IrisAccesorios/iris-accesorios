@@ -7,9 +7,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  *
  * Ejecutar las migraciones con --transaction each.
  */
-export class AddRefundStatusesToPayments1792999999999
-  implements MigrationInterface
-{
+export class AddRefundStatusesToPayments1792999999999 implements MigrationInterface {
   name = 'AddRefundStatusesToPayments1792999999999';
 
   public async up(queryRunner: QueryRunner): Promise<void> {

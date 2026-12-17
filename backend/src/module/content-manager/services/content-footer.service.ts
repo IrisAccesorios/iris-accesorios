@@ -27,7 +27,9 @@ export class ContentFooterService {
     });
 
     if (!footer) {
-      throw new NotFoundException('Configuración de pie de página no encontrada');
+      throw new NotFoundException(
+        'Configuración de pie de página no encontrada',
+      );
     }
 
     return FooterAdminResponseDto.fromEntity(footer);
@@ -39,7 +41,9 @@ export class ContentFooterService {
     });
 
     if (!footer) {
-      throw new NotFoundException('Configuración de pie de página no encontrada');
+      throw new NotFoundException(
+        'Configuración de pie de página no encontrada',
+      );
     }
 
     return PublicFooterResponseDto.fromEntity(footer);
@@ -64,7 +68,9 @@ export class ContentFooterService {
         .getOne();
 
       if (!footer) {
-        throw new NotFoundException('Configuración de pie de página no encontrada');
+        throw new NotFoundException(
+          'Configuración de pie de página no encontrada',
+        );
       }
 
       previousState = {

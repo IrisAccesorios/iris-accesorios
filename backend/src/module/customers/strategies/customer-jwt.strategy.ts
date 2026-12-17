@@ -45,7 +45,10 @@ export class CustomerJwtStrategy extends PassportStrategy(
     }
 
     if ((payload.ver ?? 0) !== (customer.credentialVersion ?? 0)) {
-      throw new UnauthorizedException({ code: 'SESSION_EXPIRED_OR_REVOKED', message: 'La sesión ya no es válida.' });
+      throw new UnauthorizedException({
+        code: 'SESSION_EXPIRED_OR_REVOKED',
+        message: 'La sesión ya no es válida.',
+      });
     }
 
     if (!customer.isActive) {

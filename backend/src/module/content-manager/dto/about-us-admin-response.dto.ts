@@ -109,7 +109,9 @@ export class AboutUsBlockAdminResponseDto {
       draftText: block.draftText ?? null,
       draftImage: AboutUsAdminMediaDto.fromEntity(block.draftImageAsset),
       publishedText: block.publishedText ?? null,
-      publishedImage: AboutUsAdminMediaDto.fromEntity(block.publishedImageAsset),
+      publishedImage: AboutUsAdminMediaDto.fromEntity(
+        block.publishedImageAsset,
+      ),
       updatedAt: block.updatedAt,
     };
   }
@@ -187,4 +189,3 @@ export class AboutUsEnvelopeDto<T> {
     };
   }
 }
-

@@ -17,19 +17,19 @@ const SHARED_DB_NAMES = new Set([
   'staging',
 ]);
 
-const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1', 'postgres', 'db']);
+const LOCAL_HOSTS = new Set([
+  'localhost',
+  '127.0.0.1',
+  '::1',
+  'postgres',
+  'db',
+]);
 
 export function evaluateE2EDatabaseIsolation(
   env: Record<string, string | undefined>,
 ): E2EIsolationCheckResult {
   const host = (env.DB_HOST || 'localhost').trim().toLowerCase();
-  const database = (
-    env.DB_NAME ||
-    env.DB_DATABASE ||
-    ''
-  )
-    .trim()
-    .toLowerCase();
+  const database = (env.DB_NAME || env.DB_DATABASE || '').trim().toLowerCase();
 
   if (!database) {
     return {

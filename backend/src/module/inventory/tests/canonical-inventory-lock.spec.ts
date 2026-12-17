@@ -91,9 +91,17 @@ describe('BE-FIX-INV-10: Protocolo Unificado de Bloqueo Transaccional Canónico 
 
     it('debe manejar branchId nulo o undefined de manera uniforme y determinista', () => {
       const items: InventoryLockTarget[] = [
-        { branchId: 'branch-b', inventoryId: 'inv-1', inventoryDetailId: 'det-1' },
+        {
+          branchId: 'branch-b',
+          inventoryId: 'inv-1',
+          inventoryDetailId: 'det-1',
+        },
         { branchId: null, inventoryId: 'inv-1', inventoryDetailId: 'det-2' },
-        { branchId: undefined, inventoryId: 'inv-0', inventoryDetailId: 'det-0' },
+        {
+          branchId: undefined,
+          inventoryId: 'inv-0',
+          inventoryDetailId: 'det-0',
+        },
       ];
 
       const sorted = sortCanonicalLockTargets(items);
@@ -134,8 +142,12 @@ describe('BE-FIX-INV-10: Protocolo Unificado de Bloqueo Transaccional Canónico 
               return this;
             }),
             getOne: jest.fn(async () => {
-              const entityName = entity === Inventory ? 'Inventory' : 'InventoryDetail';
-              const id = qb._whereParams?.id || qb._whereParams?.inventoryId || qb._whereParams?.detailId;
+              const entityName =
+                entity === Inventory ? 'Inventory' : 'InventoryDetail';
+              const id =
+                qb._whereParams?.id ||
+                qb._whereParams?.inventoryId ||
+                qb._whereParams?.detailId;
               lockSequence.push(`${entityName}:${id}`);
 
               if (entity === Inventory) {
@@ -162,8 +174,16 @@ describe('BE-FIX-INV-10: Protocolo Unificado de Bloqueo Transaccional Canónico 
 
     it('debe configurar timeouts y adquirir bloqueos en orden Inventory (ASC) y luego InventoryDetail (ASC)', async () => {
       const targets: InventoryLockTarget[] = [
-        { branchId: 'branch-1', inventoryId: 'inv-2', inventoryDetailId: 'det-2' },
-        { branchId: 'branch-1', inventoryId: 'inv-1', inventoryDetailId: 'det-1' },
+        {
+          branchId: 'branch-1',
+          inventoryId: 'inv-2',
+          inventoryDetailId: 'det-2',
+        },
+        {
+          branchId: 'branch-1',
+          inventoryId: 'inv-1',
+          inventoryDetailId: 'det-1',
+        },
       ];
 
       const result = await acquireCanonicalInventoryLocks(mockManager, targets);
@@ -193,9 +213,9 @@ describe('BE-FIX-INV-10: Protocolo Unificado de Bloqueo Transaccional Canónico 
     });
 
     it('debe rechazar con BadRequestException si la lista de targets está vacía', async () => {
-      await expect(acquireCanonicalInventoryLocks(mockManager, [])).rejects.toThrow(
-        BadRequestException,
-      );
+      await expect(
+        acquireCanonicalInventoryLocks(mockManager, []),
+      ).rejects.toThrow(BadRequestException);
     });
 
     it('debe rechazar con NotFoundException si un Inventory requerido no existe', async () => {

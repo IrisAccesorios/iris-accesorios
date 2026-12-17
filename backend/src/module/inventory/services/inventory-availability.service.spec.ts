@@ -495,7 +495,9 @@ describe('InventoryAvailabilityService (Unit Tests - BE-FIX-INV-01)', () => {
         .mockReturnValueOnce({
           setLock: jest.fn().mockReturnThis(),
           where: jest.fn().mockReturnThis(),
-          getOne: jest.fn().mockResolvedValue(mockVariantConfig.inventoryDetail),
+          getOne: jest
+            .fn()
+            .mockResolvedValue(mockVariantConfig.inventoryDetail),
         })
         .mockReturnValueOnce({
           select: jest.fn().mockReturnThis(),
@@ -511,8 +513,13 @@ describe('InventoryAvailabilityService (Unit Tests - BE-FIX-INV-01)', () => {
         id: 'inv-uuid-1',
         reserved: 2,
       });
-      mockManager.create.mockImplementation((entity, data) => ({ ...data, id: 'new-res-id' }));
-      mockManager.save.mockImplementation((entity, data) => Promise.resolve(data));
+      mockManager.create.mockImplementation((entity, data) => ({
+        ...data,
+        id: 'new-res-id',
+      }));
+      mockManager.save.mockImplementation((entity, data) =>
+        Promise.resolve(data),
+      );
 
       const reservation = await service.reserveStock({
         orderId: validOrderId,
@@ -561,7 +568,9 @@ describe('InventoryAvailabilityService (Unit Tests - BE-FIX-INV-01)', () => {
         .mockReturnValueOnce({
           setLock: jest.fn().mockReturnThis(),
           where: jest.fn().mockReturnThis(),
-          getOne: jest.fn().mockResolvedValue(mockVariantConfig.inventoryDetail),
+          getOne: jest
+            .fn()
+            .mockResolvedValue(mockVariantConfig.inventoryDetail),
         })
         .mockReturnValueOnce({
           select: jest.fn().mockReturnThis(),
@@ -628,7 +637,9 @@ describe('InventoryAvailabilityService (Unit Tests - BE-FIX-INV-01)', () => {
         .mockReturnValueOnce({
           setLock: jest.fn().mockReturnThis(),
           where: jest.fn().mockReturnThis(),
-          getOne: jest.fn().mockResolvedValue(mockVariantConfig.inventoryDetail),
+          getOne: jest
+            .fn()
+            .mockResolvedValue(mockVariantConfig.inventoryDetail),
         })
         .mockReturnValueOnce({
           select: jest.fn().mockReturnThis(),
@@ -637,10 +648,14 @@ describe('InventoryAvailabilityService (Unit Tests - BE-FIX-INV-01)', () => {
           getRawOne: jest.fn().mockResolvedValue({ totalReserved: '0' }),
         });
 
-      mockManager.findOneOrFail.mockResolvedValue({ inventoryId: 'inv-uuid-1' });
+      mockManager.findOneOrFail.mockResolvedValue({
+        inventoryId: 'inv-uuid-1',
+      });
       mockManager.findOne.mockResolvedValue({ id: 'inv-uuid-1', reserved: 0 });
       mockManager.create.mockImplementation((entity, data) => data);
-      mockManager.save.mockImplementation((entity, data) => Promise.resolve(data));
+      mockManager.save.mockImplementation((entity, data) =>
+        Promise.resolve(data),
+      );
 
       const res = await service.reserveStock({
         orderId: validOrderId,
@@ -792,7 +807,10 @@ describe('InventoryAvailabilityService (Unit Tests - BE-FIX-INV-01)', () => {
 
     it('debe rechazar con BadRequestException cuando stock es null, undefined o NaN (rechazo de null ambiguos)', () => {
       expect(() =>
-        InventoryAvailabilityService.calculateAvailabilityStatus(null as any, 5),
+        InventoryAvailabilityService.calculateAvailabilityStatus(
+          null as any,
+          5,
+        ),
       ).toThrow(BadRequestException);
       expect(() =>
         InventoryAvailabilityService.calculateAvailabilityStatus(
@@ -807,7 +825,10 @@ describe('InventoryAvailabilityService (Unit Tests - BE-FIX-INV-01)', () => {
 
     it('debe rechazar con BadRequestException cuando minStock es null, undefined o NaN', () => {
       expect(() =>
-        InventoryAvailabilityService.calculateAvailabilityStatus(10, null as any),
+        InventoryAvailabilityService.calculateAvailabilityStatus(
+          10,
+          null as any,
+        ),
       ).toThrow(BadRequestException);
       expect(() =>
         InventoryAvailabilityService.calculateAvailabilityStatus(

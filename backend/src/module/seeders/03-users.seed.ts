@@ -29,8 +29,12 @@ export function getSeedUsers(env: NodeJS.ProcessEnv = process.env): SeedUser[] {
     {
       firstName: 'Empleado',
       lastName: 'ERP',
-      username: (env.SEED_EMPLEADO_USERNAME ?? 'empleado.erp').trim().toLowerCase(),
-      email: (env.SEED_EMPLEADO_EMAIL ?? 'empleado@erp.local').trim().toLowerCase(),
+      username: (env.SEED_EMPLEADO_USERNAME ?? 'empleado.erp')
+        .trim()
+        .toLowerCase(),
+      email: (env.SEED_EMPLEADO_EMAIL ?? 'empleado@erp.local')
+        .trim()
+        .toLowerCase(),
       passwordEnv: env.SEED_EMPLEADO_PASSWORD ?? 'Empleado1234!',
       defaultPwd: 'Empleado1234!',
       roleName: 'EMPLEADO',

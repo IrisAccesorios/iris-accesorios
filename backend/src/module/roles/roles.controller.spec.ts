@@ -30,7 +30,9 @@ describe('RolesController (BE-FIX/EQP01-06)', () => {
       updatedAt: new Date('2026-08-26T00:00:00.000Z'),
       userCount: 1,
       permissionCount: 20,
-      permissions: [{ id: validPermissionId, code: 'users:read', description: 'Leer' }],
+      permissions: [
+        { id: validPermissionId, code: 'users:read', description: 'Leer' },
+      ],
     },
     {
       id: empRoleId,
@@ -76,7 +78,10 @@ describe('RolesController (BE-FIX/EQP01-06)', () => {
             throw new UnauthorizedException('Usuario inactivo');
           }
           const resolvedPerms = Array.from(
-            authService.resolvePermissions(parsed.roles, parsed.modulePermissions),
+            authService.resolvePermissions(
+              parsed.roles,
+              parsed.modulePermissions,
+            ),
           );
           req.user = {
             id: parsed.id || 'actor-1',
@@ -101,7 +106,10 @@ describe('RolesController (BE-FIX/EQP01-06)', () => {
         transform: true,
         errorHttpStatusCode: HttpStatus.BAD_REQUEST,
         exceptionFactory: () =>
-          new BadRequestException({ code: 'VALIDATION_ERROR', message: 'Invalid' }),
+          new BadRequestException({
+            code: 'VALIDATION_ERROR',
+            message: 'Invalid',
+          }),
       }),
     );
     app.useGlobalInterceptors(new ResponseInterceptor());
@@ -142,7 +150,11 @@ describe('RolesController (BE-FIX/EQP01-06)', () => {
         .get('/api/v1/roles')
         .set(
           'x-test-actor',
-          JSON.stringify({ id: 'inactive-1', roles: ['ADMIN'], isActive: false }),
+          JSON.stringify({
+            id: 'inactive-1',
+            roles: ['ADMIN'],
+            isActive: false,
+          }),
         )
         .expect(401);
 
@@ -150,7 +162,11 @@ describe('RolesController (BE-FIX/EQP01-06)', () => {
         .get('/api/v1/roles')
         .set(
           'x-test-actor',
-          JSON.stringify({ id: 'emp-pos', roles: ['EMPLEADO'], modulePermissions: ['pos'] }),
+          JSON.stringify({
+            id: 'emp-pos',
+            roles: ['EMPLEADO'],
+            modulePermissions: ['pos'],
+          }),
         )
         .expect(403);
     } finally {

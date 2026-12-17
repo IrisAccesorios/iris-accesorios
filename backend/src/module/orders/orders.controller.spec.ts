@@ -167,11 +167,7 @@ describe('OrdersController', () => {
       };
       ordersService.updateStatus.mockResolvedValue(mockOrder);
 
-      const result = await controller.updateStatus(
-        'order-99',
-        updateDto,
-        req,
-      );
+      const result = await controller.updateStatus('order-99', updateDto, req);
       expect(ordersService.updateStatus).toHaveBeenCalledWith(
         'order-99',
         updateDto,
@@ -219,6 +215,81 @@ describe('OrdersController', () => {
         'guest-token-123',
       );
       expect(result).toEqual(mockResult);
+    });
+  });
+
+  describe('BE-WOMPI-12: Identidad desde guard y aislamiento de invitado', () => {
+    const validIdempotencyKey = '123e4567-e89b-12d3-a456-426614174000';
+
+    it('deriva la identidad exclusivamente de req.user.id y envía undefined para invitado sin token JWT', async () => {
+      const wompiDto: CheckoutDto = {
+        source: CheckoutSource.BUY_NOW,
+        items: [
+          {
+            variantId: '123e4567-e89b-12d3-a456-426614174000',
+            quantity: 1,
+          },
+        ],
+        contact: {
+          fullName: 'María Pérez',
+          email: 'maria@example.com',
+          phone: '+50371234567',
+        },
+        delivery: {
+          deliveryType: DeliveryType.HOME_DELIVERY,
+          departmentId: '06',
+          districtId: '0614',
+          city: 'San Salvador',
+          addressLine: 'Colonia Escalón #123',
+        },
+        paymentMethod: PaymentMethod.WOMPI,
+      };
+
+      ordersService.checkout.mockResolvedValue({ id: 'ord-wompi-1' });
+
+      await controller.checkout(
+        wompiDto,
+        { user: { id: 'jwt-customer-id' } },
+        validIdempotencyKey,
+      );
+      expect(ordersService.checkout).toHaveBeenCalledWith(
+        wompiDto,
+        'jwt-customer-id',
+        validIdempotencyKey,
+        undefined,
+        undefined,
+        undefined,
+      );
+
+      await controller.checkout(
+        wompiDto,
+        { user: undefined },
+        validIdempotencyKey,
+      );
+      expect(ordersService.checkout).toHaveBeenLastCalledWith(
+        wompiDto,
+        undefined,
+        validIdempotencyKey,
+        undefined,
+        undefined,
+        undefined,
+      );
+    });
+
+    it('propaga rechazo de acceso cuando un invitado intenta consultar un pedido ajeno sin token válido', async () => {
+      ordersService.findOneByOrderNumber.mockRejectedValueOnce(
+        new BadRequestException({ code: 'ORDER_FORBIDDEN' }),
+      );
+
+      await expect(
+        controller.findOneByOrderNumber(
+          'A7K29P4Q',
+          { user: undefined },
+          'wrong-token',
+        ),
+      ).rejects.toMatchObject({
+        response: expect.objectContaining({ code: 'ORDER_FORBIDDEN' }),
+      });
     });
   });
 });

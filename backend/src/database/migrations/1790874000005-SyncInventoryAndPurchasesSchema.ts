@@ -83,8 +83,14 @@ export class SyncInventoryAndPurchasesSchema1790874000005 implements MigrationIn
   public async down(queryRunner: QueryRunner): Promise<void> {
     // InitialSchema ya crea created_by, reference, gender y las demás columnas.
     // Reversión de sólo las estructuras añadidas por esta migración.
-    await queryRunner.query(`ALTER TABLE "supplier_purchases" DROP CONSTRAINT IF EXISTS "FK_supplier_purchases_created_by"`);
-    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_supplier_purchases_category_id"`);
-    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_supplier_purchases_reference"`);
+    await queryRunner.query(
+      `ALTER TABLE "supplier_purchases" DROP CONSTRAINT IF EXISTS "FK_supplier_purchases_created_by"`,
+    );
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "IDX_supplier_purchases_category_id"`,
+    );
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "IDX_supplier_purchases_reference"`,
+    );
   }
 }

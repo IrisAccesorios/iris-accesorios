@@ -41,9 +41,11 @@ describe('OrdersService - Creación de Pedidos', () => {
   beforeEach(async () => {
     mockOrderRepo = {
       create: jest.fn().mockImplementation((dto) => ({ ...dto })),
-      save: jest.fn().mockImplementation((entity) =>
-        Promise.resolve({ id: 'saved-order-uuid', ...entity }),
-      ),
+      save: jest
+        .fn()
+        .mockImplementation((entity) =>
+          Promise.resolve({ id: 'saved-order-uuid', ...entity }),
+        ),
       findOne: jest.fn().mockResolvedValue(null),
       manager: {
         create: jest.fn().mockImplementation((_cls, dto) => ({ ...dto })),
@@ -75,8 +77,14 @@ describe('OrdersService - Creación de Pedidos', () => {
 
     mockGuestCustomerRepo = {
       findOne: jest.fn().mockResolvedValue(null),
-      create: jest.fn().mockImplementation((dto) => ({ id: 'guest-1', ...dto })),
-      save: jest.fn().mockImplementation((dto) => Promise.resolve({ id: 'guest-1', ...dto })),
+      create: jest
+        .fn()
+        .mockImplementation((dto) => ({ id: 'guest-1', ...dto })),
+      save: jest
+        .fn()
+        .mockImplementation((dto) =>
+          Promise.resolve({ id: 'guest-1', ...dto }),
+        ),
     };
 
     mockBranchRepo = {
@@ -127,11 +135,20 @@ describe('OrdersService - Creación de Pedidos', () => {
         OrdersService,
         { provide: getRepositoryToken(Order), useValue: mockOrderRepo },
         { provide: getRepositoryToken(Customer), useValue: mockCustomerRepo },
-        { provide: getRepositoryToken(GuestCustomer), useValue: mockGuestCustomerRepo },
+        {
+          provide: getRepositoryToken(GuestCustomer),
+          useValue: mockGuestCustomerRepo,
+        },
         { provide: getRepositoryToken(Branch), useValue: mockBranchRepo },
         { provide: getRepositoryToken(Product), useValue: mockProductRepo },
-        { provide: getRepositoryToken(ProductVariantConfig), useValue: mockVariantConfigRepo },
-        { provide: getRepositoryToken(CheckoutIdempotency), useValue: mockIdempotencyRepo },
+        {
+          provide: getRepositoryToken(ProductVariantConfig),
+          useValue: mockVariantConfigRepo,
+        },
+        {
+          provide: getRepositoryToken(CheckoutIdempotency),
+          useValue: mockIdempotencyRepo,
+        },
       ],
     }).compile();
 
@@ -327,7 +344,9 @@ describe('OrdersService - Creación de Pedidos', () => {
         customerId,
         deliveryMethod: DeliveryMethod.PICKUP,
         branchId,
-        items: [{ productId: '99999999-9999-4999-a999-999999999999', quantity: 1 }],
+        items: [
+          { productId: '99999999-9999-4999-a999-999999999999', quantity: 1 },
+        ],
       };
 
       await expect(service.create(dto, customerId)).rejects.toThrow(

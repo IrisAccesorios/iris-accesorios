@@ -61,9 +61,7 @@ export class PosServicesService {
     return createPaginatedResponse(data, total, page, limit);
   }
 
-  async create(
-    createDto: CreatePosServiceDto,
-  ): Promise<PosServiceResponseDto> {
+  async create(createDto: CreatePosServiceDto): Promise<PosServiceResponseDto> {
     const { name, description, status = ServiceStatus.ACTIVE } = createDto;
     const trimmedName = name.trim();
 
@@ -87,7 +85,9 @@ export class PosServicesService {
     });
 
     const savedService = await this.posServiceRepository.save(serviceEntity);
-    this.logger.log(`Servicio POS registrado correctamente con ID ${savedService.id}`);
+    this.logger.log(
+      `Servicio POS registrado correctamente con ID ${savedService.id}`,
+    );
 
     return PosServiceResponseDto.fromEntity(savedService);
   }
@@ -130,7 +130,9 @@ export class PosServicesService {
     }
 
     const updated = await this.posServiceRepository.save(service);
-    this.logger.log(`Servicio POS actualizado correctamente con ID ${updated.id}`);
+    this.logger.log(
+      `Servicio POS actualizado correctamente con ID ${updated.id}`,
+    );
 
     return PosServiceResponseDto.fromEntity(updated);
   }

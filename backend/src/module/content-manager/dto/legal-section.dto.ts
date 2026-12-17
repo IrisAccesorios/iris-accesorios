@@ -43,7 +43,9 @@ export class LegalSectionDto {
     type: () => [LegalBlockDto],
   })
   @IsArray({ message: 'Los bloques deben enviarse como un arreglo' })
-  @ArrayMinSize(1, { message: 'La sección debe contener al menos 1 bloque de contenido' })
+  @ArrayMinSize(1, {
+    message: 'La sección debe contener al menos 1 bloque de contenido',
+  })
   @ValidateNested({ each: true })
   @Type(() => LegalBlockDto)
   blocks!: LegalBlockDto[];

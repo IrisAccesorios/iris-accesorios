@@ -100,7 +100,8 @@ export class PosServicesController {
   @Patch(':id')
   @Permissions('services:update')
   @ApiOperation({
-    summary: 'Editar nombre, descripción o estado de un servicio en el catálogo',
+    summary:
+      'Editar nombre, descripción o estado de un servicio en el catálogo',
   })
   @ApiResponse({
     status: 200,

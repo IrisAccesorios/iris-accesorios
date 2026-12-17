@@ -46,7 +46,10 @@ describe('OrderOutboxService', () => {
   beforeEach(async () => {
     mockOutboxRepo = {
       create: jest.fn((entity) => ({ ...entity })),
-      save: jest.fn(async (entity) => ({ ...entity, id: entity.id || mockOutboxId })),
+      save: jest.fn(async (entity) => ({
+        ...entity,
+        id: entity.id || mockOutboxId,
+      })),
       findOne: jest.fn(),
       find: jest.fn(),
       findAndCount: jest.fn(),
@@ -108,7 +111,9 @@ describe('OrderOutboxService', () => {
       const success = await service.publishEvent(record);
 
       expect(success).toBe(true);
-      expect(mockEventsPublisher.publishOrderStatusChanged).toHaveBeenCalledWith(
+      expect(
+        mockEventsPublisher.publishOrderStatusChanged,
+      ).toHaveBeenCalledWith(
         expect.objectContaining({
           orderId: mockOrderId,
           orderNumber: 'A7K29P4Q',
@@ -131,7 +136,9 @@ describe('OrderOutboxService', () => {
       const success = await service.publishEvent(record);
 
       expect(success).toBe(true);
-      expect(mockEventsPublisher.publishOrderStatusChanged).not.toHaveBeenCalled();
+      expect(
+        mockEventsPublisher.publishOrderStatusChanged,
+      ).not.toHaveBeenCalled();
       expect(mockOutboxRepo.save).not.toHaveBeenCalled();
     });
 
@@ -142,9 +149,11 @@ describe('OrderOutboxService', () => {
         maxRetries: 3,
       } as OrderOutbox;
 
-      mockEventsPublisher.publishOrderStatusChanged.mockImplementationOnce(() => {
-        throw new Error('Fallo temporal de conexion de red');
-      });
+      mockEventsPublisher.publishOrderStatusChanged.mockImplementationOnce(
+        () => {
+          throw new Error('Fallo temporal de conexion de red');
+        },
+      );
 
       const beforeTime = Date.now();
       const success = await service.publishEvent(record);
@@ -152,7 +161,9 @@ describe('OrderOutboxService', () => {
       expect(success).toBe(false);
       expect(record.status).toBe(OrderOutboxStatus.PENDING);
       expect(record.retryCount).toBe(1);
-      expect(record.errorMessage).toContain('Fallo temporal de conexion de red');
+      expect(record.errorMessage).toContain(
+        'Fallo temporal de conexion de red',
+      );
       expect(record.nextRetryAt).toBeDefined();
 
       // Backoff esperado: 1000 * 2^1 = 2000ms
@@ -168,9 +179,13 @@ describe('OrderOutboxService', () => {
         maxRetries: 3,
       } as OrderOutbox;
 
-      mockEventsPublisher.publishOrderStatusChanged.mockImplementationOnce(() => {
-        throw new Error('Servicio de downstream no responde de forma permanente');
-      });
+      mockEventsPublisher.publishOrderStatusChanged.mockImplementationOnce(
+        () => {
+          throw new Error(
+            'Servicio de downstream no responde de forma permanente',
+          );
+        },
+      );
 
       const success = await service.publishEvent(record);
 
@@ -208,13 +223,19 @@ describe('OrderOutboxService', () => {
         orderBy: jest.fn().mockReturnThis(),
         setLock: jest.fn().mockReturnThis(),
         setOnLocked: jest.fn().mockReturnThis(),
-        getOne: jest.fn(async () => { const found = next; next = null; return found; }),
+        getOne: jest.fn(async () => {
+          const found = next;
+          next = null;
+          return found;
+        }),
       };
       const tx: any = {
         createQueryBuilder: jest.fn().mockReturnValue(queryBuilder),
         save: jest.fn(async (_entity, value) => value),
       };
-      mockOutboxRepo.manager = { transaction: jest.fn(async (callback) => callback(tx)) };
+      mockOutboxRepo.manager = {
+        transaction: jest.fn(async (callback) => callback(tx)),
+      };
 
       const result = await service.processPendingEvents(10);
 
@@ -331,7 +352,9 @@ describe('OrderOutboxService', () => {
       } as OrderOutbox;
 
       // 2. Simular caida del proceso: el suscriptor en memoria nunca llego a recibir el evento
-      expect(mockEventsPublisher.publishOrderStatusChanged).not.toHaveBeenCalled();
+      expect(
+        mockEventsPublisher.publishOrderStatusChanged,
+      ).not.toHaveBeenCalled();
 
       // 3. Simular reinicio del servicio: el worker de inicio ejecuta processPendingEvents
       const qbMock: any = {
@@ -350,7 +373,9 @@ describe('OrderOutboxService', () => {
       expect(report.succeeded).toBe(1);
       expect(orphanedOutboxEvent.status).toBe(OrderOutboxStatus.PUBLISHED);
       expect(orphanedOutboxEvent.publishedAt).toBeInstanceOf(Date);
-      expect(mockEventsPublisher.publishOrderStatusChanged).toHaveBeenCalledWith(
+      expect(
+        mockEventsPublisher.publishOrderStatusChanged,
+      ).toHaveBeenCalledWith(
         expect.objectContaining({
           orderId: mockOrderId,
           orderNumber: 'A7K29P4Q',
@@ -359,4 +384,3 @@ describe('OrderOutboxService', () => {
     });
   });
 });
-

@@ -23,7 +23,9 @@ export function ApiMediaUpload(options?: ApiMediaUploadOptions) {
   const maxSizeMb = options?.maxSizeBytes
     ? (options.maxSizeBytes / (1024 * 1024)).toFixed(0)
     : '10';
-  const allowed = options?.allowedTypes?.join(', ') || 'JPG, PNG, WebP, GIF, SVG, PDF, MP4, WebM';
+  const allowed =
+    options?.allowedTypes?.join(', ') ||
+    'JPG, PNG, WebP, GIF, SVG, PDF, MP4, WebM';
 
   return applyDecorators(
     ApiOperation({
@@ -75,7 +77,8 @@ export function ApiMediaUpload(options?: ApiMediaUploadOptions) {
     }),
     ApiResponse({
       status: 403,
-      description: 'Acceso denegado: falta de permisos requeridos (CONTENT_WRITE).',
+      description:
+        'Acceso denegado: falta de permisos requeridos (CONTENT_WRITE).',
       schema: {
         example: {
           statusCode: 403,
@@ -98,14 +101,12 @@ export function ApiMediaUpload(options?: ApiMediaUploadOptions) {
     }),
     ApiResponse({
       status: 422,
-      description:
-        'Entidad no procesable: Formato o MIME Type no permitido.',
+      description: 'Entidad no procesable: Formato o MIME Type no permitido.',
       schema: {
         example: {
           statusCode: 422,
           error: 'Unprocessable Entity',
-          message:
-            'El tipo de archivo enviado no está permitido.',
+          message: 'El tipo de archivo enviado no está permitido.',
         },
       },
     }),

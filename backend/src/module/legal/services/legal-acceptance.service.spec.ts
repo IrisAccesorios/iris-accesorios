@@ -20,8 +20,12 @@ import {
 describe('LegalAcceptanceService (*.spec.ts)', () => {
   let service: LegalAcceptanceService;
   let legalDocRepo: jest.Mocked<Partial<Repository<ContentLegalDocument>>>;
-  let customerAcceptanceRepo: jest.Mocked<Partial<Repository<CustomerLegalAcceptance>>>;
-  let orderAcceptanceRepo: jest.Mocked<Partial<Repository<OrderLegalAcceptance>>>;
+  let customerAcceptanceRepo: jest.Mocked<
+    Partial<Repository<CustomerLegalAcceptance>>
+  >;
+  let orderAcceptanceRepo: jest.Mocked<
+    Partial<Repository<OrderLegalAcceptance>>
+  >;
 
   const mockTermsDoc = {
     id: 'terms-uuid',
@@ -148,7 +152,11 @@ describe('LegalAcceptanceService (*.spec.ts)', () => {
     it('debe lanzar 400 si falta TERMS o PRIVACY en las aceptaciones', async () => {
       await expect(
         service.validateAcceptances([
-          { type: LegalDocType.TERMS, versionId: 'terms-v1-uuid', accepted: true },
+          {
+            type: LegalDocType.TERMS,
+            versionId: 'terms-v1-uuid',
+            accepted: true,
+          },
         ]),
       ).rejects.toThrow(LegalAcceptanceRequiredException);
     });
@@ -156,7 +164,11 @@ describe('LegalAcceptanceService (*.spec.ts)', () => {
     it('debe lanzar 400 si accepted no es true para alguno de los documentos', async () => {
       await expect(
         service.validateAcceptances([
-          { type: LegalDocType.TERMS, versionId: 'terms-v1-uuid', accepted: false },
+          {
+            type: LegalDocType.TERMS,
+            versionId: 'terms-v1-uuid',
+            accepted: false,
+          },
           {
             type: LegalDocType.PRIVACY,
             versionId: 'privacy-v1-uuid',
@@ -225,14 +237,14 @@ describe('LegalAcceptanceService (*.spec.ts)', () => {
         documentType: LegalDocType.TERMS,
         versionId: 'terms-v1-uuid',
         acceptedAt: new Date(),
-      } as CustomerLegalAcceptance);
+      });
 
       (customerAcceptanceRepo.findOne as jest.Mock).mockResolvedValueOnce({
         id: 'acc-2',
         documentType: LegalDocType.PRIVACY,
         versionId: 'privacy-v1-uuid',
         acceptedAt: new Date(),
-      } as CustomerLegalAcceptance);
+      });
 
       const status = await service.checkCustomerAcceptanceStatus('cust-uuid');
 
@@ -408,13 +420,16 @@ describe('LegalAcceptanceService (*.spec.ts)', () => {
         },
       ]);
 
-      const details = await service.getOrderLegalAcceptanceDetails('order-123', [
-        {
-          type: LegalDocType.PRIVACY,
-          versionId: 'privacy-v1-uuid',
-          acceptedAt: '2026-11-18T20:30:00Z',
-        },
-      ]);
+      const details = await service.getOrderLegalAcceptanceDetails(
+        'order-123',
+        [
+          {
+            type: LegalDocType.PRIVACY,
+            versionId: 'privacy-v1-uuid',
+            acceptedAt: '2026-11-18T20:30:00Z',
+          },
+        ],
+      );
 
       expect(details).toHaveLength(2);
       expect(details[0].documentType).toBe(LegalDocType.TERMS);
@@ -471,9 +486,9 @@ describe('LegalAcceptanceService (*.spec.ts)', () => {
     });
 
     it('debe lanzar BadRequestException (400) si el formato del versionId es inválido', async () => {
-      await expect(
-        service.findLegalDocumentVersion(''),
-      ).rejects.toThrow('Identificador de versión legal inválido');
+      await expect(service.findLegalDocumentVersion('')).rejects.toThrow(
+        'Identificador de versión legal inválido',
+      );
 
       await expect(
         service.findLegalDocumentVersion('id with spaces and $ymb@ls!'),

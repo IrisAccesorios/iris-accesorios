@@ -2,11 +2,17 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { NeonStorageService } from '../storage/neon-storage.service';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
-import { UnprocessableEntityException, NotFoundException } from '@nestjs/common';
+import {
+  UnprocessableEntityException,
+  NotFoundException,
+} from '@nestjs/common';
 import { ProductsService } from './products.service';
 import { Product } from './entities/product.entity';
 import { ProductStatus } from './enums/product-status.enum';
-import { GetPosProductsQueryDto, SortOrder } from './dto/get-pos-products-query.dto';
+import {
+  GetPosProductsQueryDto,
+  SortOrder,
+} from './dto/get-pos-products-query.dto';
 
 describe('ProductsService - findPosProducts & findPosProductVariants', () => {
   let service: ProductsService;
@@ -109,7 +115,9 @@ describe('ProductsService - findPosProducts & findPosProductVariants', () => {
       expect(result.data[0].status).toBe(ProductStatus.DRAFT);
       expect(result.data[0].salePrice).toBe(89.99);
       expect(result.data[0].sku).toBe('SKU-ZAP-42');
-      expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith('p.deleted_at IS NULL');
+      expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith(
+        'p.deleted_at IS NULL',
+      );
     });
 
     it('debe aplicar filtros por estado, proveedor, categoría y rango de precio', async () => {
@@ -147,7 +155,10 @@ describe('ProductsService - findPosProducts & findPosProductVariants', () => {
         'p.sale_price <= :maxPrice',
         { maxPrice: 200 },
       );
-      expect(mockQueryBuilder.orderBy).toHaveBeenCalledWith('p.salePrice', 'ASC');
+      expect(mockQueryBuilder.orderBy).toHaveBeenCalledWith(
+        'p.salePrice',
+        'ASC',
+      );
     });
   });
 
@@ -155,9 +166,9 @@ describe('ProductsService - findPosProducts & findPosProductVariants', () => {
     it('debe retornar NotFoundException si el producto no existe o está soft-deleted', async () => {
       mockQueryBuilder.getOne.mockResolvedValue(null);
 
-      await expect(service.findPosProductVariants('invalid-uuid')).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(
+        service.findPosProductVariants('invalid-uuid'),
+      ).rejects.toThrow(NotFoundException);
     });
 
     it('debe estructurar la matriz de variantes ordenadas por talla/color marcando disponibilidades reales sin flags de UI', async () => {

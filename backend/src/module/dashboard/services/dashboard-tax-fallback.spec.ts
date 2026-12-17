@@ -34,9 +34,13 @@ describe('DashboardOverviewService - contrato de IVA y fallback', () => {
   function createSubject() {
     const financial = { getFinancialSummary: jest.fn() };
     const fallback = { getRevenueMetrics: jest.fn() };
-    const period = { calculatePeriodWindow: jest.fn().mockReturnValue(currentWindow) };
+    const period = {
+      calculatePeriodWindow: jest.fn().mockReturnValue(currentWindow),
+    };
     const comparison = {
-      createUnifiedTemporalContext: jest.fn().mockReturnValue({ comparisonWindow }),
+      createUnifiedTemporalContext: jest
+        .fn()
+        .mockReturnValue({ comparisonWindow }),
     };
     const timeline = {
       getSalesOverTime: jest.fn().mockResolvedValue({ points: [] }),

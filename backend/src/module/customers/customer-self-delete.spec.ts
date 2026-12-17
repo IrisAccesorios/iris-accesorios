@@ -36,7 +36,11 @@ describe('FE-06 — Auto-baja de cuenta de cliente Ecommerce', () => {
   let currentAuthCustomer: { id: string; email: string } | null;
 
   let customerState: Customer;
-  let ordersStore: Array<{ id: string; customerId: string; status: OrderStatus }>;
+  let ordersStore: Array<{
+    id: string;
+    customerId: string;
+    status: OrderStatus;
+  }>;
   let sessionsStore: Array<{
     id: string;
     customerId: string;
@@ -44,7 +48,11 @@ describe('FE-06 — Auto-baja de cuenta de cliente Ecommerce', () => {
     expiresAt: Date;
     revokedAt: Date | null;
   }>;
-  let favoritesStore: Array<{ id: string; customerId: string; productId: string }>;
+  let favoritesStore: Array<{
+    id: string;
+    customerId: string;
+    productId: string;
+  }>;
   let customerRepository: any;
   let sessionRepository: any;
   let txManager: any;
@@ -140,18 +148,16 @@ describe('FE-06 — Auto-baja de cuenta de cliente Ecommerce', () => {
         }
         return entity;
       }),
-      update: jest.fn(
-        async (entityClass: any, criteria: any, partial: any) => {
-          if (entityClass === EcommerceAuthSession) {
-            for (const s of sessionsStore) {
-              if (s.customerId === criteria.customerId && s.revokedAt === null) {
-                s.revokedAt = partial.revokedAt;
-              }
+      update: jest.fn(async (entityClass: any, criteria: any, partial: any) => {
+        if (entityClass === EcommerceAuthSession) {
+          for (const s of sessionsStore) {
+            if (s.customerId === criteria.customerId && s.revokedAt === null) {
+              s.revokedAt = partial.revokedAt;
             }
           }
-          return { affected: sessionsStore.length };
-        },
-      ),
+        }
+        return { affected: sessionsStore.length };
+      }),
       delete: jest.fn(async (entityClass: any, criteria: any) => {
         if (entityClass === CustomerFavorite) {
           favoritesStore = favoritesStore.filter(
@@ -163,12 +169,13 @@ describe('FE-06 — Auto-baja de cuenta de cliente Ecommerce', () => {
       getRepository: jest.fn((entityClass: any) => {
         if (entityClass === EcommerceAuthSession) {
           return {
-            findOne: jest.fn(async ({ where }: any) =>
-              sessionsStore.find(
-                (s) =>
-                  s.refreshTokenHash === where.refreshTokenHash ||
-                  s.id === where.id,
-              ) ?? null,
+            findOne: jest.fn(
+              async ({ where }: any) =>
+                sessionsStore.find(
+                  (s) =>
+                    s.refreshTokenHash === where.refreshTokenHash ||
+                    s.id === where.id,
+                ) ?? null,
             ),
           };
         }
@@ -235,12 +242,13 @@ describe('FE-06 — Auto-baja de cuenta de cliente Ecommerce', () => {
     };
 
     sessionRepository = {
-      findOne: jest.fn(async ({ where }: any) =>
-        sessionsStore.find(
-          (s) =>
-            s.refreshTokenHash === where.refreshTokenHash &&
-            s.revokedAt === null,
-        ) ?? null,
+      findOne: jest.fn(
+        async ({ where }: any) =>
+          sessionsStore.find(
+            (s) =>
+              s.refreshTokenHash === where.refreshTokenHash &&
+              s.revokedAt === null,
+          ) ?? null,
       ),
       update: jest.fn(),
       manager: {
@@ -334,9 +342,7 @@ describe('FE-06 — Auto-baja de cuenta de cliente Ecommerce', () => {
       .expect(200);
 
     expect(res.headers['cache-control']).toBe('no-store');
-    const setCookies = ([] as string[]).concat(
-      res.headers['set-cookie'] ?? [],
-    );
+    const setCookies = ([] as string[]).concat(res.headers['set-cookie'] ?? []);
     expect(
       setCookies.some((cookie) => cookie.includes(REFRESH_TOKEN_COOKIE_NAME)),
     ).toBe(true);
@@ -392,26 +398,36 @@ describe('FE-06 — Auto-baja de cuenta de cliente Ecommerce', () => {
     expect(sessionsStore.every((s) => s.revokedAt === null)).toBe(true);
   });
 
-  it('rechaza con 409 CUSTOMER_HAS_PENDING_ORDERS si existen pedidos en curso (NEW, PENDING, ON_ROUTE, READY_FOR_PICKUP)', async () => {
+  it('permite la baja lógica (200 OK) aunque existan pedidos activos (NEW, PENDING, ON_ROUTE, READY_FOR_PICKUP) sin cancelarlos', async () => {
     for (const activeStatus of [
       OrderStatus.NEW,
       OrderStatus.PENDING,
       OrderStatus.ON_ROUTE,
       OrderStatus.READY_FOR_PICKUP,
     ]) {
+      customerState.isActive = true;
+      customerState.deletedAt = null;
+      sessionsStore = sessionsStore.map((s) => ({ ...s, revokedAt: null }));
       ordersStore = [
-        { id: `ord-${activeStatus}`, customerId: activeCustomerId, status: activeStatus },
+        {
+          id: `ord-${activeStatus}`,
+          customerId: activeCustomerId,
+          status: activeStatus,
+        },
       ];
 
       const res = await client()
         .delete('/api/v1/customers/me')
         .send({ currentPassword: rawPassword })
-        .expect(409);
+        .expect(200);
 
-      expect(res.body.code).toBe('CUSTOMER_HAS_PENDING_ORDERS');
-      expect(customerState.isActive).toBe(true);
-      expect(customerState.deletedAt).toBeNull();
-      expect(sessionsStore.every((s) => s.revokedAt === null)).toBe(true);
+      expect(res.body.data?.deletedAt ?? res.body.deletedAt).toBeDefined();
+      expect(customerState.isActive).toBe(false);
+      expect(customerState.deletedAt).toBeInstanceOf(Date);
+      expect(sessionsStore.every((s) => s.revokedAt instanceof Date)).toBe(
+        true,
+      );
+      expect(ordersStore[0].status).toBe(activeStatus);
     }
   });
 

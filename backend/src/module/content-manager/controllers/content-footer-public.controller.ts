@@ -13,9 +13,7 @@ import { PublicFooterResponseDto } from '../dto/footer-response.dto';
 )
 @Controller('public/content/home/footer')
 export class ContentFooterPublicController {
-  constructor(
-    private readonly contentFooterService: ContentFooterService,
-  ) {}
+  constructor(private readonly contentFooterService: ContentFooterService) {}
 
   @Get()
   @ApiOperation({

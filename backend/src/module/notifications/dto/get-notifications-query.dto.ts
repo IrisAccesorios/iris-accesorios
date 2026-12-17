@@ -30,7 +30,10 @@ export class GetNotificationsQueryDto {
   @Max(100, { message: 'limit no puede ser mayor a 100' })
   limit: number = 20;
 
-  @ApiPropertyOptional({ description: 'Búsqueda por texto en título o mensaje', maxLength: 100 })
+  @ApiPropertyOptional({
+    description: 'Búsqueda por texto en título o mensaje',
+    maxLength: 100,
+  })
   @IsOptional()
   @Transform(({ value }) => {
     if (typeof value !== 'string') return value;
@@ -54,15 +57,21 @@ export class GetNotificationsQueryDto {
 
   @ApiPropertyOptional({ enum: NotificationPriority })
   @IsOptional()
-  @IsEnum(NotificationPriority, { message: 'priority debe ser un enum válido (HIGH, MEDIUM, LOW)' })
+  @IsEnum(NotificationPriority, {
+    message: 'priority debe ser un enum válido (HIGH, MEDIUM, LOW)',
+  })
   priority?: NotificationPriority;
 
   @ApiPropertyOptional({ enum: NotificationStatus })
   @IsOptional()
-  @IsEnum(NotificationStatus, { message: 'status debe ser un enum válido (NEW, IN_REVIEW, RESOLVED)' })
+  @IsEnum(NotificationStatus, {
+    message: 'status debe ser un enum válido (NEW, IN_REVIEW, RESOLVED)',
+  })
   status?: NotificationStatus;
 
-  @ApiPropertyOptional({ description: 'Filtrar por estado de lectura (true / false)' })
+  @ApiPropertyOptional({
+    description: 'Filtrar por estado de lectura (true / false)',
+  })
   @IsOptional()
   @Transform(({ value }) => {
     if (value === 'true' || value === true) return true;
@@ -72,7 +81,10 @@ export class GetNotificationsQueryDto {
   @IsBoolean({ message: 'isRead debe ser un booleano (true o false)' })
   isRead?: boolean;
 
-  @ApiPropertyOptional({ enum: ['createdAt', 'priority', 'status', 'module'], default: 'createdAt' })
+  @ApiPropertyOptional({
+    enum: ['createdAt', 'priority', 'status', 'module'],
+    default: 'createdAt',
+  })
   @IsOptional()
   @IsIn(['createdAt', 'priority', 'status', 'module'], {
     message: 'sortBy debe ser uno de: createdAt, priority, status, module',

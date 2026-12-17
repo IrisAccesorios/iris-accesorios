@@ -29,7 +29,10 @@ export class UpdateUserDto {
   @MaxLength(100, { message: 'El nombre no puede exceder 100 caracteres' })
   firstName?: string;
 
-  @ApiPropertyOptional({ description: 'Apellido del usuario', example: 'Pérez' })
+  @ApiPropertyOptional({
+    description: 'Apellido del usuario',
+    example: 'Pérez',
+  })
   @ValidateIf((_obj, value) => value !== undefined)
   @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString({ message: 'El apellido debe ser una cadena de texto' })

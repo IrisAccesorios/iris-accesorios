@@ -78,7 +78,11 @@ describe('ProductsController', () => {
 
       const response = await controller.update('prod-uuid-1', updateDto, user);
 
-      expect(service.update).toHaveBeenCalledWith('prod-uuid-1', updateDto, user);
+      expect(service.update).toHaveBeenCalledWith(
+        'prod-uuid-1',
+        updateDto,
+        user,
+      );
       expect(response).toEqual({ data: mockProductResponse });
       expect(response.data.discount).toBe(15);
       expect(response.data.effectivePrice).toBe(170.0);
@@ -90,7 +94,9 @@ describe('ProductsController', () => {
       };
 
       mockProductsService.update.mockRejectedValue(
-        new UnprocessableEntityException('El porcentaje de descuento debe ser un número entre 0 y 100'),
+        new UnprocessableEntityException(
+          'El porcentaje de descuento debe ser un número entre 0 y 100',
+        ),
       );
 
       await expect(
@@ -110,7 +116,9 @@ describe('ProductsController', () => {
 
     it('debe propagar ConflictException (409) si el producto está discontinuado', async () => {
       mockProductsService.update.mockRejectedValue(
-        new ConflictException('Un producto discontinuado no puede ser modificado'),
+        new ConflictException(
+          'Un producto discontinuado no puede ser modificado',
+        ),
       );
 
       await expect(

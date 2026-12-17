@@ -48,8 +48,9 @@ describe('seedUsers idempotencia y cumplimiento de esquema (BE-FIX/EQP01-07)', (
     };
 
     const roleRepo = {
-      findOne: jest.fn(async ({ where }: any) =>
-        rolesStore.find((r) => r.name === where.name) || null,
+      findOne: jest.fn(
+        async ({ where }: any) =>
+          rolesStore.find((r) => r.name === where.name) || null,
       ),
     };
 
@@ -122,7 +123,9 @@ describe('seedUsers idempotencia y cumplimiento de esquema (BE-FIX/EQP01-07)', (
 
     expect(usersStore).toHaveLength(2);
     expect(userRepo.save).not.toHaveBeenCalled();
-    expect(usersStore[0].passwordHash).toBe('$2b$12$existingHashShouldNeverBeOverwritten');
+    expect(usersStore[0].passwordHash).toBe(
+      '$2b$12$existingHashShouldNeverBeOverwritten',
+    );
     expect(usersStore[1].deletedAt).toBeInstanceOf(Date);
   });
 
@@ -133,7 +136,10 @@ describe('seedUsers idempotencia y cumplimiento de esquema (BE-FIX/EQP01-07)', (
 
     delete process.env.SEED_ADMIN_USERNAME;
     const defaults = getSeedUsers();
-    expect(defaults.map((u) => u.username)).toEqual(['admin.erp', 'empleado.erp']);
+    expect(defaults.map((u) => u.username)).toEqual([
+      'admin.erp',
+      'empleado.erp',
+    ]);
 
     const emptyRolesDs = {
       getRepository: jest.fn((entity) => {

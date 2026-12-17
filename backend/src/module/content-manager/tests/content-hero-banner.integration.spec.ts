@@ -179,9 +179,7 @@ describe('ContentHeroBanner Database Constraints Integration Tests (*.integratio
         }),
       );
 
-      await expect(
-        mediaRepo.delete(referencedAsset.id),
-      ).rejects.toThrow(
+      await expect(mediaRepo.delete(referencedAsset.id)).rejects.toThrow(
         /FK_content_hero_banner_image_asset|foreign key constraint|violates foreign key/i,
       );
 

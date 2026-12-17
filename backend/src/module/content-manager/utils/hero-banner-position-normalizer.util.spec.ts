@@ -48,10 +48,10 @@ describe('HeroBannerPositionNormalizer', () => {
         { id: '2', position: 2 },
       ];
 
-      const result = HeroBannerPositionNormalizer.normalizeForInsert(
-        existing,
-        { id: '3', position: 0 },
-      );
+      const result = HeroBannerPositionNormalizer.normalizeForInsert(existing, {
+        id: '3',
+        position: 0,
+      });
 
       expect(result.normalizedNew.position).toBe(3);
       expect(result.updatedExisting[0].position).toBe(1);
@@ -104,7 +104,11 @@ describe('HeroBannerPositionNormalizer', () => {
       ];
 
       expect(() =>
-        HeroBannerPositionNormalizer.normalizeForReorder(banners, 'non-existent', 1),
+        HeroBannerPositionNormalizer.normalizeForReorder(
+          banners,
+          'non-existent',
+          1,
+        ),
       ).toThrow(NotFoundException);
     });
 
@@ -153,7 +157,8 @@ describe('HeroBannerPositionNormalizer', () => {
         { id: '3', position: 3 },
       ];
 
-      const result = HeroBannerPositionNormalizer.normalizeAfterRemoval(remaining);
+      const result =
+        HeroBannerPositionNormalizer.normalizeAfterRemoval(remaining);
 
       expect(result).toHaveLength(2);
       expect(result[0]).toEqual({ id: '1', position: 1 });

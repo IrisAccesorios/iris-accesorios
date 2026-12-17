@@ -292,8 +292,8 @@ describe('Gestión de Permisos de Módulo de Equipo (BE-EQP02-05)', () => {
       expect(res1.diff.unchanged).toBe(false);
 
       targetUser.modulePermissions = [
-        { moduleCode: ModuleCode.DASHBOARD } as any,
-        { moduleCode: ModuleCode.ORDERS } as any,
+        { moduleCode: ModuleCode.DASHBOARD },
+        { moduleCode: ModuleCode.ORDERS },
       ];
       targetUser.tokenVersion = 2;
       jest.clearAllMocks();
@@ -310,7 +310,10 @@ describe('Gestión de Permisos de Módulo de Equipo (BE-EQP02-05)', () => {
       expect(res2.diff.unchanged).toBe(true);
       expect(mockEntityManager.delete).not.toHaveBeenCalled();
       expect(mockEntityManager.update).not.toHaveBeenCalled();
-      expect(mockEntityManager.save).not.toHaveBeenCalledWith(User, expect.anything());
+      expect(mockEntityManager.save).not.toHaveBeenCalledWith(
+        User,
+        expect.anything(),
+      );
     });
 
     it('realiza reemplazo parcial agregando y retirando módulos sin invocar save(User) ni desvincular con user_id null', async () => {
@@ -344,11 +347,19 @@ describe('Gestión de Permisos de Módulo de Equipo (BE-EQP02-05)', () => {
         }),
       );
 
-      expect(mockInsertQueryBuilder.into).toHaveBeenCalledWith(UserModulePermission);
+      expect(mockInsertQueryBuilder.into).toHaveBeenCalledWith(
+        UserModulePermission,
+      );
       expect(mockInsertQueryBuilder.values).toHaveBeenCalledWith(
         expect.arrayContaining([
-          expect.objectContaining({ userId: 'user-uuid-1', moduleCode: 'orders' }),
-          expect.objectContaining({ userId: 'user-uuid-1', moduleCode: 'sales' }),
+          expect.objectContaining({
+            userId: 'user-uuid-1',
+            moduleCode: 'orders',
+          }),
+          expect.objectContaining({
+            userId: 'user-uuid-1',
+            moduleCode: 'sales',
+          }),
         ]),
       );
       const insertedRows = mockInsertQueryBuilder.values.mock.calls[0][0];
@@ -363,7 +374,10 @@ describe('Gestión de Permisos de Módulo de Equipo (BE-EQP02-05)', () => {
         { id: 'user-uuid-1' },
         { tokenVersion: 2 },
       );
-      expect(mockEntityManager.save).not.toHaveBeenCalledWith(User, expect.anything());
+      expect(mockEntityManager.save).not.toHaveBeenCalledWith(
+        User,
+        expect.anything(),
+      );
     });
 
     it('incrementa tokenVersion cuando hay cambios efectivos e invalida sesiones activas', async () => {
@@ -448,7 +462,10 @@ describe('Gestión de Permisos de Módulo de Equipo (BE-EQP02-05)', () => {
         { id: 'user-uuid-1' },
         { tokenVersion: 3 },
       );
-      expect(mockEntityManager.save).not.toHaveBeenCalledWith(User, expect.anything());
+      expect(mockEntityManager.save).not.toHaveBeenCalledWith(
+        User,
+        expect.anything(),
+      );
     });
   });
 
@@ -528,7 +545,9 @@ describe('Gestión de Permisos de Módulo de Equipo (BE-EQP02-05)', () => {
         { id: 'admin-1', roles: ['ADMIN'] },
       );
       expect(targetUser.tokenVersion).toBe(4);
-      expect(mockRefreshTokenService.revokeAllUserTokens).not.toHaveBeenCalled();
+      expect(
+        mockRefreshTokenService.revokeAllUserTokens,
+      ).not.toHaveBeenCalled();
 
       await service.replaceUserModulePermissions(
         'user-uuid-1',
@@ -570,7 +589,8 @@ describe('Gestión de Permisos de Módulo de Equipo (BE-EQP02-05)', () => {
 
       mockInsertQueryBuilder.execute.mockRejectedValueOnce({
         code: '23503',
-        message: 'insert or update on table "user_module_permissions" violates foreign key constraint',
+        message:
+          'insert or update on table "user_module_permissions" violates foreign key constraint',
       });
 
       await expect(

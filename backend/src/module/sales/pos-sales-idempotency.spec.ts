@@ -2,7 +2,11 @@ import { createHash } from 'crypto';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
-import { BadRequestException, ConflictException, ValidationPipe } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ValidationPipe,
+} from '@nestjs/common';
 import { PosSalesService } from './sales.service';
 import { PosSalesController } from './pos-sales.controller';
 import { PosCheckoutDto } from './dto/pos-checkout.dto';
@@ -112,7 +116,12 @@ describe('POS Security, Idempotency and Mass Assignment Specification', () => {
 
     it('acepta Idempotency-Key o alias x-idempotency-key y rechaza UUID inválido o headers contradictorios sin tocar BD', async () => {
       await expect(
-        service.processCheckout(validDto, 'user-1', ['pos:checkout'], 'not-a-uuid'),
+        service.processCheckout(
+          validDto,
+          'user-1',
+          ['pos:checkout'],
+          'not-a-uuid',
+        ),
       ).rejects.toThrow(BadRequestException);
       expect(mockDataSource.manager.findOne).not.toHaveBeenCalled();
 
@@ -125,7 +134,10 @@ describe('POS Security, Idempotency and Mass Assignment Specification', () => {
         ),
       ).rejects.toThrow(BadRequestException);
 
-      const expectedHash = PosSalesService.buildPosRequestHash(validDto, 'user-1');
+      const expectedHash = PosSalesService.buildPosRequestHash(
+        validDto,
+        'user-1',
+      );
       mockQueryRunner.manager.findOne.mockResolvedValueOnce({
         key: idempotencyKey,
         requestHash: expectedHash,
@@ -133,7 +145,11 @@ describe('POS Security, Idempotency and Mass Assignment Specification', () => {
         cartSnapshot: { operation: 'POS_CHECKOUT', actorId: 'user-1' },
         status: CheckoutIdempotencyStatus.COMPLETED,
         expiresAt: new Date(Date.now() + 60000),
-        response: { id: 'sale-alias-1', totalAmount: 80, summary: { total: 80 } },
+        response: {
+          id: 'sale-alias-1',
+          totalAmount: 80,
+          summary: { total: 80 },
+        },
       });
 
       const aliasRes = await controller.checkout(
@@ -162,26 +178,30 @@ describe('POS Security, Idempotency and Mass Assignment Specification', () => {
       };
 
       const savedIdempotencyRecords: any[] = [];
-      mockQueryRunner.manager.findOne.mockImplementation(async (entity: any) => {
-        if (entity === PosService) {
-          return {
-            id: 'serv-1',
-            name: 'Servicio',
-            status: ServiceStatus.ACTIVE,
-            deletedAt: null,
-          };
-        }
-        return null;
-      });
-      mockQueryRunner.manager.save.mockImplementation(async (entity: any, data: any) => {
-        if (entity === CheckoutIdempotency) {
-          savedIdempotencyRecords.push(JSON.parse(JSON.stringify(data)));
-        }
-        if (Array.isArray(data)) {
-          return data.map((i, idx) => ({ id: `det-${idx}`, ...i }));
-        }
-        return { id: data.id ?? 'sale-persisted-1', ...data };
-      });
+      mockQueryRunner.manager.findOne.mockImplementation(
+        async (entity: any) => {
+          if (entity === PosService) {
+            return {
+              id: 'serv-1',
+              name: 'Servicio',
+              status: ServiceStatus.ACTIVE,
+              deletedAt: null,
+            };
+          }
+          return null;
+        },
+      );
+      mockQueryRunner.manager.save.mockImplementation(
+        async (entity: any, data: any) => {
+          if (entity === CheckoutIdempotency) {
+            savedIdempotencyRecords.push(JSON.parse(JSON.stringify(data)));
+          }
+          if (Array.isArray(data)) {
+            return data.map((i, idx) => ({ id: `det-${idx}`, ...i }));
+          }
+          return { id: data.id ?? 'sale-persisted-1', ...data };
+        },
+      );
 
       const firstRes = await service.processCheckout(
         cashDto,
@@ -224,7 +244,10 @@ describe('POS Security, Idempotency and Mass Assignment Specification', () => {
     });
 
     it('debe lanzar ConflictException si se reutiliza la clave con distinto amountReceived, distinto payload, distinto actor o flujo Ecommerce', async () => {
-      const expectedHash = PosSalesService.buildPosRequestHash(validDto, 'user-1');
+      const expectedHash = PosSalesService.buildPosRequestHash(
+        validDto,
+        'user-1',
+      );
 
       mockQueryRunner.manager.findOne.mockResolvedValueOnce({
         key: idempotencyKey,
@@ -256,7 +279,12 @@ describe('POS Security, Idempotency and Mass Assignment Specification', () => {
       });
 
       await expect(
-        service.processCheckout(validDto, 'user-2', ['pos:checkout'], idempotencyKey),
+        service.processCheckout(
+          validDto,
+          'user-2',
+          ['pos:checkout'],
+          idempotencyKey,
+        ),
       ).rejects.toThrow(ConflictException);
 
       mockQueryRunner.manager.findOne.mockResolvedValueOnce({
@@ -269,7 +297,12 @@ describe('POS Security, Idempotency and Mass Assignment Specification', () => {
       });
 
       await expect(
-        service.processCheckout(validDto, 'user-1', ['pos:checkout'], idempotencyKey),
+        service.processCheckout(
+          validDto,
+          'user-1',
+          ['pos:checkout'],
+          idempotencyKey,
+        ),
       ).rejects.toThrow(ConflictException);
     });
 
@@ -286,7 +319,12 @@ describe('POS Security, Idempotency and Mass Assignment Specification', () => {
       });
 
       try {
-        await service.processCheckout(validDto, 'user-1', ['pos:checkout'], idempotencyKey);
+        await service.processCheckout(
+          validDto,
+          'user-1',
+          ['pos:checkout'],
+          idempotencyKey,
+        );
         fail('Debió lanzar CHECKOUT_ALREADY_PROCESSING');
       } catch (err: any) {
         expect(err).toBeInstanceOf(ConflictException);
@@ -298,7 +336,10 @@ describe('POS Security, Idempotency and Mass Assignment Specification', () => {
       expect(mockQueryRunner.release).toHaveBeenCalled();
 
       jest.clearAllMocks();
-      const expectedHash = PosSalesService.buildPosRequestHash(validDto, 'user-1');
+      const expectedHash = PosSalesService.buildPosRequestHash(
+        validDto,
+        'user-1',
+      );
       mockQueryRunner.manager.findOne.mockResolvedValueOnce(null);
       mockQueryRunner.manager.save.mockRejectedValueOnce({ code: '23505' });
       mockQueryRunner.manager.findOne.mockResolvedValueOnce({
@@ -308,7 +349,11 @@ describe('POS Security, Idempotency and Mass Assignment Specification', () => {
         cartSnapshot: { operation: 'POS_CHECKOUT', actorId: 'user-1' },
         status: CheckoutIdempotencyStatus.COMPLETED,
         expiresAt: new Date(Date.now() + 60000),
-        response: { id: 'sale-race-win', totalAmount: 75, summary: { total: 75 } },
+        response: {
+          id: 'sale-race-win',
+          totalAmount: 75,
+          summary: { total: 75 },
+        },
       });
 
       const raceReplay = await service.processCheckout(
@@ -330,7 +375,12 @@ describe('POS Security, Idempotency and Mass Assignment Specification', () => {
       mockQueryRunner.manager.save.mockResolvedValueOnce({ id: 'idem-temp' });
 
       await expect(
-        service.processCheckout(validDto, 'user-1', ['pos:checkout'], idempotencyKey),
+        service.processCheckout(
+          validDto,
+          'user-1',
+          ['pos:checkout'],
+          idempotencyKey,
+        ),
       ).rejects.toThrow(ConflictException);
 
       expect(mockQueryRunner.rollbackTransaction).toHaveBeenCalled();
@@ -339,7 +389,10 @@ describe('POS Security, Idempotency and Mass Assignment Specification', () => {
   });
 
   describe('2. Mass Assignment Protection', () => {
-    const pipe = new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true });
+    const pipe = new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+    });
 
     it('debe rechazar intentos de mass assignment con campos calculados (price, total, tax, stock)', async () => {
       const maliciousPayload = {
@@ -359,39 +412,58 @@ describe('POS Security, Idempotency and Mass Assignment Specification', () => {
       };
 
       await expect(
-        pipe.transform(maliciousPayload, { type: 'body', metatype: PosCheckoutDto }),
+        pipe.transform(maliciousPayload, {
+          type: 'body',
+          metatype: PosCheckoutDto,
+        }),
       ).rejects.toThrow(BadRequestException);
     });
   });
 
   describe('3. Standardized Domain Exception Catalog', () => {
     it('debe generar excepciones tipadas de dominio con códigos estructurados', () => {
-      expect(PosDomainException.notFound('No encontrado').getResponse()).toEqual({
+      expect(
+        PosDomainException.notFound('No encontrado').getResponse(),
+      ).toEqual({
         code: 'NOT_FOUND',
         message: 'No encontrado',
       });
 
-      expect(PosDomainException.invalidQuantity('Cantidad inválida').getResponse()).toEqual({
+      expect(
+        PosDomainException.invalidQuantity('Cantidad inválida').getResponse(),
+      ).toEqual({
         code: 'INVALID_QUANTITY',
         message: 'Cantidad inválida',
       });
 
-      expect(PosDomainException.insufficientStock('Stock insuficiente').getResponse()).toEqual({
+      expect(
+        PosDomainException.insufficientStock(
+          'Stock insuficiente',
+        ).getResponse(),
+      ).toEqual({
         code: 'INSUFFICIENT_STOCK',
         message: 'Stock insuficiente',
       });
 
-      expect(PosDomainException.nonSellable('Producto no vendible').getResponse()).toEqual({
+      expect(
+        PosDomainException.nonSellable('Producto no vendible').getResponse(),
+      ).toEqual({
         code: 'NON_SELLABLE',
         message: 'Producto no vendible',
       });
 
-      expect(PosDomainException.invalidDte('DTE inválido').getResponse()).toEqual({
+      expect(
+        PosDomainException.invalidDte('DTE inválido').getResponse(),
+      ).toEqual({
         code: 'INVALID_DTE',
         message: 'DTE inválido',
       });
 
-      expect(PosDomainException.insufficientPayment('Pago insuficiente').getResponse()).toEqual({
+      expect(
+        PosDomainException.insufficientPayment(
+          'Pago insuficiente',
+        ).getResponse(),
+      ).toEqual({
         code: 'INSUFFICIENT_PAYMENT',
         message: 'Pago insuficiente',
       });

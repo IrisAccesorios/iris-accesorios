@@ -8,9 +8,7 @@ import {
 import { CONTENT_SERVICE_MAX_POSITION } from '../constants/content-manager.constants';
 
 @ValidatorConstraint({ name: 'isValidServiceReorderSequence', async: false })
-export class IsValidServiceReorderSequenceConstraint
-  implements ValidatorConstraintInterface
-{
+export class IsValidServiceReorderSequenceConstraint implements ValidatorConstraintInterface {
   validate(items: any, _args: ValidationArguments): boolean {
     if (!Array.isArray(items) || items.length === 0) {
       return false;

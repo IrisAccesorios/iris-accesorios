@@ -10,4 +10,3 @@ export enum AdjustmentReason {
   INTERNAL_USE = 'INTERNAL_USE',
   LEDGER_RECONCILIATION = 'LEDGER_RECONCILIATION',
 }
-

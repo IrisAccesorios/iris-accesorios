@@ -122,7 +122,11 @@ describe('BE-FIX-INV-10: Concurrencia Mixta E-commerce vs POS (Stress & Anti-Dea
             // 4. Deducción de inventario
             physicalStock -= requestedQuantity;
             totalSold += requestedQuantity;
-            return { success: true, source: checkoutSource, sold: requestedQuantity };
+            return {
+              success: true,
+              source: checkoutSource,
+              sold: requestedQuantity,
+            };
           } finally {
             // Liberar locks
             for (const item of sorted) {

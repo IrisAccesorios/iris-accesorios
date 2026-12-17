@@ -20,7 +20,10 @@ export class NotificationRateLimiterGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean {
     const request = context.switchToHttp().getRequest();
     const identifier =
-      request.user?.id || request.headers['x-forwarded-for'] || request.ip || 'global';
+      request.user?.id ||
+      request.headers['x-forwarded-for'] ||
+      request.ip ||
+      'global';
     const key = `${request.method}:${request.path}:${identifier}`;
 
     const now = Date.now();
@@ -35,7 +38,8 @@ export class NotificationRateLimiterGuard implements CanActivate {
       throw new HttpException(
         {
           statusCode: HttpStatus.TOO_MANY_REQUESTS,
-          message: 'Demasiadas solicitudes al servicio de notificaciones. Por favor espere.',
+          message:
+            'Demasiadas solicitudes al servicio de notificaciones. Por favor espere.',
           error: 'Too Many Requests',
         },
         HttpStatus.TOO_MANY_REQUESTS,

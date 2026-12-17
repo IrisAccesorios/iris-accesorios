@@ -1,8 +1,6 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class AddRealVariantAttributesToDetailsAndItems1795600000000
-  implements MigrationInterface
-{
+export class AddRealVariantAttributesToDetailsAndItems1795600000000 implements MigrationInterface {
   name = 'AddRealVariantAttributesToDetailsAndItems1795600000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {

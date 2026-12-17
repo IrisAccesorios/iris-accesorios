@@ -9,7 +9,9 @@ import { NotificationEntity } from '../entities/notification.entity';
 
 describe('Global Mark All As Read (PATCH /read-all) Unit Tests', () => {
   let service: NotificationsService;
-  let mockNotificationsRepository: jest.Mocked<Partial<NotificationsRepository>>;
+  let mockNotificationsRepository: jest.Mocked<
+    Partial<NotificationsRepository>
+  >;
 
   const userAId = '550e8400-e29b-41d4-a716-446655440001';
   const userBId = '550e8400-e29b-41d4-a716-446655440002';

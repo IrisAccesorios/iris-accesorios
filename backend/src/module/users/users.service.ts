@@ -54,7 +54,10 @@ export function generateSecureTemporaryPassword(length = 16): string {
     const passwordArray = [...requiredChars, ...remainingChars];
     for (let i = passwordArray.length - 1; i > 0; i--) {
       const j = crypto.randomInt(i + 1);
-      [passwordArray[i], passwordArray[j]] = [passwordArray[j], passwordArray[i]];
+      [passwordArray[i], passwordArray[j]] = [
+        passwordArray[j],
+        passwordArray[i],
+      ];
     }
 
     password = passwordArray.join('');
@@ -138,12 +141,16 @@ export class UsersService {
     }
     const uniqueRoleIds = Array.from(new Set(roleIds));
     if (uniqueRoleIds.length !== roleIds.length) {
-      throw new BadRequestException('Los IDs de roles no pueden estar duplicados');
+      throw new BadRequestException(
+        'Los IDs de roles no pueden estar duplicados',
+      );
     }
     return uniqueRoleIds as string[];
   }
 
-  private async acquireLastSuperadminLock(manager: EntityManager): Promise<void> {
+  private async acquireLastSuperadminLock(
+    manager: EntityManager,
+  ): Promise<void> {
     if (typeof manager.query === 'function') {
       await manager.query('SELECT pg_advisory_xact_lock($1)', [
         LAST_ACTIVE_SUPERADMIN_LOCK_ID,
@@ -208,9 +215,7 @@ export class UsersService {
 
     const existingCodes = (user.modulePermissions || [])
       .map((mp) =>
-        typeof mp?.moduleCode === 'string'
-          ? mp.moduleCode.trim()
-          : '',
+        typeof mp?.moduleCode === 'string' ? mp.moduleCode.trim() : '',
       )
       .filter((code): code is ModuleCode => isValidModuleCode(code));
 
@@ -600,7 +605,9 @@ export class UsersService {
       const trimmedSearch =
         typeof filters.search === 'string' ? filters.search.trim() : '';
       if (trimmedSearch) {
-        const escapedSearch = this.escapeLikePattern(trimmedSearch.toLowerCase());
+        const escapedSearch = this.escapeLikePattern(
+          trimmedSearch.toLowerCase(),
+        );
         queryBuilder.andWhere(
           `(LOWER(user.firstName) LIKE :search ESCAPE '\\' OR LOWER(user.lastName) LIKE :search ESCAPE '\\' OR LOWER(user.username) LIKE :search ESCAPE '\\' OR LOWER(user.email) LIKE :search ESCAPE '\\' OR LOWER(CONCAT(user.firstName, ' ', user.lastName)) LIKE :search ESCAPE '\\')`,
           { search: `%${escapedSearch}%` },
@@ -906,7 +913,9 @@ export class UsersService {
 
       if (updateUserDto.firstName !== undefined) {
         if (typeof updateUserDto.firstName !== 'string') {
-          throw new BadRequestException('El nombre debe ser una cadena de texto');
+          throw new BadRequestException(
+            'El nombre debe ser una cadena de texto',
+          );
         }
         const trimmedFirst = updateUserDto.firstName.trim();
         if (!trimmedFirst || trimmedFirst.length > 100) {
@@ -1059,7 +1068,11 @@ export class UsersService {
         }
       } else if (shouldInvalidateSessions) {
         if (typeof manager.update === 'function') {
-          await manager.update(User, { id }, { tokenVersion: user.tokenVersion });
+          await manager.update(
+            User,
+            { id },
+            { tokenVersion: user.tokenVersion },
+          );
         } else if (typeof userRepo.update === 'function') {
           await userRepo.update({ id }, { tokenVersion: user.tokenVersion });
         } else {
@@ -1412,9 +1425,7 @@ export class UsersService {
     const assignedSet = new Set<string>(
       (user.modulePermissions || [])
         .map((mp) =>
-          typeof mp?.moduleCode === 'string'
-            ? mp.moduleCode.trim()
-            : '',
+          typeof mp?.moduleCode === 'string' ? mp.moduleCode.trim() : '',
         )
         .filter((code) => isValidModuleCode(code)),
     );
@@ -1487,10 +1498,9 @@ export class UsersService {
             { tokenVersion: nextTokenVersion },
           );
         } else {
-          await manager.getRepository(User).update(
-            { id: user.id },
-            { tokenVersion: nextTokenVersion },
-          );
+          await manager
+            .getRepository(User)
+            .update({ id: user.id }, { tokenVersion: nextTokenVersion });
         }
         await this.refreshTokenService.revokeAllUserTokens(user.id, manager);
       }
@@ -1499,7 +1509,11 @@ export class UsersService {
         JSON.stringify({
           event: 'USER_MODULE_PERMISSIONS_REPLACED',
           targetUserId: user.id,
-          actorId: currentUser?.id || currentUser?.userId || currentUser?.sub || 'system',
+          actorId:
+            currentUser?.id ||
+            currentUser?.userId ||
+            currentUser?.sub ||
+            'system',
           added: moduleSync.added,
           removed: moduleSync.removed,
           resultingCount: moduleSync.after.length,
@@ -1508,7 +1522,10 @@ export class UsersService {
         }),
       );
 
-      const view = this.buildUserModulePermissionsView(user, moduleSync.afterSet);
+      const view = this.buildUserModulePermissionsView(
+        user,
+        moduleSync.afterSet,
+      );
       return {
         ...view,
         diff: {

@@ -41,7 +41,8 @@ export class UpdateOrderStatusDto {
   notes?: string;
 
   @ApiPropertyOptional({
-    description: 'Confirmar recepción del pago en mostrador para órdenes PAY_AT_STORE',
+    description:
+      'Confirmar recepción del pago en mostrador para órdenes PAY_AT_STORE',
     example: true,
   })
   @IsOptional()
@@ -57,7 +58,8 @@ export class UpdateOrderStatusDto {
   paymentReference?: string;
 
   @ApiPropertyOptional({
-    description: 'Código de verificación de retiro presentado por el cliente en sucursal',
+    description:
+      'Código de verificación de retiro presentado por el cliente en sucursal',
     example: 'RET-8921',
   })
   @IsOptional()
@@ -65,7 +67,8 @@ export class UpdateOrderStatusDto {
   pickupVerificationCode?: string;
 
   @ApiPropertyOptional({
-    description: 'Tipo de documento presentado para cotejo operativo (ej. DUI, PASAPORTE)',
+    description:
+      'Tipo de documento presentado para cotejo operativo (ej. DUI, PASAPORTE)',
     example: 'DUI',
   })
   @IsOptional()
@@ -73,7 +76,8 @@ export class UpdateOrderStatusDto {
   documentTypePresented?: string;
 
   @ApiPropertyOptional({
-    description: 'Bandera para permitir entrega parcial si existe política configurada',
+    description:
+      'Bandera para permitir entrega parcial si existe política configurada',
     default: false,
   })
   @IsOptional()

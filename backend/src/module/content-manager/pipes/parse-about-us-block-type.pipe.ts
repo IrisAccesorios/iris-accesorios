@@ -7,9 +7,10 @@ import {
 import { AboutUsBlockType } from '../enums/about-us.enum';
 
 @Injectable()
-export class ParseAboutUsBlockTypePipe
-  implements PipeTransform<string, AboutUsBlockType>
-{
+export class ParseAboutUsBlockTypePipe implements PipeTransform<
+  string,
+  AboutUsBlockType
+> {
   transform(value: string, _metadata?: ArgumentMetadata): AboutUsBlockType {
     if (!value || typeof value !== 'string') {
       throw new BadRequestException(

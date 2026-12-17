@@ -101,14 +101,19 @@ describe('BE-FIX-INV-11: Seguridad y Auditoría de Ajustes Manuales de Inventari
       query: jest.fn().mockResolvedValue([]),
       findOne: jest.fn().mockImplementation((entity, opts) => {
         if (entity === InventoryDetail || entity?.name === 'InventoryDetail') {
-          if (opts?.where?.id === 'detail-uuid-1') return Promise.resolve(mockDetail);
+          if (opts?.where?.id === 'detail-uuid-1')
+            return Promise.resolve(mockDetail);
           return Promise.resolve(null);
         }
         if (entity === Inventory || entity?.name === 'Inventory') {
-          if (opts?.where?.id === 'inv-uuid-1') return Promise.resolve(mockInventory);
+          if (opts?.where?.id === 'inv-uuid-1')
+            return Promise.resolve(mockInventory);
           return Promise.resolve(null);
         }
-        if (entity === ProductVariantConfig || entity?.name === 'ProductVariantConfig') {
+        if (
+          entity === ProductVariantConfig ||
+          entity?.name === 'ProductVariantConfig'
+        ) {
           if (opts?.where?.id === 'variant-uuid-1') {
             return Promise.resolve({
               id: 'variant-uuid-1',
@@ -118,9 +123,14 @@ describe('BE-FIX-INV-11: Seguridad y Auditoría de Ajustes Manuales de Inventari
           }
           return Promise.resolve(null);
         }
-        if (entity === InventoryMovement || entity?.name === 'InventoryMovement') {
+        if (
+          entity === InventoryMovement ||
+          entity?.name === 'InventoryMovement'
+        ) {
           const existing = savedMovements.find(
-            (m) => opts?.where?.idempotencyKey && m.idempotencyKey === opts.where.idempotencyKey,
+            (m) =>
+              opts?.where?.idempotencyKey &&
+              m.idempotencyKey === opts.where.idempotencyKey,
           );
           return Promise.resolve(existing || null);
         }
@@ -130,7 +140,10 @@ describe('BE-FIX-INV-11: Seguridad y Auditoría de Ajustes Manuales de Inventari
         if (entity === InventoryDetail || entity?.name === 'InventoryDetail') {
           return Promise.resolve([mockDetail]);
         }
-        if (entity === InventoryReservation || entity?.name === 'InventoryReservation') {
+        if (
+          entity === InventoryReservation ||
+          entity?.name === 'InventoryReservation'
+        ) {
           return Promise.resolve(mockReservations);
         }
         return Promise.resolve([]);
@@ -140,7 +153,10 @@ describe('BE-FIX-INV-11: Seguridad y Auditoría de Ajustes Manuales de Inventari
         ...data,
       })),
       save: jest.fn().mockImplementation((entity, data) => {
-        if (data?.type === MovementType.ADJUST || entity === InventoryMovement) {
+        if (
+          data?.type === MovementType.ADJUST ||
+          entity === InventoryMovement
+        ) {
           savedMovements.push(data);
         }
         return Promise.resolve(data);
@@ -159,12 +175,16 @@ describe('BE-FIX-INV-11: Seguridad y Auditoría de Ajustes Manuales de Inventari
           }),
           select: jest.fn().mockReturnThis(),
           getOne: jest.fn(async () => {
-            const paramId = qb._params?.id || qb._params?.detailId || qb._params?.inventoryId;
+            const paramId =
+              qb._params?.id || qb._params?.detailId || qb._params?.inventoryId;
             if (entity === Inventory || entity?.name === 'Inventory') {
               if (paramId && paramId !== 'inv-uuid-1') return null;
               return mockInventory;
             }
-            if (entity === InventoryDetail || entity?.name === 'InventoryDetail') {
+            if (
+              entity === InventoryDetail ||
+              entity?.name === 'InventoryDetail'
+            ) {
               if (paramId && paramId !== 'detail-uuid-1') return null;
               return mockDetail;
             }
@@ -259,9 +279,9 @@ describe('BE-FIX-INV-11: Seguridad y Auditoría de Ajustes Manuales de Inventari
         notes: 'Merma no identificada en recuento parcial',
       };
 
-      await expect(service.adjustInventory(dto, mockBranchUser)).rejects.toThrow(
-        ConflictException,
-      );
+      await expect(
+        service.adjustInventory(dto, mockBranchUser),
+      ).rejects.toThrow(ConflictException);
     });
 
     it('debe permitir ajuste negativo que invade reservas si el usuario posee permiso administrativo explícito de anulación', async () => {
@@ -292,9 +312,9 @@ describe('BE-FIX-INV-11: Seguridad y Auditoría de Ajustes Manuales de Inventari
         notes: 'ok', // Demasiado corta
       };
 
-      await expect(service.adjustInventory(dto, mockBranchUser)).rejects.toThrow(
-        BadRequestException,
-      );
+      await expect(
+        service.adjustInventory(dto, mockBranchUser),
+      ).rejects.toThrow(BadRequestException);
     });
 
     it('debe rechazar con BadRequestException si se omite el motivo del catálogo', async () => {
@@ -304,9 +324,9 @@ describe('BE-FIX-INV-11: Seguridad y Auditoría de Ajustes Manuales de Inventari
         notes: 'Ajuste de inventario sin motivo catalogado',
       };
 
-      await expect(service.adjustInventory(dto, mockBranchUser)).rejects.toThrow(
-        BadRequestException,
-      );
+      await expect(
+        service.adjustInventory(dto, mockBranchUser),
+      ).rejects.toThrow(BadRequestException);
     });
   });
 
@@ -379,9 +399,9 @@ describe('BE-FIX-INV-11: Seguridad y Auditoría de Ajustes Manuales de Inventari
         notes: 'Ajuste de variante que no existe en BD',
       };
 
-      await expect(service.adjustInventory(dto, mockBranchUser)).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(
+        service.adjustInventory(dto, mockBranchUser),
+      ).rejects.toThrow(NotFoundException);
     });
   });
 });

@@ -4,11 +4,13 @@ import {
   NotFoundException,
   BadRequestException,
   ConflictException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { PaymentsService } from './payments.service';
 import { Payment } from './entities/payment.entity';
 import { Order } from '../orders/entities/order.entity';
 import { PaymentMethod } from './enums/payment-method.enum';
+import { PaymentTransitionOrigin } from './wompi/domain/wompi-domain.contracts';
 import { PaymentStatus } from './enums/payment-status.enum';
 import { ReconciliationAction } from './dto/reconcile-payment.dto';
 
@@ -179,6 +181,28 @@ describe('PaymentsService', () => {
         service.processCardPayment('payment-uuid-1', dto),
       ).rejects.toThrow(BadRequestException);
     });
+
+    it('should throw BadRequestException if trying to process a WOMPI payment via legacy processCardPayment', async () => {
+      const dto = {
+        cardLastFour: '4321',
+        cardBrand: 'Visa',
+      };
+
+      mockPaymentRepo.manager.transaction.mockImplementationOnce(async (cb) => {
+        const mockManager = {
+          findOne: jest.fn().mockResolvedValue({
+            ...mockPayment,
+            paymentMethod: PaymentMethod.WOMPI,
+            status: PaymentStatus.PENDING,
+          }),
+        };
+        return cb(mockManager);
+      });
+
+      await expect(
+        service.processCardPayment('payment-uuid-1', dto),
+      ).rejects.toThrow(BadRequestException);
+    });
   });
 
   describe('requestRefund (Formal Gateway Refund)', () => {
@@ -225,7 +249,9 @@ describe('PaymentsService', () => {
 
       expect(result.gatewayStatus).toBe('FAILED');
       expect(result.payment.status).toBe(PaymentStatus.REFUND_FAILED);
-      expect(result.payment.refundFailedReason).toContain('Pasarela bancaria rechazó');
+      expect(result.payment.refundFailedReason).toContain(
+        'Pasarela bancaria rechazó',
+      );
     });
 
     it('debe permanecer en REFUND_PENDING si la pasarela requiere liquidacion asincrona', async () => {
@@ -345,7 +371,8 @@ describe('PaymentsService', () => {
 
       const result = await service.reconcilePayment('payment-uuid-1', {
         action: ReconciliationAction.RETRY_GATEWAY,
-        notes: 'Reintento automatico tras recuperacion de conexion con procesador',
+        notes:
+          'Reintento automatico tras recuperacion de conexion con procesador',
       });
 
       expect(result.status).toBe(PaymentStatus.REFUND_PENDING);
@@ -435,6 +462,86 @@ describe('PaymentsService', () => {
           PaymentStatus.PENDING,
         ),
       ).toThrow(BadRequestException);
+    });
+  });
+
+  describe('BE-WOMPI-20: Blindaje de métodos heredados contra WOMPI', () => {
+    it('rechaza processCardPayment, reconcilePayment, requestRefund y markAsRefunded para pagos WOMPI sin mutar en BD', async () => {
+      const wompiPayment = {
+        ...mockPayment,
+        id: 'pay-wmp-legacy',
+        paymentMethod: PaymentMethod.WOMPI,
+        status: PaymentStatus.PENDING,
+      };
+      const mockSave = jest.fn();
+
+      mockPaymentRepo.manager.transaction.mockImplementation(async (cb) =>
+        cb({
+          findOne: jest.fn().mockResolvedValue(wompiPayment),
+          save: mockSave,
+        }),
+      );
+
+      await expect(
+        service.processCardPayment('pay-wmp-legacy', { responseCode: '00' }),
+      ).rejects.toThrow(BadRequestException);
+
+      await expect(
+        service.reconcilePayment('pay-wmp-legacy', {
+          action: ReconciliationAction.MANUAL_REFUND,
+          manualReference: 'REF-1',
+        }),
+      ).rejects.toThrow(BadRequestException);
+
+      await expect(
+        service.requestRefund('pay-wmp-legacy', { simulateGateway: 'SUCCESS' }),
+      ).rejects.toThrow(BadRequestException);
+
+      await expect(service.markAsRefunded('pay-wmp-legacy')).rejects.toThrow(
+        BadRequestException,
+      );
+
+      expect(mockSave).not.toHaveBeenCalled();
+    });
+
+    it('rechaza markAsApproved para WOMPI sin evidencia bancaria verificada y lo permite solo con evidencia verificada', async () => {
+      const wompiPayment = {
+        ...mockPayment,
+        id: 'pay-wmp-app',
+        paymentMethod: PaymentMethod.WOMPI,
+        status: PaymentStatus.PENDING,
+      };
+      const mockSave = jest.fn().mockImplementation(async (_c, d) => d);
+
+      mockPaymentRepo.manager.transaction.mockImplementation(async (cb) =>
+        cb({
+          findOne: jest.fn().mockResolvedValue({ ...wompiPayment }),
+          save: mockSave,
+        }),
+      );
+
+      await expect(
+        service.markAsApproved('pay-wmp-app', { transactionId: 'manual-tx' }),
+      ).rejects.toThrow(ForbiddenException);
+      expect(mockSave).not.toHaveBeenCalled();
+
+      const approved = await service.markAsApproved(
+        'pay-wmp-app',
+        { transactionId: 'wmp-tx-verified-1' },
+        undefined,
+        {
+          source: PaymentTransitionOrigin.WEBHOOK_VERIFIED_VIA_API,
+          provider: 'WOMPI' as any,
+          transactionId: 'wmp-tx-verified-1',
+          authorizationCode: 'AUTH-001',
+          verifiedAmountCents: 4400,
+          currency: 'USD',
+          isProduction: false,
+          verifiedAt: new Date(),
+        },
+      );
+      expect(approved.status).toBe(PaymentStatus.APPROVED);
+      expect(mockSave).toHaveBeenCalledTimes(1);
     });
   });
 });

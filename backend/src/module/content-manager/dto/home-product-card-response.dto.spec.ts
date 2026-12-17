@@ -12,7 +12,8 @@ describe('HomeProductCardResponseDto (*.spec.ts)', () => {
       price: 349.99,
       originalPrice: 429.99,
       discountPercentage: 19,
-      mainImageUrl: 'https://cdn.enterprise.com/media/products/monitor-gamer.webp',
+      mainImageUrl:
+        'https://cdn.enterprise.com/media/products/monitor-gamer.webp',
       badge: '-19%',
     };
 

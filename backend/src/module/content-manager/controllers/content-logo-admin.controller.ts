@@ -63,31 +63,43 @@ export class ContentLogoAdminController {
   @Get('placements')
   @Permissions(CONTENT_READ)
   @RequirePermissions(CONTENT_READ)
-  @ApiOperation({ summary: 'Estado de logos independientes para ERP, header y footer' })
+  @ApiOperation({
+    summary: 'Estado de logos independientes para ERP, header y footer',
+  })
   async getPlacements() {
-    const data = await Promise.all(LOGO_PLACEMENTS.map(async (placement) => {
-      const state = await this.contentLogoService.getResolvedLogoConfig(placement);
-      return {
-        placement,
-        configured: state.configured,
-        fallbackFrom: state.fallbackFrom,
-        logo: state.logo ? ContentLogoAdminResponseDto.fromEntity(state.logo) : null,
-      };
-    }));
+    const data = await Promise.all(
+      LOGO_PLACEMENTS.map(async (placement) => {
+        const state =
+          await this.contentLogoService.getResolvedLogoConfig(placement);
+        return {
+          placement,
+          configured: state.configured,
+          fallbackFrom: state.fallbackFrom,
+          logo: state.logo
+            ? ContentLogoAdminResponseDto.fromEntity(state.logo)
+            : null,
+        };
+      }),
+    );
     return ContentLogoEnvelopeDto.wrap(data);
   }
 
   @Get(':placement')
   @Permissions(CONTENT_READ)
   @RequirePermissions(CONTENT_READ)
-  @ApiOperation({ summary: 'Consultar configuración efectiva de un logo por ubicación' })
+  @ApiOperation({
+    summary: 'Consultar configuración efectiva de un logo por ubicación',
+  })
   async getPlacement(@Param('placement') placement: string) {
-    const state = await this.contentLogoService.getResolvedLogoConfig(placement);
+    const state =
+      await this.contentLogoService.getResolvedLogoConfig(placement);
     return ContentLogoEnvelopeDto.wrap({
       placement: state.placement,
       configured: state.configured,
       fallbackFrom: state.fallbackFrom,
-      logo: state.logo ? ContentLogoAdminResponseDto.fromEntity(state.logo) : null,
+      logo: state.logo
+        ? ContentLogoAdminResponseDto.fromEntity(state.logo)
+        : null,
     });
   }
 
@@ -103,9 +115,13 @@ export class ContentLogoAdminController {
     @Req() req: any,
   ) {
     const logo = await this.contentLogoService.replaceLogo(
-      file, this.extractUserContext(req), placement,
+      file,
+      this.extractUserContext(req),
+      placement,
     );
-    return ContentLogoEnvelopeDto.wrap(ContentLogoAdminResponseDto.fromEntity(logo));
+    return ContentLogoEnvelopeDto.wrap(
+      ContentLogoAdminResponseDto.fromEntity(logo),
+    );
   }
 
   @Get()

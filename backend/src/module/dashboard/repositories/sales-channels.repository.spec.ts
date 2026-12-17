@@ -24,7 +24,9 @@ describe('SalesChannelsRepository - Agregación por Canal, Deduplicación y Serv
     const sql = SalesChannelsRepository.SALES_CHANNELS_CTE_SQL;
     const join = 'LEFT JOIN aggregated_refunds ar ON ar.channel = cu.channel';
     expect(sql.split(join)).toHaveLength(2);
-    expect(sql).toMatch(/LEFT JOIN aggregated_refunds ar ON ar\.channel = cu\.channel\s+ORDER BY/);
+    expect(sql).toMatch(
+      /LEFT JOIN aggregated_refunds ar ON ar\.channel = cu\.channel\s+ORDER BY/,
+    );
     expect(sql.trim().replace(/;$/, '')).not.toContain(';');
   });
 
@@ -35,9 +37,7 @@ describe('SalesChannelsRepository - Agregación por Canal, Deduplicación y Serv
     const deliveryMethodPredicate =
       "o.delivery_method IN ('HOME_DELIVERY', 'PICKUP')";
     expect(sql.split(deliveryMethodPredicate)).toHaveLength(3);
-    expect(sql).not.toMatch(
-      /o\.delivery_method\s+IN\s*\([^)]*'STORE_PICKUP'/,
-    );
+    expect(sql).not.toMatch(/o\.delivery_method\s+IN\s*\([^)]*'STORE_PICKUP'/);
   });
 
   describe('1. Estructura de Consulta CTE y Prevención de Explosión Cartesiana', () => {

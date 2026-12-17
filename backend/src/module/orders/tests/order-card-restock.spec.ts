@@ -34,7 +34,9 @@ describe('OrdersService - BE-FIX-INV-08: Restitución física e idempotente de s
       manager: {
         transaction: jest.fn(),
         findOne: jest.fn(),
-        save: jest.fn().mockImplementation((cls, e) => Promise.resolve(e || cls)),
+        save: jest
+          .fn()
+          .mockImplementation((cls, e) => Promise.resolve(e || cls)),
         create: jest.fn().mockImplementation((cls, dto) => ({ ...dto })),
         update: jest.fn().mockResolvedValue({ affected: 1 }),
       },
@@ -111,7 +113,10 @@ describe('OrdersService - BE-FIX-INV-08: Restitución física e idempotente de s
                 getMany: jest.fn().mockResolvedValue([]), // No OUT movements found!
               };
             }
-            return { where: jest.fn().mockReturnThis(), getOne: jest.fn().mockResolvedValue(null) };
+            return {
+              where: jest.fn().mockReturnThis(),
+              getOne: jest.fn().mockResolvedValue(null),
+            };
           }),
           findOne: jest.fn().mockImplementation((cls: any) => {
             if (cls === Order) return Promise.resolve(order);
@@ -121,9 +126,9 @@ describe('OrdersService - BE-FIX-INV-08: Restitución física e idempotente de s
         return cb(fakeTx);
       });
 
-      await expect(
-        service.restockCardOrder('ord-card-no-out'),
-      ).rejects.toThrow(BadRequestException);
+      await expect(service.restockCardOrder('ord-card-no-out')).rejects.toThrow(
+        BadRequestException,
+      );
     });
 
     it('debe restituir exitosamente el stock físico y registrar movimiento IN referenciando al OUT original', async () => {
@@ -133,7 +138,14 @@ describe('OrdersService - BE-FIX-INV-08: Restitución física e idempotente de s
         orderNumber: 'ORDCARD1',
         status: OrderStatus.PENDING,
         paymentMethod: PaymentMethod.CARD,
-        items: [{ id: 'item-1', productId: 'prod-1', productVariantId: 'var-1', quantity: 3 }],
+        items: [
+          {
+            id: 'item-1',
+            productId: 'prod-1',
+            productVariantId: 'var-1',
+            quantity: 3,
+          },
+        ],
       };
 
       const outMovement: any = {
@@ -224,7 +236,11 @@ describe('OrdersService - BE-FIX-INV-08: Restitución física e idempotente de s
             }
             return { ...data };
           }),
-          save: jest.fn().mockImplementation((cls: any, entity: any) => Promise.resolve(entity || cls)),
+          save: jest
+            .fn()
+            .mockImplementation((cls: any, entity: any) =>
+              Promise.resolve(entity || cls),
+            ),
         };
         return cb(fakeTx);
       });
@@ -307,7 +323,11 @@ describe('OrdersService - BE-FIX-INV-08: Restitución física e idempotente de s
             if (cls === InventoryDetail) return Promise.resolve(detail);
             return Promise.resolve(null);
           }),
-          save: jest.fn().mockImplementation((cls: any, entity: any) => Promise.resolve(entity || cls)),
+          save: jest
+            .fn()
+            .mockImplementation((cls: any, entity: any) =>
+              Promise.resolve(entity || cls),
+            ),
           create: jest.fn(),
         };
         return cb(fakeTx);
@@ -409,7 +429,10 @@ describe('OrdersService - BE-FIX-INV-08: Restitución física e idempotente de s
                   setLock: jest.fn().mockReturnThis(),
                   where: jest.fn().mockReturnThis(),
                   andWhere: jest.fn().mockReturnThis(),
-                  getOne: jest.fn().mockResolvedValue({ id: 'inv-race-1', stock: detail.stock }),
+                  getOne: jest.fn().mockResolvedValue({
+                    id: 'inv-race-1',
+                    stock: detail.stock,
+                  }),
                 };
               }
               return {
@@ -442,7 +465,11 @@ describe('OrdersService - BE-FIX-INV-08: Restitución física e idempotente de s
               }
               return { ...data };
             }),
-            save: jest.fn().mockImplementation((cls: any, entity: any) => Promise.resolve(entity || cls)),
+            save: jest
+              .fn()
+              .mockImplementation((cls: any, entity: any) =>
+                Promise.resolve(entity || cls),
+              ),
           };
           return cb(fakeTx);
         });

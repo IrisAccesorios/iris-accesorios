@@ -73,7 +73,9 @@ describe('FavoriteCursorUtil', () => {
       const noId = Buffer.from(
         JSON.stringify({ createdAt: sampleDate.toISOString() }),
       ).toString('base64url');
-      expect(() => FavoriteCursorUtil.decode(noId)).toThrow(BadRequestException);
+      expect(() => FavoriteCursorUtil.decode(noId)).toThrow(
+        BadRequestException,
+      );
 
       const noDate = Buffer.from(JSON.stringify({ id: sampleId })).toString(
         'base64url',
@@ -85,7 +87,10 @@ describe('FavoriteCursorUtil', () => {
 
     it('debe lanzar BadRequestException si createdAt es una fecha inválida', () => {
       const invalidDateCursor = Buffer.from(
-        JSON.stringify({ createdAt: 'fecha-totalmente-invalida', id: sampleId }),
+        JSON.stringify({
+          createdAt: 'fecha-totalmente-invalida',
+          id: sampleId,
+        }),
       ).toString('base64url');
       expect(() => FavoriteCursorUtil.decode(invalidDateCursor)).toThrow(
         BadRequestException,
@@ -93,4 +98,3 @@ describe('FavoriteCursorUtil', () => {
     });
   });
 });
-

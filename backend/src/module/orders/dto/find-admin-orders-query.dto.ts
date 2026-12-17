@@ -26,7 +26,8 @@ export class FindAdminOrdersQueryDto {
   channel?: AdminOrderChannel;
 
   @ApiPropertyOptional({
-    description: 'Filtrar por tipo de entrega (HOME_DELIVERY, PICKUP, IN_PERSON_PICKUP, IN_STORE)',
+    description:
+      'Filtrar por tipo de entrega (HOME_DELIVERY, PICKUP, IN_PERSON_PICKUP, IN_STORE)',
     example: 'HOME_DELIVERY',
   })
   @IsOptional()
@@ -37,7 +38,8 @@ export class FindAdminOrdersQueryDto {
   deliveryType?: string;
 
   @ApiPropertyOptional({
-    description: 'Búsqueda por referencia (orderNumber / saleNumber), nombre o correo del cliente',
+    description:
+      'Búsqueda por referencia (orderNumber / saleNumber), nombre o correo del cliente',
   })
   @IsOptional()
   @IsString()

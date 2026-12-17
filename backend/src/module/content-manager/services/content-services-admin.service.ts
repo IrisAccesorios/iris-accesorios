@@ -46,24 +46,22 @@ export class ContentServicesAdminService implements OnModuleInit {
   ) {}
 
   onModuleInit() {
-    this.referenceChecker.registerReferenceProvider(
-      async (assetId: string) => {
-        const activeServices = await this.dataSource
-          .getRepository(ContentService)
-          .find({
-            where: {
-              imageAssetId: assetId,
-              deletedAt: IsNull(),
-            },
-          });
+    this.referenceChecker.registerReferenceProvider(async (assetId: string) => {
+      const activeServices = await this.dataSource
+        .getRepository(ContentService)
+        .find({
+          where: {
+            imageAssetId: assetId,
+            deletedAt: IsNull(),
+          },
+        });
 
-        return activeServices.map((service) => ({
-          sectionName: 'Servicios',
-          referenceId: service.id,
-          detail: `Servicio "${service.title}" en posición ${service.position} (estado: ${service.status})`,
-        }));
-      },
-    );
+      return activeServices.map((service) => ({
+        sectionName: 'Servicios',
+        referenceId: service.id,
+        detail: `Servicio "${service.title}" en posición ${service.position} (estado: ${service.status})`,
+      }));
+    });
   }
 
   /**
@@ -86,10 +84,12 @@ export class ContentServicesAdminService implements OnModuleInit {
   async findById(id: string): Promise<ContentServiceResponseDto> {
     this.validateUUID(id);
 
-    const service = await this.dataSource.getRepository(ContentService).findOne({
-      where: { id, deletedAt: IsNull() },
-      relations: { imageAsset: true },
-    });
+    const service = await this.dataSource
+      .getRepository(ContentService)
+      .findOne({
+        where: { id, deletedAt: IsNull() },
+        relations: { imageAsset: true },
+      });
 
     if (!service) {
       throw new NotFoundException(`Servicio con ID ${id} no encontrado.`);
@@ -386,10 +386,7 @@ export class ContentServicesAdminService implements OnModuleInit {
         target.status = dto.status;
       }
 
-      if (
-        dto.position !== undefined &&
-        dto.position !== target.position
-      ) {
+      if (dto.position !== undefined && dto.position !== target.position) {
         const reordered = ServicePositionNormalizer.normalizeForReorder(
           activeServices,
           id,
@@ -403,7 +400,7 @@ export class ContentServicesAdminService implements OnModuleInit {
 
         if (toUpdate.length > 0) {
           await this.updatePositionsAtomic(
-            toUpdate.map((s) => ({ id: s.id!, position: s.position })),
+            toUpdate.map((s) => ({ id: s.id, position: s.position })),
             queryRunner,
           );
         }
@@ -411,10 +408,7 @@ export class ContentServicesAdminService implements OnModuleInit {
         target.position = dto.position;
       }
 
-      updatedService = await queryRunner.manager.save(
-        ContentService,
-        target,
-      );
+      updatedService = await queryRunner.manager.save(ContentService, target);
 
       if (!updatedService.imageAsset && updatedService.imageAssetId) {
         const loadedAsset = await queryRunner.manager.findOne(
@@ -448,14 +442,11 @@ export class ContentServicesAdminService implements OnModuleInit {
       previousAssetIdCandidate !== updatedService.imageAssetId
     ) {
       try {
-        const canDelete =
-          await this.referenceChecker.canDeleteAsset(
-            previousAssetIdCandidate,
-          );
+        const canDelete = await this.referenceChecker.canDeleteAsset(
+          previousAssetIdCandidate,
+        );
         if (canDelete) {
-          await this.referenceChecker.deleteAsset(
-            previousAssetIdCandidate,
-          );
+          await this.referenceChecker.deleteAsset(previousAssetIdCandidate);
         }
       } catch (cleanupError) {
         this.logger.warn(
@@ -547,7 +538,7 @@ export class ContentServicesAdminService implements OnModuleInit {
 
         if (toUpdate.length > 0) {
           await this.updatePositionsAtomic(
-            toUpdate.map((s) => ({ id: s.id!, position: s.position })),
+            toUpdate.map((s) => ({ id: s.id, position: s.position })),
             queryRunner,
           );
         }
@@ -714,7 +705,9 @@ export class ContentServicesAdminService implements OnModuleInit {
         id,
       );
     if (!isUUID) {
-      throw new BadRequestException('El ID del servicio debe ser un UUID válido.');
+      throw new BadRequestException(
+        'El ID del servicio debe ser un UUID válido.',
+      );
     }
   }
 }

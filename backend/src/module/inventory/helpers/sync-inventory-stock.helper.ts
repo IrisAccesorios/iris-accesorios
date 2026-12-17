@@ -21,12 +21,16 @@ export async function syncInventoryStockAndProduct(
     typeof manager.find === 'function'
       ? await manager.find(InventoryDetail, { where: { inventoryId } })
       : typeof (manager as any).getRepository === 'function'
-      ? await (manager as any).getRepository(InventoryDetail).find({ where: { inventoryId } })
-      : [];
+        ? await (manager as any)
+            .getRepository(InventoryDetail)
+            .find({ where: { inventoryId } })
+        : [];
 
   let inventory: Inventory | null = null;
   if (typeof manager.findOne === 'function') {
-    inventory = await manager.findOne(Inventory, { where: { id: inventoryId } });
+    inventory = await manager.findOne(Inventory, {
+      where: { id: inventoryId },
+    });
   }
 
   if (!inventory && typeof manager.createQueryBuilder === 'function') {

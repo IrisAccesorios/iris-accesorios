@@ -21,8 +21,7 @@ export class EcommerceProductsController {
 
   @Get()
   @ApiOperation({
-    summary:
-      'Obtener catálogo público de productos para e-commerce v1.2',
+    summary: 'Obtener catálogo público de productos para e-commerce v1.2',
     description:
       'Permite búsqueda y filtros combinados por catálogo (A: indumentaria, B: joyería, C: general).\n' +
       '• Semántica OR intra-grupo: multiples valores en el mismo filtro (ej. brands=Nike,Adidas o colors=Negro,Blanco) aplican operador OR.\n' +

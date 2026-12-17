@@ -8,7 +8,7 @@ import {
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiHeader } from '@nestjs/swagger';
 import { OrdersService } from './orders.service';
-import { CheckoutDto } from './dto/checkout.dto';
+import { CheckoutPreviewDto } from './dto/checkout.dto';
 import { OptionalCustomerJwtAuthGuard } from '../customers/guards/optional-customer-jwt-auth.guard';
 import { OrderErrorResponseDto } from './dto/order-error-response.dto';
 
@@ -22,7 +22,7 @@ export class EcommerceCheckoutController {
   @ApiOperation({
     summary: 'Obtener previsualización del checkout sin efectos secundarios',
     description:
-      'Calcula productos, variantes, stock, descuentos, costo de envío y total final. Admite compras directas (BUY_NOW) o mediante carrito (CART) para clientes autenticados o compradores invitados. Retorna montos formateados como string decimal con dos posiciones.',
+      'Calcula productos, variantes, stock, descuentos vigentes, costo de envío, total final en USD y los métodos de pago habilitados según la modalidad de entrega (WOMPI en línea si WOMPI_ENABLED=true y total >= 0.01 USD; PAY_AT_STORE únicamente en STORE_PICKUP si Iris lo autoriza; CARD excluido permanentemente). No genera escrituras en BD.',
   })
   @ApiHeader({
     name: 'x-cart-token',
@@ -39,10 +39,18 @@ export class EcommerceCheckoutController {
         data: {
           type: 'object',
           properties: {
+            currency: { type: 'string', example: 'USD' },
+            minimumOnlineAmount: { type: 'string', example: '0.01' },
+            wompiEligible: { type: 'boolean', example: true },
+            availablePaymentMethods: {
+              type: 'array',
+              items: { type: 'string', enum: ['WOMPI', 'PAY_AT_STORE'] },
+              example: ['WOMPI'],
+            },
             subtotal: { type: 'string', example: '100.00' },
             discountTotal: { type: 'string', example: '10.00' },
             shippingTotal: { type: 'string', example: '4.00' },
-            total: { type: 'string', example: '95.00' },
+            total: { type: 'string', example: '94.00' },
             freeShippingApplied: { type: 'boolean', example: false },
           },
         },
@@ -53,26 +61,30 @@ export class EcommerceCheckoutController {
     status: 400,
     type: OrderErrorResponseDto,
     description:
-      'Error por datos de contacto inválidos (INVALID_CONTACT_PHONE), datos de entrega incompletos o combinación inválida de pago y método de envío',
+      'Error por datos inválidos (INVALID_CONTACT_PHONE, INVALID_DELIVERY_DATA), método rechazado por política (WOMPI_PAYMENT_DISABLED, HISTORICAL_PAYMENT_METHOD_DEPRECATED, PAY_AT_STORE_DISABLED_BY_POLICY, INVALID_PAYMENT_COMBINATION) o producto no disponible/publicado',
   })
   @ApiResponse({
     status: 409,
     type: OrderErrorResponseDto,
     description:
-      'Conflicto debido a cambio de precios (PRICE_CHANGED) o falta de stock disponible (STOCK_CONFLICT)',
+      'Conflicto debido a cambio de precios/promoción vencida (PRICE_CHANGED) o falta de stock disponible (STOCK_CONFLICT)',
   })
   @ApiResponse({
     status: 422,
     type: OrderErrorResponseDto,
     description:
-      'Sucursal no disponible para retiro o regla de negocio no procesable',
+      'Monto mínimo en USD (< 0.01) no alcanzado para WOMPI (PAYMENT_METHOD_NOT_ALLOWED) o regla de negocio no procesable',
   })
   async preview(
-    @Body() checkoutDto: CheckoutDto,
+    @Body() checkoutDto: CheckoutPreviewDto,
     @Req() req: any,
     @Headers('x-cart-token') xCartToken?: string,
   ) {
     const userId = req.user?.id;
-    return this.ordersService.checkoutPreview(checkoutDto, userId, xCartToken);
+    return this.ordersService.checkoutPreview(
+      checkoutDto as any,
+      userId,
+      xCartToken,
+    );
   }
 }

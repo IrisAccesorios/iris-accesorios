@@ -1,8 +1,6 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class AddCustomerFavoritesScaleIndexes1793620800000
-  implements MigrationInterface
-{
+export class AddCustomerFavoritesScaleIndexes1793620800000 implements MigrationInterface {
   name = 'AddCustomerFavoritesScaleIndexes1793620800000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
@@ -25,4 +23,3 @@ export class AddCustomerFavoritesScaleIndexes1793620800000
     `);
   }
 }
-

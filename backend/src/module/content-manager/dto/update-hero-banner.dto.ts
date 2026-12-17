@@ -21,7 +21,10 @@ export class UpdateHeroBannerDto {
   @IsUUID('4', { message: 'imageAssetId debe ser un UUID v4 válido.' })
   imageAssetId?: string;
 
-  @ApiPropertyOptional({ description: 'UUID de asset móvil; enviar null para retirar la variante móvil' })
+  @ApiPropertyOptional({
+    description:
+      'UUID de asset móvil; enviar null para retirar la variante móvil',
+  })
   @IsOptional()
   @IsUUID('4')
   mobileImageAssetId?: string | null;

@@ -220,8 +220,8 @@ describe('OrdersService', () => {
         }),
       });
 
-      mockOrderRepository.manager.transaction.mockImplementation(async (cb: any) =>
-        cb(fakeTx),
+      mockOrderRepository.manager.transaction.mockImplementation(
+        async (cb: any) => cb(fakeTx),
       );
 
       const cashierActor = {
@@ -265,9 +265,13 @@ describe('OrdersService', () => {
       expect(auditEntries[0].entity.changedById).toBe('cashier-uuid-1');
       expect(auditEntries[0].entity.notes).toContain('Código retiro: RET-4412');
       expect(auditEntries[0].entity.notes).toContain('Documento cotejado: DUI');
-      expect(auditEntries[0].entity.notes).toContain('Ref. Pago: REC-STORE-9988');
+      expect(auditEntries[0].entity.notes).toContain(
+        'Ref. Pago: REC-STORE-9988',
+      );
 
-      expect(mockEventsPublisher.publishOrderStatusChanged).toHaveBeenCalledTimes(1);
+      expect(
+        mockEventsPublisher.publishOrderStatusChanged,
+      ).toHaveBeenCalledTimes(1);
     });
 
     it('debe completar la entrega presencial cuando el pago ya estaba previamente aprobado', async () => {
@@ -307,8 +311,8 @@ describe('OrdersService', () => {
         })),
       });
 
-      mockOrderRepository.manager.transaction.mockImplementation(async (cb: any) =>
-        cb(fakeTx),
+      mockOrderRepository.manager.transaction.mockImplementation(
+        async (cb: any) => cb(fakeTx),
       );
 
       const cashierActor = {
@@ -328,7 +332,9 @@ describe('OrdersService', () => {
 
       expect(result.status).toBe(OrderStatus.DELIVERED);
       expect(existingPayment.status).toBe(PaymentStatus.APPROVED);
-      expect(mockEventsPublisher.publishOrderStatusChanged).toHaveBeenCalledTimes(1);
+      expect(
+        mockEventsPublisher.publishOrderStatusChanged,
+      ).toHaveBeenCalledTimes(1);
     });
 
     it('debe rechazar con BadRequestException si el codigo de orden esta vacio', async () => {
@@ -367,8 +373,8 @@ describe('OrdersService', () => {
         }),
       });
 
-      mockOrderRepository.manager.transaction.mockImplementation(async (cb: any) =>
-        cb(fakeTx),
+      mockOrderRepository.manager.transaction.mockImplementation(
+        async (cb: any) => cb(fakeTx),
       );
 
       const cashierActor = {
@@ -417,8 +423,8 @@ describe('OrdersService', () => {
         }),
       });
 
-      mockOrderRepository.manager.transaction.mockImplementation(async (cb: any) =>
-        cb(fakeTx),
+      mockOrderRepository.manager.transaction.mockImplementation(
+        async (cb: any) => cb(fakeTx),
       );
 
       const cashierActor = {
@@ -470,8 +476,8 @@ describe('OrdersService', () => {
         }),
       });
 
-      mockOrderRepository.manager.transaction.mockImplementation(async (cb: any) =>
-        cb(fakeTx),
+      mockOrderRepository.manager.transaction.mockImplementation(
+        async (cb: any) => cb(fakeTx),
       );
 
       const cashierActor = {
@@ -514,8 +520,8 @@ describe('OrdersService', () => {
         }),
       });
 
-      mockOrderRepository.manager.transaction.mockImplementation(async (cb: any) =>
-        cb(fakeTx),
+      mockOrderRepository.manager.transaction.mockImplementation(
+        async (cb: any) => cb(fakeTx),
       );
 
       const cashierActor = {
@@ -540,8 +546,8 @@ describe('OrdersService', () => {
         findOne: jest.fn().mockResolvedValue(null),
       });
 
-      mockOrderRepository.manager.transaction.mockImplementation(async (cb: any) =>
-        cb(fakeTx),
+      mockOrderRepository.manager.transaction.mockImplementation(
+        async (cb: any) => cb(fakeTx),
       );
 
       await expect(
@@ -602,8 +608,8 @@ describe('OrdersService', () => {
         }),
       });
 
-      mockOrderRepository.manager.transaction.mockImplementation(async (cb: any) =>
-        cb(fakeTx),
+      mockOrderRepository.manager.transaction.mockImplementation(
+        async (cb: any) => cb(fakeTx),
       );
 
       const cashierActor = {
@@ -644,8 +650,8 @@ describe('OrdersService', () => {
         }),
       });
 
-      mockOrderRepository.manager.transaction.mockImplementation(async (cb: any) =>
-        cb(fakeTx),
+      mockOrderRepository.manager.transaction.mockImplementation(
+        async (cb: any) => cb(fakeTx),
       );
 
       const cashierActor = {
@@ -664,7 +670,9 @@ describe('OrdersService', () => {
 
       expect(result.status).toBe(OrderStatus.DELIVERED);
       expect(fakeTx.save).not.toHaveBeenCalled();
-      expect(mockEventsPublisher.publishOrderStatusChanged).not.toHaveBeenCalled();
+      expect(
+        mockEventsPublisher.publishOrderStatusChanged,
+      ).not.toHaveBeenCalled();
     });
 
     it('debe rechazar con ForbiddenException si el cajero pertenece a una sucursal distinta a la de retiro', async () => {
@@ -687,8 +695,8 @@ describe('OrdersService', () => {
         }),
       });
 
-      mockOrderRepository.manager.transaction.mockImplementation(async (cb: any) =>
-        cb(fakeTx),
+      mockOrderRepository.manager.transaction.mockImplementation(
+        async (cb: any) => cb(fakeTx),
       );
 
       const cashierFromBranchB = {
@@ -729,8 +737,8 @@ describe('OrdersService', () => {
         }),
       });
 
-      mockOrderRepository.manager.transaction.mockImplementation(async (cb: any) =>
-        cb(fakeTx),
+      mockOrderRepository.manager.transaction.mockImplementation(
+        async (cb: any) => cb(fakeTx),
       );
 
       const warehouseActor = {
@@ -776,11 +784,13 @@ describe('OrdersService', () => {
           if (cls === Payment) return existingPayment;
           return null;
         }),
-        save: jest.fn().mockRejectedValue(new Error('Fallo crítico de conexión SQL')),
+        save: jest
+          .fn()
+          .mockRejectedValue(new Error('Fallo crítico de conexión SQL')),
       });
 
-      mockOrderRepository.manager.transaction.mockImplementation(async (cb: any) =>
-        cb(fakeTx),
+      mockOrderRepository.manager.transaction.mockImplementation(
+        async (cb: any) => cb(fakeTx),
       );
 
       const cashierActor = {
@@ -799,7 +809,9 @@ describe('OrdersService', () => {
         ),
       ).rejects.toThrow('Fallo crítico de conexión SQL');
 
-      expect(mockEventsPublisher.publishOrderStatusChanged).not.toHaveBeenCalled();
+      expect(
+        mockEventsPublisher.publishOrderStatusChanged,
+      ).not.toHaveBeenCalled();
     });
   });
 });

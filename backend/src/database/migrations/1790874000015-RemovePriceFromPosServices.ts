@@ -12,7 +12,7 @@ export class RemovePriceFromPosServices1790874000015 implements MigrationInterfa
       if (Number(rows[0]?.populated ?? 0) > 0) {
         throw new Error(
           'pos_services.price contiene precios existentes. No se elimina la columna: ' +
-          'haga antes una migración de conservación/traspaso auditada.',
+            'haga antes una migración de conservación/traspaso auditada.',
         );
       }
       await queryRunner.query(`ALTER TABLE "pos_services" DROP COLUMN "price"`);

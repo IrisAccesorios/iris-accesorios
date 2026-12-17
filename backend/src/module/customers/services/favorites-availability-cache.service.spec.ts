@@ -25,7 +25,7 @@ describe('FavoritesAvailabilityCacheService', () => {
       variants: [],
       selectedBranchId: null,
       availableInOtherBranches: false,
-    } as any);
+    }) as any;
 
   beforeEach(() => {
     service = new FavoritesAvailabilityCacheService();
@@ -144,7 +144,11 @@ describe('FavoritesAvailabilityCacheService', () => {
 
       // Simular un evento ocurrido en el presente o futuro
       const freshTimestamp = Date.now() + 1000;
-      const invalidated = service.invalidate('prod-fresh', null, freshTimestamp);
+      const invalidated = service.invalidate(
+        'prod-fresh',
+        null,
+        freshTimestamp,
+      );
 
       expect(invalidated).toBe(true);
       expect(service.get('prod-fresh', null)).toBeNull();
@@ -153,4 +157,3 @@ describe('FavoritesAvailabilityCacheService', () => {
     });
   });
 });
-

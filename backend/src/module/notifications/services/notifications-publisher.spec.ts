@@ -62,7 +62,7 @@ describe('NotificationsPublisher & Creation Unit Tests', () => {
       referenceType: 'Order',
     };
 
-    const result = await service.publish(dto as any);
+    const result = await service.publish(dto);
 
     expect(result).toBeDefined();
     expect(result.id).toBe('notif-uuid-1111');
@@ -86,7 +86,7 @@ describe('NotificationsPublisher & Creation Unit Tests', () => {
       readAt: new Date() as any, // override attempt
     };
 
-    const result = await service.publish(dto as any);
+    const result = await service.publish(dto);
 
     expect(result.isRead).toBe(false);
     expect(result.readAt).toBeNull();
@@ -101,7 +101,9 @@ describe('NotificationsPublisher & Creation Unit Tests', () => {
       message: 'Tu pedido ha sido despachado.',
     };
 
-    await expect(service.publish(dto as any)).rejects.toThrow(NotFoundException);
+    await expect(service.publish(dto as any)).rejects.toThrow(
+      NotFoundException,
+    );
   });
 
   it('should throw BadRequestException if module is not in the ERP application catalog', async () => {
@@ -113,7 +115,9 @@ describe('NotificationsPublisher & Creation Unit Tests', () => {
       message: 'Tu pedido ha sido despachado.',
     };
 
-    await expect(service.publish(dto as any)).rejects.toThrow(BadRequestException);
+    await expect(service.publish(dto as any)).rejects.toThrow(
+      BadRequestException,
+    );
   });
 
   it('should throw BadRequestException if referenceId is provided without referenceType', async () => {
@@ -127,7 +131,9 @@ describe('NotificationsPublisher & Creation Unit Tests', () => {
       // referenceType missing
     };
 
-    await expect(service.publish(dto as any)).rejects.toThrow(BadRequestException);
+    await expect(service.publish(dto as any)).rejects.toThrow(
+      BadRequestException,
+    );
   });
 
   it('should throw BadRequestException if referenceType is provided without referenceId', async () => {
@@ -141,6 +147,8 @@ describe('NotificationsPublisher & Creation Unit Tests', () => {
       // referenceId missing
     };
 
-    await expect(service.publish(dto as any)).rejects.toThrow(BadRequestException);
+    await expect(service.publish(dto as any)).rejects.toThrow(
+      BadRequestException,
+    );
   });
 });

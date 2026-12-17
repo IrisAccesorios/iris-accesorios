@@ -32,7 +32,10 @@ export class FavoritesAvailabilityCacheService {
   private readonly defaultTtlMs = 60_000;
 
   private buildKey(productId: string, branchId?: string | null): string {
-    const branchKey = branchId && branchId !== 'null' && branchId !== 'undefined' ? branchId : 'global';
+    const branchKey =
+      branchId && branchId !== 'null' && branchId !== 'undefined'
+        ? branchId
+        : 'global';
     return `${productId}:${branchKey}`;
   }
 
@@ -113,7 +116,11 @@ export class FavoritesAvailabilityCacheService {
     const matchingKeys: string[] = [];
     for (const [key, entry] of this.cache.entries()) {
       if (entry.productId === productId) {
-        if (!branchId || entry.branchId === branchId || entry.branchId === null) {
+        if (
+          !branchId ||
+          entry.branchId === branchId ||
+          entry.branchId === null
+        ) {
           matchingKeys.push(key);
         }
       }
@@ -160,7 +167,9 @@ export class FavoritesAvailabilityCacheService {
     const size = this.cache.size;
     this.cache.clear();
     this.invalidations += size;
-    this.logger.log(`[FavoritesCache] Cache purgado completamente (${size} entradas eliminadas)`);
+    this.logger.log(
+      `[FavoritesCache] Cache purgado completamente (${size} entradas eliminadas)`,
+    );
   }
 
   /**
@@ -187,4 +196,3 @@ export class FavoritesAvailabilityCacheService {
     this.staleEventsRejected = 0;
   }
 }
-

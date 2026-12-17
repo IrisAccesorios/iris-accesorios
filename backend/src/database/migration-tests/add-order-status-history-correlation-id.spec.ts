@@ -11,7 +11,9 @@ describe('AddOrderStatusHistoryCorrelationId1795100000000', () => {
     expect(query).toHaveBeenCalledTimes(1);
     const sql = query.mock.calls[0][0] as string;
     expect(sql).toContain('ALTER TABLE "public"."order_status_history"');
-    expect(sql).toContain('ADD COLUMN IF NOT EXISTS "correlation_id" character varying(100)');
+    expect(sql).toContain(
+      'ADD COLUMN IF NOT EXISTS "correlation_id" character varying(100)',
+    );
     expect(sql).not.toMatch(/\bUPDATE\b|\bDELETE\b|\bNOT NULL\b/i);
   });
 
@@ -23,6 +25,8 @@ describe('AddOrderStatusHistoryCorrelationId1795100000000', () => {
 
     expect(query).toHaveBeenCalledTimes(2);
     expect(query.mock.calls[0][0]).toContain('RAISE EXCEPTION');
-    expect(query.mock.calls[1][0]).toContain('DROP COLUMN IF EXISTS "correlation_id"');
+    expect(query.mock.calls[1][0]).toContain(
+      'DROP COLUMN IF EXISTS "correlation_id"',
+    );
   });
 });

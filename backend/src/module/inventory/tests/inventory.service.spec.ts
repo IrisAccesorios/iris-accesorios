@@ -250,6 +250,35 @@ describe('InventoryService', () => {
         }),
       );
     });
+
+    it('FE-04: inventario vinculado solo a producto DISCONTINUED con stock debe reportar canPublish: true e isPublished: false', async () => {
+      inventoryRepository.findAllPaginated!.mockResolvedValue([
+        [
+          {
+            ...mockInventory,
+            id: 'inv-discontinued-only',
+            status: InventoryStatus.ACTIVE,
+            totalStock: 10,
+            product: {
+              id: 'prod-disc-old',
+              status: 'DISCONTINUED',
+              deletedAt: null,
+            } as any,
+          },
+        ],
+        1,
+      ]);
+
+      const result = await service.findAll({ page: 1, limit: 20 });
+      expect(result.data[0]).toEqual(
+        expect.objectContaining({
+          id: 'inv-discontinued-only',
+          isPublished: false,
+          canPublish: true,
+          catalogProductId: null,
+        }),
+      );
+    });
   });
 
   describe('findOne', () => {
@@ -1127,7 +1156,9 @@ describe('InventoryService', () => {
         id: 'inv-iris-1',
         productName: 'Anillo Iris',
       });
-      inventoryDetailRepository.findByInventoryId.mockResolvedValue([irisDetail]);
+      inventoryDetailRepository.findByInventoryId.mockResolvedValue([
+        irisDetail,
+      ]);
 
       const details = await service.findDetails('inv-iris-1');
       expect(details).toHaveLength(1);

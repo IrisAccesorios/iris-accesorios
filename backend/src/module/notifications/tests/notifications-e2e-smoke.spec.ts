@@ -80,7 +80,11 @@ describe('Notifications Module Integral E2E Smoke Test', () => {
             updatedCount++;
           }
         }
-        return { requestedCount: ids.length, updatedCount, alreadyReadCount: ids.length - updatedCount };
+        return {
+          requestedCount: ids.length,
+          updatedCount,
+          alreadyReadCount: ids.length - updatedCount,
+        };
       }),
 
       markAllAsRead: jest.fn(async () => {
@@ -105,7 +109,10 @@ describe('Notifications Module Integral E2E Smoke Test', () => {
     };
 
     const mockUserRepository = {
-      findOne: jest.fn(async () => ({ id: userId, email: 'smoke@example.com' })),
+      findOne: jest.fn(async () => ({
+        id: userId,
+        email: 'smoke@example.com',
+      })),
     };
 
     const mockOrdersPort = {
@@ -162,7 +169,10 @@ describe('Notifications Module Integral E2E Smoke Test', () => {
     expect(unreadRes.count).toBe(1);
 
     // 3. Listar unread
-    let unreadList = await service.findUnread(userId, { page: 1, limit: 5 } as any);
+    const unreadList = await service.findUnread(userId, {
+      page: 1,
+      limit: 5,
+    } as any);
     expect(unreadList.items).toHaveLength(1);
 
     // 4. Marcar individual como leída
@@ -206,7 +216,10 @@ describe('Notifications Module Integral E2E Smoke Test', () => {
 
     // 8. Soft Delete y verificar exclusión
     await service.softDelete('notif-1', userId);
-    const historyList = await service.findAll(userId, { page: 1, limit: 10 } as any);
+    const historyList = await service.findAll(userId, {
+      page: 1,
+      limit: 10,
+    } as any);
     expect(historyList.items).toHaveLength(2); // notif-1 excluded
   });
 });

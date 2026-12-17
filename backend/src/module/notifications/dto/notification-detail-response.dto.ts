@@ -16,7 +16,8 @@ export class NotificationDetailResponseDto {
   userId!: string;
 
   @ApiProperty({
-    description: 'Módulo de origen del catálogo del ERP (ej. ORDERS, INVENTORY, CUSTOMERS)',
+    description:
+      'Módulo de origen del catálogo del ERP (ej. ORDERS, INVENTORY, CUSTOMERS)',
     example: 'ORDERS',
   })
   module!: string;
@@ -47,7 +48,8 @@ export class NotificationDetailResponseDto {
   priority!: NotificationPriority;
 
   @ApiProperty({
-    description: 'Estado funcional de la notificación (NEW, IN_REVIEW, RESOLVED)',
+    description:
+      'Estado funcional de la notificación (NEW, IN_REVIEW, RESOLVED)',
     enum: NotificationStatus,
     example: NotificationStatus.NEW,
   })
@@ -67,27 +69,31 @@ export class NotificationDetailResponseDto {
   readAt?: Date | null;
 
   @ApiPropertyOptional({
-    description: 'Identificador de la entidad de referencia asociada (UUID u otro string)',
+    description:
+      'Identificador de la entidad de referencia asociada (UUID u otro string)',
     example: 'd8c23d4e-b5f7-4c07-96a8-a28efbc2e541',
     nullable: true,
   })
   referenceId?: string | null;
 
   @ApiPropertyOptional({
-    description: 'Tipo o nombre del modelo de la entidad de referencia (ej. Order, Product)',
+    description:
+      'Tipo o nombre del modelo de la entidad de referencia (ej. Order, Product)',
     example: 'Order',
     nullable: true,
   })
   referenceType?: string | null;
 
   @ApiProperty({
-    description: 'Fecha y hora de creación de la notificación en formato ISO 8601',
+    description:
+      'Fecha y hora de creación de la notificación en formato ISO 8601',
     example: '2026-09-26T12:00:00.000Z',
   })
   createdAt!: Date;
 
   @ApiProperty({
-    description: 'Fecha y hora de última actualización de la notificación en formato ISO 8601',
+    description:
+      'Fecha y hora de última actualización de la notificación en formato ISO 8601',
     example: '2026-09-26T12:00:00.000Z',
   })
   updatedAt!: Date;

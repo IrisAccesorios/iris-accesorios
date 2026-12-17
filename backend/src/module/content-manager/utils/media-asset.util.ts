@@ -25,7 +25,12 @@ export class MediaAssetUtil {
 
     let sanitized = path.basename(rawName.trim());
     sanitized = sanitized.replace(/\.\.+[/\\]/g, '');
-    sanitized = sanitized.replace(/[\x00-\x1F\x7F\r\n]/g, '');
+    sanitized = [...sanitized]
+      .filter((ch) => {
+        const code = ch.charCodeAt(0);
+        return code > 0x1f && code !== 0x7f;
+      })
+      .join('');
     sanitized = sanitized.replace(/[^a-zA-Z0-9.\-_ ]/g, '_').trim();
 
     if (!sanitized || sanitized === '.' || sanitized === '..') {

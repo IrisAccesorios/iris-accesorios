@@ -55,7 +55,9 @@ export class PermissionsResolverService {
     const visualRoles = this.extractVisualRoles(roles);
 
     if (isPrivileged) {
-      const assignedModules = Object.keys(MODULE_TO_PERMISSIONS_MAP) as ModuleCode[];
+      const assignedModules = Object.keys(
+        MODULE_TO_PERMISSIONS_MAP,
+      ) as ModuleCode[];
       return {
         isPrivileged: true,
         assignedModules,
@@ -65,7 +67,11 @@ export class PermissionsResolverService {
     }
 
     // Roles no privilegiados (EMPLEADO, VENDEDOR) poseen 0 permisos por herencia
-    if (!moduleCodes || !Array.isArray(moduleCodes) || moduleCodes.length === 0) {
+    if (
+      !moduleCodes ||
+      !Array.isArray(moduleCodes) ||
+      moduleCodes.length === 0
+    ) {
       return {
         isPrivileged: false,
         assignedModules: [],

@@ -41,9 +41,7 @@ import { CurrentUserContext } from '../interfaces/user-context.interface';
 )
 @Controller('admin/content/legal/privacy')
 export class ContentPrivacyAdminController {
-  constructor(
-    private readonly contentPrivacyService: ContentPrivacyService,
-  ) {}
+  constructor(private readonly contentPrivacyService: ContentPrivacyService) {}
 
   private extractUserContext(req: any): CurrentUserContext {
     return {
@@ -64,7 +62,8 @@ export class ContentPrivacyAdminController {
   })
   @ApiResponse({
     status: 200,
-    description: 'Documento administrativo de Política de Privacidad obtenido exitosamente.',
+    description:
+      'Documento administrativo de Política de Privacidad obtenido exitosamente.',
     type: PrivacyAdminResponseDto,
   })
   @ApiResponse({
@@ -83,7 +82,9 @@ export class ContentPrivacyAdminController {
     status: 500,
     description: 'Error interno en el servidor.',
   })
-  async getAdminPrivacy(): Promise<PrivacyEnvelopeDto<PrivacyAdminResponseDto>> {
+  async getAdminPrivacy(): Promise<
+    PrivacyEnvelopeDto<PrivacyAdminResponseDto>
+  > {
     const privacy = await this.contentPrivacyService.getAdminPrivacy();
     return PrivacyEnvelopeDto.wrap(privacy);
   }
@@ -106,7 +107,8 @@ export class ContentPrivacyAdminController {
   })
   @ApiResponse({
     status: 400,
-    description: 'Estructura JSON inválida, etiquetas HTML detectadas o error en el orden de secciones.',
+    description:
+      'Estructura JSON inválida, etiquetas HTML detectadas o error en el orden de secciones.',
   })
   @ApiResponse({
     status: 401,
@@ -129,7 +131,10 @@ export class ContentPrivacyAdminController {
     @Req() req: any,
   ): Promise<PrivacyEnvelopeDto<PrivacyAdminResponseDto>> {
     const userContext = this.extractUserContext(req);
-    const updated = await this.contentPrivacyService.updatePrivacyDraft(dto, userContext);
+    const updated = await this.contentPrivacyService.updatePrivacyDraft(
+      dto,
+      userContext,
+    );
     return PrivacyEnvelopeDto.wrap(updated);
   }
 
@@ -159,13 +164,16 @@ export class ContentPrivacyAdminController {
   })
   @ApiResponse({
     status: 409,
-    description: 'Conflicto: No se puede publicar una Política de Privacidad vacía o sin secciones válidas.',
+    description:
+      'Conflicto: No se puede publicar una Política de Privacidad vacía o sin secciones válidas.',
   })
   @ApiResponse({
     status: 500,
     description: 'Error interno en el servidor.',
   })
-  async publishPrivacy(@Req() req: any): Promise<PrivacyEnvelopeDto<{ message: string }>> {
+  async publishPrivacy(
+    @Req() req: any,
+  ): Promise<PrivacyEnvelopeDto<{ message: string }>> {
     const userContext = this.extractUserContext(req);
     await this.contentPrivacyService.publishPrivacy(userContext);
     return PrivacyEnvelopeDto.wrap({

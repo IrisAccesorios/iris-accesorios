@@ -17,7 +17,7 @@ export const LOGO_MAX_SIZE_BYTES = 1024 * 1024;
 export const LOGO_STORAGE_PREFIX = 'content/logo';
 export const LOGO_SINGLETON_KEY = 1;
 export const LOGO_PLACEMENTS = ['erp', 'store_header', 'store_footer'] as const;
-export type LogoPlacement = typeof LOGO_PLACEMENTS[number];
+export type LogoPlacement = (typeof LOGO_PLACEMENTS)[number];
 
 export const CONTENT_SERVICE_ALLOWED_MIME_TYPES = [
   'image/jpeg',

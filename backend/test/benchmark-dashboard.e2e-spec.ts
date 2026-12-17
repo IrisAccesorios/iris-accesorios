@@ -400,8 +400,12 @@ describe('Dashboard Performance Benchmarking & p95 SLA Verification (Load Test)'
           provide: DashboardService,
           useValue: {
             getOverview: jest.fn(),
-            getCustomerRetention: jest.fn().mockResolvedValue(mockRetentionPayload),
-            getCustomerRetentionMetrics: jest.fn().mockResolvedValue(mockRetentionPayload),
+            getCustomerRetention: jest
+              .fn()
+              .mockResolvedValue(mockRetentionPayload),
+            getCustomerRetentionMetrics: jest
+              .fn()
+              .mockResolvedValue(mockRetentionPayload),
           },
         },
         DashboardOverviewService,
@@ -496,7 +500,7 @@ describe('Dashboard Performance Benchmarking & p95 SLA Verification (Load Test)'
 
     // Warmup
     for (let w = 0; w < 5; w++) {
-      await request(app.getHttpServer() as any)
+      await request(app.getHttpServer())
         .get(endpoint)
         .set('Authorization', `Bearer ${adminToken}`)
         .query(queryParams || {});
@@ -510,7 +514,7 @@ describe('Dashboard Performance Benchmarking & p95 SLA Verification (Load Test)'
         remainingRequests--;
         const reqStart = process.hrtime.bigint();
         try {
-          const res = await request(app.getHttpServer() as any)
+          const res = await request(app.getHttpServer())
             .get(endpoint)
             .set('Authorization', `Bearer ${adminToken}`)
             .query(queryParams || {});
@@ -553,8 +557,7 @@ describe('Dashboard Performance Benchmarking & p95 SLA Verification (Load Test)'
     const p95Ms = getPercentile(95);
     const p99Ms = getPercentile(99);
     const sumMs = latenciesMs.reduce((acc, curr) => acc + curr, 0);
-    const avgMs =
-      Math.round((sumMs / (latenciesMs.length || 1)) * 100) / 100;
+    const avgMs = Math.round((sumMs / (latenciesMs.length || 1)) * 100) / 100;
     const rps =
       Math.round((latenciesMs.length / (totalDurationSec || 1)) * 10) / 10;
     const slaCompliant = p95Ms <= targetSlaMs;
@@ -700,23 +703,31 @@ describe('Dashboard Performance Benchmarking & p95 SLA Verification (Load Test)'
   }, 30000);
 
   afterAll(() => {
-    console.log('\n==================================================================================================');
-    console.log('                          DASHBOARD SRE BENCHMARK RESULTS (p95 SLA)                               ');
-    console.log('==================================================================================================');
+    console.log(
+      '\n==================================================================================================',
+    );
+    console.log(
+      '                          DASHBOARD SRE BENCHMARK RESULTS (p95 SLA)                               ',
+    );
+    console.log(
+      '==================================================================================================',
+    );
     console.table(
       benchmarkResults.map((r) => ({
         Endpoint: r.endpoint,
         'Target p95': `<= ${r.targetSlaMs} ms`,
         'Reqs / Conc': `${r.totalRequests} / ${r.concurrency}`,
         'p50 (Med)': `${r.p50Ms} ms`,
-        'p90': `${r.p90Ms} ms`,
+        p90: `${r.p90Ms} ms`,
         'p95 (SLA)': `${r.p95Ms} ms`,
-        'p99': `${r.p99Ms} ms`,
-        'Avg': `${r.avgMs} ms`,
-        'RPS': r.rps,
+        p99: `${r.p99Ms} ms`,
+        Avg: `${r.avgMs} ms`,
+        RPS: r.rps,
         SLA: r.slaCompliant ? 'PASS (Compliant)' : 'FAIL',
       })),
     );
-    console.log('==================================================================================================\n');
+    console.log(
+      '==================================================================================================\n',
+    );
   });
 });

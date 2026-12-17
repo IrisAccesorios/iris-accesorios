@@ -28,7 +28,8 @@ export class PublicPrivacyResponseDto {
   title!: string;
 
   @ApiProperty({
-    description: 'Secciones estructuradas publicadas para despliegue en storefront',
+    description:
+      'Secciones estructuradas publicadas para despliegue en storefront',
     type: () => [LegalSectionDto],
   })
   sections!: LegalSectionDto[];

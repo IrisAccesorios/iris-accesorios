@@ -15,7 +15,8 @@ import { AdjustmentReason } from '../enums/adjustment-reason.enum';
 export class AdjustInventoryDto {
   @ApiPropertyOptional({
     format: 'uuid',
-    description: 'ID de la sucursal objetivo (opcional si se infiere del detalle o token)',
+    description:
+      'ID de la sucursal objetivo (opcional si se infiere del detalle o token)',
     example: '123e4567-e89b-12d3-a456-426614174000',
   })
   @IsOptional()
@@ -48,7 +49,8 @@ export class AdjustInventoryDto {
 
   @ApiProperty({
     example: -5,
-    description: 'Cantidad entera del ajuste (positivo = entrada/hallazgo, negativo = merma/daño). No puede ser 0.',
+    description:
+      'Cantidad entera del ajuste (positivo = entrada/hallazgo, negativo = merma/daño). No puede ser 0.',
   })
   @IsInt({ message: 'La cantidad del ajuste debe ser un número entero' })
   @NotEquals(0, { message: 'La cantidad del ajuste no puede ser cero (0)' })
@@ -60,24 +62,32 @@ export class AdjustInventoryDto {
     description: 'Motivo catalogado oficial del ajuste manual',
   })
   @IsEnum(AdjustmentReason, {
-    message: 'El motivo del ajuste debe pertenecer al catálogo oficial (DAMAGED, SHRINKAGE, COUNT_CORRECTION, FOUND, EXPIRED, INTERNAL_USE)',
+    message:
+      'El motivo del ajuste debe pertenecer al catálogo oficial (DAMAGED, SHRINKAGE, COUNT_CORRECTION, FOUND, EXPIRED, INTERNAL_USE)',
   })
   @IsNotEmpty({ message: 'El motivo del ajuste es obligatorio' })
   reason!: AdjustmentReason;
 
   @ApiProperty({
-    example: 'Ajuste por producto dañado en estantería durante descarga de camión',
-    description: 'Justificación detallada del ajuste (mínimo 5 caracteres, máximo 255)',
+    example:
+      'Ajuste por producto dañado en estantería durante descarga de camión',
+    description:
+      'Justificación detallada del ajuste (mínimo 5 caracteres, máximo 255)',
   })
   @IsString()
   @IsNotEmpty({ message: 'La nota o justificación del ajuste es obligatoria' })
-  @MinLength(5, { message: 'La justificación debe contener al menos 5 caracteres' })
-  @MaxLength(255, { message: 'La justificación no puede exceder 255 caracteres' })
+  @MinLength(5, {
+    message: 'La justificación debe contener al menos 5 caracteres',
+  })
+  @MaxLength(255, {
+    message: 'La justificación no puede exceder 255 caracteres',
+  })
   notes!: string;
 
   @ApiPropertyOptional({
     example: 'idemp-adj-2026-10-01-uuid',
-    description: 'Clave de idempotencia única para prevenir ajustes duplicados ante reintentos de red',
+    description:
+      'Clave de idempotencia única para prevenir ajustes duplicados ante reintentos de red',
   })
   @IsOptional()
   @IsString()
@@ -85,10 +95,10 @@ export class AdjustInventoryDto {
 
   @ApiPropertyOptional({
     format: 'uuid',
-    description: 'ID del supervisor que autoriza el ajuste si supera el umbral estándar',
+    description:
+      'ID del supervisor que autoriza el ajuste si supera el umbral estándar',
   })
   @IsOptional()
   @IsUUID('4')
   supervisorApprovedById?: string;
 }
-

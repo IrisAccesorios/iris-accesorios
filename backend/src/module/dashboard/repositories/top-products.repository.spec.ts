@@ -21,7 +21,9 @@ describe('TopProductsRepository - Agregación de Catálogo y Ordenamiento Determ
 
   it('usa el SKU histórico de order_items sin leer products.sku (columna inexistente)', () => {
     const sql = TopProductsRepository.TOP_PRODUCTS_CTE_SQL;
-    expect(sql).toContain("MAX(COALESCE(NULLIF(BTRIM(oi.sku), ''), 'SIN-SKU')) AS sample_sku");
+    expect(sql).toContain(
+      "MAX(COALESCE(NULLIF(BTRIM(oi.sku), ''), 'SIN-SKU')) AS sample_sku",
+    );
     expect(sql).not.toMatch(/\bp\.sku\b/i);
     expect(sql).not.toContain('LEFT JOIN products p ON p.id = oi."productId"');
   });
@@ -207,7 +209,10 @@ describe('TopProductsRepository - Agregación de Catálogo y Ordenamiento Determ
         makeItem(4, 'd'),
       ]);
       expect(items.map((item) => item.demand)).toEqual([
-        'HIGH', 'HIGH', 'MEDIUM', 'LOW',
+        'HIGH',
+        'HIGH',
+        'MEDIUM',
+        'LOW',
       ]);
     });
   });

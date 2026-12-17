@@ -12,7 +12,9 @@ import { ReservationExpirationResult } from '../interfaces/inventory-availabilit
 export class InventoryExpirationSchedulerService
   implements OnApplicationBootstrap, OnModuleDestroy
 {
-  private readonly logger = new Logger(InventoryExpirationSchedulerService.name);
+  private readonly logger = new Logger(
+    InventoryExpirationSchedulerService.name,
+  );
   private timer: NodeJS.Timeout | null = null;
   private isProcessing = false;
 
@@ -60,7 +62,9 @@ export class InventoryExpirationSchedulerService
   /**
    * Ejecuta una iteración de expiración de reservas por lotes con FOR UPDATE SKIP LOCKED.
    */
-  async runScheduledExpiration(batchSize?: number): Promise<ReservationExpirationResult | null> {
+  async runScheduledExpiration(
+    batchSize?: number,
+  ): Promise<ReservationExpirationResult | null> {
     if (this.isProcessing) {
       this.logger.warn(
         '[BE-FIX-INV-06] Omitiendo ciclo: una ejecución previa aún se encuentra en proceso',
@@ -70,9 +74,11 @@ export class InventoryExpirationSchedulerService
 
     this.isProcessing = true;
     try {
-      const result = await this.availabilityService.expireAbandonedReservations({
-        batchSize: batchSize ?? RESERVATION_CONFIG.DEFAULT_BATCH_SIZE,
-      });
+      const result = await this.availabilityService.expireAbandonedReservations(
+        {
+          batchSize: batchSize ?? RESERVATION_CONFIG.DEFAULT_BATCH_SIZE,
+        },
+      );
 
       if (result.expiredCount > 0 || result.evaluatedCount > 0) {
         this.logger.log(

@@ -38,7 +38,8 @@ export class ReconcileInventoryDto {
   inventoryDetailId?: string;
 
   @ApiPropertyOptional({
-    description: 'Modo de ejecución diagnóstica sin mutación (por defecto true)',
+    description:
+      'Modo de ejecución diagnóstica sin mutación (por defecto true)',
     default: true,
   })
   @IsOptional()
@@ -50,7 +51,8 @@ export class ReconcileInventoryDto {
   dryRun?: boolean = true;
 
   @ApiPropertyOptional({
-    description: 'Fecha de corte de migración del ledger (ISO string) para clasificar pre/post baseline',
+    description:
+      'Fecha de corte de migración del ledger (ISO string) para clasificar pre/post baseline',
     example: '2026-01-01T00:00:00.000Z',
   })
   @IsOptional()
@@ -88,7 +90,8 @@ export class RepairDetailItemDto {
   inventoryDetailId!: string;
 
   @ApiPropertyOptional({
-    description: 'Stock objetivo explícito. Si se omite, se alinea con el calculado por el ledger',
+    description:
+      'Stock objetivo explícito. Si se omite, se alinea con el calculado por el ledger',
   })
   @IsOptional()
   @IsInt()
@@ -112,7 +115,8 @@ export class RepairReconciliationDto {
   branchId?: string;
 
   @ApiPropertyOptional({
-    description: 'Modo simulación (por defecto true). Para aplicar cambios debe pasarse false',
+    description:
+      'Modo simulación (por defecto true). Para aplicar cambios debe pasarse false',
     default: true,
   })
   @IsOptional()
@@ -120,14 +124,16 @@ export class RepairReconciliationDto {
   dryRun?: boolean = true;
 
   @ApiProperty({
-    description: 'Bandera obligatoria de aprobación para ejecutar reparaciones reales',
+    description:
+      'Bandera obligatoria de aprobación para ejecutar reparaciones reales',
   })
   @IsBoolean()
   approved!: boolean;
 
   @ApiPropertyOptional({
     type: () => [RepairDetailItemDto],
-    description: 'Lista selectiva de ítems a reparar. Si se omite, repara todas las discrepancias de la sucursal',
+    description:
+      'Lista selectiva de ítems a reparar. Si se omite, repara todas las discrepancias de la sucursal',
   })
   @IsOptional()
   @IsArray()
@@ -149,4 +155,3 @@ export class RepairReconciliationDto {
   @IsString()
   idempotencyKey?: string;
 }
-

@@ -15,7 +15,12 @@ import { MovementType } from '../enums/movement-type.enum';
 import { MovementChannel } from '../enums/movement-channel.enum';
 import { InventoryDetail } from './inventory-detail.entity';
 
-@Index('idx_inv_mov_ref_event', ['referenceType', 'referenceId', 'productVariantId', 'type'])
+@Index('idx_inv_mov_ref_event', [
+  'referenceType',
+  'referenceId',
+  'productVariantId',
+  'type',
+])
 @Entity('inventory_movements')
 export class InventoryMovement {
   @ApiProperty()
@@ -96,11 +101,22 @@ export class InventoryMovement {
   inventoryDetailId!: string | null;
 
   @ApiPropertyOptional({ example: 'ORDER' })
-  @Column({ name: 'reference_type', type: 'varchar', length: 50, nullable: true })
+  @Column({
+    name: 'reference_type',
+    type: 'varchar',
+    length: 50,
+    nullable: true,
+  })
   referenceType?: string | null;
 
   @ApiPropertyOptional({ example: 'idemp-uuid-or-hash' })
-  @Column({ name: 'idempotency_key', type: 'varchar', length: 128, nullable: true, unique: true })
+  @Column({
+    name: 'idempotency_key',
+    type: 'varchar',
+    length: 128,
+    nullable: true,
+    unique: true,
+  })
   idempotencyKey?: string | null;
 
   @ApiPropertyOptional({ example: 'uuid-sucursal' })

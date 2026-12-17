@@ -99,7 +99,12 @@ export class PurchasesController {
           catalogContext: 'b',
           invoiceUrl: null,
           variants: [
-            { material: 'Gold', colorBase: '#FFD700', quantity: 8, unitCost: 45.0 },
+            {
+              material: 'Gold',
+              colorBase: '#FFD700',
+              quantity: 8,
+              unitCost: 45.0,
+            },
           ],
         },
       },
@@ -273,24 +278,33 @@ export class PurchasesController {
           brand: 'Zara Men',
           invoiceUrl: 'https://cdn.erp.com/invoices/new-invoice.pdf',
           variants: [
-            { id: 'c3d4e5f6-a7b8-4000-c000-123456789abc', quantity: 13, unitCost: 16.0 },
+            {
+              id: 'c3d4e5f6-a7b8-4000-c000-123456789abc',
+              quantity: 13,
+              unitCost: 16.0,
+            },
           ],
           removedItemIds: ['d4e5f6a7-b8c9-4000-d000-23456789abcd'],
         },
       },
       invoiceStates: {
-        summary: 'Estados de factura (omitido = conserva, string = reemplaza, null = retira)',
+        summary:
+          'Estados de factura (omitido = conserva, string = reemplaza, null = retira)',
         value: {
           invoiceUrl: null,
         },
       },
       invalidImmutableFields: {
-        summary: 'Intento inválido de editar campos inmutables (rechazado con HTTP 400)',
+        summary:
+          'Intento inválido de editar campos inmutables (rechazado con HTTP 400)',
         value: {
           type: 'REABASTECIMIENTO',
           reference: 'CP-9999',
           variants: [
-            { id: 'c3d4e5f6-a7b8-4000-c000-123456789abc', sku: 'SKU-MODIFICADO' },
+            {
+              id: 'c3d4e5f6-a7b8-4000-c000-123456789abc',
+              sku: 'SKU-MODIFICADO',
+            },
           ],
         },
       },

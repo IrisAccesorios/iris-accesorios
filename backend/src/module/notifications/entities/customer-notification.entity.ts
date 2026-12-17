@@ -31,10 +31,14 @@ import { NotificationType } from '../enums/notification-type.enum';
 @Index('IDX_customer_notifications_customer_is_read', ['customerId', 'isRead'])
 @Index('IDX_customer_notifications_order_id', ['orderId'])
 @Index('IDX_customer_notifications_product_id', ['productId'])
-@Index('UQ_customer_notifications_recipient_event', ['customerId', 'idempotencyKey'], {
-  unique: true,
-  where: '"idempotency_key" IS NOT NULL',
-})
+@Index(
+  'UQ_customer_notifications_recipient_event',
+  ['customerId', 'idempotencyKey'],
+  {
+    unique: true,
+    where: '"idempotency_key" IS NOT NULL',
+  },
+)
 export class CustomerNotification {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
@@ -87,7 +91,12 @@ export class CustomerNotification {
   @Column({ name: 'action_url', type: 'varchar', length: 255, nullable: true })
   actionUrl?: string | null;
 
-  @Column({ name: 'idempotency_key', type: 'varchar', length: 140, nullable: true })
+  @Column({
+    name: 'idempotency_key',
+    type: 'varchar',
+    length: 140,
+    nullable: true,
+  })
   idempotencyKey?: string | null;
 
   // Estado de lectura

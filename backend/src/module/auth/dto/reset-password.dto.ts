@@ -6,7 +6,9 @@ export class ResetPasswordDto {
   @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString({ message: 'El token debe ser una cadena de texto' })
   @IsNotEmpty({ message: 'El token es requerido' })
-  @MinLength(32, { message: 'El token de recuperación debe tener un formato válido' })
+  @MinLength(32, {
+    message: 'El token de recuperación debe tener un formato válido',
+  })
   token!: string;
 
   @IsString({ message: 'La nueva contraseña debe ser una cadena de texto' })

@@ -122,7 +122,9 @@ describe('POS Module Integral Closure & Security (e2e)', () => {
     serviceRepo = app.get(getRepositoryToken(PosService));
     customerRepo = app.get(getRepositoryToken(Customer));
     userRepo = app.get(getRepositoryToken(User));
-    userModulePermissionRepo = app.get(getRepositoryToken(UserModulePermission));
+    userModulePermissionRepo = app.get(
+      getRepositoryToken(UserModulePermission),
+    );
     roleRepo = app.get(getRepositoryToken(Role));
     saleRepo = app.get(getRepositoryToken(Sale));
     saleDetailRepo = app.get(getRepositoryToken(SaleDetail));
@@ -151,6 +153,7 @@ describe('POS Module Integral Closure & Security (e2e)', () => {
         email: `cajero_${timestamp}@e2e.pos`,
         passwordHash: 'hash_test',
         isActive: true,
+        mustChangePassword: false,
         roles: [adminRole],
       }),
     );
@@ -163,6 +166,7 @@ describe('POS Module Integral Closure & Security (e2e)', () => {
         email: `ventas_${timestamp}@e2e.pos`,
         passwordHash: 'hash_test',
         isActive: true,
+        mustChangePassword: false,
         roles: [],
       }),
     );
@@ -273,7 +277,9 @@ describe('POS Module Integral Closure & Security (e2e)', () => {
     if (testProduct) {
       await movementRepo.delete({ productId: testProduct.id });
       if (testInventoryDetail) {
-        await inventoryDetailRepo.delete({ inventoryId: testInventoryDetail.inventoryId });
+        await inventoryDetailRepo.delete({
+          inventoryId: testInventoryDetail.inventoryId,
+        });
       }
       await inventoryRepo.delete({ productId: testProduct.id });
       await productRepo.delete({ id: testProduct.id });
@@ -408,7 +414,9 @@ describe('POS Module Integral Closure & Security (e2e)', () => {
         expect(movements[0].type).toBe(MovementType.OUT);
         expect(movements[0].productId).toBe(testProduct.id);
 
-        const persistedSale = await saleRepo.findOneByOrFail({ id: resData.id });
+        const persistedSale = await saleRepo.findOneByOrFail({
+          id: resData.id,
+        });
         const persistedPayments = await salePaymentRepo.find({
           where: { saleId: resData.id },
         });
@@ -420,7 +428,10 @@ describe('POS Module Integral Closure & Security (e2e)', () => {
         expect(Number(persistedPayments[0].changeAmount)).toBe(0);
       } finally {
         await cleanupSaleAndMovements(resData.id);
-        await inventoryDetailRepo.update({ id: testInventoryDetail.id }, { stock: 50 });
+        await inventoryDetailRepo.update(
+          { id: testInventoryDetail.id },
+          { stock: 50 },
+        );
         await inventoryRepo.update({ id: testInventory.id }, { stock: 50 });
       }
     });
@@ -566,7 +577,10 @@ describe('POS Module Integral Closure & Security (e2e)', () => {
         }
       } finally {
         await productRepo.update({ id: testProduct.id }, { salePrice: 28.0 });
-        await inventoryDetailRepo.update({ id: testInventoryDetail.id }, { stock: 50 });
+        await inventoryDetailRepo.update(
+          { id: testInventoryDetail.id },
+          { stock: 50 },
+        );
         await inventoryRepo.update({ id: testInventory.id }, { stock: 50 });
       }
     });
@@ -659,7 +673,15 @@ describe('POS Module Integral Closure & Security (e2e)', () => {
 
   describe('4. Escenario 7: Validación HTTP, Seguridad, Rollback, Ruta Legado e Idempotencia', () => {
     it('rechaza con 400 VALIDATION_ERROR amountReceived inválido (ausente, null, vacío, texto, booleano, negativo, >2 decimales), campos prohibidos y DTE inválido', async () => {
-      const invalidAmounts: unknown[] = [undefined, null, '', 'abc', true, -5, 10.123];
+      const invalidAmounts: unknown[] = [
+        undefined,
+        null,
+        '',
+        'abc',
+        true,
+        -5,
+        10.123,
+      ];
       for (const invalidAmount of invalidAmounts) {
         const payload: Record<string, unknown> = {
           paymentMethod: PosPaymentMethod.CASH,
@@ -728,7 +750,13 @@ describe('POS Module Integral Closure & Security (e2e)', () => {
         .send({
           paymentMethod: PosPaymentMethod.CASH,
           amountReceived: 50,
-          items: [{ itemType: PosItemType.PRODUCT, productId: testProduct.id, quantity: 1 }],
+          items: [
+            {
+              itemType: PosItemType.PRODUCT,
+              productId: testProduct.id,
+              quantity: 1,
+            },
+          ],
         })
         .expect(401);
 
@@ -738,7 +766,13 @@ describe('POS Module Integral Closure & Security (e2e)', () => {
         .send({
           paymentMethod: PosPaymentMethod.CASH,
           amountReceived: 50,
-          items: [{ itemType: PosItemType.PRODUCT, productId: testProduct.id, quantity: 1 }],
+          items: [
+            {
+              itemType: PosItemType.PRODUCT,
+              productId: testProduct.id,
+              quantity: 1,
+            },
+          ],
         })
         .expect(403);
 
@@ -798,7 +832,9 @@ describe('POS Module Integral Closure & Security (e2e)', () => {
 
       const legacySaleId = legacyRes.body.data.id;
       try {
-        const persistedLegacy = await saleRepo.findOneByOrFail({ id: legacySaleId });
+        const persistedLegacy = await saleRepo.findOneByOrFail({
+          id: legacySaleId,
+        });
         const persistedPayment = await salePaymentRepo.findOneByOrFail({
           saleId: legacySaleId,
         });
@@ -857,12 +893,16 @@ describe('POS Module Integral Closure & Security (e2e)', () => {
 
         expect(conflictRes.body.error.code).toBe('IDEMPOTENCY_CONFLICT');
 
-        const idemRow = await idempotencyRepo.findOneByOrFail({ key: idempotencyKey });
+        const idemRow = await idempotencyRepo.findOneByOrFail({
+          key: idempotencyKey,
+        });
         expect(idemRow.response).toBeDefined();
         expect(idemRow.response).not.toHaveProperty('amountReceived');
         expect(idemRow.response).not.toHaveProperty('change');
 
-        const persistedSale = await saleRepo.findOneByOrFail({ id: firstSaleId });
+        const persistedSale = await saleRepo.findOneByOrFail({
+          id: firstSaleId,
+        });
         const persistedPayment = await salePaymentRepo.findOneByOrFail({
           saleId: firstSaleId,
         });
@@ -879,7 +919,10 @@ describe('POS Module Integral Closure & Security (e2e)', () => {
               cashierUser.id,
             ),
             source: null,
-            cartSnapshot: { operation: 'POS_CHECKOUT', actorId: cashierUser.id },
+            cartSnapshot: {
+              operation: 'POS_CHECKOUT',
+              actorId: cashierUser.id,
+            },
             status: CheckoutIdempotencyStatus.PROCESSING,
             expiresAt: new Date(Date.now() + 60000),
           }),

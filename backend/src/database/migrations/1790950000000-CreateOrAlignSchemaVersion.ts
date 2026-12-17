@@ -227,11 +227,19 @@ export class CreateOrAlignSchemaVersion1790950000000 implements MigrationInterfa
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
-    await queryRunner.query(`DROP TRIGGER IF EXISTS trg_enforce_schema_state_transition ON public.schema_version;`);
-    await queryRunner.query(`DROP FUNCTION IF EXISTS public.fn_enforce_schema_state_transition();`);
+    await queryRunner.query(
+      `DROP TRIGGER IF EXISTS trg_enforce_schema_state_transition ON public.schema_version;`,
+    );
+    await queryRunner.query(
+      `DROP FUNCTION IF EXISTS public.fn_enforce_schema_state_transition();`,
+    );
     await queryRunner.query(`DROP INDEX IF EXISTS idx_schema_version_current;`);
     await queryRunner.query(`DROP INDEX IF EXISTS idx_schema_version_version;`);
-    await queryRunner.query(`DROP INDEX IF EXISTS idx_schema_version_applied_at;`);
-    await queryRunner.query(`DROP INDEX IF EXISTS idx_schema_version_checksum;`);
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS idx_schema_version_applied_at;`,
+    );
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS idx_schema_version_checksum;`,
+    );
   }
 }

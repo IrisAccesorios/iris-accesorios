@@ -69,11 +69,11 @@ describe('Integridad de esquema Equipo y AddUsernameToUsers (BE-FIX/EQP01-07)', 
   it('alinea metadatos TypeORM de User, UserModulePermission, RefreshToken y user_roles con las migraciones', () => {
     const storage = getMetadataArgsStorage();
 
-    const tableNames = new Map(
-      storage.tables.map((t) => [t.target, t.name]),
-    );
+    const tableNames = new Map(storage.tables.map((t) => [t.target, t.name]));
     expect(tableNames.get(User)).toBe('users');
-    expect(tableNames.get(UserModulePermission)).toBe('user_module_permissions');
+    expect(tableNames.get(UserModulePermission)).toBe(
+      'user_module_permissions',
+    );
     expect(tableNames.get(RefreshToken)).toBe('refresh_tokens');
     expect(tableNames.get(Role)).toBe('roles');
 
@@ -176,7 +176,11 @@ describe('Integridad de esquema Equipo y AddUsernameToUsers (BE-FIX/EQP01-07)', 
         .map((c) => [c.propertyName, c]),
     );
     expect(umpCols.get('userId')?.options).toEqual(
-      expect.objectContaining({ name: 'user_id', type: 'uuid', nullable: false }),
+      expect.objectContaining({
+        name: 'user_id',
+        type: 'uuid',
+        nullable: false,
+      }),
     );
     expect(umpCols.get('moduleCode')?.options).toEqual(
       expect.objectContaining({
@@ -208,7 +212,11 @@ describe('Integridad de esquema Equipo y AddUsernameToUsers (BE-FIX/EQP01-07)', 
       expect.objectContaining({ name: 'user_id', type: 'uuid' }),
     );
     expect(rtCols.get('tokenHash')?.options).toEqual(
-      expect.objectContaining({ name: 'token_hash', type: 'varchar', length: 255 }),
+      expect.objectContaining({
+        name: 'token_hash',
+        type: 'varchar',
+        length: 255,
+      }),
     );
     expect(rtCols.get('expiresAt')?.options).toEqual(
       expect.objectContaining({ name: 'expires_at', type: 'timestamptz' }),
@@ -242,13 +250,21 @@ describe('Integridad de esquema Equipo y AddUsernameToUsers (BE-FIX/EQP01-07)', 
     await migration.up(mockQueryRunner);
 
     expect(executedQueries).toHaveLength(4);
-    expect(executedQueries[0]).toContain('ADD COLUMN IF NOT EXISTS "username" character varying(50)');
+    expect(executedQueries[0]).toContain(
+      'ADD COLUMN IF NOT EXISTS "username" character varying(50)',
+    );
     expect(executedQueries[1]).toContain('ORDER BY "created_at" ASC, "id" ASC');
-    expect(executedQueries[1]).toContain('lower("username") = lower(candidate)');
+    expect(executedQueries[1]).toContain(
+      'lower("username") = lower(candidate)',
+    );
     expect(executedQueries[1]).toContain('SET "username" = candidate');
     expect(executedQueries[1]).not.toContain('password_hash');
-    expect(executedQueries[2]).toContain('ALTER COLUMN "username" SET NOT NULL');
-    expect(executedQueries[3]).toContain('CREATE UNIQUE INDEX IF NOT EXISTS "UQ_users_lower_username"');
+    expect(executedQueries[2]).toContain(
+      'ALTER COLUMN "username" SET NOT NULL',
+    );
+    expect(executedQueries[3]).toContain(
+      'CREATE UNIQUE INDEX IF NOT EXISTS "UQ_users_lower_username"',
+    );
     expect(executedQueries[3]).toContain('ON "users" (LOWER("username"))');
 
     const backfilled = simulateUsernameBackfill([
@@ -284,7 +300,9 @@ describe('Integridad de esquema Equipo y AddUsernameToUsers (BE-FIX/EQP01-07)', 
     executedQueries.length = 0;
     await migration.down(mockQueryRunner);
     expect(executedQueries).toHaveLength(2);
-    expect(executedQueries[0]).toContain('DROP INDEX IF EXISTS "UQ_users_lower_username"');
+    expect(executedQueries[0]).toContain(
+      'DROP INDEX IF EXISTS "UQ_users_lower_username"',
+    );
     expect(executedQueries[1]).toContain('DROP COLUMN IF EXISTS "username"');
   });
 
@@ -294,7 +312,9 @@ describe('Integridad de esquema Equipo y AddUsernameToUsers (BE-FIX/EQP01-07)', 
 
     for (const [, sql] of entries) {
       expect(sql).toMatch(/^SELECT\b/i);
-      expect(sql).not.toMatch(/\b(INSERT|UPDATE|DELETE|DROP|ALTER|TRUNCATE)\b/i);
+      expect(sql).not.toMatch(
+        /\b(INSERT|UPDATE|DELETE|DROP|ALTER|TRUNCATE)\b/i,
+      );
       expect(sql).not.toContain('password_hash');
       expect(sql).not.toContain('token_hash');
       expect(sql).not.toContain('replaced_by_token_hash');

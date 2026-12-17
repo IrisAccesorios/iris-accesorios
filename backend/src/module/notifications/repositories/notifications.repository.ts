@@ -20,7 +20,8 @@ export class NotificationsRepository {
       ? entityManager.getRepository(NotificationEntity)
       : this.repository;
     if (data.idempotencyKey) {
-      await repo.createQueryBuilder()
+      await repo
+        .createQueryBuilder()
         .insert()
         .into(NotificationEntity)
         .values(data)
@@ -45,7 +46,17 @@ export class NotificationsRepository {
     allowedModules?: string[] | null;
   }): Promise<[NotificationEntity[], number]> {
     const { userId, query, isAdmin, allowedModules } = params;
-    const { page = 1, limit = 20, search, module, priority, status, isRead, sortBy, sortOrder } = query;
+    const {
+      page = 1,
+      limit = 20,
+      search,
+      module,
+      priority,
+      status,
+      isRead,
+      sortBy,
+      sortOrder,
+    } = query;
 
     const validatedPage = Math.max(1, page);
     const validatedLimit = Math.min(100, Math.max(1, limit));
@@ -76,7 +87,9 @@ export class NotificationsRepository {
       }
     } else {
       if (module) {
-        qb.andWhere('n.module = :module', { module: module.trim().toUpperCase() });
+        qb.andWhere('n.module = :module', {
+          module: module.trim().toUpperCase(),
+        });
       }
     }
 
@@ -98,8 +111,12 @@ export class NotificationsRepository {
       qb.andWhere(
         new Brackets((qbSearch) => {
           qbSearch
-            .where('LOWER(n.title) LIKE LOWER(:searchPattern)', { searchPattern })
-            .orWhere('LOWER(n.message) LIKE LOWER(:searchPattern)', { searchPattern });
+            .where('LOWER(n.title) LIKE LOWER(:searchPattern)', {
+              searchPattern,
+            })
+            .orWhere('LOWER(n.message) LIKE LOWER(:searchPattern)', {
+              searchPattern,
+            });
         }),
       );
     }
@@ -178,7 +195,12 @@ export class NotificationsRepository {
     isAdmin?: boolean,
     allowedModules?: string[] | null,
   ): Promise<NotificationEntity | null> {
-    const notification = await this.findById(id, userId, isAdmin, allowedModules);
+    const notification = await this.findById(
+      id,
+      userId,
+      isAdmin,
+      allowedModules,
+    );
     if (!notification) {
       return null;
     }
@@ -199,7 +221,11 @@ export class NotificationsRepository {
     entityManager?: EntityManager,
     allowedModules?: string[] | null,
     isAdmin?: boolean,
-  ): Promise<{ requestedCount: number; updatedCount: number; alreadyReadCount: number }> {
+  ): Promise<{
+    requestedCount: number;
+    updatedCount: number;
+    alreadyReadCount: number;
+  }> {
     if (!notificationIds || notificationIds.length === 0) {
       return { requestedCount: 0, updatedCount: 0, alreadyReadCount: 0 };
     }
@@ -248,11 +274,17 @@ export class NotificationsRepository {
           .andWhere('is_read = false')
           .andWhere('deleted_at IS NULL');
 
-        if (!isAdmin && allowedModules !== undefined && allowedModules !== null) {
+        if (
+          !isAdmin &&
+          allowedModules !== undefined &&
+          allowedModules !== null
+        ) {
           if (allowedModules.length === 0) {
             updateQb.andWhere('1 = 0');
           } else {
-            updateQb.andWhere('module IN (:...allowedModules)', { allowedModules });
+            updateQb.andWhere('module IN (:...allowedModules)', {
+              allowedModules,
+            });
           }
         }
 
@@ -301,7 +333,12 @@ export class NotificationsRepository {
       ? entityManager.getRepository(NotificationEntity)
       : this.repository;
 
-    if (!isAdmin && allowedModules !== undefined && allowedModules !== null && allowedModules.length === 0) {
+    if (
+      !isAdmin &&
+      allowedModules !== undefined &&
+      allowedModules !== null &&
+      allowedModules.length === 0
+    ) {
       return 0;
     }
 
@@ -317,7 +354,12 @@ export class NotificationsRepository {
       .andWhere('is_read = false')
       .andWhere('deleted_at IS NULL');
 
-    if (!isAdmin && allowedModules !== undefined && allowedModules !== null && allowedModules.length > 0) {
+    if (
+      !isAdmin &&
+      allowedModules !== undefined &&
+      allowedModules !== null &&
+      allowedModules.length > 0
+    ) {
       qb.andWhere('module IN (:...allowedModules)', { allowedModules });
     }
 
@@ -331,7 +373,12 @@ export class NotificationsRepository {
     isAdmin?: boolean,
     allowedModules?: string[] | null,
   ): Promise<boolean> {
-    const notification = await this.findById(id, userId, isAdmin, allowedModules);
+    const notification = await this.findById(
+      id,
+      userId,
+      isAdmin,
+      allowedModules,
+    );
     if (!notification) {
       return false;
     }

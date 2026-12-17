@@ -77,11 +77,11 @@ export class HeroBannerService {
         HeroBannerPositionNormalizer.normalizeAfterRemoval(remaining);
 
       await this.heroBannerRepository.updatePositionsAtomic(
-        compacted as ContentHeroBanner[],
+        compacted,
         queryRunner,
       );
 
-      compactedRemaining = compacted as ContentHeroBanner[];
+      compactedRemaining = compacted;
     });
 
     await this.auditService.log({
@@ -120,59 +120,54 @@ export class HeroBannerService {
     let previousPositionsMap: { id: string; position: number }[] = [];
     let newPositionsMap: { id: string; position: number }[] = [];
 
-    await this.heroBannerRepository.runInTransaction(
-      async (queryRunner) => {
-        const activeBanners =
-          await this.heroBannerRepository.findActiveBannersForUpdate(
-            queryRunner,
+    await this.heroBannerRepository.runInTransaction(async (queryRunner) => {
+      const activeBanners =
+        await this.heroBannerRepository.findActiveBannersForUpdate(queryRunner);
+
+      const activeIds = new Set(activeBanners.map((b) => b.id));
+      const dtoIds = new Set(dto.items.map((item) => item.id));
+
+      if (dto.items.length !== activeBanners.length) {
+        throw new ConflictException(
+          `El lote de reordenamiento debe contener exactamente todos los banners vigentes (${activeBanners.length} vigentes, ${dto.items.length} recibidos).`,
+        );
+      }
+
+      for (const item of dto.items) {
+        if (!activeIds.has(item.id)) {
+          throw new BadRequestException(
+            `El banner con ID ${item.id} no existe en el conjunto de banners vigentes administrables.`,
           );
-
-        const activeIds = new Set(activeBanners.map((b) => b.id));
-        const dtoIds = new Set(dto.items.map((item) => item.id));
-
-        if (dto.items.length !== activeBanners.length) {
-          throw new ConflictException(
-            `El lote de reordenamiento debe contener exactamente todos los banners vigentes (${activeBanners.length} vigentes, ${dto.items.length} recibidos).`,
-          );
         }
+      }
 
-        for (const item of dto.items) {
-          if (!activeIds.has(item.id)) {
-            throw new BadRequestException(
-              `El banner con ID ${item.id} no existe en el conjunto de banners vigentes administrables.`,
-            );
-          }
-        }
+      previousPositionsMap = activeBanners.map((b) => ({
+        id: b.id,
+        position: b.position,
+      }));
+      newPositionsMap = dto.items.map((i) => ({
+        id: i.id,
+        position: i.position,
+      }));
 
-        previousPositionsMap = activeBanners.map((b) => ({
-          id: b.id,
-          position: b.position,
-        })),
-        newPositionsMap = dto.items.map((i) => ({
-          id: i.id,
-          position: i.position,
-        }));
+      for (const item of dto.items) {
+        await queryRunner.manager
+          .createQueryBuilder()
+          .update(ContentHeroBanner)
+          .set({ deletedAt: () => 'NOW()' })
+          .where('id = :id', { id: item.id })
+          .execute();
+      }
 
-        for (const item of dto.items) {
-          await queryRunner.manager
-            .createQueryBuilder()
-            .update(ContentHeroBanner)
-            .set({ deletedAt: () => 'NOW()' })
-            .where('id = :id', { id: item.id })
-            .execute();
-        }
-
-        for (const item of dto.items) {
-          await queryRunner.manager
-            .createQueryBuilder()
-            .update(ContentHeroBanner)
-            .set({ position: item.position, deletedAt: null })
-            .where('id = :id', { id: item.id })
-            .execute();
-        }
-      },
-      'SERIALIZABLE',
-    );
+      for (const item of dto.items) {
+        await queryRunner.manager
+          .createQueryBuilder()
+          .update(ContentHeroBanner)
+          .set({ position: item.position, deletedAt: null })
+          .where('id = :id', { id: item.id })
+          .execute();
+      }
+    }, 'SERIALIZABLE');
 
     await this.auditService.log({
       action: 'REORDER_HERO_BANNERS',

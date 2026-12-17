@@ -155,11 +155,13 @@ export class CustomerOrdersController {
     description: 'Orden cancelada exitosamente',
   })
   @ApiNotFoundResponse({
-    description: 'Orden inexistente o perteneciente a otro cliente (ORDER_NOT_FOUND)',
+    description:
+      'Orden inexistente o perteneciente a otro cliente (ORDER_NOT_FOUND)',
     type: CustomerOrderErrorResponseDto,
   })
   @ApiConflictResponse({
-    description: 'El pedido no puede cancelarse en su estado actual (ORDER_CANNOT_BE_CANCELLED)',
+    description:
+      'El pedido no puede cancelarse en su estado actual (ORDER_CANNOT_BE_CANCELLED)',
     type: CustomerOrderErrorResponseDto,
   })
   async cancelMyOrder(

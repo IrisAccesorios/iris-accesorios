@@ -6,10 +6,7 @@ import { ContentAboutUsRepository } from './content-about-us.repository';
 import { ContentAboutUsPage } from '../entities/content-about-us-page.entity';
 import { ContentAboutUsBlock } from '../entities/content-about-us-block.entity';
 import { ContentMediaAsset } from '../entities/content-media-asset.entity';
-import {
-  AboutUsBlockType,
-  AboutUsPageStatus,
-} from '../enums/about-us.enum';
+import { AboutUsBlockType, AboutUsPageStatus } from '../enums/about-us.enum';
 
 describe('ContentAboutUsRepository', () => {
   let repository: ContentAboutUsRepository;
@@ -299,11 +296,15 @@ describe('ContentAboutUsRepository', () => {
       expect(historyBlockDto).toBeDefined();
 
       expect(historyBlockDto?.draftImageAsset).toBeDefined();
-      expect((historyBlockDto?.draftImageAsset as any)?.storageKey).toBeUndefined();
+      expect(
+        (historyBlockDto?.draftImageAsset as any)?.storageKey,
+      ).toBeUndefined();
       expect(
         (historyBlockDto?.draftImageAsset as any)?.checksumSha256,
       ).toBeUndefined();
-      expect((historyBlockDto?.draftImageAsset as any)?.metadata).toBeUndefined();
+      expect(
+        (historyBlockDto?.draftImageAsset as any)?.metadata,
+      ).toBeUndefined();
       expect(historyBlockDto?.draftImageAsset?.id).toBe('media-draft-1');
       expect(historyBlockDto?.draftImageAsset?.publicUrl).toBe(
         'https://cdn.example.com/assets/draft-history.png',

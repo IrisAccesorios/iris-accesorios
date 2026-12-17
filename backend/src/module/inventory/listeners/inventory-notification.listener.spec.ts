@@ -14,7 +14,9 @@ describe('InventoryNotificationListener', () => {
       publish: jest.fn().mockResolvedValue({ id: 'notif-inv-1' }),
     };
     mockUserRepo = {
-      findOne: jest.fn().mockResolvedValue({ id: 'user-admin-1', isActive: true }),
+      findOne: jest
+        .fn()
+        .mockResolvedValue({ id: 'user-admin-1', isActive: true }),
     };
 
     listener = new InventoryNotificationListener(

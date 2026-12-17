@@ -22,7 +22,8 @@ describe('UrlUtil (*.spec.ts)', () => {
       delete process.env.APP_BASE_URL;
       delete process.env.APP_URL;
       delete process.env.RENDER_EXTERNAL_URL;
-      process.env.RENDER_EXTERNAL_HOSTNAME = 'iris-accesorios-backend.onrender.com';
+      process.env.RENDER_EXTERNAL_HOSTNAME =
+        'iris-accesorios-backend.onrender.com';
 
       expect(UrlUtil.getBaseUrl()).toBe(
         'https://iris-accesorios-backend.onrender.com',

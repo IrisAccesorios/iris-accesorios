@@ -67,31 +67,43 @@ describe('PosCheckoutDto & PosCheckoutResponseDto - Contrato Estricto (BE-POS02-
     ['fuera de rango', 100000000],
     ['NaN', Number.NaN],
     ['Infinity', Number.POSITIVE_INFINITY],
-  ])('CASH rechaza amountReceived inválido (%s) con VALIDATION_ERROR en campo amountReceived', async (_label, invalidValue) => {
-    const pipe = createValidationPipe();
-    const payload: Record<string, any> = {
-      paymentMethod: PosPaymentMethod.CASH,
-      items: [validServiceItem],
-    };
-    if (invalidValue !== undefined) {
-      payload.amountReceived = invalidValue;
-    }
+  ])(
+    'CASH rechaza amountReceived inválido (%s) con VALIDATION_ERROR en campo amountReceived',
+    async (_label, invalidValue) => {
+      const pipe = createValidationPipe();
+      const payload: Record<string, any> = {
+        paymentMethod: PosPaymentMethod.CASH,
+        items: [validServiceItem],
+      };
+      if (invalidValue !== undefined) {
+        payload.amountReceived = invalidValue;
+      }
 
-    try {
-      await pipe.transform(payload, { type: 'body', metatype: PosCheckoutDto });
-      fail('Debió lanzar BadRequestException');
-    } catch (err: any) {
-      expect(err).toBeInstanceOf(BadRequestException);
-      const body = err.getResponse();
-      expect(body.code).toBe('VALIDATION_ERROR');
-      expect(
-        body.details.some((d: any) => d.field === 'amountReceived'),
-      ).toBe(true);
-    }
-  });
+      try {
+        await pipe.transform(payload, {
+          type: 'body',
+          metatype: PosCheckoutDto,
+        });
+        fail('Debió lanzar BadRequestException');
+      } catch (err: any) {
+        expect(err).toBeInstanceOf(BadRequestException);
+        const body = err.getResponse();
+        expect(body.code).toBe('VALIDATION_ERROR');
+        expect(
+          body.details.some((d: any) => d.field === 'amountReceived'),
+        ).toBe(true);
+      }
+    },
+  );
 
   it('rechaza paymentMethod con arreglos, pagos mixtos o valores desconocidos', async () => {
-    for (const badMethod of [['CASH'], 'MIXED', 'CASH,CARD', 'BITCOIN', { type: 'CASH' }]) {
+    for (const badMethod of [
+      ['CASH'],
+      'MIXED',
+      'CASH,CARD',
+      'BITCOIN',
+      { type: 'CASH' },
+    ]) {
       const dto = plainToInstance(PosCheckoutDto, {
         paymentMethod: badMethod,
         amountReceived: 20,

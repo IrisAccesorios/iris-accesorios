@@ -1,6 +1,11 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { ConflictException, NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
+import {
+  ConflictException,
+  NotFoundException,
+  ForbiddenException,
+  BadRequestException,
+} from '@nestjs/common';
 import { Repository, DataSource } from 'typeorm';
 import { validate } from 'class-validator';
 import { plainToInstance } from 'class-transformer';
@@ -65,8 +70,10 @@ describe('Alta y Edición Administrativa de Integrantes (BE-EQP02-04)', () => {
       getRepository: jest.fn((entity) => {
         if (entity === User) return mockUserRepository;
         if (entity === Role) return mockRoleRepository;
-        if (entity === PasswordResetToken) return mockPasswordResetTokenRepository;
-        if (entity === UserModulePermission) return mockUserModulePermissionRepository;
+        if (entity === PasswordResetToken)
+          return mockPasswordResetTokenRepository;
+        if (entity === UserModulePermission)
+          return mockUserModulePermissionRepository;
         return null;
       }),
     };
@@ -80,12 +87,20 @@ describe('Alta y Edición Administrativa de Integrantes (BE-EQP02-04)', () => {
         UsersService,
         { provide: getRepositoryToken(User), useValue: mockUserRepository },
         { provide: getRepositoryToken(Role), useValue: mockRoleRepository },
-        { provide: getRepositoryToken(PasswordResetToken), useValue: mockPasswordResetTokenRepository },
-        { provide: getRepositoryToken(UserModulePermission), useValue: mockUserModulePermissionRepository },
+        {
+          provide: getRepositoryToken(PasswordResetToken),
+          useValue: mockPasswordResetTokenRepository,
+        },
+        {
+          provide: getRepositoryToken(UserModulePermission),
+          useValue: mockUserModulePermissionRepository,
+        },
         { provide: DataSource, useValue: mockDataSource },
         {
           provide: RefreshTokenService,
-          useValue: { revokeAllUserTokens: jest.fn().mockResolvedValue(undefined) },
+          useValue: {
+            revokeAllUserTokens: jest.fn().mockResolvedValue(undefined),
+          },
         },
       ],
     }).compile();
@@ -170,7 +185,9 @@ describe('Alta y Edición Administrativa de Integrantes (BE-EQP02-04)', () => {
   describe('2. Alta Transaccional (create) y Prevención de Escalamiento', () => {
     it('crea usuario con teléfono, rol visual y módulos deduplicados cuando el actor es ADMIN', async () => {
       mockUserRepository.findOne.mockResolvedValue(null);
-      mockRoleRepository.findBy.mockResolvedValue([{ id: 'role-emp-uuid', name: 'EMPLEADO' }]);
+      mockRoleRepository.findBy.mockResolvedValue([
+        { id: 'role-emp-uuid', name: 'EMPLEADO' },
+      ]);
 
       const adminActor = { id: 'admin-id', roles: ['ADMIN'] };
       const result = await service.create(
@@ -196,13 +213,20 @@ describe('Alta y Edición Administrativa de Integrantes (BE-EQP02-04)', () => {
       );
       expect(mockUserModulePermissionRepository.save).toHaveBeenCalledTimes(2);
       expect(result.user).toBeDefined();
-      expect((result.user as any).modulePermissions).toEqual(['dashboard', 'suppliers']);
+      expect((result.user as any).modulePermissions).toEqual([
+        'dashboard',
+        'suppliers',
+      ]);
     });
 
     it('ejecuta rollback integral de la transacción si falla la inserción de permisos de módulo', async () => {
       mockUserRepository.findOne.mockResolvedValue(null);
-      mockRoleRepository.findBy.mockResolvedValue([{ id: 'role-emp-uuid', name: 'EMPLEADO' }]);
-      mockUserModulePermissionRepository.save.mockRejectedValueOnce(new Error('Fallo crítico en base de datos'));
+      mockRoleRepository.findBy.mockResolvedValue([
+        { id: 'role-emp-uuid', name: 'EMPLEADO' },
+      ]);
+      mockUserModulePermissionRepository.save.mockRejectedValueOnce(
+        new Error('Fallo crítico en base de datos'),
+      );
 
       const adminActor = { id: 'admin-id', roles: ['ADMIN'] };
       await expect(
@@ -222,7 +246,9 @@ describe('Alta y Edición Administrativa de Integrantes (BE-EQP02-04)', () => {
 
     it('lanza 403 Forbidden si un operador no administrativo intenta asignar rol ADMIN o SUPERADMIN', async () => {
       mockUserRepository.findOne.mockResolvedValue(null);
-      mockRoleRepository.findBy.mockResolvedValue([{ id: 'role-admin-uuid', name: 'ADMIN' }]);
+      mockRoleRepository.findBy.mockResolvedValue([
+        { id: 'role-admin-uuid', name: 'ADMIN' },
+      ]);
 
       const commonUserActor = { id: 'user-id', roles: ['EMPLEADO'] };
       await expect(
@@ -240,7 +266,10 @@ describe('Alta y Edición Administrativa de Integrantes (BE-EQP02-04)', () => {
     });
 
     it('lanza 409 Conflict si el email ya existe tras normalización', async () => {
-      mockUserRepository.findOne.mockResolvedValue({ id: 'existing-user-uuid', email: 'repetido@tienda.local' });
+      mockUserRepository.findOne.mockResolvedValue({
+        id: 'existing-user-uuid',
+        email: 'repetido@tienda.local',
+      });
 
       await expect(
         service.create(
@@ -259,7 +288,10 @@ describe('Alta y Edición Administrativa de Integrantes (BE-EQP02-04)', () => {
     it('lanza 409 Conflict USERNAME_ALREADY_EXISTS si el username ya existe tras normalización', async () => {
       mockUserRepository.findOne
         .mockResolvedValueOnce(null)
-        .mockResolvedValueOnce({ id: 'existing-username-uuid', username: 'duplicado.user' });
+        .mockResolvedValueOnce({
+          id: 'existing-username-uuid',
+          username: 'duplicado.user',
+        });
 
       await expect(
         service.create(
@@ -303,7 +335,10 @@ describe('Alta y Edición Administrativa de Integrantes (BE-EQP02-04)', () => {
         lastName: 'López',
         isActive: true,
         roles: [{ id: 'role-emp-uuid', name: 'EMPLEADO' }],
-        modulePermissions: [{ moduleCode: 'dashboard' }, { moduleCode: 'suppliers' }],
+        modulePermissions: [
+          { moduleCode: 'dashboard' },
+          { moduleCode: 'suppliers' },
+        ],
       };
 
       mockUserRepository.findOne.mockResolvedValue(existingUser);
@@ -325,7 +360,10 @@ describe('Alta y Edición Administrativa de Integrantes (BE-EQP02-04)', () => {
         email: 'carlos@tienda.local',
         isActive: true,
         roles: [{ id: 'role-emp-uuid', name: 'EMPLEADO' }],
-        modulePermissions: [{ moduleCode: 'dashboard' }, { moduleCode: 'suppliers' }],
+        modulePermissions: [
+          { moduleCode: 'dashboard' },
+          { moduleCode: 'suppliers' },
+        ],
       };
 
       mockUserRepository.findOne.mockResolvedValue(existingUser);
@@ -345,11 +383,16 @@ describe('Alta y Edición Administrativa de Integrantes (BE-EQP02-04)', () => {
         email: 'carlos@tienda.local',
         isActive: true,
         roles: [{ id: 'role-emp-uuid', name: 'EMPLEADO' }],
-        modulePermissions: [{ moduleCode: 'dashboard' }, { moduleCode: 'suppliers' }],
+        modulePermissions: [
+          { moduleCode: 'dashboard' },
+          { moduleCode: 'suppliers' },
+        ],
       };
 
       mockUserRepository.findOne.mockResolvedValue(existingUser);
-      mockRoleRepository.findBy.mockResolvedValue([{ id: 'role-vend-uuid', name: 'VENDEDOR' }]);
+      mockRoleRepository.findBy.mockResolvedValue([
+        { id: 'role-vend-uuid', name: 'VENDEDOR' },
+      ]);
 
       await service.update(
         'user-uuid-1',
@@ -370,22 +413,40 @@ describe('Alta y Edición Administrativa de Integrantes (BE-EQP02-04)', () => {
 
       mockUserRepository.findOne.mockResolvedValue(superUser);
       mockQueryBuilder.getCount.mockResolvedValue(1);
-      mockRoleRepository.findBy.mockResolvedValue([{ id: 'role-emp-uuid', name: 'EMPLEADO' }]);
+      mockRoleRepository.findBy.mockResolvedValue([
+        { id: 'role-emp-uuid', name: 'EMPLEADO' },
+      ]);
 
       await expect(
-        service.update('super-uuid-1', { roleIds: ['role-emp-uuid'] }, { roles: ['ADMIN'] }),
+        service.update(
+          'super-uuid-1',
+          { roleIds: ['role-emp-uuid'] },
+          { roles: ['ADMIN'] },
+        ),
       ).rejects.toThrow(ForbiddenException);
 
       await expect(
-        service.update('super-uuid-1', { isActive: false }, { roles: ['ADMIN'] }),
+        service.update(
+          'super-uuid-1',
+          { isActive: false },
+          { roles: ['ADMIN'] },
+        ),
       ).rejects.toThrow(ForbiddenException);
 
       await expect(
-        service.update('super-uuid-1', { roleIds: ['role-emp-uuid'] }, { roles: ['SUPERADMIN'] }),
+        service.update(
+          'super-uuid-1',
+          { roleIds: ['role-emp-uuid'] },
+          { roles: ['SUPERADMIN'] },
+        ),
       ).rejects.toThrow(ConflictException);
 
       await expect(
-        service.update('super-uuid-1', { isActive: false }, { roles: ['SUPERADMIN'] }),
+        service.update(
+          'super-uuid-1',
+          { isActive: false },
+          { roles: ['SUPERADMIN'] },
+        ),
       ).rejects.toThrow(ConflictException);
     });
   });

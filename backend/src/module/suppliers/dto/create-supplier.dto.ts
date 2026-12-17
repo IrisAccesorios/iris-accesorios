@@ -31,6 +31,7 @@ export const SV_PHONE_REGEX = /^(?:\+503[\s-]?)?[267]\d{3}[\s-]?\d{4}$/;
 export const SV_NRC_REGEX = /^(?:\d{1,7}-\d|\d{2,8})$/;
 export const SV_NIT_REGEX =
   /^(?:(?:\d{4}-\d{6}-\d{3}-\d|\d{14})|(?:\d{8}-\d|\d{9}))$/;
+// eslint-disable-next-line no-control-regex
 export const COMMERCIAL_NAME_REGEX = /^[^\u0000-\u001F\u007F]+$/;
 
 export function normalizeSalvadoranPhoneValue(raw: string): string {
@@ -67,7 +68,8 @@ export function transformOptionalSupplierString(
 
 export class CreateSupplierDto {
   @ApiProperty({
-    description: 'Nombre comercial o razón social del proveedor (2 a 150 caracteres)',
+    description:
+      'Nombre comercial o razón social del proveedor (2 a 150 caracteres)',
     example: 'Distribuidora San Salvador S.A. de C.V.',
     minLength: 2,
     maxLength: 150,
@@ -76,8 +78,12 @@ export class CreateSupplierDto {
     typeof value === 'string' ? value.trim() : value,
   )
   @IsString({ message: 'El nombre comercial debe ser una cadena de texto' })
-  @MinLength(2, { message: 'El nombre comercial debe tener al menos 2 caracteres' })
-  @MaxLength(150, { message: 'El nombre comercial no puede exceder 150 caracteres' })
+  @MinLength(2, {
+    message: 'El nombre comercial debe tener al menos 2 caracteres',
+  })
+  @MaxLength(150, {
+    message: 'El nombre comercial no puede exceder 150 caracteres',
+  })
   @Matches(COMMERCIAL_NAME_REGEX, {
     message: 'El nombre comercial contiene caracteres de control no permitidos',
   })
@@ -93,8 +99,12 @@ export class CreateSupplierDto {
   )
   @ValidateIf((_obj, value) => value !== undefined && value !== null)
   @IsString({ message: 'El nombre de contacto debe ser una cadena de texto' })
-  @MinLength(2, { message: 'El nombre de contacto debe tener al menos 2 caracteres' })
-  @MaxLength(150, { message: 'El nombre de contacto no puede exceder 150 caracteres' })
+  @MinLength(2, {
+    message: 'El nombre de contacto debe tener al menos 2 caracteres',
+  })
+  @MaxLength(150, {
+    message: 'El nombre de contacto no puede exceder 150 caracteres',
+  })
   contactName?: string | null;
 
   @ApiPropertyOptional({
@@ -125,7 +135,9 @@ export class CreateSupplierDto {
   @ValidateIf((_obj, value) => value !== undefined && value !== null)
   @IsString({ message: 'El correo electrónico debe ser una cadena de texto' })
   @IsEmail({}, { message: 'El correo electrónico no tiene un formato válido' })
-  @MaxLength(150, { message: 'El correo electrónico no puede exceder 150 caracteres' })
+  @MaxLength(150, {
+    message: 'El correo electrónico no puede exceder 150 caracteres',
+  })
   email?: string | null;
 
   @ApiPropertyOptional({
@@ -153,7 +165,8 @@ export class CreateSupplierDto {
   @IsString({ message: 'El NRC debe ser una cadena de texto' })
   @MaxLength(20, { message: 'El NRC no puede exceder 20 caracteres' })
   @Matches(SV_NRC_REGEX, {
-    message: 'El NRC debe tener formato válido de El Salvador (ej. 123456-7 o 1234567)',
+    message:
+      'El NRC debe tener formato válido de El Salvador (ej. 123456-7 o 1234567)',
   })
   nrc?: string | null;
 
@@ -167,7 +180,9 @@ export class CreateSupplierDto {
     transformOptionalSupplierString(value, 'upper'),
   )
   @ValidateIf((_obj, value) => value !== undefined && value !== null)
-  @IsString({ message: 'El tipo de contribuyente debe ser una cadena de texto' })
+  @IsString({
+    message: 'El tipo de contribuyente debe ser una cadena de texto',
+  })
   @IsIn(SUPPLIER_TAXPAYER_TYPES, {
     message: 'El tipo de contribuyente no es válido',
   })

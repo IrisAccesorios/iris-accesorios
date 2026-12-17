@@ -195,7 +195,14 @@ describe('Decoupled Event Publisher Integration & Unit Tests (MVP)', () => {
     });
 
     it('Subtasks 10-14: should reject publication for modules outside MVP whitelist (RETURNS, REVIEWS, OTHER)', async () => {
-      const invalidModules = ['RETURNS', 'REVIEWS', 'OTHER', 'PAYMENTS', 'AUTH', 'PRODUCTS'];
+      const invalidModules = [
+        'RETURNS',
+        'REVIEWS',
+        'OTHER',
+        'PAYMENTS',
+        'AUTH',
+        'PRODUCTS',
+      ];
 
       for (const invalidMod of invalidModules) {
         await expect(
@@ -232,7 +239,10 @@ describe('Decoupled Event Publisher Integration & Unit Tests (MVP)', () => {
       }
 
       const orderDomainService = new OrderDomainService(service);
-      const res = await orderDomainService.handleOrderCreated(sampleOrderUuid, validUserId);
+      const res = await orderDomainService.handleOrderCreated(
+        sampleOrderUuid,
+        validUserId,
+      );
 
       expect(res).toBeDefined();
       expect(res.referenceId).toBe(sampleOrderUuid);
@@ -240,4 +250,3 @@ describe('Decoupled Event Publisher Integration & Unit Tests (MVP)', () => {
     });
   });
 });
-

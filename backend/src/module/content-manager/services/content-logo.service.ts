@@ -64,13 +64,19 @@ export class ContentLogoService implements OnModuleInit {
    * Consulta la configuración singleton del logotipo del portal.
    * Si no existe fila en la base de datos, lanza NotFoundException (404).
    */
-  private assertPlacement(placement: string): asserts placement is LogoPlacement {
+  private assertPlacement(
+    placement: string,
+  ): asserts placement is LogoPlacement {
     if (!(LOGO_PLACEMENTS as readonly string[]).includes(placement)) {
-      throw new BadRequestException('Ubicación de logo inválida: erp, store_header o store_footer');
+      throw new BadRequestException(
+        'Ubicación de logo inválida: erp, store_header o store_footer',
+      );
     }
   }
 
-  async getLogoConfig(placement: LogoPlacement = 'store_header'): Promise<ContentLogoConfig> {
+  async getLogoConfig(
+    placement: LogoPlacement = 'store_header',
+  ): Promise<ContentLogoConfig> {
     const logo = await this.logoRepository.findOne({
       where: { placement },
       relations: { imageAsset: true },
@@ -94,16 +100,29 @@ export class ContentLogoService implements OnModuleInit {
   }> {
     this.assertPlacement(placement);
     const own = await this.logoRepository.findOne({
-      where: { placement }, relations: { imageAsset: true },
+      where: { placement },
+      relations: { imageAsset: true },
     });
-    if (own) return { placement, configured: true, fallbackFrom: null, logo: own };
+    if (own)
+      return { placement, configured: true, fallbackFrom: null, logo: own };
     if (placement === 'store_footer') {
       const header = await this.logoRepository.findOne({
-        where: { placement: 'store_header' }, relations: { imageAsset: true },
+        where: { placement: 'store_header' },
+        relations: { imageAsset: true },
       });
-      return { placement, configured: false, fallbackFrom: header ? 'store_header' : null, logo: header };
+      return {
+        placement,
+        configured: false,
+        fallbackFrom: header ? 'store_header' : null,
+        logo: header,
+      };
     }
-    return { placement, configured: false, fallbackFrom: placement === 'erp' ? 'local' : null, logo: null };
+    return {
+      placement,
+      configured: false,
+      fallbackFrom: placement === 'erp' ? 'local' : null,
+      logo: null,
+    };
   }
 
   /**
@@ -193,10 +212,7 @@ export class ContentLogoService implements OnModuleInit {
           imageAssetId: savedMediaAsset.id,
           imageAsset: savedMediaAsset,
         });
-        targetLogo = await queryRunner.manager.save(
-          ContentLogoConfig,
-          newLogo,
-        );
+        targetLogo = await queryRunner.manager.save(ContentLogoConfig, newLogo);
       }
 
       await queryRunner.commitTransaction();

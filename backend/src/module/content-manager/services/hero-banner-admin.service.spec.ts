@@ -1,5 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { HeroBannerAdminService } from './hero-banner-admin.service';
 import { ContentHeroBannerRepository } from '../repositories/content-hero-banner.repository';
 import { MediaProcessingService } from './media-processing.service';
@@ -86,7 +90,9 @@ describe('HeroBannerAdminService (*.spec.ts)', () => {
     referenceChecker = {
       registerReferenceProvider: jest.fn(),
       canDeleteAsset: jest.fn().mockResolvedValue(true),
-      deleteAsset: jest.fn().mockResolvedValue({ success: true, id: 'test', message: 'ok' }),
+      deleteAsset: jest
+        .fn()
+        .mockResolvedValue({ success: true, id: 'test', message: 'ok' }),
     };
 
     auditService = {
@@ -96,7 +102,10 @@ describe('HeroBannerAdminService (*.spec.ts)', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         HeroBannerAdminService,
-        { provide: ContentHeroBannerRepository, useValue: heroBannerRepository },
+        {
+          provide: ContentHeroBannerRepository,
+          useValue: heroBannerRepository,
+        },
         { provide: MediaProcessingService, useValue: mediaProcessingService },
         { provide: MEDIA_STORAGE_PORT, useValue: storagePort },
         { provide: AssetReferenceCheckerService, useValue: referenceChecker },
@@ -134,9 +143,7 @@ describe('HeroBannerAdminService (*.spec.ts)', () => {
     it('debe crear exitosamente un banner, asignando posición al final si no se envía', async () => {
       heroBannerRepository.findActiveBannersForUpdate = jest
         .fn()
-        .mockResolvedValue([
-          { id: '1', position: 1 },
-        ] as ContentHeroBanner[]);
+        .mockResolvedValue([{ id: '1', position: 1 }] as ContentHeroBanner[]);
 
       const result = await service.create(
         { link: '/promociones' },
@@ -317,7 +324,9 @@ describe('HeroBannerAdminService (*.spec.ts)', () => {
 
       expect(results).toHaveLength(1);
       expect(results[0].id).toBe(validBannerId);
-      expect(results[0].image?.publicUrl).toBe('https://cdn.example.com/banner.png');
+      expect(results[0].image?.publicUrl).toBe(
+        'https://cdn.example.com/banner.png',
+      );
     });
   });
 });

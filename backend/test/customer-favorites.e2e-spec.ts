@@ -195,7 +195,8 @@ describe('Customer Favorites End-to-End Contracts (e2e)', () => {
       }
       if (productOutOfStock) await productRepo.delete(productOutOfStock.id);
       if (productReserved) await productRepo.delete(productReserved.id);
-      if (productVariantsPositive) await productRepo.delete(productVariantsPositive.id);
+      if (productVariantsPositive)
+        await productRepo.delete(productVariantsPositive.id);
       for (const invId of [inv1Id, inv2Id, inv3Id].filter(Boolean)) {
         await inventoryDetailRepo.delete({ inventoryId: invId });
         await inventoryRepo.delete(invId);
@@ -358,7 +359,9 @@ describe('Customer Favorites End-to-End Contracts (e2e)', () => {
   describe('Conteo de Favoritos sin Desincronización', () => {
     it('debe reflejar conteo consistente derivado en endpoint público/autenticado', async () => {
       const res = await request(app.getHttpServer())
-        .get(`/api/v1/customers/me/favorites/products/${productReserved.id}/count`)
+        .get(
+          `/api/v1/customers/me/favorites/products/${productReserved.id}/count`,
+        )
         .set('Authorization', `Bearer ${tokenCustomerA}`)
         .expect(200);
 

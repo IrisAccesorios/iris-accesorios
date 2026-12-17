@@ -19,7 +19,9 @@ import {
 } from './common/filters/all-exceptions.filter';
 
 async function bootstrap() {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    rawBody: true,
+  });
   const configService = app.get(ConfigService);
   const logger = new Logger('Bootstrap');
 
@@ -38,8 +40,11 @@ async function bootstrap() {
   const rawOrigins = [
     'https://iris-accesorios-2.onrender.com',
     'https://iris-accesorios-1.onrender.com',
-    ...(configService.get<string>('CORS_ORIGINS') || process.env.CORS_ORIGINS || '')
-      .split(','),
+    ...(
+      configService.get<string>('CORS_ORIGINS') ||
+      process.env.CORS_ORIGINS ||
+      ''
+    ).split(','),
   ];
 
   const allowedOrigins = [

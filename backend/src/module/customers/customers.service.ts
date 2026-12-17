@@ -12,7 +12,7 @@ import {
   forwardRef,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, IsNull, Repository, EntityManager } from 'typeorm';
+import { In, IsNull, Not, Repository, EntityManager } from 'typeorm';
 import * as bcrypt from 'bcrypt';
 import { Response } from 'express';
 import { Customer } from './entities/customer.entity';
@@ -213,7 +213,9 @@ export class CustomersService {
   }> {
     // 0. Validar aceptaciones legales obligatorias contra versiones vigentes de CMS (BE-02)
     if (this.legalAcceptanceService) {
-      await this.legalAcceptanceService.validateAcceptances(dto.legalAcceptances);
+      await this.legalAcceptanceService.validateAcceptances(
+        dto.legalAcceptances,
+      );
     }
 
     // 1. Normalizar y validar unicidad de email y DUI
@@ -245,81 +247,86 @@ export class CustomersService {
     try {
       result = await this.customerRepository.manager.transaction(
         async (manager) => {
-        const customer = manager.create(Customer, {
-          fullName: dto.fullName,
-          email: dto.email,
-          dui: dto.dui,
-          phone: dto.phone,
-          passwordHash: hashedPassword,
-          isActive: true,
-          totalSpent: 0,
-          totalOrders: 0,
-          lastOrderAt: null,
-        });
+          const customer = manager.create(Customer, {
+            fullName: dto.fullName,
+            email: dto.email,
+            dui: dto.dui,
+            phone: dto.phone,
+            passwordHash: hashedPassword,
+            isActive: true,
+            totalSpent: 0,
+            totalOrders: 0,
+            lastOrderAt: null,
+          });
 
-        const savedCustomer = await manager.save(Customer, customer);
+          const savedCustomer = await manager.save(Customer, customer);
 
-        // Crear dirección principal (isDefault = true, label = 'Casa')
-        const address = manager.create(CustomerAddress, {
-          customerId: savedCustomer.id,
-          departmentId: Number(dto.departmentId),
-          districtId: Number(dto.districtId),
-          city: dto.city || null,
-          addressLine: effectiveAddress,
-          label: 'Casa',
-          isDefault: true,
-        });
+          // Crear dirección principal (isDefault = true, label = 'Casa')
+          const address = manager.create(CustomerAddress, {
+            customerId: savedCustomer.id,
+            departmentId: Number(dto.departmentId),
+            districtId: Number(dto.districtId),
+            city: dto.city || null,
+            addressLine: effectiveAddress,
+            label: 'Casa',
+            isDefault: true,
+          });
 
-        await manager.save(CustomerAddress, address);
+          await manager.save(CustomerAddress, address);
 
-        // Guardar aceptaciones legales en la misma transacción (BE-02)
-        if (this.legalAcceptanceService && dto.legalAcceptances) {
-          await this.legalAcceptanceService.recordCustomerAcceptances(
-            savedCustomer.id,
-            dto.legalAcceptances,
-            rawIp,
-            userAgent,
-            manager,
+          // Guardar aceptaciones legales en la misma transacción (BE-02)
+          if (this.legalAcceptanceService && dto.legalAcceptances) {
+            await this.legalAcceptanceService.recordCustomerAcceptances(
+              savedCustomer.id,
+              dto.legalAcceptances,
+              rawIp,
+              userAgent,
+              manager,
+            );
+          }
+
+          // Crear sesión de autenticación en la misma transacción
+          const refreshSecret =
+            this.configService.get<string>('JWT_REFRESH_SECRET') ||
+            this.configService.get<string>('JWT_SECRET') ||
+            'default_secret';
+
+          const rawRefreshToken = await this.jwtService.signAsync(
+            {
+              sub: savedCustomer.id,
+              type: 'refresh',
+              ver: savedCustomer.credentialVersion ?? 0,
+              jti: randomUUID(),
+            },
+            {
+              secret: refreshSecret,
+              expiresIn: SESSION_ABSOLUTE_MAX_TTL_SECONDS,
+            },
           );
-        }
 
-        // Crear sesión de autenticación en la misma transacción
-        const refreshSecret =
-          this.configService.get<string>('JWT_REFRESH_SECRET') ||
-          this.configService.get<string>('JWT_SECRET') ||
-          'default_secret';
+          const tokenHash = hashToken(rawRefreshToken);
+          const expiresAt = new Date(
+            Date.now() + SESSION_ABSOLUTE_MAX_TTL_SECONDS * 1000,
+          );
 
-        const rawRefreshToken = await this.jwtService.signAsync(
-          { sub: savedCustomer.id, type: 'refresh', ver: savedCustomer.credentialVersion ?? 0, jti: randomUUID() },
-          {
-            secret: refreshSecret,
-            expiresIn: SESSION_ABSOLUTE_MAX_TTL_SECONDS,
-          },
-        );
+          const session = manager.create(EcommerceAuthSession, {
+            customerId: savedCustomer.id,
+            refreshTokenHash: tokenHash,
+            expiresAt,
+            rememberMe: false,
+            revokedAt: null,
+            lastUsedAt: null,
+            userAgent: userAgent || null,
+            ipHash: ipHash || null,
+          });
 
-        const tokenHash = hashToken(rawRefreshToken);
-        const expiresAt = new Date(
-          Date.now() + SESSION_ABSOLUTE_MAX_TTL_SECONDS * 1000,
-        );
+          await manager.save(EcommerceAuthSession, session);
 
-        const session = manager.create(EcommerceAuthSession, {
-          customerId: savedCustomer.id,
-          refreshTokenHash: tokenHash,
-          expiresAt,
-          rememberMe: false,
-          revokedAt: null,
-          lastUsedAt: null,
-          userAgent: userAgent || null,
-          ipHash: ipHash || null,
-        });
+          // Generar el Access Token con duración fija de 15 minutos (900s)
+          const accessToken = await this.generateAccessToken(savedCustomer);
 
-        await manager.save(EcommerceAuthSession, session);
-
-        // Generar el Access Token con duración fija de 15 minutos (900s)
-        const accessToken = await this.generateAccessToken(savedCustomer);
-
-        // rememberMe es false por defecto en el registro
-        const cookieMaxAge = COOKIE_TTL_SHORT;
+          // rememberMe es false por defecto en el registro
+          const cookieMaxAge = COOKIE_TTL_SHORT;
 
           return {
             customer: savedCustomer,
@@ -915,28 +922,55 @@ export class CustomersService {
     ipHash?: string,
     expectedVersion?: number,
   ): Promise<{ rawToken: string; cookieMaxAge: number | undefined }> {
-    const refreshSecret = this.configService.get<string>('JWT_REFRESH_SECRET') ||
-      this.configService.get<string>('JWT_SECRET') || 'default_secret';
+    const refreshSecret =
+      this.configService.get<string>('JWT_REFRESH_SECRET') ||
+      this.configService.get<string>('JWT_SECRET') ||
+      'default_secret';
     return this.sessionRepository.manager.transaction(async (manager) => {
       // Serializes new sessions against password reset on the same customer.
       const customer = await manager.getRepository(Customer).findOne({
-        where: { id: customerId }, lock: { mode: 'pessimistic_write' },
+        where: { id: customerId },
+        lock: { mode: 'pessimistic_write' },
       });
-      if (!customer || !customer.isActive || customer.deletedAt ||
-        (expectedVersion !== undefined && (customer.credentialVersion ?? 0) !== expectedVersion)) {
-        throw new UnauthorizedException({ code: 'SESSION_EXPIRED_OR_REVOKED', message: 'La sesión ya no es válida' });
+      if (
+        !customer ||
+        !customer.isActive ||
+        customer.deletedAt ||
+        (expectedVersion !== undefined &&
+          (customer.credentialVersion ?? 0) !== expectedVersion)
+      ) {
+        throw new UnauthorizedException({
+          code: 'SESSION_EXPIRED_OR_REVOKED',
+          message: 'La sesión ya no es válida',
+        });
       }
       const rawToken = await this.jwtService.signAsync(
-        { sub: customerId, type: 'refresh', ver: customer.credentialVersion ?? 0, jti: randomUUID() },
+        {
+          sub: customerId,
+          type: 'refresh',
+          ver: customer.credentialVersion ?? 0,
+          jti: randomUUID(),
+        },
         { secret: refreshSecret, expiresIn: SESSION_ABSOLUTE_MAX_TTL_SECONDS },
       );
-      await manager.getRepository(EcommerceAuthSession).save(manager.getRepository(EcommerceAuthSession).create({
-        customerId, refreshTokenHash: hashToken(rawToken),
-        expiresAt: new Date(Date.now() + SESSION_ABSOLUTE_MAX_TTL_SECONDS * 1000),
-        rememberMe: Boolean(rememberMe),
-        revokedAt: null, lastUsedAt: null, userAgent: userAgent || null, ipHash: ipHash || null,
-      }));
-      return { rawToken, cookieMaxAge: rememberMe ? COOKIE_TTL_LONG_SECONDS : COOKIE_TTL_SHORT };
+      await manager.getRepository(EcommerceAuthSession).save(
+        manager.getRepository(EcommerceAuthSession).create({
+          customerId,
+          refreshTokenHash: hashToken(rawToken),
+          expiresAt: new Date(
+            Date.now() + SESSION_ABSOLUTE_MAX_TTL_SECONDS * 1000,
+          ),
+          rememberMe: Boolean(rememberMe),
+          revokedAt: null,
+          lastUsedAt: null,
+          userAgent: userAgent || null,
+          ipHash: ipHash || null,
+        }),
+      );
+      return {
+        rawToken,
+        cookieMaxAge: rememberMe ? COOKIE_TTL_LONG_SECONDS : COOKIE_TTL_SHORT,
+      };
     });
   }
 
@@ -988,9 +1022,7 @@ export class CustomersService {
    *
    * @returns Nuevo token en texto plano y tiempo restante de la sesión para la cookie.
    */
-  async rotateRefreshToken(
-    currentRefreshToken: string,
-  ): Promise<{
+  async rotateRefreshToken(currentRefreshToken: string): Promise<{
     rawToken: string;
     cookieMaxAge: number | undefined;
     customerId: string;
@@ -1052,7 +1084,11 @@ export class CustomersService {
       try {
         if (typeof this.jwtService.decode === 'function') {
           const decoded: any = this.jwtService.decode(currentRefreshToken);
-          if (decoded && typeof decoded === 'object' && decoded.ver !== undefined) {
+          if (
+            decoded &&
+            typeof decoded === 'object' &&
+            decoded.ver !== undefined
+          ) {
             tokenVer = decoded.ver;
           }
         }
@@ -1060,7 +1096,10 @@ export class CustomersService {
         // Ignorar error al decodificar token opaco o inválido
       }
 
-      if (tokenVer !== undefined && tokenVer !== (customer.credentialVersion ?? 0)) {
+      if (
+        tokenVer !== undefined &&
+        tokenVer !== (customer.credentialVersion ?? 0)
+      ) {
         throw new UnauthorizedException({
           code: 'SESSION_EXPIRED_OR_REVOKED',
           message: 'La sesión ha expirado o ya no es válida',
@@ -1092,7 +1131,7 @@ export class CustomersService {
       session.lastUsedAt = new Date();
       await manager.getRepository(EcommerceAuthSession).save(session);
 
-      const cookieMaxAge = Boolean(session.rememberMe)
+      const cookieMaxAge = session.rememberMe
         ? remainingSeconds
         : COOKIE_TTL_SHORT;
 
@@ -1375,9 +1414,50 @@ export class CustomersService {
       return customer;
     }
 
-    await this.customerRepository.restore(customerId);
-    customer.isActive = true;
-    return await this.customerRepository.save(customer);
+    const conflictWhere: any[] = [];
+    if (customer.email) {
+      conflictWhere.push({
+        id: Not(customerId),
+        email: customer.email.trim().toLowerCase(),
+        deletedAt: IsNull(),
+      });
+    }
+    if (customer.dui) {
+      conflictWhere.push({
+        id: Not(customerId),
+        dui: customer.dui.trim(),
+        deletedAt: IsNull(),
+      });
+    }
+
+    if (conflictWhere.length > 0) {
+      const conflicting = await this.customerRepository.findOne({
+        where: conflictWhere,
+      });
+      if (conflicting) {
+        throw new ConflictException({
+          code: 'CUSTOMER_EMAIL_OR_DUI_ALREADY_IN_USE',
+          message:
+            'No es posible restaurar la cuenta porque el correo electrónico o DUI ya está en uso por otra cuenta activa.',
+        });
+      }
+    }
+
+    try {
+      await this.customerRepository.restore(customerId);
+      customer.deletedAt = null;
+      customer.isActive = true;
+      return await this.customerRepository.save(customer);
+    } catch (error: any) {
+      if (error?.code === '23505') {
+        throw new ConflictException({
+          code: 'CUSTOMER_EMAIL_OR_DUI_ALREADY_IN_USE',
+          message:
+            'No es posible restaurar la cuenta porque el correo electrónico o DUI ya está en uso por otra cuenta activa.',
+        });
+      }
+      throw error;
+    }
   }
 
   async deleteMyAccount(
@@ -1394,13 +1474,6 @@ export class CustomersService {
         message: 'La contraseña actual es obligatoria',
       });
     }
-
-    const nonTerminalOrderStatuses: OrderStatus[] = [
-      OrderStatus.NEW,
-      OrderStatus.PENDING,
-      OrderStatus.ON_ROUTE,
-      OrderStatus.READY_FOR_PICKUP,
-    ];
 
     const outcome = await this.customerRepository.manager.transaction(
       async (manager) => {
@@ -1428,22 +1501,6 @@ export class CustomersService {
           throw new UnauthorizedException({
             code: 'INVALID_PASSWORD',
             message: 'La contraseña actual es incorrecta',
-          });
-        }
-
-        const pendingOrdersCount = await manager.count(Order, {
-          where: {
-            customerId: customer.id,
-            status: In(nonTerminalOrderStatuses),
-          },
-        });
-
-        if (pendingOrdersCount > 0) {
-          throw new ConflictException({
-            code: 'CUSTOMER_HAS_PENDING_ORDERS',
-            message:
-              'No puedes eliminar tu cuenta mientras tengas pedidos pendientes o en curso',
-            details: { pendingOrdersCount },
           });
         }
 

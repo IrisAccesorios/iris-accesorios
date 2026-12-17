@@ -132,9 +132,12 @@ export class PosCartLineValidator {
 
       if (line.variantId) {
         const matchedConfig = variantConfigs.find(
-          (vc) => vc.id === line.variantId || vc.inventoryDetailId === line.variantId,
+          (vc) =>
+            vc.id === line.variantId || vc.inventoryDetailId === line.variantId,
         );
-        const matchedDetail = inventoryDetails.find((d) => d.id === line.variantId);
+        const matchedDetail = inventoryDetails.find(
+          (d) => d.id === line.variantId,
+        );
 
         if (!matchedConfig && !matchedDetail) {
           throw new UnprocessableEntityException(

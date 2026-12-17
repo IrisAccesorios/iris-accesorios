@@ -53,7 +53,7 @@ export class FixInventoryProductReferenceType1790874000008 implements MigrationI
   public async down(_queryRunner: QueryRunner): Promise<void> {
     throw new Error(
       'Rollback bloqueado: product_id es UUID en el esquema inicial. ' +
-      'Convertirlo a integer usando NULL borraría las referencias existentes.',
+        'Convertirlo a integer usando NULL borraría las referencias existentes.',
     );
   }
 }

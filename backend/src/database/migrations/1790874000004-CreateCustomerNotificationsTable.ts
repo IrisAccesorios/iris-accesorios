@@ -74,6 +74,8 @@ export class CreateCustomerNotificationsTable1790874000004 implements MigrationI
   public async down(queryRunner: QueryRunner): Promise<void> {
     // Sólo se añadió este índice respecto al esquema inicial.
     // La tabla y el ENUM pertenecen a InitialSchema: no eliminarlos.
-    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_customer_notifications_customer_unread"`);
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "IDX_customer_notifications_customer_unread"`,
+    );
   }
 }

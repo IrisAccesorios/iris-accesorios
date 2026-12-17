@@ -412,8 +412,12 @@ export class DashboardOverviewService {
       // COSTOS HISTÓRICOS: no estimar costos usando precios actuales del catálogo.
       let costSnapshot = { soldLines: '0', missingLines: '0', totalCost: '0' };
       if (this.dataSource && typeof this.dataSource.query === 'function') {
-        const costRows: Array<{ soldLines: string; missingLines: string; totalCost: string }> =
-          await this.dataSource.query(`
+        const costRows: Array<{
+          soldLines: string;
+          missingLines: string;
+          totalCost: string;
+        }> = await this.dataSource.query(
+          `
             SELECT COUNT(*) FILTER (WHERE oi.kind = 'PRODUCT')::text AS "soldLines",
                    COUNT(*) FILTER (WHERE oi.kind = 'PRODUCT' AND oi.unit_cost_snapshot IS NULL)::text AS "missingLines",
                    COALESCE(SUM(CASE WHEN oi.kind = 'PRODUCT'
@@ -425,7 +429,9 @@ export class DashboardOverviewService {
             WHERE pay.status = 'APPROVED' AND o.status <> 'CANCELLED'
               AND pay.approved_at >= $1 AND pay.approved_at < $2
               AND ($3::uuid IS NULL OR od.branch_id = $3::uuid)
-          `, [currentWindow.startUtc, currentWindow.endUtcExclusive, branchId]);
+          `,
+          [currentWindow.startUtc, currentWindow.endUtcExclusive, branchId],
+        );
         if (costRows && costRows[0]) {
           costSnapshot = costRows[0];
         }
@@ -628,7 +634,10 @@ export class DashboardOverviewService {
 
       const dataQuality: DataQualityFlagsDto = {
         hasMissingCostSnapshots: !costComplete,
-        missingCostPercentage: soldProductLines > 0 ? Math.round(missingCostCount * 10000 / soldProductLines) / 100 : 0,
+        missingCostPercentage:
+          soldProductLines > 0
+            ? Math.round((missingCostCount * 10000) / soldProductLines) / 100
+            : 0,
         unclassifiedOrdersCount: unknownOrders,
         unknownChannelOrdersCount: unknownOrders,
         unknownChannelRevenue: unknownRev,

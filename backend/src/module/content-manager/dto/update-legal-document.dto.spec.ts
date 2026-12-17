@@ -46,9 +46,10 @@ describe('UpdateLegalDocumentDto (*.spec.ts)', () => {
   });
 
   describe('Caso 2: Rechazo de HTML crudo', () => {
-    it('debe fallar con el mensaje de rechazo de HTML si el campo text contiene <script>alert(\'xss\')</script> o <p>Texto con etiquetas</p>', async () => {
+    it("debe fallar con el mensaje de rechazo de HTML si el campo text contiene <script>alert('xss')</script> o <p>Texto con etiquetas</p>", async () => {
       const payload1 = createValidPayload();
-      payload1.content.sections[0].blocks[0].text = "<script>alert('xss')</script>";
+      payload1.content.sections[0].blocks[0].text =
+        "<script>alert('xss')</script>";
 
       const dto1 = plainToInstance(UpdateLegalDocumentDto, payload1);
       const errors1 = await validate(dto1);
@@ -58,7 +59,8 @@ describe('UpdateLegalDocumentDto (*.spec.ts)', () => {
       expect(errorMsg1).toContain('no debe contener etiquetas HTML');
 
       const payload2 = createValidPayload();
-      payload2.content.sections[0].blocks[0].text = '<p>Texto con etiquetas</p>';
+      payload2.content.sections[0].blocks[0].text =
+        '<p>Texto con etiquetas</p>';
 
       const dto2 = plainToInstance(UpdateLegalDocumentDto, payload2);
       const errors2 = await validate(dto2);
@@ -88,7 +90,10 @@ describe('UpdateLegalDocumentDto (*.spec.ts)', () => {
       const payloadWithoutText = createValidPayload();
       delete (payloadWithoutText.content.sections[0].blocks[0] as any).text;
 
-      const dtoWithoutText = plainToInstance(UpdateLegalDocumentDto, payloadWithoutText);
+      const dtoWithoutText = plainToInstance(
+        UpdateLegalDocumentDto,
+        payloadWithoutText,
+      );
       const errorsWithoutText = await validate(dtoWithoutText);
 
       expect(errorsWithoutText.length).toBeGreaterThan(0);
@@ -98,7 +103,10 @@ describe('UpdateLegalDocumentDto (*.spec.ts)', () => {
       const payloadEmptySpaces = createValidPayload();
       payloadEmptySpaces.content.sections[0].blocks[0].text = '     ';
 
-      const dtoEmptySpaces = plainToInstance(UpdateLegalDocumentDto, payloadEmptySpaces);
+      const dtoEmptySpaces = plainToInstance(
+        UpdateLegalDocumentDto,
+        payloadEmptySpaces,
+      );
       const errorsEmptySpaces = await validate(dtoEmptySpaces);
 
       expect(errorsEmptySpaces.length).toBeGreaterThan(0);
@@ -126,7 +134,10 @@ describe('UpdateLegalDocumentDto (*.spec.ts)', () => {
       const payloadNoItems = createValidPayload();
       delete (payloadNoItems.content.sections[1].blocks[0] as any).items;
 
-      const dtoNoItems = plainToInstance(UpdateLegalDocumentDto, payloadNoItems);
+      const dtoNoItems = plainToInstance(
+        UpdateLegalDocumentDto,
+        payloadNoItems,
+      );
       const errorsNoItems = await validate(dtoNoItems);
 
       expect(errorsNoItems.length).toBeGreaterThan(0);
@@ -134,16 +145,23 @@ describe('UpdateLegalDocumentDto (*.spec.ts)', () => {
       const payloadEmptyItems = createValidPayload();
       payloadEmptyItems.content.sections[1].blocks[0].items = [];
 
-      const dtoEmptyItems = plainToInstance(UpdateLegalDocumentDto, payloadEmptyItems);
+      const dtoEmptyItems = plainToInstance(
+        UpdateLegalDocumentDto,
+        payloadEmptyItems,
+      );
       const errorsEmptyItems = await validate(dtoEmptyItems);
 
       expect(errorsEmptyItems.length).toBeGreaterThan(0);
 
       const payloadNumberedEmpty = createValidPayload();
-      payloadNumberedEmpty.content.sections[1].blocks[0].type = LegalBlockType.NUMBERED_LIST;
+      payloadNumberedEmpty.content.sections[1].blocks[0].type =
+        LegalBlockType.NUMBERED_LIST;
       payloadNumberedEmpty.content.sections[1].blocks[0].items = [];
 
-      const dtoNumberedEmpty = plainToInstance(UpdateLegalDocumentDto, payloadNumberedEmpty);
+      const dtoNumberedEmpty = plainToInstance(
+        UpdateLegalDocumentDto,
+        payloadNumberedEmpty,
+      );
       const errorsNumberedEmpty = await validate(dtoNumberedEmpty);
 
       expect(errorsNumberedEmpty.length).toBeGreaterThan(0);
