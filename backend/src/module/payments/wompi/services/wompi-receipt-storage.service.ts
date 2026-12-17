@@ -1,4 +1,8 @@
-import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { PaymentProvider } from '../../enums/payment-provider.enum';
 import { PaymentReceiptRepository } from '../../repositories/payment-receipt.repository';
 import { NeonStorageService } from '../../../storage/neon-storage.service';
@@ -46,7 +50,9 @@ export class WompiReceiptStorageService {
     provider: PaymentProvider = PaymentProvider.WOMPI,
   ): string {
     const env = this.wompiConfig.getEnvironment();
-    const safeProvider = String(provider).toLowerCase().replace(/[^a-z0-9_-]/g, '');
+    const safeProvider = String(provider)
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]/g, '');
     const safeTx = String(transactionId || '')
       .trim()
       .replace(/[^a-zA-Z0-9._-]/g, '_');

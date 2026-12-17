@@ -23,7 +23,9 @@ function createQueryBuilderMock<T>(items: T[], total?: number) {
     select: jest.fn().mockReturnThis(),
     addSelect: jest.fn().mockReturnThis(),
     groupBy: jest.fn().mockReturnThis(),
-    getManyAndCount: jest.fn().mockResolvedValue([items, total ?? items.length]),
+    getManyAndCount: jest
+      .fn()
+      .mockResolvedValue([items, total ?? items.length]),
     getRawMany: jest.fn().mockResolvedValue([]),
   };
   return qb;
@@ -76,7 +78,10 @@ describe('FE-08: Consulta unificada de ventas (Ecommerce + POS) en findAllForAdm
     // Cuando includeEcommerce es false, createQueryBuilder solo se llama una vez (para statusCounts)
     orderRepository.createQueryBuilder.mockImplementation(() => {
       const calls = orderRepository.createQueryBuilder.mock.calls.length;
-      if (calls === 1 && (options.orders !== undefined || options.ordersTotal !== undefined)) {
+      if (
+        calls === 1 &&
+        (options.orders !== undefined || options.ordersTotal !== undefined)
+      ) {
         return orderListQb;
       }
       return statusCountQb;
@@ -159,15 +164,26 @@ describe('FE-08: Consulta unificada de ventas (Ecommerce + POS) en findAllForAdm
       sales: [sale],
       salesTotal: 1,
       customers: [
-        { id: 'cust-2', fullName: 'Carlos POS', email: 'carlos@example.com' } as Customer,
+        {
+          id: 'cust-2',
+          fullName: 'Carlos POS',
+          email: 'carlos@example.com',
+        } as Customer,
       ],
       payments: [
-        { orderId: 'ord-1', paymentMethod: 'CARD', status: 'APPROVED' } as Payment,
+        {
+          orderId: 'ord-1',
+          paymentMethod: 'CARD',
+          status: 'APPROVED',
+        } as Payment,
       ],
       statusCounts: [{ status: OrderStatus.PENDING, count: '1' }],
     });
 
-    const query = plainToInstance(FindAdminOrdersQueryDto, { page: 1, limit: 10 });
+    const query = plainToInstance(FindAdminOrdersQueryDto, {
+      page: 1,
+      limit: 10,
+    });
     const result = await service.findAllForAdmin(query);
 
     expect(result.success).toBe(true);
@@ -246,10 +262,12 @@ describe('FE-08: Consulta unificada de ventas (Ecommerce + POS) en findAllForAdm
       details: [],
     } as unknown as Sale;
 
-    const { service: posService, orderRepository: posOrderRepo } = buildService({
-      sales: [sale],
-      salesTotal: 1,
-    });
+    const { service: posService, orderRepository: posOrderRepo } = buildService(
+      {
+        sales: [sale],
+        salesTotal: 1,
+      },
+    );
     // Con channel=POS, orderRepository.createQueryBuilder solo se llama para statusCounts
     posOrderRepo.createQueryBuilder.mockImplementation(() =>
       createQueryBuilderMock([]),

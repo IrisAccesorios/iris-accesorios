@@ -94,9 +94,7 @@ function createBackedMock(store: StoreState) {
     return true;
   };
 
-  const makeScopedRepo = (
-    getEvents: () => Map<string, PaymentWebhookEvent>,
-  ) =>
+  const makeScopedRepo = (getEvents: () => Map<string, PaymentWebhookEvent>) =>
     ({
       findOne: jest.fn(async (opts: { where: Record<string, unknown> }) => {
         for (const evt of getEvents().values()) {
@@ -147,7 +145,10 @@ function createBackedMock(store: StoreState) {
             const now = queryParams.now as Date;
             const claimed: PaymentWebhookEvent[] = [];
             for (const evt of getEvents().values()) {
-              if (onLockedMode === 'skip_locked' && store.lockedEventIds.has(evt.id)) {
+              if (
+                onLockedMode === 'skip_locked' &&
+                store.lockedEventIds.has(evt.id)
+              ) {
                 continue;
               }
               const isPollDue =
@@ -186,27 +187,33 @@ function createBackedMock(store: StoreState) {
       }),
     }) as unknown as Repository<PaymentWebhookEvent>;
 
-  const runTx = async <T>(work: (m: EntityManager) => Promise<T>): Promise<T> => {
+  const runTx = async <T>(
+    work: (m: EntityManager) => Promise<T>,
+  ): Promise<T> => {
     const workingEvents = cloneMap(store.events);
     const workingSeq = { value: store.seq };
     const newlyLocked: string[] = [];
 
     const scopedRepo = makeScopedRepo(() => workingEvents);
-    const origGetMany = (scopedRepo.createQueryBuilder() as unknown as { getMany: jest.Mock }).getMany;
+    const origGetMany = (
+      scopedRepo.createQueryBuilder() as unknown as { getMany: jest.Mock }
+    ).getMany;
     void origGetMany;
 
     const txManager = {
-      findOne: jest.fn(async (entity: unknown, opts: { where: Record<string, unknown> }) => {
-        if (entity === PaymentWebhookEvent) {
-          for (const evt of workingEvents.values()) {
-            if (matchWhere(evt, opts.where)) {
-              return cloneEvent(evt);
+      findOne: jest.fn(
+        async (entity: unknown, opts: { where: Record<string, unknown> }) => {
+          if (entity === PaymentWebhookEvent) {
+            for (const evt of workingEvents.values()) {
+              if (matchWhere(evt, opts.where)) {
+                return cloneEvent(evt);
+              }
             }
+            return null;
           }
           return null;
-        }
-        return null;
-      }),
+        },
+      ),
       save: jest.fn(async (_entity: unknown, evt: PaymentWebhookEvent) => {
         const now = new Date();
         const saved = cloneEvent({
@@ -216,18 +223,29 @@ function createBackedMock(store: StoreState) {
         workingEvents.set(saved.id, saved);
         return cloneEvent(saved);
       }),
-      delete: jest.fn(async (_entity: unknown, criteria: { id?: { _value?: string[] }; status?: PaymentWebhookEventStatus }) => {
-        const ids = criteria.id?._value ?? [];
-        let affected = 0;
-        for (const id of ids) {
-          const found = workingEvents.get(id);
-          if (found && (!criteria.status || found.status === criteria.status)) {
-            workingEvents.delete(id);
-            affected++;
+      delete: jest.fn(
+        async (
+          _entity: unknown,
+          criteria: {
+            id?: { _value?: string[] };
+            status?: PaymentWebhookEventStatus;
+          },
+        ) => {
+          const ids = criteria.id?._value ?? [];
+          let affected = 0;
+          for (const id of ids) {
+            const found = workingEvents.get(id);
+            if (
+              found &&
+              (!criteria.status || found.status === criteria.status)
+            ) {
+              workingEvents.delete(id);
+              affected++;
+            }
           }
-        }
-        return { affected };
-      }),
+          return { affected };
+        },
+      ),
       createQueryBuilder: jest.fn((entity?: unknown, alias?: string) => {
         if (entity === PaymentWebhookEvent || alias === 'evt') {
           let onLockedMode: string | undefined;
@@ -263,7 +281,10 @@ function createBackedMock(store: StoreState) {
               const now = queryParams.now as Date;
               const out: PaymentWebhookEvent[] = [];
               for (const evt of workingEvents.values()) {
-                if (onLockedMode === 'skip_locked' && store.lockedEventIds.has(evt.id)) {
+                if (
+                  onLockedMode === 'skip_locked' &&
+                  store.lockedEventIds.has(evt.id)
+                ) {
                   continue;
                 }
                 const isPollDue =
@@ -329,7 +350,8 @@ function createBackedMock(store: StoreState) {
               id: `evt-${workingSeq.value++}`,
               provider: valuesPayload.provider ?? PaymentProvider.WOMPI,
               deduplicationKey: valuesPayload.deduplicationKey!,
-              status: valuesPayload.status ?? PaymentWebhookEventStatus.RECEIVED,
+              status:
+                valuesPayload.status ?? PaymentWebhookEventStatus.RECEIVED,
               sanitizedPayload: valuesPayload.sanitizedPayload!,
               transactionId: valuesPayload.transactionId ?? null,
               merchantReference: valuesPayload.merchantReference ?? null,
@@ -360,17 +382,19 @@ function createBackedMock(store: StoreState) {
       getRepository: jest.fn((entity: unknown) => {
         if (entity === Payment) {
           return {
-            findOne: jest.fn(async (opts: { where: Record<string, unknown> }) => {
-              for (const p of store.payments.values()) {
-                if (
-                  (!opts.where.id || p.id === opts.where.id) &&
-                  (!opts.where.orderId || p.orderId === opts.where.orderId)
-                ) {
-                  return { ...p };
+            findOne: jest.fn(
+              async (opts: { where: Record<string, unknown> }) => {
+                for (const p of store.payments.values()) {
+                  if (
+                    (!opts.where.id || p.id === opts.where.id) &&
+                    (!opts.where.orderId || p.orderId === opts.where.orderId)
+                  ) {
+                    return { ...p };
+                  }
                 }
-              }
-              return null;
-            }),
+                return null;
+              },
+            ),
           };
         }
         if (entity === PaymentAttempt) {
@@ -410,17 +434,19 @@ function createBackedMock(store: StoreState) {
       getRepository: jest.fn((entity: unknown) => {
         if (entity === Payment) {
           return {
-            findOne: jest.fn(async (opts: { where: Record<string, unknown> }) => {
-              for (const p of store.payments.values()) {
-                if (
-                  (!opts.where.id || p.id === opts.where.id) &&
-                  (!opts.where.orderId || p.orderId === opts.where.orderId)
-                ) {
-                  return { ...p };
+            findOne: jest.fn(
+              async (opts: { where: Record<string, unknown> }) => {
+                for (const p of store.payments.values()) {
+                  if (
+                    (!opts.where.id || p.id === opts.where.id) &&
+                    (!opts.where.orderId || p.orderId === opts.where.orderId)
+                  ) {
+                    return { ...p };
+                  }
                 }
-              }
-              return null;
-            }),
+                return null;
+              },
+            ),
           };
         }
         if (entity === PaymentAttempt) {
@@ -540,9 +566,9 @@ describe('PaymentWebhookEventRepository (BE-WOMPI-09)', () => {
     const loser = winner === 'worker-1' ? 'worker-2' : 'worker-1';
 
     // Worker perdedor no puede cerrar el evento del ganador
-    await expect(
-      repo.markProcessed(created.event.id, loser),
-    ).rejects.toThrow(PaymentWebhookLeaseError);
+    await expect(repo.markProcessed(created.event.id, loser)).rejects.toThrow(
+      PaymentWebhookLeaseError,
+    );
 
     // Simular caída de worker y expiración del lease tras 31s -> nuevo worker lo retoma
     const tExpired = new Date(t0.getTime() + 31_000);
@@ -689,7 +715,9 @@ describe('PaymentWebhookEventRepository (BE-WOMPI-09)', () => {
 
     for (const filePath of publicDtoAndControllerFiles) {
       const content = fs.readFileSync(filePath, 'utf8');
-      expect(content).not.toMatch(/PaymentWebhookEvent|sanitizedPayload|deduplicationKey|leaseOwner/i);
+      expect(content).not.toMatch(
+        /PaymentWebhookEvent|sanitizedPayload|deduplicationKey|leaseOwner/i,
+      );
     }
   });
 });

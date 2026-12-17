@@ -15,12 +15,12 @@ import {
 
 /**
  * DELIMITACIÓN DE ALCANCE Y ARQUITECTURA (Subtareas 19 y 20):
- * 
+ *
  * Controlador público de solo lectura para las vitrinas automáticas de la página de inicio (Home):
  * - Más vendidos (Best Sellers)
  * - Novedades (New Arrivals)
  * - Ofertas (Offers)
- * 
+ *
  * No utiliza guards de autenticación ni tokens JWT.
  * El contenido de la sección "¿Por qué elegirnos?" (US-42) no posee endpoint backend
  * al ser contenido institucional estático gestionado en el Frontend.
@@ -35,9 +35,7 @@ import {
 )
 @Controller('public/content/home')
 export class HomeShowcasePublicController {
-  constructor(
-    private readonly homeShowcaseService: HomeShowcaseService,
-  ) {}
+  constructor(private readonly homeShowcaseService: HomeShowcaseService) {}
 
   @Get('best-sellers')
   @ApiOperation({
@@ -47,12 +45,14 @@ export class HomeShowcasePublicController {
   })
   @ApiResponse({
     status: 200,
-    description: 'Lista de productos más vendidos proyectada para el storefront de Home.',
+    description:
+      'Lista de productos más vendidos proyectada para el storefront de Home.',
     type: HomeProductCardEnvelopeDto,
   })
   @ApiResponse({
     status: 400,
-    description: 'Parámetro query "limit" inválido (debe ser un entero entre 1 y 20).',
+    description:
+      'Parámetro query "limit" inválido (debe ser un entero entre 1 y 20).',
   })
   @ApiResponse({
     status: 500,
@@ -78,7 +78,8 @@ export class HomeShowcasePublicController {
   })
   @ApiResponse({
     status: 400,
-    description: 'Parámetro query "limit" inválido (debe ser un entero entre 1 y 20).',
+    description:
+      'Parámetro query "limit" inválido (debe ser un entero entre 1 y 20).',
   })
   @ApiResponse({
     status: 500,
@@ -99,12 +100,14 @@ export class HomeShowcasePublicController {
   })
   @ApiResponse({
     status: 200,
-    description: 'Lista de ofertas proyectada con precio efectivo y porcentaje de descuento.',
+    description:
+      'Lista de ofertas proyectada con precio efectivo y porcentaje de descuento.',
     type: HomeProductCardEnvelopeDto,
   })
   @ApiResponse({
     status: 400,
-    description: 'Parámetro query "limit" inválido (debe ser un entero entre 1 y 20).',
+    description:
+      'Parámetro query "limit" inválido (debe ser un entero entre 1 y 20).',
   })
   @ApiResponse({
     status: 500,

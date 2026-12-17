@@ -154,7 +154,9 @@ export class WompiLinkInitiationService {
     } catch (error: any) {
       if (this.isDefinitiveClientRejection(error)) {
         const sanitizedReason = sanitizePaymentAttemptFailureReason(
-          sanitizeWompiLogString(error?.message || 'Rechazo definitivo 4xx en Wompi'),
+          sanitizeWompiLogString(
+            error?.message || 'Rechazo definitivo 4xx en Wompi',
+          ),
         );
 
         const failedAttempt =

@@ -40,8 +40,11 @@ async function bootstrap() {
   const rawOrigins = [
     'https://iris-accesorios-2.onrender.com',
     'https://iris-accesorios-1.onrender.com',
-    ...(configService.get<string>('CORS_ORIGINS') || process.env.CORS_ORIGINS || '')
-      .split(','),
+    ...(
+      configService.get<string>('CORS_ORIGINS') ||
+      process.env.CORS_ORIGINS ||
+      ''
+    ).split(','),
   ];
 
   const allowedOrigins = [

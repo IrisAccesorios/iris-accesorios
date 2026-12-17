@@ -52,7 +52,9 @@ const MAX_BACKOFF_MS = 900_000;
 export class WompiReconciliationSchedulerService
   implements OnApplicationBootstrap, OnModuleDestroy
 {
-  private readonly logger = new Logger(WompiReconciliationSchedulerService.name);
+  private readonly logger = new Logger(
+    WompiReconciliationSchedulerService.name,
+  );
   private timer: NodeJS.Timeout | null = null;
   private isLocalRunning = false;
 
@@ -145,10 +147,11 @@ export class WompiReconciliationSchedulerService
       const seenAttemptIds = new Set<string>();
 
       for (let page = 0; page < maxPages; page++) {
-        const batch = await this.attemptRepository.findPendingReconciliationBatch(
-          now,
-          batchSize,
-        );
+        const batch =
+          await this.attemptRepository.findPendingReconciliationBatch(
+            now,
+            batchSize,
+          );
         const freshBatch = batch.filter((a) => !seenAttemptIds.has(a.id));
         if (freshBatch.length === 0) {
           break;
@@ -220,7 +223,11 @@ export class WompiReconciliationSchedulerService
           this.logger.error(
             `[BE-WOMPI-27][ALERT_AMBIGUOUS_LINK] Múltiples enlaces encontrados para ref=${attempt.merchantReference}; requiere revisión manual.`,
           );
-          await this.scheduleNextAttempt(attempt, now, 'Asociación ambigua en Wompi');
+          await this.scheduleNextAttempt(
+            attempt,
+            now,
+            'Asociación ambigua en Wompi',
+          );
           return 'PROLONGED_UNKNOWN';
         }
         if (resolved.linkId) {
@@ -253,23 +260,29 @@ export class WompiReconciliationSchedulerService
           : null;
 
         if (payment && order) {
-          const verification = await this.transactionVerifier.verifyTransaction({
-            transactionId: candidateTransactionId,
-            source: PaymentTransitionOrigin.RECONCILIATION_VERIFIED_VIA_API,
-            order: { id: order.id, totalAmount: order.totalAmount },
-            payment: {
-              id: payment.id,
-              amount: payment.amount,
-              currency: payment.currency,
+          const verification = await this.transactionVerifier.verifyTransaction(
+            {
+              transactionId: candidateTransactionId,
+              source: PaymentTransitionOrigin.RECONCILIATION_VERIFIED_VIA_API,
+              order: { id: order.id, totalAmount: order.totalAmount },
+              payment: {
+                id: payment.id,
+                amount: payment.amount,
+                currency: payment.currency,
+              },
+              paymentAttempt: {
+                id: attempt.id,
+                externalLinkId: attempt.externalLinkId,
+                merchantReference: attempt.merchantReference,
+              },
             },
-            paymentAttempt: {
-              id: attempt.id,
-              externalLinkId: attempt.externalLinkId,
-              merchantReference: attempt.merchantReference,
-            },
-          });
+          );
 
-          if (verification.approved && verification.evidence && this.finalizationPort) {
+          if (
+            verification.approved &&
+            verification.evidence &&
+            this.finalizationPort
+          ) {
             await this.finalizationPort.finalizeFromGatewayNotification({
               orderId: order.id,
               linkId: attempt.externalLinkId,
@@ -303,7 +316,8 @@ export class WompiReconciliationSchedulerService
       }
 
       // Sin actividad confirmada todavía: verificar si UNKNOWN lleva tiempo prolongado
-      const ageMs = now.getTime() - new Date(attempt.createdAt ?? now).getTime();
+      const ageMs =
+        now.getTime() - new Date(attempt.createdAt ?? now).getTime();
       if (
         attempt.status === PaymentAttemptStatus.UNKNOWN &&
         ageMs >= marginMs
@@ -311,7 +325,11 @@ export class WompiReconciliationSchedulerService
         this.logger.warn(
           `[BE-WOMPI-27][ALERT_PROLONGED_UNKNOWN] Intento UNKNOWN prolongado attemptId=${attempt.id} ref=${attempt.merchantReference}`,
         );
-        await this.scheduleNextAttempt(attempt, now, 'UNKNOWN prolongado pendiente');
+        await this.scheduleNextAttempt(
+          attempt,
+          now,
+          'UNKNOWN prolongado pendiente',
+        );
         return 'PROLONGED_UNKNOWN';
       }
 
@@ -323,7 +341,8 @@ export class WompiReconciliationSchedulerService
       ) {
         await this.attemptRepository.transitionStatus(attempt.id, {
           toStatus: PaymentAttemptStatus.EXPIRED,
-          failureReason: 'Enlace expirado sin transacción confirmada tras margen de conciliación',
+          failureReason:
+            'Enlace expirado sin transacción confirmada tras margen de conciliación',
           expectedEnvironment: attempt.environment,
         });
         return 'EXPIRED';
@@ -360,7 +379,11 @@ export class WompiReconciliationSchedulerService
 
   private async lookupLinkByMerchantReference(
     merchantReference: string,
-  ): Promise<{ linkId: string | null; urlEnlace: string | null; ambiguous: boolean }> {
+  ): Promise<{
+    linkId: string | null;
+    urlEnlace: string | null;
+    ambiguous: boolean;
+  }> {
     const encoded = encodeURIComponent(merchantReference.trim());
     const raw = await this.wompiHttp.requestJson<unknown>(
       'GET',
@@ -401,7 +424,10 @@ export class WompiReconciliationSchedulerService
     if (!linkDetails || typeof linkDetails !== 'object') {
       return null;
     }
-    if (typeof linkDetails.idTransaccion === 'string' && linkDetails.idTransaccion.trim()) {
+    if (
+      typeof linkDetails.idTransaccion === 'string' &&
+      linkDetails.idTransaccion.trim()
+    ) {
       return linkDetails.idTransaccion.trim();
     }
     if (
@@ -411,7 +437,10 @@ export class WompiReconciliationSchedulerService
     ) {
       return linkDetails.transaccion.idTransaccion.trim();
     }
-    if (Array.isArray(linkDetails.transacciones) && linkDetails.transacciones.length > 0) {
+    if (
+      Array.isArray(linkDetails.transacciones) &&
+      linkDetails.transacciones.length > 0
+    ) {
       const approvedOrLatest =
         linkDetails.transacciones.find((t: any) => t?.esAprobada === true) ??
         linkDetails.transacciones[linkDetails.transacciones.length - 1];
@@ -453,7 +482,11 @@ export class WompiReconciliationSchedulerService
         'SELECT pg_try_advisory_lock($1) AS locked',
         [RECONCILIATION_ADVISORY_LOCK_KEY],
       );
-      if (Array.isArray(rows) && rows[0] && typeof rows[0].locked === 'boolean') {
+      if (
+        Array.isArray(rows) &&
+        rows[0] &&
+        typeof rows[0].locked === 'boolean'
+      ) {
         return rows[0].locked;
       }
       return true;

@@ -32,7 +32,10 @@ export interface WompiApiErrorOptions {
   category?: WompiApiErrorCategory;
 }
 
-const DEFAULT_CATEGORY_BY_CODE: Record<WompiApiErrorCode, WompiApiErrorCategory> = {
+const DEFAULT_CATEGORY_BY_CODE: Record<
+  WompiApiErrorCode,
+  WompiApiErrorCategory
+> = {
   [WompiApiErrorCode.WOMPI_BAD_REQUEST]: 'CLIENT_ERROR',
   [WompiApiErrorCode.WOMPI_UNAUTHORIZED]: 'AUTH_ERROR',
   [WompiApiErrorCode.WOMPI_FORBIDDEN]: 'AUTH_ERROR',

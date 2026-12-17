@@ -59,10 +59,14 @@ export class EcommerceAuthController {
     res.setHeader('X-Content-Type-Options', 'nosniff');
   }
 
-  private async executeReset<T>(res: Response, action: () => Promise<T>): Promise<T> {
+  private async executeReset<T>(
+    res: Response,
+    action: () => Promise<T>,
+  ): Promise<T> {
     this.setResetHeaders(res);
-    try { return await action(); }
-    catch (err: any) {
+    try {
+      return await action();
+    } catch (err: any) {
       if (typeof err?.getStatus === 'function' && err.getStatus() === 429) {
         res.setHeader('Retry-After', '600');
       }
@@ -72,37 +76,85 @@ export class EcommerceAuthController {
 
   @Post('forgot-password')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Solicitar OTP de recuperación exclusivamente para compradores' })
+  @ApiOperation({
+    summary: 'Solicitar OTP de recuperación exclusivamente para compradores',
+  })
   @ApiBody({ type: ForgotEcommercePasswordDto })
-  @ApiOkResponse({ description: 'Respuesta neutra (no se indica si el cliente existe)' })
+  @ApiOkResponse({
+    description: 'Respuesta neutra (no se indica si el cliente existe)',
+  })
   @ApiBadRequestResponse({ description: 'Correo inválido' })
   @ApiTooManyRequestsResponse({ description: 'Cuota pública alcanzada' })
-  async forgotPassword(@Body() dto: ForgotEcommercePasswordDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
-    return this.executeReset(res, async () => ({ success: true, data: await this.customerPasswordReset.forgotPassword(dto.email, req.ip || '') }));
+  async forgotPassword(
+    @Body() dto: ForgotEcommercePasswordDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    return this.executeReset(res, async () => ({
+      success: true,
+      data: await this.customerPasswordReset.forgotPassword(
+        dto.email,
+        req.ip || '',
+      ),
+    }));
   }
 
   @Post('verify-reset-code')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Validar OTP y emitir autorización temporal de uso único (10 minutos)' })
+  @ApiOperation({
+    summary:
+      'Validar OTP y emitir autorización temporal de uso único (10 minutos)',
+  })
   @ApiBody({ type: VerifyEcommerceResetCodeDto })
-  @ApiOkResponse({ description: 'Incluye resetAuthorization y expiresIn=600. No es JWT.' })
-  @ApiUnauthorizedResponse({ description: 'Código incorrecto, usado, expirado o agotado' })
+  @ApiOkResponse({
+    description: 'Incluye resetAuthorization y expiresIn=600. No es JWT.',
+  })
+  @ApiUnauthorizedResponse({
+    description: 'Código incorrecto, usado, expirado o agotado',
+  })
   @ApiTooManyRequestsResponse({ description: 'Cuota alcanzada' })
-  async verifyResetCode(@Body() dto: VerifyEcommerceResetCodeDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
-    return this.executeReset(res, async () => ({ success: true, data: await this.customerPasswordReset.verifyResetCode(dto.email, dto.code, req.ip || '') }));
+  async verifyResetCode(
+    @Body() dto: VerifyEcommerceResetCodeDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    return this.executeReset(res, async () => ({
+      success: true,
+      data: await this.customerPasswordReset.verifyResetCode(
+        dto.email,
+        dto.code,
+        req.ip || '',
+      ),
+    }));
   }
 
   @Post('reset-password')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Restablecer contraseña de comprador con autorización temporal válida' })
+  @ApiOperation({
+    summary:
+      'Restablecer contraseña de comprador con autorización temporal válida',
+  })
   @ApiBody({ type: ResetEcommercePasswordDto })
-  @ApiOkResponse({ description: 'Contraseña cambiada; se requiere login nuevo, sin emitir JWT' })
+  @ApiOkResponse({
+    description: 'Contraseña cambiada; se requiere login nuevo, sin emitir JWT',
+  })
   @ApiBadRequestResponse({ description: 'Contraseña o confirmación inválida' })
-  @ApiUnauthorizedResponse({ description: 'Autorización inválida, usada o expirada' })
+  @ApiUnauthorizedResponse({
+    description: 'Autorización inválida, usada o expirada',
+  })
   @ApiTooManyRequestsResponse({ description: 'Cuota alcanzada' })
-  async resetPassword(@Body() dto: ResetEcommercePasswordDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+  async resetPassword(
+    @Body() dto: ResetEcommercePasswordDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
     return this.executeReset(res, async () => {
-      const outcome = await this.customerPasswordReset.resetPassword(dto.resetAuthorization, dto.newPassword, dto.confirmPassword, req.ip || '');
+      const outcome = await this.customerPasswordReset.resetPassword(
+        dto.resetAuthorization,
+        dto.newPassword,
+        dto.confirmPassword,
+        req.ip || '',
+      );
       this.customersService.clearRefreshTokenCookie(res);
       return { success: true, data: outcome };
     });
@@ -219,7 +271,12 @@ export class EcommerceAuthController {
       : undefined;
 
     const { customer, accessToken, rawRefreshToken, cookieMaxAge } =
-      await this.customersService.register(dto, userAgent, ipHash, req.ip || undefined);
+      await this.customersService.register(
+        dto,
+        userAgent,
+        ipHash,
+        req.ip || undefined,
+      );
 
     this.customersService.setRefreshTokenCookie(
       res,
@@ -437,12 +494,15 @@ export class EcommerceAuthController {
 
     try {
       const { rawToken, cookieMaxAge, customerId, credentialVersion } =
-        await this.customersService.rotateRefreshToken(
-          currentRefreshToken,
-        );
+        await this.customersService.rotateRefreshToken(currentRefreshToken);
 
       const customer = await this.customersService.findOne(customerId);
-      if (!customer || !customer.isActive || (credentialVersion !== undefined && (customer.credentialVersion ?? 0) !== credentialVersion)) {
+      if (
+        !customer ||
+        !customer.isActive ||
+        (credentialVersion !== undefined &&
+          (customer.credentialVersion ?? 0) !== credentialVersion)
+      ) {
         this.customersService.clearRefreshTokenCookie(res);
         throw new UnauthorizedException({
           code: 'ACCOUNT_DISABLED',

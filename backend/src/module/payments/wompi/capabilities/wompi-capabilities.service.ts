@@ -115,10 +115,7 @@ export class WompiCapabilitiesService {
   ): Promise<AuthorizedLinkPaymentPolicy> {
     const caps = await this.getCapabilities();
 
-    if (
-      requestedInstallments !== undefined &&
-      requestedInstallments !== null
-    ) {
+    if (requestedInstallments !== undefined && requestedInstallments !== null) {
       this.validateRequestedInstallments(caps, requestedInstallments);
     }
 
@@ -373,8 +370,8 @@ export class WompiCapabilitiesService {
       availableInstallments: Object.freeze(availableInstallments),
       availableInstallmentTerms: Object.freeze(availableInstallmentTerms),
       maxAuthorizedInstallments: formaPago.permitirPagoEnCuotasAgricola
-        ? maxConfiguredInstallments ??
-          availableInstallmentTerms[availableInstallmentTerms.length - 1]
+        ? (maxConfiguredInstallments ??
+          availableInstallmentTerms[availableInstallmentTerms.length - 1])
         : null,
       formaPago,
       fetchedAtMs,

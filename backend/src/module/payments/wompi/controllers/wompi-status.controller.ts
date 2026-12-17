@@ -40,7 +40,8 @@ export class WompiStatusController {
   @UseGuards(OptionalCustomerJwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({
-    summary: 'Consultar el estado autorizado de pago Wompi y comprobante de una orden',
+    summary:
+      'Consultar el estado autorizado de pago Wompi y comprobante de una orden',
     description:
       'Consulta autoritativa desde BD para cliente autenticado o invitado (X-Order-Access-Token). Nunca aprueba pagos desde parámetros del navegador; si recibe parámetros firmados del redirect Wompi válidos, solo dispara conciliación segura vía API.',
   })
@@ -58,9 +59,13 @@ export class WompiStatusController {
   @ApiResponse({
     status: 200,
     type: WompiPaymentStatusResponseDto,
-    description: 'Estado actual de pago, enlace vigente y disponibilidad de comprobante',
+    description:
+      'Estado actual de pago, enlace vigente y disponibilidad de comprobante',
   })
-  @ApiResponse({ status: 401, description: 'Token ausente, expirado o firma redirect inválida' })
+  @ApiResponse({
+    status: 401,
+    description: 'Token ausente, expirado o firma redirect inválida',
+  })
   @ApiResponse({ status: 403, description: 'Acceso prohibido a orden ajena' })
   @ApiResponse({ status: 404, description: 'Orden no encontrada' })
   @ApiResponse({ status: 429, description: 'Límite de tasa excedido' })
@@ -94,12 +99,16 @@ export class WompiStatusController {
   @Roles('ADMIN', 'SUPERADMIN')
   @ApiBearerAuth()
   @ApiOperation({
-    summary: 'Reprocesar de forma idempotente un comprobante Wompi PENDING o FAILED (solo ADMIN/SUPERADMIN)',
+    summary:
+      'Reprocesar de forma idempotente un comprobante Wompi PENDING o FAILED (solo ADMIN/SUPERADMIN)',
     description:
       'Recupera y almacena el comprobante oficial sin generar ningún nuevo cobro ni enlace Wompi.',
   })
   @ApiParam({ name: 'receiptId', description: 'UUID del comprobante' })
-  @ApiResponse({ status: 200, description: 'Reproceso ejecutado idempotentemente' })
+  @ApiResponse({
+    status: 200,
+    description: 'Reproceso ejecutado idempotentemente',
+  })
   @ApiResponse({ status: 403, description: 'Requiere rol ADMIN o SUPERADMIN' })
   @ApiResponse({ status: 404, description: 'Comprobante no encontrado' })
   public async reprocessReceipt(

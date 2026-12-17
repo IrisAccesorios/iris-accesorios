@@ -129,7 +129,8 @@ export class InventoryRepository extends Repository<Inventory> {
         parseFloat(String(totalInventoryCostVal)).toFixed(2),
       );
       entity.catalogProductId =
-        typeof rawCatalogProductId === 'string' && rawCatalogProductId.length > 0
+        typeof rawCatalogProductId === 'string' &&
+        rawCatalogProductId.length > 0
           ? rawCatalogProductId
           : null;
       return entity;

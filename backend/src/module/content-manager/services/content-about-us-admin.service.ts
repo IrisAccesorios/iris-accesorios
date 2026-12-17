@@ -48,24 +48,22 @@ export class ContentAboutUsAdminService implements OnModuleInit {
   ) {}
 
   onModuleInit() {
-    this.referenceChecker.registerReferenceProvider(
-      async (assetId: string) => {
-        const blocks = await this.dataSource
-          .getRepository(ContentAboutUsBlock)
-          .find({
-            where: [
-              { draftImageAssetId: assetId },
-              { publishedImageAssetId: assetId },
-            ],
-          });
+    this.referenceChecker.registerReferenceProvider(async (assetId: string) => {
+      const blocks = await this.dataSource
+        .getRepository(ContentAboutUsBlock)
+        .find({
+          where: [
+            { draftImageAssetId: assetId },
+            { publishedImageAssetId: assetId },
+          ],
+        });
 
-        return blocks.map((b) => ({
-          sectionName: 'Sobre Nosotros',
-          referenceId: b.id,
-          detail: `Bloque ${b.type} (draft: ${b.draftImageAssetId === assetId}, published: ${b.publishedImageAssetId === assetId})`,
-        }));
-      },
-    );
+      return blocks.map((b) => ({
+        sectionName: 'Sobre Nosotros',
+        referenceId: b.id,
+        detail: `Bloque ${b.type} (draft: ${b.draftImageAssetId === assetId}, published: ${b.publishedImageAssetId === assetId})`,
+      }));
+    });
   }
 
   /**
@@ -179,10 +177,7 @@ export class ContentAboutUsAdminService implements OnModuleInit {
       block.updatedAt = new Date();
       page.updatedAt = new Date();
 
-      targetBlock = await queryRunner.manager.save(
-        ContentAboutUsBlock,
-        block,
-      );
+      targetBlock = await queryRunner.manager.save(ContentAboutUsBlock, block);
       await queryRunner.manager.save(ContentAboutUsPage, page);
 
       await queryRunner.commitTransaction();
@@ -408,7 +403,11 @@ export class ContentAboutUsAdminService implements OnModuleInit {
         },
       });
 
-    if (!page || page.status !== AboutUsPageStatus.PUBLISHED || !page.publishedAt) {
+    if (
+      !page ||
+      page.status !== AboutUsPageStatus.PUBLISHED ||
+      !page.publishedAt
+    ) {
       throw new NotFoundException(
         'La página de Sobre Nosotros aún no ha sido publicada',
       );
@@ -417,4 +416,3 @@ export class ContentAboutUsAdminService implements OnModuleInit {
     return PublicAboutUsResponseDto.fromEntity(page);
   }
 }
-

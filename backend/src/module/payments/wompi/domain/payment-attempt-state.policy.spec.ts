@@ -64,9 +64,9 @@ describe('payment-attempt-state.policy (BE-WOMPI-07)', () => {
           ).not.toThrow();
         } else {
           expect(canTransitionPaymentAttemptStatus(from, to)).toBe(false);
-          expect(() =>
-            assertValidPaymentAttemptTransition(from, to),
-          ).toThrow(InvalidPaymentAttemptTransitionError);
+          expect(() => assertValidPaymentAttemptTransition(from, to)).toThrow(
+            InvalidPaymentAttemptTransitionError,
+          );
         }
       }
     }

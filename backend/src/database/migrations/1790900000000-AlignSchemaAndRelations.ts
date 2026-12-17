@@ -415,10 +415,10 @@ export class AlignSchemaAndRelations1790900000000 implements MigrationInterface 
         ALTER TABLE "supplier_purchases" ALTER COLUMN "created_by" DROP NOT NULL;
       `);
 
-      /* 
+      /*
        * NOTA DBA DE CAMBIOS IRREVERSIBLES:
        * Los datos saneados (conversión de nulos a defaults y casteos numéricos)
-       * se mantienen para proteger la integridad relacional de la BD. 
+       * se mantienen para proteger la integridad relacional de la BD.
        * Para una regresión destructiva a estados inconsistentes previos,
        * debe emplearse la restauración completa desde el backup oficial de BE-DB-11.
        */

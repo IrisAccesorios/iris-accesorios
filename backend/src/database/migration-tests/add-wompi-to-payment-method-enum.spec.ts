@@ -3,7 +3,6 @@ import { PaymentMethod } from '../../module/payments/enums/payment-method.enum';
 import { PosPaymentMethod } from '../../module/sales/enums/pos-payment-method.enum';
 import { AddWompiToPaymentMethodEnum1795900000000 } from '../migrations/1795900000000-AddWompiToPaymentMethodEnum';
 
-// eslint-disable-next-line @typescript-eslint/no-require-imports
 const migrationSafety = require('../../../scripts/migration-safety.cjs');
 
 describe('AddWompiToPaymentMethodEnum1795900000000 (BE-WOMPI-06)', () => {

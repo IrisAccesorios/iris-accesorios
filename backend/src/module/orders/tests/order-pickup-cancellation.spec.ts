@@ -36,7 +36,9 @@ describe('OrdersService - BE-FIX-INV-05: Liberar reservas al cancelar retiro', (
       manager: {
         transaction: jest.fn(),
         findOne: jest.fn(),
-        save: jest.fn().mockImplementation((cls, e) => Promise.resolve(e || cls)),
+        save: jest
+          .fn()
+          .mockImplementation((cls, e) => Promise.resolve(e || cls)),
         create: jest.fn().mockImplementation((cls, dto) => ({ ...dto })),
         update: jest.fn().mockResolvedValue({ affected: 1 }),
       },
@@ -236,7 +238,8 @@ describe('OrdersService - BE-FIX-INV-05: Liberar reservas al cancelar retiro', (
         return cb(fakeTx);
       });
 
-      const cancelledOrder = await service.cancelStorePickupOrder('ord-cancel-ok');
+      const cancelledOrder =
+        await service.cancelStorePickupOrder('ord-cancel-ok');
 
       expect(cancelledOrder.status).toBe(OrderStatus.CANCELLED);
       expect(activeReservation.status).toBe(ReservationStatus.RELEASED);
@@ -305,7 +308,11 @@ describe('OrdersService - BE-FIX-INV-05: Liberar reservas al cancelar retiro', (
               getOne: jest.fn().mockResolvedValue(null),
             };
           }),
-          save: jest.fn().mockImplementation((cls: any, e: any) => Promise.resolve(e || cls)),
+          save: jest
+            .fn()
+            .mockImplementation((cls: any, e: any) =>
+              Promise.resolve(e || cls),
+            ),
           create: jest.fn().mockImplementation((cls: any, dto: any) => dto),
           update: jest.fn().mockResolvedValue({ affected: 1 }),
         };

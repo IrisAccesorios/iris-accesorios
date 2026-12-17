@@ -295,7 +295,11 @@ describe('EcommerceAuthController - Logout & Identity', () => {
       const mockRes = {} as any;
 
       const result = await controller.login(
-        { email: 'juan@example.com', password: 'Password123!', rememberMe: true },
+        {
+          email: 'juan@example.com',
+          password: 'Password123!',
+          rememberMe: true,
+        },
         mockReq,
         'Mozilla/5.0',
         mockRes,
@@ -330,7 +334,11 @@ describe('EcommerceAuthController - Logout & Identity', () => {
       const mockRes = {} as any;
 
       const result = await controller.login(
-        { email: 'juan@example.com', password: 'Password123!', rememberMe: false },
+        {
+          email: 'juan@example.com',
+          password: 'Password123!',
+          rememberMe: false,
+        },
         mockReq,
         'Mozilla/5.0',
         mockRes,
@@ -362,7 +370,11 @@ describe('EcommerceAuthController - Logout & Identity', () => {
 
       await expect(
         controller.login(
-          { email: 'juan@example.com', password: 'Password123!', rememberMe: true },
+          {
+            email: 'juan@example.com',
+            password: 'Password123!',
+            rememberMe: true,
+          },
           mockReq,
           'Mozilla/5.0',
           mockRes,

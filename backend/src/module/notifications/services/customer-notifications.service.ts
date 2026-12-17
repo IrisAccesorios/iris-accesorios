@@ -337,16 +337,21 @@ export class CustomerNotificationsService {
 
     let saved: CustomerNotification;
     if (params.idempotencyKey) {
-      await this.notificationRepo.createQueryBuilder()
+      await this.notificationRepo
+        .createQueryBuilder()
         .insert()
         .into(CustomerNotification)
         .values(notification)
         .orIgnore()
         .execute();
       const persisted = await this.notificationRepo.findOne({
-        where: { customerId: params.customerId, idempotencyKey: params.idempotencyKey },
+        where: {
+          customerId: params.customerId,
+          idempotencyKey: params.idempotencyKey,
+        },
       });
-      if (!persisted) throw new Error('No se encontró la notificación idempotente');
+      if (!persisted)
+        throw new Error('No se encontró la notificación idempotente');
       saved = persisted;
     } else {
       saved = await this.notificationRepo.save(notification);

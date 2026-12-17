@@ -10,11 +10,17 @@ import {
 } from './wompi-receipt-retrieval.service';
 
 describe('WompiReceiptRetrievalService & HttpWompiProvider.getReceipt (BE-WOMPI-31)', () => {
-  const samplePdf = Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF', 'utf8');
+  const samplePdf = Buffer.from(
+    '%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF',
+    'utf8',
+  );
   const samplePng = Buffer.from([
     0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00,
   ]);
-  const sampleHtml = Buffer.from('<!DOCTYPE html><html><body>502 Bad Gateway</body></html>', 'utf8');
+  const sampleHtml = Buffer.from(
+    '<!DOCTYPE html><html><body>502 Bad Gateway</body></html>',
+    'utf8',
+  );
 
   const makeDeps = (paymentStatus: PaymentStatus = PaymentStatus.APPROVED) => {
     const payment: any = {
@@ -84,7 +90,10 @@ describe('WompiReceiptRetrievalService & HttpWompiProvider.getReceipt (BE-WOMPI-
     const { service, provider } = makeDeps(PaymentStatus.APPROVED);
 
     const res = await service.fetchVerifiedReceipt('tx-rec-1');
-    const expectedSha = crypto.createHash('sha256').update(samplePdf).digest('hex');
+    const expectedSha = crypto
+      .createHash('sha256')
+      .update(samplePdf)
+      .digest('hex');
 
     expect(res.file.content.equals(samplePdf)).toBe(true);
     expect(res.file.contentType).toBe('application/pdf');
@@ -94,10 +103,18 @@ describe('WompiReceiptRetrievalService & HttpWompiProvider.getReceipt (BE-WOMPI-
     const providerFile = await provider.getReceipt('tx-rec-1');
     expect(providerFile.content.equals(samplePdf)).toBe(true);
 
-    expect(validateWompiReceiptBinary(samplePng, 'image/png').mimeType).toBe('image/png');
-    expect(() => validateWompiReceiptBinary(sampleHtml, 'application/pdf')).toThrow(WompiApiError);
-    expect(() => validateWompiReceiptBinary(Buffer.alloc(0), 'application/pdf')).toThrow(WompiApiError);
-    expect(() => validateWompiReceiptBinary(Buffer.from('TRUNCATED'), 'application/pdf')).toThrow(WompiApiError);
+    expect(validateWompiReceiptBinary(samplePng, 'image/png').mimeType).toBe(
+      'image/png',
+    );
+    expect(() =>
+      validateWompiReceiptBinary(sampleHtml, 'application/pdf'),
+    ).toThrow(WompiApiError);
+    expect(() =>
+      validateWompiReceiptBinary(Buffer.alloc(0), 'application/pdf'),
+    ).toThrow(WompiApiError);
+    expect(() =>
+      validateWompiReceiptBinary(Buffer.from('TRUNCATED'), 'application/pdf'),
+    ).toThrow(WompiApiError);
   });
 
   it('descarga desde URL HTTPS permitida de Wompi y rechaza hosts no permitidos / esquemas inseguros (anti-SSRF)', async () => {
@@ -105,7 +122,9 @@ describe('WompiReceiptRetrievalService & HttpWompiProvider.getReceipt (BE-WOMPI-
 
     // URL maliciosa hacia metadata/host no permitido -> rechazada
     const badJson = Buffer.from(
-      JSON.stringify({ urlComprobante: 'http://169.254.169.254/latest/meta-data' }),
+      JSON.stringify({
+        urlComprobante: 'http://169.254.169.254/latest/meta-data',
+      }),
       'utf8',
     );
     wompiHttp.getComprobanteTransaccion.mockResolvedValueOnce({
@@ -113,11 +132,15 @@ describe('WompiReceiptRetrievalService & HttpWompiProvider.getReceipt (BE-WOMPI-
       contentType: 'application/json',
       byteLength: badJson.byteLength,
     });
-    await expect(service.fetchVerifiedReceipt('tx-rec-1')).rejects.toThrow(WompiApiError);
+    await expect(service.fetchVerifiedReceipt('tx-rec-1')).rejects.toThrow(
+      WompiApiError,
+    );
 
     // URL HTTPS oficial de Wompi -> descarga con redirect: 'error'
     const goodJson = Buffer.from(
-      JSON.stringify({ urlComprobante: 'https://api.wompi.sv/receipts/tx-rec-1.pdf' }),
+      JSON.stringify({
+        urlComprobante: 'https://api.wompi.sv/receipts/tx-rec-1.pdf',
+      }),
       'utf8',
     );
     wompiHttp.getComprobanteTransaccion.mockResolvedValueOnce({

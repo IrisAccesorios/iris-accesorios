@@ -35,8 +35,7 @@ export const WOMPI_DOMAIN_ERROR_HTTP_STATUS: Readonly<
     HttpStatus.FORBIDDEN,
   [WompiDomainErrorCode.ORDER_CANCELLATION_BLOCKED_BY_PAYMENT]:
     HttpStatus.CONFLICT,
-  [WompiDomainErrorCode.INVALID_PAYMENT_STATE_TRANSITION]:
-    HttpStatus.CONFLICT,
+  [WompiDomainErrorCode.INVALID_PAYMENT_STATE_TRANSITION]: HttpStatus.CONFLICT,
   [WompiDomainErrorCode.PAYMENT_LINK_EXPIRED]: HttpStatus.CONFLICT,
   [WompiDomainErrorCode.PAYMENT_RETRY_NOT_ALLOWED]: HttpStatus.CONFLICT,
   [WompiDomainErrorCode.PAYMENT_INCIDENT_CONFLICT]: HttpStatus.CONFLICT,
@@ -79,14 +78,17 @@ export class WompiDomainException extends Error {
     message?: string,
     safeDetails?: Record<string, unknown>,
   ) {
-    super(message ? sanitizeWompiLogString(message) : PUBLIC_DEFAULT_MESSAGES[code]);
+    super(
+      message ? sanitizeWompiLogString(message) : PUBLIC_DEFAULT_MESSAGES[code],
+    );
     this.name = 'WompiDomainException';
     this.httpStatus =
       WOMPI_DOMAIN_ERROR_HTTP_STATUS[code] ?? HttpStatus.CONFLICT;
     if (safeDetails) {
-      this.safeDetails = sanitizeWompiLogPayload(
-        safeDetails,
-      ) as Record<string, unknown>;
+      this.safeDetails = sanitizeWompiLogPayload(safeDetails) as Record<
+        string,
+        unknown
+      >;
     }
   }
 }
@@ -156,7 +158,8 @@ export function serializeWompiPublicError(
       success: false,
       error: {
         code: OrderErrorCode.CONFLICT,
-        message: 'No fue posible completar la operación de pago en este momento.',
+        message:
+          'No fue posible completar la operación de pago en este momento.',
       },
       timestamp,
     },

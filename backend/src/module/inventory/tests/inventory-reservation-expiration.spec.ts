@@ -141,19 +141,29 @@ describe('InventoryAvailabilityService - BE-FIX-INV-06: Expiración Automática 
           }),
           findOne: jest.fn().mockImplementation((cls: any, opts: any) => {
             if (cls === Order) {
-              return Promise.resolve({ id: 'ord-1', status: OrderStatus.PENDING });
+              return Promise.resolve({
+                id: 'ord-1',
+                status: OrderStatus.PENDING,
+              });
             }
             if (cls === Inventory) {
               return Promise.resolve(parentInventory);
             }
             return Promise.resolve(null);
           }),
-          save: jest.fn().mockImplementation((cls: any, entity: any) => Promise.resolve(entity || cls)),
+          save: jest
+            .fn()
+            .mockImplementation((cls: any, entity: any) =>
+              Promise.resolve(entity || cls),
+            ),
         };
         return cb(fakeTx);
       });
 
-      const result = await service.expireAbandonedReservations({ now, batchSize: 10 });
+      const result = await service.expireAbandonedReservations({
+        now,
+        batchSize: 10,
+      });
 
       expect(result.expiredCount).toBe(1);
       expect(result.evaluatedCount).toBe(1);
@@ -222,15 +232,27 @@ describe('InventoryAvailabilityService - BE-FIX-INV-06: Expiración Automática 
             andWhere: jest.fn().mockReturnThis(),
             orderBy: jest.fn().mockReturnThis(),
             limit: jest.fn().mockReturnThis(),
-            getMany: jest.fn().mockResolvedValue([deliveredLinkedRes, consumedRes]),
+            getMany: jest
+              .fn()
+              .mockResolvedValue([deliveredLinkedRes, consumedRes]),
           }),
           findOne: jest.fn().mockImplementation((cls: any, opts: any) => {
             if (cls === Order && opts?.where?.id === 'ord-del-1') {
-              return Promise.resolve({ id: 'ord-del-1', status: OrderStatus.DELIVERED });
+              return Promise.resolve({
+                id: 'ord-del-1',
+                status: OrderStatus.DELIVERED,
+              });
             }
-            return Promise.resolve({ id: 'ord-pending-2', status: OrderStatus.PENDING });
+            return Promise.resolve({
+              id: 'ord-pending-2',
+              status: OrderStatus.PENDING,
+            });
           }),
-          save: jest.fn().mockImplementation((cls: any, e: any) => Promise.resolve(e || cls)),
+          save: jest
+            .fn()
+            .mockImplementation((cls: any, e: any) =>
+              Promise.resolve(e || cls),
+            ),
         };
         return cb(fakeTx);
       });
@@ -272,8 +294,14 @@ describe('InventoryAvailabilityService - BE-FIX-INV-06: Expiración Automática 
               return Promise.resolve(res);
             }),
           }),
-          findOne: jest.fn().mockResolvedValue({ id: 'ord-1', status: OrderStatus.PENDING }),
-          save: jest.fn().mockImplementation((cls: any, e: any) => Promise.resolve(e || cls)),
+          findOne: jest
+            .fn()
+            .mockResolvedValue({ id: 'ord-1', status: OrderStatus.PENDING }),
+          save: jest
+            .fn()
+            .mockImplementation((cls: any, e: any) =>
+              Promise.resolve(e || cls),
+            ),
         };
         return cb(fakeTx);
       });
@@ -325,8 +353,14 @@ describe('InventoryAvailabilityService - BE-FIX-INV-06: Expiración Automática 
             limit: jest.fn().mockReturnThis(),
             getMany: jest.fn().mockResolvedValue(currentBatch),
           }),
-          findOne: jest.fn().mockResolvedValue({ id: 'ord-any', status: OrderStatus.PENDING }),
-          save: jest.fn().mockImplementation((cls: any, e: any) => Promise.resolve(e || cls)),
+          findOne: jest
+            .fn()
+            .mockResolvedValue({ id: 'ord-any', status: OrderStatus.PENDING }),
+          save: jest
+            .fn()
+            .mockImplementation((cls: any, e: any) =>
+              Promise.resolve(e || cls),
+            ),
         };
         return cb(fakeTx);
       });
@@ -366,7 +400,10 @@ describe('InventoryAvailabilityService - BE-FIX-INV-06: Expiración Automática 
           }),
           findOne: jest.fn().mockImplementation((cls: any) => {
             if (cls === Order) {
-              return Promise.resolve({ id: 'ord-wmp-unk', status: OrderStatus.NEW });
+              return Promise.resolve({
+                id: 'ord-wmp-unk',
+                status: OrderStatus.NEW,
+              });
             }
             if (cls === Payment) {
               return Promise.resolve({

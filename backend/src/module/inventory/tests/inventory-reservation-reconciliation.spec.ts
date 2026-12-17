@@ -171,7 +171,11 @@ describe('BE-FIX-INV-07: Reconciliación y Sincronización Determinista de Inven
             };
           }),
           findOne: jest.fn().mockResolvedValue(existingInventory),
-          save: jest.fn().mockImplementation((cls: any, entity: any) => Promise.resolve(entity || cls)),
+          save: jest
+            .fn()
+            .mockImplementation((cls: any, entity: any) =>
+              Promise.resolve(entity || cls),
+            ),
         };
         return cb(fakeTx);
       });
@@ -221,20 +225,26 @@ describe('BE-FIX-INV-07: Reconciliación y Sincronización Determinista de Inven
               return {
                 select: jest.fn().mockReturnThis(),
                 where: jest.fn().mockReturnThis(),
-                andWhere: jest.fn().mockImplementation((clause: string, params: any) => {
-                  capturedQueryBuilderWhereParams = {
-                    ...capturedQueryBuilderWhereParams,
-                    ...params,
-                  };
-                  return fakeTx.createQueryBuilder(cls);
-                }),
+                andWhere: jest
+                  .fn()
+                  .mockImplementation((clause: string, params: any) => {
+                    capturedQueryBuilderWhereParams = {
+                      ...capturedQueryBuilderWhereParams,
+                      ...params,
+                    };
+                    return fakeTx.createQueryBuilder(cls);
+                  }),
                 getRawOne: jest.fn().mockResolvedValue({ totalReserved: '2' }), // Solo 2 vigentes
               };
             }
             return { where: jest.fn().mockReturnThis() };
           }),
           findOne: jest.fn().mockResolvedValue(existingInventory),
-          save: jest.fn().mockImplementation((cls: any, e: any) => Promise.resolve(e || cls)),
+          save: jest
+            .fn()
+            .mockImplementation((cls: any, e: any) =>
+              Promise.resolve(e || cls),
+            ),
         };
         return cb(fakeTx);
       });
@@ -284,7 +294,11 @@ describe('BE-FIX-INV-07: Reconciliación y Sincronización Determinista de Inven
             return {};
           }),
           findOne: jest.fn().mockResolvedValue(existingInventory),
-          save: jest.fn().mockImplementation((cls: any, e: any) => Promise.resolve(e || cls)),
+          save: jest
+            .fn()
+            .mockImplementation((cls: any, e: any) =>
+              Promise.resolve(e || cls),
+            ),
         };
         return cb(fakeTx);
       });
@@ -336,7 +350,10 @@ describe('BE-FIX-INV-07: Reconciliación y Sincronización Determinista de Inven
       };
 
       await expect(
-        inventoryService.adjust(maliciousDto as AdjustStockDto, 'admin-user-id'),
+        inventoryService.adjust(
+          maliciousDto as AdjustStockDto,
+          'admin-user-id',
+        ),
       ).rejects.toThrow(BadRequestException);
     });
 
@@ -373,7 +390,11 @@ describe('BE-FIX-INV-07: Reconciliación y Sincronización Determinista de Inven
             return {};
           }),
           findOne: jest.fn().mockResolvedValue(inventory),
-          save: jest.fn().mockImplementation((cls: any, e: any) => Promise.resolve(e || cls)),
+          save: jest
+            .fn()
+            .mockImplementation((cls: any, e: any) =>
+              Promise.resolve(e || cls),
+            ),
         };
         return cb(fakeTx);
       });
@@ -435,7 +456,11 @@ describe('BE-FIX-INV-07: Reconciliación y Sincronización Determinista de Inven
             return {};
           }),
           findOne: jest.fn().mockResolvedValue(inventory),
-          save: jest.fn().mockImplementation((cls: any, e: any) => Promise.resolve(e || cls)),
+          save: jest
+            .fn()
+            .mockImplementation((cls: any, e: any) =>
+              Promise.resolve(e || cls),
+            ),
         };
         return cb(fakeTx);
       });

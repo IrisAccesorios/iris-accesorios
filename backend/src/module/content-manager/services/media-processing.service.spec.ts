@@ -70,8 +70,14 @@ describe('MediaProcessingService', () => {
 
   describe('Rechazo de MIME falsificado', () => {
     it('debe rechazar un ejecutable Windows (MZ) renombrado como .png con MIME image/png', async () => {
-      const executableBuffer = Buffer.from([0x4d, 0x5a, 0x90, 0x00, 0x03, 0x00]);
-      const spoofedFile = createMockFile(executableBuffer, 'malware.png', 'image/png');
+      const executableBuffer = Buffer.from([
+        0x4d, 0x5a, 0x90, 0x00, 0x03, 0x00,
+      ]);
+      const spoofedFile = createMockFile(
+        executableBuffer,
+        'malware.png',
+        'image/png',
+      );
 
       await expect(service.process(spoofedFile)).rejects.toThrow(
         BadRequestException,
@@ -83,7 +89,11 @@ describe('MediaProcessingService', () => {
 
     it('debe rechazar un archivo de texto o binario aleatorio falsificado como image/png', async () => {
       const randomTextBuffer = Buffer.from('Esto no es un png valido.');
-      const spoofedFile = createMockFile(randomTextBuffer, 'fake.png', 'image/png');
+      const spoofedFile = createMockFile(
+        randomTextBuffer,
+        'fake.png',
+        'image/png',
+      );
 
       await expect(service.process(spoofedFile)).rejects.toThrow(
         BadRequestException,
@@ -157,7 +167,11 @@ describe('MediaProcessingService', () => {
     });
 
     it('debe rechazar buffers vacíos o archivos nulos', async () => {
-      const emptyFile = createMockFile(Buffer.alloc(0), 'empty.png', 'image/png');
+      const emptyFile = createMockFile(
+        Buffer.alloc(0),
+        'empty.png',
+        'image/png',
+      );
 
       await expect(service.process(emptyFile)).rejects.toThrow(
         BadRequestException,

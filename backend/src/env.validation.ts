@@ -232,7 +232,10 @@ export class EnvironmentVariables {
     if (raw === undefined || raw === null || String(raw).trim() === '') {
       return undefined;
     }
-    return parseStrictEnvInteger(raw, WOMPI_TIMING_BOUNDS.LINK_GRACE_MINUTES.default);
+    return parseStrictEnvInteger(
+      raw,
+      WOMPI_TIMING_BOUNDS.LINK_GRACE_MINUTES.default,
+    );
   })
   @IsInt({
     message:
@@ -252,7 +255,9 @@ export class EnvironmentVariables {
       WOMPI_TIMING_BOUNDS.HTTP_TIMEOUT_MS.default,
     ),
   )
-  @IsInt({ message: 'WOMPI_HTTP_TIMEOUT_MS debe ser un número entero positivo' })
+  @IsInt({
+    message: 'WOMPI_HTTP_TIMEOUT_MS debe ser un número entero positivo',
+  })
   @Min(WOMPI_TIMING_BOUNDS.HTTP_TIMEOUT_MS.min, {
     message: `WOMPI_HTTP_TIMEOUT_MS debe ser al menos ${WOMPI_TIMING_BOUNDS.HTTP_TIMEOUT_MS.min} ms`,
   })
@@ -311,7 +316,9 @@ export class EnvironmentVariables {
   @IsOptional()
   @Transform(({ obj, key }) => {
     const raw = obj?.[key];
-    return typeof raw === 'string' && raw.trim() !== '' ? raw.trim() : undefined;
+    return typeof raw === 'string' && raw.trim() !== ''
+      ? raw.trim()
+      : undefined;
   })
   @IsString({
     message: 'WOMPI_EXPECTED_APP_ID debe ser una cadena de texto',
@@ -363,8 +370,7 @@ export class EnvironmentVariables {
     ),
   )
   @IsInt({
-    message:
-      'WOMPI_WEBHOOK_RETENTION_DAYS debe ser un número entero positivo',
+    message: 'WOMPI_WEBHOOK_RETENTION_DAYS debe ser un número entero positivo',
   })
   @Min(WOMPI_TIMING_BOUNDS.WEBHOOK_RETENTION_DAYS.min, {
     message: `WOMPI_WEBHOOK_RETENTION_DAYS debe ser al menos ${WOMPI_TIMING_BOUNDS.WEBHOOK_RETENTION_DAYS.min} días`,

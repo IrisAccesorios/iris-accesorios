@@ -15,10 +15,7 @@ import { PaymentReceipt } from '../../entities/payment-receipt.entity';
 import { PaymentWebhookEvent } from '../../entities/payment-webhook-event.entity';
 import { PaymentsModule } from '../../payments.module';
 import { WompiAuthService } from '../auth/wompi-auth.service';
-import {
-  WompiAuthClock,
-  WompiAuthHttpClient,
-} from '../auth/wompi-auth.types';
+import { WompiAuthClock, WompiAuthHttpClient } from '../auth/wompi-auth.types';
 import { WompiConfigService } from '../config/wompi-config.service';
 import {
   WOMPI_APLICATIVO_FIXTURE,
@@ -173,7 +170,15 @@ describe('WompiHttpClient & Error/Log Security (BE-WOMPI-04)', () => {
               createQueryRunner: jest.fn(),
             },
           },
-          { provide: NeonStorageService, useValue: { upload: jest.fn(), getObject: jest.fn(), headObject: jest.fn(), getSignedDownloadUrl: jest.fn() } },
+          {
+            provide: NeonStorageService,
+            useValue: {
+              upload: jest.fn(),
+              getObject: jest.fn(),
+              headObject: jest.fn(),
+              getSignedDownloadUrl: jest.fn(),
+            },
+          },
         ],
         exports: [DataSource, NeonStorageService],
       })
@@ -297,7 +302,10 @@ describe('WompiHttpClient & Error/Log Security (BE-WOMPI-04)', () => {
       // Usando AbortController real contra WOMPI_HTTP_TIMEOUT_MS=1000?
       // Simulamos respuesta rápida de AbortError invocando directamente abort en señal o timeout corto:
       const shortConfig = new WompiConfigService(
-        createMockConfigService({ ...enabledEnv, WOMPI_HTTP_TIMEOUT_MS: '1000' }),
+        createMockConfigService({
+          ...enabledEnv,
+          WOMPI_HTTP_TIMEOUT_MS: '1000',
+        }),
       );
       expect(shortConfig.getTimings().httpTimeoutMs).toBe(1000);
 
@@ -448,11 +456,7 @@ describe('WompiHttpClient & Error/Log Security (BE-WOMPI-04)', () => {
     it('debe rechazar respuestas que superen maxResponseBytes antes de JSON.parse y JSON corrupto', async () => {
       // Content-Length excedido
       const oversizedHeaderExecute = jest.fn(async () =>
-        createTransportResponse(
-          200,
-          '{}',
-          { 'content-length': '9999999' },
-        ),
+        createTransportResponse(200, '{}', { 'content-length': '9999999' }),
       );
       const h1 = createHarness(oversizedHeaderExecute, {
         maxResponseBytes: 2048,
@@ -486,7 +490,9 @@ describe('WompiHttpClient & Error/Log Security (BE-WOMPI-04)', () => {
     it('debe redactar tokens Bearer, secretos y PII en utilidades y en la salida real del Logger', async () => {
       const logSpy = jest.spyOn(Logger.prototype, 'log').mockImplementation();
       const warnSpy = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
-      const errorSpy = jest.spyOn(Logger.prototype, 'error').mockImplementation();
+      const errorSpy = jest
+        .spyOn(Logger.prototype, 'error')
+        .mockImplementation();
 
       // 1. Prueba directa del sanitizador con PII y secretos
       const dirtyText =

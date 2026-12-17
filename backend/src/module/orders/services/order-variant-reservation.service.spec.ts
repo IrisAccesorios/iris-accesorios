@@ -107,14 +107,20 @@ describe('OrdersService - Reserva por variante en PAY_AT_STORE', () => {
         find: jest.fn().mockResolvedValue([]),
       })),
       findOne: jest.fn().mockImplementation((entityClass: any, opts: any) => {
-        if (opts?.where?.id === 'variant-m-blue-uuid' || entityClass === ProductVariantConfig) {
+        if (
+          opts?.where?.id === 'variant-m-blue-uuid' ||
+          entityClass === ProductVariantConfig
+        ) {
           return Promise.resolve(mockVariant);
         }
         if (opts?.where?.id === mockBranchId || entityClass === Branch) {
           return Promise.resolve(mockBranch);
         }
         if (entityClass === GuestCustomer || opts?.where?.email) {
-          return Promise.resolve({ id: 'guest-1', email: 'cliente@example.com' });
+          return Promise.resolve({
+            id: 'guest-1',
+            email: 'cliente@example.com',
+          });
         }
         return Promise.resolve(null);
       }),
@@ -140,10 +146,15 @@ describe('OrdersService - Reserva por variante en PAY_AT_STORE', () => {
         }
         return { id: 'uuid-' + Math.random(), ...data };
       }),
-      save: jest.fn().mockImplementation(async (entityClass: any, data: any) => {
-        const payload = data || entityClass;
-        return { id: payload.id || 'saved-uuid-' + Math.random(), ...payload };
-      }),
+      save: jest
+        .fn()
+        .mockImplementation(async (entityClass: any, data: any) => {
+          const payload = data || entityClass;
+          return {
+            id: payload.id || 'saved-uuid-' + Math.random(),
+            ...payload,
+          };
+        }),
       update: jest.fn().mockResolvedValue({}),
       delete: jest.fn().mockResolvedValue({}),
     };
@@ -173,9 +184,14 @@ describe('OrdersService - Reserva por variante en PAY_AT_STORE', () => {
     };
 
     mockGuestCustomerRepo = {
-      findOne: jest.fn().mockResolvedValue({ id: 'guest-1', email: 'carlos.ramos@example.com' }),
+      findOne: jest.fn().mockResolvedValue({
+        id: 'guest-1',
+        email: 'carlos.ramos@example.com',
+      }),
       create: jest.fn().mockImplementation((dto) => dto),
-      save: jest.fn().mockImplementation(async (dto) => ({ id: 'guest-1', ...dto })),
+      save: jest
+        .fn()
+        .mockImplementation(async (dto) => ({ id: 'guest-1', ...dto })),
     };
 
     mockBranchRepo = {
@@ -206,14 +222,32 @@ describe('OrdersService - Reserva por variante en PAY_AT_STORE', () => {
         OrdersService,
         { provide: getRepositoryToken(Order), useValue: mockOrderRepo },
         { provide: getRepositoryToken(Customer), useValue: mockCustomerRepo },
-        { provide: getRepositoryToken(GuestCustomer), useValue: mockGuestCustomerRepo },
+        {
+          provide: getRepositoryToken(GuestCustomer),
+          useValue: mockGuestCustomerRepo,
+        },
         { provide: getRepositoryToken(Branch), useValue: mockBranchRepo },
         { provide: getRepositoryToken(Product), useValue: mockProductRepo },
-        { provide: getRepositoryToken(ProductVariantConfig), useValue: mockVariantConfigRepo },
-        { provide: getRepositoryToken(CheckoutIdempotency), useValue: mockIdempotencyRepo },
-        { provide: OrderEventsPublisherService, useValue: { publishOrderStatusChanged: jest.fn() } },
-        { provide: InventoryEventsPublisherService, useValue: { publishInventoryStockEvent: jest.fn() } },
-        { provide: OrderStateMachineService, useClass: OrderStateMachineService },
+        {
+          provide: getRepositoryToken(ProductVariantConfig),
+          useValue: mockVariantConfigRepo,
+        },
+        {
+          provide: getRepositoryToken(CheckoutIdempotency),
+          useValue: mockIdempotencyRepo,
+        },
+        {
+          provide: OrderEventsPublisherService,
+          useValue: { publishOrderStatusChanged: jest.fn() },
+        },
+        {
+          provide: InventoryEventsPublisherService,
+          useValue: { publishInventoryStockEvent: jest.fn() },
+        },
+        {
+          provide: OrderStateMachineService,
+          useClass: OrderStateMachineService,
+        },
       ],
     }).compile();
 
@@ -241,24 +275,31 @@ describe('OrdersService - Reserva por variante en PAY_AT_STORE', () => {
       const savedOrders: Order[] = [];
 
       const fakeTx = createFakeTx({
-        save: jest.fn().mockImplementation(async (entityClass: any, data: any) => {
-          const item = data || entityClass;
-          if (entityClass === Order || item?.orderNumber) {
-            savedOrders.push(item);
-            return { id: 'ord-generated-uuid', ...item };
-          }
-          if (entityClass === InventoryReservation || item?.inventoryDetailId) {
-            savedReservations.push(item);
-            return { id: 'res-generated-uuid', ...item };
-          }
-          if (entityClass === GuestCustomer || item?.email) {
-            return { id: 'guest-1', ...item };
-          }
-          return { id: 'uuid-' + Math.random(), ...item };
-        }),
+        save: jest
+          .fn()
+          .mockImplementation(async (entityClass: any, data: any) => {
+            const item = data || entityClass;
+            if (entityClass === Order || item?.orderNumber) {
+              savedOrders.push(item);
+              return { id: 'ord-generated-uuid', ...item };
+            }
+            if (
+              entityClass === InventoryReservation ||
+              item?.inventoryDetailId
+            ) {
+              savedReservations.push(item);
+              return { id: 'res-generated-uuid', ...item };
+            }
+            if (entityClass === GuestCustomer || item?.email) {
+              return { id: 'guest-1', ...item };
+            }
+            return { id: 'uuid-' + Math.random(), ...item };
+          }),
       });
 
-      mockOrderRepo.manager.transaction.mockImplementation(async (cb: any) => cb(fakeTx));
+      mockOrderRepo.manager.transaction.mockImplementation(async (cb: any) =>
+        cb(fakeTx),
+      );
 
       const result = await service.checkout(
         checkoutDto,
@@ -311,29 +352,34 @@ describe('OrdersService - Reserva por variante en PAY_AT_STORE', () => {
       };
 
       const fakeTx = createFakeTx();
-      fakeTx.createQueryBuilder = jest.fn().mockImplementation((entityClass: any) => {
-        const qb: any = {
-          insert: jest.fn().mockReturnThis(),
-          into: jest.fn().mockReturnThis(),
-          values: jest.fn().mockReturnThis(),
-          execute: jest.fn().mockResolvedValue({}),
-          setLock: jest.fn().mockReturnThis(),
-          where: jest.fn().mockReturnThis(),
-          andWhere: jest.fn().mockReturnThis(),
-          getOne: jest.fn().mockImplementation(async () => {
-            if (entityClass === Inventory) return { ...mockInventory };
-            if (entityClass === InventoryDetail) return { ...mockInventoryDetail }; // stock físico = 1
-            return null;
-          }),
-          // Retorna la reserva existente activa: 1 unidad reservada
-          getMany: jest.fn().mockResolvedValue([activeExistingReservation]),
-        };
-        return qb;
-      });
+      fakeTx.createQueryBuilder = jest
+        .fn()
+        .mockImplementation((entityClass: any) => {
+          const qb: any = {
+            insert: jest.fn().mockReturnThis(),
+            into: jest.fn().mockReturnThis(),
+            values: jest.fn().mockReturnThis(),
+            execute: jest.fn().mockResolvedValue({}),
+            setLock: jest.fn().mockReturnThis(),
+            where: jest.fn().mockReturnThis(),
+            andWhere: jest.fn().mockReturnThis(),
+            getOne: jest.fn().mockImplementation(async () => {
+              if (entityClass === Inventory) return { ...mockInventory };
+              if (entityClass === InventoryDetail)
+                return { ...mockInventoryDetail }; // stock físico = 1
+              return null;
+            }),
+            // Retorna la reserva existente activa: 1 unidad reservada
+            getMany: jest.fn().mockResolvedValue([activeExistingReservation]),
+          };
+          return qb;
+        });
 
       fakeTx.save = jest.fn();
 
-      mockOrderRepo.manager.transaction.mockImplementation(async (cb: any) => cb(fakeTx));
+      mockOrderRepo.manager.transaction.mockImplementation(async (cb: any) =>
+        cb(fakeTx),
+      );
 
       try {
         await service.checkout(
@@ -364,7 +410,7 @@ describe('OrdersService - Reserva por variante en PAY_AT_STORE', () => {
         source: CheckoutSource.BUY_NOW,
         items: [
           { variantId: 'variant-m-blue-uuid', quantity: 1 }, // Stock disponible: 1
-          { variantId: 'variant-l-red-uuid', quantity: 5 },  // Stock insuficiente (pide 5 pero hay 2)
+          { variantId: 'variant-l-red-uuid', quantity: 5 }, // Stock insuficiente (pide 5 pero hay 2)
         ],
         contact: {
           fullName: 'Mario Santos',
@@ -396,40 +442,49 @@ describe('OrdersService - Reserva por variante en PAY_AT_STORE', () => {
 
       const fakeTx = createFakeTx({
         findOne: jest.fn().mockImplementation((entityClass: any, opts: any) => {
-          if (opts?.where?.id === 'variant-m-blue-uuid') return Promise.resolve(mockVariant);
-          if (opts?.where?.id === 'variant-l-red-uuid') return Promise.resolve(variantRed);
+          if (opts?.where?.id === 'variant-m-blue-uuid')
+            return Promise.resolve(mockVariant);
+          if (opts?.where?.id === 'variant-l-red-uuid')
+            return Promise.resolve(variantRed);
           if (opts?.where?.email || entityClass === GuestCustomer) {
-            return Promise.resolve({ id: 'guest-1', email: 'mario@example.com' });
+            return Promise.resolve({
+              id: 'guest-1',
+              email: 'mario@example.com',
+            });
           }
           if (entityClass === Branch) return Promise.resolve(mockBranch);
           return Promise.resolve(null);
         }),
       });
 
-      fakeTx.createQueryBuilder = jest.fn().mockImplementation((entityClass: any) => {
-        const qb: any = {
-          insert: jest.fn().mockReturnThis(),
-          into: jest.fn().mockReturnThis(),
-          values: jest.fn().mockReturnThis(),
-          execute: jest.fn().mockResolvedValue({}),
-          setLock: jest.fn().mockReturnThis(),
-          where: jest.fn().mockReturnThis(),
-          andWhere: jest.fn().mockReturnThis(),
-          getOne: jest.fn().mockImplementation(async () => {
-            if (entityClass === Inventory) return { ...mockInventory };
-            if (entityClass === InventoryDetail) {
-              return { ...variantRed.inventoryDetail };
-            }
-            return null;
-          }),
-          getMany: jest.fn().mockResolvedValue([]),
-        };
-        return qb;
-      });
+      fakeTx.createQueryBuilder = jest
+        .fn()
+        .mockImplementation((entityClass: any) => {
+          const qb: any = {
+            insert: jest.fn().mockReturnThis(),
+            into: jest.fn().mockReturnThis(),
+            values: jest.fn().mockReturnThis(),
+            execute: jest.fn().mockResolvedValue({}),
+            setLock: jest.fn().mockReturnThis(),
+            where: jest.fn().mockReturnThis(),
+            andWhere: jest.fn().mockReturnThis(),
+            getOne: jest.fn().mockImplementation(async () => {
+              if (entityClass === Inventory) return { ...mockInventory };
+              if (entityClass === InventoryDetail) {
+                return { ...variantRed.inventoryDetail };
+              }
+              return null;
+            }),
+            getMany: jest.fn().mockResolvedValue([]),
+          };
+          return qb;
+        });
 
       fakeTx.save = jest.fn();
 
-      mockOrderRepo.manager.transaction.mockImplementation(async (cb: any) => cb(fakeTx));
+      mockOrderRepo.manager.transaction.mockImplementation(async (cb: any) =>
+        cb(fakeTx),
+      );
 
       await expect(
         service.checkout(
@@ -465,7 +520,11 @@ describe('OrdersService - Reserva por variante en PAY_AT_STORE', () => {
       };
 
       await expect(
-        service.checkout(invalidDto, undefined, '00000000-0000-0000-0000-000000000004'),
+        service.checkout(
+          invalidDto,
+          undefined,
+          '00000000-0000-0000-0000-000000000004',
+        ),
       ).rejects.toThrow(BadRequestException);
     });
 
@@ -495,7 +554,9 @@ describe('OrdersService - Reserva por variante en PAY_AT_STORE', () => {
         }),
       });
 
-      mockOrderRepo.manager.transaction.mockImplementation(async (cb: any) => cb(fakeTx));
+      mockOrderRepo.manager.transaction.mockImplementation(async (cb: any) =>
+        cb(fakeTx),
+      );
 
       await expect(
         service.checkout(
@@ -531,7 +592,10 @@ describe('OrdersService - Reserva por variante en PAY_AT_STORE', () => {
       const savedEntities: any[] = [];
       const fakeTx = createFakeTx({
         findOne: jest.fn().mockImplementation((entityClass: any, opts: any) => {
-          if (opts?.where?.id === 'variant-net-5' || entityClass === ProductVariantConfig) {
+          if (
+            opts?.where?.id === 'variant-net-5' ||
+            entityClass === ProductVariantConfig
+          ) {
             return Promise.resolve(variantNet5);
           }
           if (entityClass === Branch) return Promise.resolve(mockBranch);
@@ -540,24 +604,28 @@ describe('OrdersService - Reserva por variante en PAY_AT_STORE', () => {
           }
           return Promise.resolve(null);
         }),
-        createQueryBuilder: jest.fn().mockImplementation((entityClass: any) => ({
-          insert: jest.fn().mockReturnThis(),
-          into: jest.fn().mockReturnThis(),
-          values: jest.fn().mockReturnThis(),
-          execute: jest.fn().mockResolvedValue({}),
-          setLock: jest.fn().mockReturnThis(),
-          where: jest.fn().mockReturnThis(),
-          andWhere: jest.fn().mockReturnThis(),
-          getOne: jest.fn().mockImplementation(async () => {
-            if (entityClass === Inventory) return { ...mockInventory, stock: 5, reserved: 3 };
-            if (entityClass === InventoryDetail) return { ...detailStock5 };
-            return null;
-          }),
-          getMany: jest.fn().mockImplementation(async () => {
-            if (entityClass === InventoryReservation) return [existingActiveReservation];
-            return [];
-          }),
-        })),
+        createQueryBuilder: jest
+          .fn()
+          .mockImplementation((entityClass: any) => ({
+            insert: jest.fn().mockReturnThis(),
+            into: jest.fn().mockReturnThis(),
+            values: jest.fn().mockReturnThis(),
+            execute: jest.fn().mockResolvedValue({}),
+            setLock: jest.fn().mockReturnThis(),
+            where: jest.fn().mockReturnThis(),
+            andWhere: jest.fn().mockReturnThis(),
+            getOne: jest.fn().mockImplementation(async () => {
+              if (entityClass === Inventory)
+                return { ...mockInventory, stock: 5, reserved: 3 };
+              if (entityClass === InventoryDetail) return { ...detailStock5 };
+              return null;
+            }),
+            getMany: jest.fn().mockImplementation(async () => {
+              if (entityClass === InventoryReservation)
+                return [existingActiveReservation];
+              return [];
+            }),
+          })),
         save: jest.fn().mockImplementation((entityClass: any, obj?: any) => {
           const target = obj ?? entityClass;
           savedEntities.push({ entityClass, target });
@@ -565,19 +633,32 @@ describe('OrdersService - Reserva por variante en PAY_AT_STORE', () => {
         }),
       });
 
-      mockOrderRepo.manager.transaction.mockImplementation(async (cb: any) => cb(fakeTx));
+      mockOrderRepo.manager.transaction.mockImplementation(async (cb: any) =>
+        cb(fakeTx),
+      );
 
       // Con 5 físicos y 3 reservados -> disponibilidad neta = 2. Pedir 3 debe fallar con STOCK_CONFLICT
       const dtoTooMany: any = {
         source: CheckoutSource.BUY_NOW,
         items: [{ variantId: 'variant-net-5', quantity: 3 }],
-        contact: { fullName: 'Ana', email: 'ana@example.com', phone: '+50370001111' },
-        delivery: { deliveryType: DeliveryType.STORE_PICKUP, branchId: mockBranchId },
+        contact: {
+          fullName: 'Ana',
+          email: 'ana@example.com',
+          phone: '+50370001111',
+        },
+        delivery: {
+          deliveryType: DeliveryType.STORE_PICKUP,
+          branchId: mockBranchId,
+        },
         paymentMethod: PaymentMethod.WOMPI,
       };
 
       await expect(
-        service.checkout(dtoTooMany, undefined, '00000000-0000-0000-0000-000000000011'),
+        service.checkout(
+          dtoTooMany,
+          undefined,
+          '00000000-0000-0000-0000-000000000011',
+        ),
       ).rejects.toThrow(ConflictException);
       expect(fakeTx.save).not.toHaveBeenCalled();
 
@@ -594,7 +675,9 @@ describe('OrdersService - Reserva por variante en PAY_AT_STORE', () => {
       );
       expect(res.success).toBe(true);
       expect(detailStock5.stock).toBe(5);
-      const movements = savedEntities.filter((e) => e.entityClass === InventoryMovement);
+      const movements = savedEntities.filter(
+        (e) => e.entityClass === InventoryMovement,
+      );
       expect(movements).toHaveLength(0);
     });
 
@@ -602,30 +685,50 @@ describe('OrdersService - Reserva por variante en PAY_AT_STORE', () => {
       const inactiveProductVariant = {
         ...mockVariant,
         id: 'variant-inactive-prod',
-        product: { ...mockProduct, isPublished: false, status: ProductStatus.DRAFT },
+        product: {
+          ...mockProduct,
+          isPublished: false,
+          status: ProductStatus.DRAFT,
+        },
       };
 
       const fakeTx = createFakeTx({
         findOne: jest.fn().mockImplementation((entityClass: any, opts: any) => {
-          if (opts?.where?.id === 'variant-inactive-prod' || entityClass === ProductVariantConfig) {
+          if (
+            opts?.where?.id === 'variant-inactive-prod' ||
+            entityClass === ProductVariantConfig
+          ) {
             return Promise.resolve(inactiveProductVariant);
           }
           if (entityClass === Branch) return Promise.resolve(mockBranch);
           return Promise.resolve(null);
         }),
       });
-      mockOrderRepo.manager.transaction.mockImplementation(async (cb: any) => cb(fakeTx));
+      mockOrderRepo.manager.transaction.mockImplementation(async (cb: any) =>
+        cb(fakeTx),
+      );
 
       const dto: any = {
         source: CheckoutSource.BUY_NOW,
         items: [{ variantId: 'variant-inactive-prod', quantity: 1 }],
-        contact: { fullName: 'Ana', email: 'ana@example.com', phone: '+50370001111' },
-        delivery: { deliveryType: DeliveryType.STORE_PICKUP, branchId: mockBranchId },
+        contact: {
+          fullName: 'Ana',
+          email: 'ana@example.com',
+          phone: '+50370001111',
+        },
+        delivery: {
+          deliveryType: DeliveryType.STORE_PICKUP,
+          branchId: mockBranchId,
+        },
         paymentMethod: PaymentMethod.WOMPI,
       };
 
       await expect(
-        service.checkout(dto, undefined, '00000000-0000-0000-0000-000000000013'),
+        service.checkout(
+          dto,
+          undefined,
+          '00000000-0000-0000-0000-000000000013',
+        ),
       ).rejects.toThrow(BadRequestException);
       expect(fakeTx.save).not.toHaveBeenCalledWith(
         InventoryReservation,
@@ -667,57 +770,81 @@ describe('OrdersService - Reserva por variante en PAY_AT_STORE', () => {
       const runWithOrder = async (itemsOrder: any[], key: string) => {
         const currentLocks: string[] = [];
         const fakeTx = createFakeTx({
-          findOne: jest.fn().mockImplementation((entityClass: any, opts: any) => {
-            if (opts?.where?.id === 'var-a') return Promise.resolve(varA);
-            if (opts?.where?.id === 'var-b') return Promise.resolve(varB);
-            if (entityClass === Branch) return Promise.resolve(mockBranch);
-            if (entityClass === GuestCustomer || opts?.where?.email) {
-              return Promise.resolve({ id: 'guest-1', email: 'ana@example.com' });
-            }
-            return Promise.resolve(null);
-          }),
-          createQueryBuilder: jest.fn().mockImplementation((entityClass: any) => {
-            let lockedId: string | null = null;
-            return {
-              insert: jest.fn().mockReturnThis(),
-              into: jest.fn().mockReturnThis(),
-              values: jest.fn().mockReturnThis(),
-              execute: jest.fn().mockResolvedValue({}),
-              setLock: jest.fn().mockReturnThis(),
-              where: jest.fn().mockImplementation((_sql: string, params: any) => {
-                lockedId = params?.id ?? params?.detailId ?? params?.inventoryId ?? null;
-                return {
-                  andWhere: jest.fn().mockReturnThis(),
-                  getOne: jest.fn().mockImplementation(async () => {
-                    if (entityClass === Inventory) {
-                      currentLocks.push(`INV:${lockedId}`);
-                      return { ...mockInventory, id: lockedId };
-                    }
-                    if (entityClass === InventoryDetail) {
-                      currentLocks.push(`DET:${lockedId}`);
-                      return lockedId === detailA.id ? { ...detailA } : { ...detailB };
-                    }
-                    return null;
+          findOne: jest
+            .fn()
+            .mockImplementation((entityClass: any, opts: any) => {
+              if (opts?.where?.id === 'var-a') return Promise.resolve(varA);
+              if (opts?.where?.id === 'var-b') return Promise.resolve(varB);
+              if (entityClass === Branch) return Promise.resolve(mockBranch);
+              if (entityClass === GuestCustomer || opts?.where?.email) {
+                return Promise.resolve({
+                  id: 'guest-1',
+                  email: 'ana@example.com',
+                });
+              }
+              return Promise.resolve(null);
+            }),
+          createQueryBuilder: jest
+            .fn()
+            .mockImplementation((entityClass: any) => {
+              let lockedId: string | null = null;
+              return {
+                insert: jest.fn().mockReturnThis(),
+                into: jest.fn().mockReturnThis(),
+                values: jest.fn().mockReturnThis(),
+                execute: jest.fn().mockResolvedValue({}),
+                setLock: jest.fn().mockReturnThis(),
+                where: jest
+                  .fn()
+                  .mockImplementation((_sql: string, params: any) => {
+                    lockedId =
+                      params?.id ??
+                      params?.detailId ??
+                      params?.inventoryId ??
+                      null;
+                    return {
+                      andWhere: jest.fn().mockReturnThis(),
+                      getOne: jest.fn().mockImplementation(async () => {
+                        if (entityClass === Inventory) {
+                          currentLocks.push(`INV:${lockedId}`);
+                          return { ...mockInventory, id: lockedId };
+                        }
+                        if (entityClass === InventoryDetail) {
+                          currentLocks.push(`DET:${lockedId}`);
+                          return lockedId === detailA.id
+                            ? { ...detailA }
+                            : { ...detailB };
+                        }
+                        return null;
+                      }),
+                      getMany: jest.fn().mockResolvedValue([]),
+                    };
                   }),
-                  getMany: jest.fn().mockResolvedValue([]),
-                };
-              }),
-              andWhere: jest.fn().mockReturnThis(),
-              getOne: jest.fn().mockResolvedValue(null),
-              getMany: jest.fn().mockResolvedValue([]),
-            };
-          }),
+                andWhere: jest.fn().mockReturnThis(),
+                getOne: jest.fn().mockResolvedValue(null),
+                getMany: jest.fn().mockResolvedValue([]),
+              };
+            }),
         });
 
-        mockOrderRepo.manager.transaction.mockImplementationOnce(async (cb: any) => cb(fakeTx));
+        mockOrderRepo.manager.transaction.mockImplementationOnce(
+          async (cb: any) => cb(fakeTx),
+        );
         await service.checkout(
           {
             source: CheckoutSource.BUY_NOW,
             items: itemsOrder,
-            contact: { fullName: 'Ana', email: 'ana@example.com', phone: '+50370001111' },
-            delivery: { deliveryType: DeliveryType.STORE_PICKUP, branchId: mockBranchId },
+            contact: {
+              fullName: 'Ana',
+              email: 'ana@example.com',
+              phone: '+50370001111',
+            },
+            delivery: {
+              deliveryType: DeliveryType.STORE_PICKUP,
+              branchId: mockBranchId,
+            },
             paymentMethod: PaymentMethod.WOMPI,
-          } as any,
+          },
           undefined,
           key,
         );
@@ -726,11 +853,17 @@ describe('OrdersService - Reserva por variante en PAY_AT_STORE', () => {
 
       await Promise.all([
         runWithOrder(
-          [{ variantId: 'var-b', quantity: 1 }, { variantId: 'var-a', quantity: 1 }],
+          [
+            { variantId: 'var-b', quantity: 1 },
+            { variantId: 'var-a', quantity: 1 },
+          ],
           '00000000-0000-0000-0000-000000000014',
         ),
         runWithOrder(
-          [{ variantId: 'var-a', quantity: 1 }, { variantId: 'var-b', quantity: 1 }],
+          [
+            { variantId: 'var-a', quantity: 1 },
+            { variantId: 'var-b', quantity: 1 },
+          ],
           '00000000-0000-0000-0000-000000000015',
         ),
       ]);
@@ -763,35 +896,50 @@ describe('OrdersService - Reserva por variante en PAY_AT_STORE', () => {
 
       const makeConcurrentTx = () =>
         createFakeTx({
-          query: jest.fn().mockResolvedValue([{ utc_now: fixedDbUtcNow.toISOString() }]),
-          findOne: jest.fn().mockImplementation((entityClass: any, opts: any) => {
-            if (opts?.where?.id === 'variant-last-unit' || entityClass === ProductVariantConfig) {
-              return Promise.resolve(variantLastUnit);
-            }
-            if (entityClass === Branch) return Promise.resolve(mockBranch);
-            if (entityClass === GuestCustomer || opts?.where?.email) {
-              return Promise.resolve({ id: 'guest-1', email: 'ana@example.com' });
-            }
-            return Promise.resolve(null);
-          }),
-          createQueryBuilder: jest.fn().mockImplementation((entityClass: any) => ({
-            insert: jest.fn().mockReturnThis(),
-            into: jest.fn().mockReturnThis(),
-            values: jest.fn().mockReturnThis(),
-            execute: jest.fn().mockResolvedValue({}),
-            setLock: jest.fn().mockReturnThis(),
-            where: jest.fn().mockReturnThis(),
-            andWhere: jest.fn().mockReturnThis(),
-            getOne: jest.fn().mockImplementation(async () => {
-              if (entityClass === Inventory) return { ...mockInventory, stock: sharedPhysicalStock };
-              if (entityClass === InventoryDetail) return { ...detailLastUnit, stock: sharedPhysicalStock };
-              return null;
+          query: jest
+            .fn()
+            .mockResolvedValue([{ utc_now: fixedDbUtcNow.toISOString() }]),
+          findOne: jest
+            .fn()
+            .mockImplementation((entityClass: any, opts: any) => {
+              if (
+                opts?.where?.id === 'variant-last-unit' ||
+                entityClass === ProductVariantConfig
+              ) {
+                return Promise.resolve(variantLastUnit);
+              }
+              if (entityClass === Branch) return Promise.resolve(mockBranch);
+              if (entityClass === GuestCustomer || opts?.where?.email) {
+                return Promise.resolve({
+                  id: 'guest-1',
+                  email: 'ana@example.com',
+                });
+              }
+              return Promise.resolve(null);
             }),
-            getMany: jest.fn().mockImplementation(async () => {
-              if (entityClass === InventoryReservation) return [...persistedReservations];
-              return [];
-            }),
-          })),
+          createQueryBuilder: jest
+            .fn()
+            .mockImplementation((entityClass: any) => ({
+              insert: jest.fn().mockReturnThis(),
+              into: jest.fn().mockReturnThis(),
+              values: jest.fn().mockReturnThis(),
+              execute: jest.fn().mockResolvedValue({}),
+              setLock: jest.fn().mockReturnThis(),
+              where: jest.fn().mockReturnThis(),
+              andWhere: jest.fn().mockReturnThis(),
+              getOne: jest.fn().mockImplementation(async () => {
+                if (entityClass === Inventory)
+                  return { ...mockInventory, stock: sharedPhysicalStock };
+                if (entityClass === InventoryDetail)
+                  return { ...detailLastUnit, stock: sharedPhysicalStock };
+                return null;
+              }),
+              getMany: jest.fn().mockImplementation(async () => {
+                if (entityClass === InventoryReservation)
+                  return [...persistedReservations];
+                return [];
+              }),
+            })),
           save: jest.fn().mockImplementation((entityClass: any, obj?: any) => {
             const target = obj ?? entityClass;
             if (entityClass === InventoryReservation) {
@@ -823,19 +971,36 @@ describe('OrdersService - Reserva por variante en PAY_AT_STORE', () => {
       const dto: any = {
         source: CheckoutSource.BUY_NOW,
         items: [{ variantId: 'variant-last-unit', quantity: 1 }],
-        contact: { fullName: 'Ana', email: 'ana@example.com', phone: '+50370001111' },
-        delivery: { deliveryType: DeliveryType.STORE_PICKUP, branchId: mockBranchId },
+        contact: {
+          fullName: 'Ana',
+          email: 'ana@example.com',
+          phone: '+50370001111',
+        },
+        delivery: {
+          deliveryType: DeliveryType.STORE_PICKUP,
+          branchId: mockBranchId,
+        },
         paymentMethod: PaymentMethod.WOMPI,
       };
 
       const [first, second] = await Promise.allSettled([
-        service.checkout(dto, undefined, '00000000-0000-0000-0000-000000000016'),
-        service.checkout(dto, undefined, '00000000-0000-0000-0000-000000000017'),
+        service.checkout(
+          dto,
+          undefined,
+          '00000000-0000-0000-0000-000000000016',
+        ),
+        service.checkout(
+          dto,
+          undefined,
+          '00000000-0000-0000-0000-000000000017',
+        ),
       ]);
 
       expect(first.status).toBe('fulfilled');
       expect(second.status).toBe('rejected');
-      expect((second as PromiseRejectedResult).reason).toBeInstanceOf(ConflictException);
+      expect((second as PromiseRejectedResult).reason).toBeInstanceOf(
+        ConflictException,
+      );
       expect(persistedReservations).toHaveLength(1);
       expect(persistedReservations[0].expiresAt).toEqual(
         new Date(fixedDbUtcNow.getTime() + 15 * 60 * 1000),

@@ -483,9 +483,7 @@ export class PaymentWebhookEventRepository {
         })
       : [];
 
-    const firstLinked = webhookEvents.find(
-      (e) => e.paymentId || e.orderId,
-    );
+    const firstLinked = webhookEvents.find((e) => e.paymentId || e.orderId);
     const attempts = trimmed
       ? await attemptRepo.find({
           where: { transactionId: trimmed },
@@ -536,10 +534,8 @@ export class PaymentWebhookEventRepository {
         })
       : [];
 
-    const orderId =
-      webhookEvents.find((e) => e.orderId)?.orderId ?? null;
-    const paymentId =
-      webhookEvents.find((e) => e.paymentId)?.paymentId ?? null;
+    const orderId = webhookEvents.find((e) => e.orderId)?.orderId ?? null;
+    const paymentId = webhookEvents.find((e) => e.paymentId)?.paymentId ?? null;
 
     const payment = paymentId
       ? await paymentRepo.findOne({ where: { id: paymentId } })
@@ -573,10 +569,7 @@ export class PaymentWebhookEventRepository {
     limit = 500,
     manager?: EntityManager,
   ): Promise<number> {
-    if (
-      !(cutoffDate instanceof Date) ||
-      Number.isNaN(cutoffDate.getTime())
-    ) {
+    if (!(cutoffDate instanceof Date) || Number.isNaN(cutoffDate.getTime())) {
       throw new PaymentWebhookValidationError(
         'cutoffDate debe ser una fecha válida.',
       );

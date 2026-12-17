@@ -40,7 +40,9 @@ describe('InventoryReconciliationService (BE-FIX-INV-12)', () => {
     mockEntityManager = {
       findOne: jest.fn(),
       find: jest.fn(),
-      save: jest.fn((entityClass, entity) => Promise.resolve(entity || entityClass)),
+      save: jest.fn((entityClass, entity) =>
+        Promise.resolve(entity || entityClass),
+      ),
       create: jest.fn((entityClass, plain) => ({ ...plain })),
       createQueryBuilder: jest.fn(),
       transaction: jest.fn(async (cb: any) => cb(mockEntityManager)),
@@ -109,9 +111,15 @@ describe('InventoryReconciliationService (BE-FIX-INV-12)', () => {
         },
       ];
 
-      jest.spyOn(service as any, 'fetchDetailsForReconciliation').mockResolvedValue([mockDetail]);
-      jest.spyOn(service as any, 'fetchMovementsForDetail').mockResolvedValue(mockMovements);
-      jest.spyOn(service as any, 'getActiveReservationsForDetail').mockResolvedValue(0);
+      jest
+        .spyOn(service as any, 'fetchDetailsForReconciliation')
+        .mockResolvedValue([mockDetail]);
+      jest
+        .spyOn(service as any, 'fetchMovementsForDetail')
+        .mockResolvedValue(mockMovements);
+      jest
+        .spyOn(service as any, 'getActiveReservationsForDetail')
+        .mockResolvedValue(0);
 
       const report = await service.diagnoseDiscrepancies({
         branchId: 'branch-uuid-1',
@@ -169,12 +177,18 @@ describe('InventoryReconciliationService (BE-FIX-INV-12)', () => {
         },
       ];
 
-      jest.spyOn(service as any, 'fetchDetailsForReconciliation').mockResolvedValue([preDetail, postDetail]);
-      jest.spyOn(service as any, 'fetchMovementsForDetail').mockImplementation((detailId: string) => {
-        if (detailId === 'detail-pre') return Promise.resolve(preMovements);
-        return Promise.resolve(postMovements);
-      });
-      jest.spyOn(service as any, 'getActiveReservationsForDetail').mockResolvedValue(0);
+      jest
+        .spyOn(service as any, 'fetchDetailsForReconciliation')
+        .mockResolvedValue([preDetail, postDetail]);
+      jest
+        .spyOn(service as any, 'fetchMovementsForDetail')
+        .mockImplementation((detailId: string) => {
+          if (detailId === 'detail-pre') return Promise.resolve(preMovements);
+          return Promise.resolve(postMovements);
+        });
+      jest
+        .spyOn(service as any, 'getActiveReservationsForDetail')
+        .mockResolvedValue(0);
 
       const report = await service.diagnoseDiscrepancies({
         cutoffDate,
@@ -183,8 +197,12 @@ describe('InventoryReconciliationService (BE-FIX-INV-12)', () => {
 
       expect(report.preMigrationCount).toBe(1);
       expect(report.postMigrationCount).toBe(1);
-      const preItem = report.items.find((i) => i.inventoryDetailId === 'detail-pre');
-      const postItem = report.items.find((i) => i.inventoryDetailId === 'detail-post');
+      const preItem = report.items.find(
+        (i) => i.inventoryDetailId === 'detail-pre',
+      );
+      const postItem = report.items.find(
+        (i) => i.inventoryDetailId === 'detail-post',
+      );
       expect(preItem?.cutoffClassification).toBe('PRE_MIGRATION');
       expect(postItem?.cutoffClassification).toBe('POST_MIGRATION');
     });
@@ -210,8 +228,12 @@ describe('InventoryReconciliationService (BE-FIX-INV-12)', () => {
       const csv = service.generateCsvReport(discrepancies);
       const lines = csv.trim().split('\n');
 
-      expect(lines[0]).toContain('branchId,sku,productVariantId,persistedStock,ledgerCalculatedStock,discrepancy,cutoffClassification,lastMovementReference');
-      expect(lines[1]).toContain('branch-1,SKU-TEST-1,var-1,100,80,20,POST_MIGRATION,SALE-123');
+      expect(lines[0]).toContain(
+        'branchId,sku,productVariantId,persistedStock,ledgerCalculatedStock,discrepancy,cutoffClassification,lastMovementReference',
+      );
+      expect(lines[1]).toContain(
+        'branch-1,SKU-TEST-1,var-1,100,80,20,POST_MIGRATION,SALE-123',
+      );
     });
   });
 
@@ -267,22 +289,32 @@ describe('InventoryReconciliationService (BE-FIX-INV-12)', () => {
         },
       ];
 
-      jest.spyOn(service as any, 'fetchDetailsForReconciliation').mockResolvedValue([mockDetail]);
-      jest.spyOn(service as any, 'fetchMovementsForDetail').mockResolvedValue(mockMovements);
-      jest.spyOn(service as any, 'getActiveReservationsForDetail').mockResolvedValue(0);
+      jest
+        .spyOn(service as any, 'fetchDetailsForReconciliation')
+        .mockResolvedValue([mockDetail]);
+      jest
+        .spyOn(service as any, 'fetchMovementsForDetail')
+        .mockResolvedValue(mockMovements);
+      jest
+        .spyOn(service as any, 'getActiveReservationsForDetail')
+        .mockResolvedValue(0);
 
       // Mock de bloqueo pesimista canónico y entityManager
       const mockTx: Partial<EntityManager> = {
         find: jest.fn().mockImplementation((entityClass) => {
-          if (entityClass === InventoryDetail) return Promise.resolve([mockDetail]);
+          if (entityClass === InventoryDetail)
+            return Promise.resolve([mockDetail]);
           return Promise.resolve([]);
         }),
         findOne: jest.fn().mockImplementation((entityClass, options) => {
-          if (entityClass === InventoryDetail) return Promise.resolve(mockDetail);
+          if (entityClass === InventoryDetail)
+            return Promise.resolve(mockDetail);
           if (entityClass === Inventory) return Promise.resolve(mockInventory);
           return Promise.resolve(null);
         }),
-        save: jest.fn((entityClass, entity) => Promise.resolve(entity || entityClass)),
+        save: jest.fn((entityClass, entity) =>
+          Promise.resolve(entity || entityClass),
+        ),
         create: jest.fn((entityClass, plain) => ({ ...plain })),
         createQueryBuilder: jest.fn().mockReturnValue({
           innerJoinAndSelect: jest.fn().mockReturnThis(),
@@ -295,7 +327,9 @@ describe('InventoryReconciliationService (BE-FIX-INV-12)', () => {
         }),
       };
 
-      (dataSource.transaction as jest.Mock).mockImplementation(async (cb: any) => cb(mockTx));
+      (dataSource.transaction as jest.Mock).mockImplementation(
+        async (cb: any) => cb(mockTx),
+      );
 
       const result = await service.repairDiscrepancies(
         {
@@ -329,7 +363,9 @@ describe('InventoryReconciliationService (BE-FIX-INV-12)', () => {
           inventoryDetailId: 'detail-uuid-1',
           stockBefore: 50,
           stockAfter: 70,
-          notes: expect.stringContaining(AdjustmentReason.LEDGER_RECONCILIATION),
+          notes: expect.stringContaining(
+            AdjustmentReason.LEDGER_RECONCILIATION,
+          ),
           createdById: mockAdminUser.userId,
         }),
       );
@@ -354,9 +390,15 @@ describe('InventoryReconciliationService (BE-FIX-INV-12)', () => {
         },
       ];
 
-      jest.spyOn(service as any, 'fetchDetailsForReconciliation').mockResolvedValue([mockDetail]);
-      jest.spyOn(service as any, 'fetchMovementsForDetail').mockResolvedValue(mockMovements);
-      jest.spyOn(service as any, 'getActiveReservationsForDetail').mockResolvedValue(0);
+      jest
+        .spyOn(service as any, 'fetchDetailsForReconciliation')
+        .mockResolvedValue([mockDetail]);
+      jest
+        .spyOn(service as any, 'fetchMovementsForDetail')
+        .mockResolvedValue(mockMovements);
+      jest
+        .spyOn(service as any, 'getActiveReservationsForDetail')
+        .mockResolvedValue(0);
 
       const mockTx = {
         save: jest.fn(),
@@ -373,7 +415,9 @@ describe('InventoryReconciliationService (BE-FIX-INV-12)', () => {
           getRawOne: jest.fn().mockResolvedValue({ total: 0 }),
         }),
       };
-      (dataSource.transaction as jest.Mock).mockImplementation(async (cb: any) => cb(mockTx));
+      (dataSource.transaction as jest.Mock).mockImplementation(
+        async (cb: any) => cb(mockTx),
+      );
 
       const result = await service.repairDiscrepancies(
         {
@@ -409,10 +453,16 @@ describe('InventoryReconciliationService (BE-FIX-INV-12)', () => {
         },
       ];
 
-      jest.spyOn(service as any, 'fetchDetailsForReconciliation').mockResolvedValue([mockDetail]);
-      jest.spyOn(service as any, 'fetchMovementsForDetail').mockResolvedValue(mockMovements);
+      jest
+        .spyOn(service as any, 'fetchDetailsForReconciliation')
+        .mockResolvedValue([mockDetail]);
+      jest
+        .spyOn(service as any, 'fetchMovementsForDetail')
+        .mockResolvedValue(mockMovements);
       // Hay 35 unidades reservadas activas. Reducir a 20 dejaría 15 unidades reservadas descubiertas!
-      jest.spyOn(service as any, 'getActiveReservationsForDetail').mockResolvedValue(35);
+      jest
+        .spyOn(service as any, 'getActiveReservationsForDetail')
+        .mockResolvedValue(35);
 
       const mockTx = {
         save: jest.fn(),
@@ -429,7 +479,9 @@ describe('InventoryReconciliationService (BE-FIX-INV-12)', () => {
           getRawOne: jest.fn().mockResolvedValue({ total: 35 }),
         }),
       };
-      (dataSource.transaction as jest.Mock).mockImplementation(async (cb: any) => cb(mockTx));
+      (dataSource.transaction as jest.Mock).mockImplementation(
+        async (cb: any) => cb(mockTx),
+      );
 
       await expect(
         service.repairDiscrepancies(
@@ -482,9 +534,15 @@ describe('InventoryReconciliationService (BE-FIX-INV-12)', () => {
         },
       ];
 
-      jest.spyOn(service as any, 'fetchDetailsForReconciliation').mockResolvedValue([mockDetail]);
-      jest.spyOn(service as any, 'fetchMovementsForDetail').mockResolvedValue(mockMovements);
-      jest.spyOn(service as any, 'getActiveReservationsForDetail').mockResolvedValue(0);
+      jest
+        .spyOn(service as any, 'fetchDetailsForReconciliation')
+        .mockResolvedValue([mockDetail]);
+      jest
+        .spyOn(service as any, 'fetchMovementsForDetail')
+        .mockResolvedValue(mockMovements);
+      jest
+        .spyOn(service as any, 'getActiveReservationsForDetail')
+        .mockResolvedValue(0);
 
       const mockTx = {
         save: jest.fn().mockImplementation((cls, ent) => Promise.resolve(ent)),
@@ -501,7 +559,9 @@ describe('InventoryReconciliationService (BE-FIX-INV-12)', () => {
           getRawOne: jest.fn().mockResolvedValue({ total: 0 }),
         }),
       };
-      (dataSource.transaction as jest.Mock).mockImplementation(async (cb: any) => cb(mockTx));
+      (dataSource.transaction as jest.Mock).mockImplementation(
+        async (cb: any) => cb(mockTx),
+      );
 
       const result = await service.repairDiscrepancies(
         {

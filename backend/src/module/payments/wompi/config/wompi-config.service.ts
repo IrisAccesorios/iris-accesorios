@@ -99,7 +99,10 @@ export class WompiConfigService {
   }
 
   private buildAndValidateSnapshot(): InternalWompiSnapshot {
-    const rawEnabled = parseStrictEnvBoolean(this.readEnv('WOMPI_ENABLED'), false);
+    const rawEnabled = parseStrictEnvBoolean(
+      this.readEnv('WOMPI_ENABLED'),
+      false,
+    );
     if (typeof rawEnabled !== 'boolean') {
       throw new Error(
         'Configuración Wompi inválida: WOMPI_ENABLED debe ser estrictamente "true" o "false"',
@@ -190,7 +193,8 @@ export class WompiConfigService {
     if (
       typeof reconciliationMarginMinutes !== 'number' ||
       !Number.isInteger(reconciliationMarginMinutes) ||
-      reconciliationMarginMinutes < WOMPI_TIMING_BOUNDS.LINK_GRACE_MINUTES.min ||
+      reconciliationMarginMinutes <
+        WOMPI_TIMING_BOUNDS.LINK_GRACE_MINUTES.min ||
       reconciliationMarginMinutes > WOMPI_TIMING_BOUNDS.LINK_GRACE_MINUTES.max
     ) {
       throw new Error(
@@ -229,7 +233,10 @@ export class WompiConfigService {
       false,
     );
     const allowBitcoin = this.readStrictBoolFlag('WOMPI_ALLOW_BITCOIN', false);
-    const allowQuickpay = this.readStrictBoolFlag('WOMPI_ALLOW_QUICKPAY', false);
+    const allowQuickpay = this.readStrictBoolFlag(
+      'WOMPI_ALLOW_QUICKPAY',
+      false,
+    );
 
     const expectedAppId = this.readStringEnv('WOMPI_EXPECTED_APP_ID') ?? null;
 
@@ -308,11 +315,7 @@ export class WompiConfigService {
           'Configuración Wompi inválida: WOMPI_CLIENT_SECRET es requerido cuando WOMPI_ENABLED=true',
         );
       }
-      if (
-        isProductionApp &&
-        !isProductionWompi &&
-        !allowSandboxInProdRaw
-      ) {
+      if (isProductionApp && !isProductionWompi && !allowSandboxInProdRaw) {
         throw new Error(
           'Configuración Wompi inválida: no se permite NODE_ENV=production con WOMPI_ENV=test sin WOMPI_ALLOW_SANDBOX_IN_PROD=true',
         );

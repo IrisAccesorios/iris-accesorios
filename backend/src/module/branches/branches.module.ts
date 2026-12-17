@@ -10,7 +10,10 @@ import { BranchAudit } from './entities/branch-audit.entity';
 import { UsersModule } from '../users/users.module';
 
 @Module({
-  imports: [UsersModule, TypeOrmModule.forFeature([Branch, Department, District, BranchAudit])],
+  imports: [
+    UsersModule,
+    TypeOrmModule.forFeature([Branch, Department, District, BranchAudit]),
+  ],
   controllers: [BranchesController, AdminBranchesController],
   providers: [BranchesService],
   exports: [BranchesService],

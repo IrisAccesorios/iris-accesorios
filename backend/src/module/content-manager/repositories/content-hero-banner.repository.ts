@@ -115,11 +115,7 @@ export class ContentHeroBannerRepository {
    */
   async softDelete(id: string, queryRunner?: QueryRunner): Promise<void> {
     const manager = queryRunner ? queryRunner.manager : this.repository.manager;
-    await manager.update(
-      ContentHeroBanner,
-      { id },
-      { deletedAt: new Date() },
-    );
+    await manager.update(ContentHeroBanner, { id }, { deletedAt: new Date() });
   }
 
   /**

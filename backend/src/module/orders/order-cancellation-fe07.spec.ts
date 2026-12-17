@@ -277,10 +277,7 @@ describe('FE-07 — Cancelación de pedidos, propiedad en idempotencia y flujo f
 
       txMock.findOne.mockResolvedValueOnce(null);
       await expect(
-        customerOrdersService.cancelCustomerOrder(
-          otherCustomer.id,
-          'ORDNEW01',
-        ),
+        customerOrdersService.cancelCustomerOrder(otherCustomer.id, 'ORDNEW01'),
       ).rejects.toThrow(NotFoundException);
 
       const nonCancellableOrder = {
@@ -294,10 +291,7 @@ describe('FE-07 — Cancelación de pedidos, propiedad en idempotencia y flujo f
         .mockResolvedValueOnce(nonCancellableOrder);
 
       await expect(
-        customerOrdersService.cancelCustomerOrder(
-          ownerCustomer.id,
-          'ORDROUT1',
-        ),
+        customerOrdersService.cancelCustomerOrder(ownerCustomer.id, 'ORDROUT1'),
       ).rejects.toThrow(ConflictException);
     });
 

@@ -7,9 +7,7 @@ import {
 } from 'class-validator';
 
 @ValidatorConstraint({ name: 'isValidBannerLink', async: false })
-export class IsValidBannerLinkConstraint
-  implements ValidatorConstraintInterface
-{
+export class IsValidBannerLinkConstraint implements ValidatorConstraintInterface {
   validate(value: any, _args: ValidationArguments): boolean {
     if (value === null || value === undefined) {
       return true;

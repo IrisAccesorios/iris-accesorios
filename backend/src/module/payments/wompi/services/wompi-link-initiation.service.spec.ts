@@ -42,8 +42,18 @@ describe('WompiLinkInitiationService (BE-WOMPI-18)', () => {
   };
 
   const baseInput = {
-    order: { id: 'ord-1', orderNumber: 'ORD1', totalAmount: '44.00', totalCents: 4400 },
-    payment: { id: 'pay-1', amount: '44.00', currency: 'USD', status: PaymentStatus.PENDING },
+    order: {
+      id: 'ord-1',
+      orderNumber: 'ORD1',
+      totalAmount: '44.00',
+      totalCents: 4400,
+    },
+    payment: {
+      id: 'pay-1',
+      amount: '44.00',
+      currency: 'USD',
+      status: PaymentStatus.PENDING,
+    },
     paymentAttemptId: 'att-creating-1',
     reservationExpiresAt: expiresAt,
   };

@@ -41,9 +41,7 @@ import { CurrentUserContext } from '../interfaces/user-context.interface';
 )
 @Controller('admin/content/legal/terms')
 export class ContentTermsAdminController {
-  constructor(
-    private readonly contentTermsService: ContentTermsService,
-  ) {}
+  constructor(private readonly contentTermsService: ContentTermsService) {}
 
   private extractUserContext(req: any): CurrentUserContext {
     return {
@@ -64,7 +62,8 @@ export class ContentTermsAdminController {
   })
   @ApiResponse({
     status: 200,
-    description: 'Documento administrativo de Términos y Condiciones obtenido exitosamente.',
+    description:
+      'Documento administrativo de Términos y Condiciones obtenido exitosamente.',
     type: TermsAdminResponseDto,
   })
   @ApiResponse({
@@ -106,7 +105,8 @@ export class ContentTermsAdminController {
   })
   @ApiResponse({
     status: 400,
-    description: 'Estructura JSON inválida, etiquetas HTML detectadas o error en el orden de secciones.',
+    description:
+      'Estructura JSON inválida, etiquetas HTML detectadas o error en el orden de secciones.',
   })
   @ApiResponse({
     status: 401,
@@ -129,7 +129,10 @@ export class ContentTermsAdminController {
     @Req() req: any,
   ): Promise<TermsEnvelopeDto<TermsAdminResponseDto>> {
     const userContext = this.extractUserContext(req);
-    const updated = await this.contentTermsService.updateTermsDraft(dto, userContext);
+    const updated = await this.contentTermsService.updateTermsDraft(
+      dto,
+      userContext,
+    );
     return TermsEnvelopeDto.wrap(updated);
   }
 
@@ -159,13 +162,16 @@ export class ContentTermsAdminController {
   })
   @ApiResponse({
     status: 409,
-    description: 'Conflicto: No se pueden publicar Términos y Condiciones vacíos o sin secciones válidas.',
+    description:
+      'Conflicto: No se pueden publicar Términos y Condiciones vacíos o sin secciones válidas.',
   })
   @ApiResponse({
     status: 500,
     description: 'Error interno en el servidor.',
   })
-  async publishTerms(@Req() req: any): Promise<TermsEnvelopeDto<{ message: string }>> {
+  async publishTerms(
+    @Req() req: any,
+  ): Promise<TermsEnvelopeDto<{ message: string }>> {
     const userContext = this.extractUserContext(req);
     await this.contentTermsService.publishTerms(userContext);
     return TermsEnvelopeDto.wrap({

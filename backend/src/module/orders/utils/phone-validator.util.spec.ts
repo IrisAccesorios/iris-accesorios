@@ -30,39 +30,81 @@ describe('validateAndNormalizeContactPhone', () => {
 
     it('debe admitir cualquier dígito inicial local del 1 al 9', () => {
       expect(validateAndNormalizeContactPhone('12345678')).toBe('+50312345678');
-      expect(validateAndNormalizeContactPhone('2222 3333')).toBe('+50322223333');
-      expect(validateAndNormalizeContactPhone('+50361234567')).toBe('+50361234567');
-      expect(validateAndNormalizeContactPhone('+50398765432')).toBe('+50398765432');
+      expect(validateAndNormalizeContactPhone('2222 3333')).toBe(
+        '+50322223333',
+      );
+      expect(validateAndNormalizeContactPhone('+50361234567')).toBe(
+        '+50361234567',
+      );
+      expect(validateAndNormalizeContactPhone('+50398765432')).toBe(
+        '+50398765432',
+      );
     });
   });
 
   describe('Formatos inválidos y rechazos estrictos', () => {
     const invalidCases: Array<{ label: string; value: any }> = [
       { label: 'primer dígito local es 0 (01234567)', value: '01234567' },
-      { label: 'primer dígito local es 0 con espacio (0123 4567)', value: '0123 4567' },
-      { label: 'primer dígito local es 0 con prefijo (+50301234567)', value: '+50301234567' },
+      {
+        label: 'primer dígito local es 0 con espacio (0123 4567)',
+        value: '0123 4567',
+      },
+      {
+        label: 'primer dígito local es 0 con prefijo (+50301234567)',
+        value: '+50301234567',
+      },
       { label: '7 dígitos locales (7123456)', value: '7123456' },
       { label: '9 dígitos locales (712345678)', value: '712345678' },
       { label: 'código de país foráneo (+50471234567)', value: '+50471234567' },
       { label: 'guion de presentación (7123-4567)', value: '7123-4567' },
-      { label: 'guiones con prefijo (+503-7123-4567)', value: '+503-7123-4567' },
+      {
+        label: 'guiones con prefijo (+503-7123-4567)',
+        value: '+503-7123-4567',
+      },
       { label: 'caracteres alfabéticos (abcdefgh)', value: 'abcdefgh' },
       { label: 'letras combinadas con dígitos (7123456a)', value: '7123456a' },
       { label: 'cadena vacía ("")', value: '' },
       { label: 'solo espacios ("   ")', value: '   ' },
-      { label: 'prefijo +503 duplicado (+503+50371234567)', value: '+503+50371234567' },
+      {
+        label: 'prefijo +503 duplicado (+503+50371234567)',
+        value: '+503+50371234567',
+      },
       { label: 'prefijo sin más (+5035037123456)', value: '+5035037123456' },
       { label: 'espacio tras prefijo (+503 71234567)', value: '+503 71234567' },
-      { label: 'espacio en posición incorrecta (71 234567)', value: '71 234567' },
-      { label: 'espacio en posición incorrecta (712 34567)', value: '712 34567' },
-      { label: 'espacio en posición incorrecta (71234 567)', value: '71234 567' },
-      { label: 'múltiples espacios consecutivos (7123  4567)', value: '7123  4567' },
+      {
+        label: 'espacio en posición incorrecta (71 234567)',
+        value: '71 234567',
+      },
+      {
+        label: 'espacio en posición incorrecta (712 34567)',
+        value: '712 34567',
+      },
+      {
+        label: 'espacio en posición incorrecta (71234 567)',
+        value: '71234 567',
+      },
+      {
+        label: 'múltiples espacios consecutivos (7123  4567)',
+        value: '7123  4567',
+      },
       { label: 'espacio inicial ( 71234567)', value: ' 71234567' },
       { label: 'espacio final (71234567 )', value: '71234567 ' },
-      { label: 'espacio inicial con prefijo ( +50371234567)', value: ' +50371234567' },
-      { label: 'espacio final con prefijo (+50371234567 )', value: '+50371234567 ' },
-      { label: 'espacios externos con espacio medio ( 7123 4567 )', value: ' 7123 4567 ' },
-      { label: 'caracteres invisibles (\u200B71234567)', value: '\u200B71234567' },
+      {
+        label: 'espacio inicial con prefijo ( +50371234567)',
+        value: ' +50371234567',
+      },
+      {
+        label: 'espacio final con prefijo (+50371234567 )',
+        value: '+50371234567 ',
+      },
+      {
+        label: 'espacios externos con espacio medio ( 7123 4567 )',
+        value: ' 7123 4567 ',
+      },
+      {
+        label: 'caracteres invisibles (\u200B71234567)',
+        value: '\u200B71234567',
+      },
       { label: 'tabuladores (\t71234567)', value: '\t71234567' },
       { label: 'salto de línea (\n71234567)', value: '\n71234567' },
       { label: 'tipo null', value: null },

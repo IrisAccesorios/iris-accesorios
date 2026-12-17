@@ -141,7 +141,12 @@ describe('WompiOrderReceiptService & OrdersController Receipt Endpoints (BE-WOMP
         guestOrderAccessTokenHash: guestTokenHash,
         guestOrderAccessTokenExpiresAt: new Date(Date.now() + 60_000),
       },
-      payment: { id: 'pay-g', orderId: 'ord-g', status: PaymentStatus.APPROVED, amount: '44.00' },
+      payment: {
+        id: 'pay-g',
+        orderId: 'ord-g',
+        status: PaymentStatus.APPROVED,
+        amount: '44.00',
+      },
       receipt: {
         id: 'rec-g',
         orderId: 'ord-g',

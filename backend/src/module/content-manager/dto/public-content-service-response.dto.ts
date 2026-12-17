@@ -4,7 +4,8 @@ import { UrlUtil } from '../../../common/utils/url.util';
 
 export class PublicContentServiceMediaDto {
   @ApiProperty({
-    description: 'URL pública segura de CDN o almacenamiento para renderizar la imagen',
+    description:
+      'URL pública segura de CDN o almacenamiento para renderizar la imagen',
     example: 'https://cdn.example.com/content/services/cloud-consulting.png',
   })
   publicUrl!: string;
@@ -59,7 +60,8 @@ export class PublicContentServiceResponseDto {
   position!: number;
 
   @ApiProperty({
-    description: 'Metadatos públicos sanitizados de la imagen asociada (o null si no tiene)',
+    description:
+      'Metadatos públicos sanitizados de la imagen asociada (o null si no tiene)',
     type: () => PublicContentServiceMediaDto,
     nullable: true,
   })

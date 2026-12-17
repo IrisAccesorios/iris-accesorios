@@ -8,9 +8,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  * `payment_id`, `correlation_id`) e índices parciales para polling concurrente con
  * `FOR UPDATE SKIP LOCKED` y recuperación de leases vencidos.
  */
-export class CreatePaymentWebhookEventsTable1795900003000
-  implements MigrationInterface
-{
+export class CreatePaymentWebhookEventsTable1795900003000 implements MigrationInterface {
   name = 'CreatePaymentWebhookEventsTable1795900003000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {

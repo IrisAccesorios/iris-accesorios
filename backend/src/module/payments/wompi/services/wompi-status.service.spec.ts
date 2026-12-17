@@ -214,8 +214,19 @@ describe('WompiStatusService & WompiStatusController (BE-WOMPI-29)', () => {
     expect(resUnpaid.receiptStatus).toBe('NOT_AVAILABLE');
 
     const approvedNoReceipt = makeService({
-      payment: { id: 'pay-2', orderId: 'ord-1', status: PaymentStatus.APPROVED, amount: '44.00' },
-      attempts: [{ id: 'att-2', paymentId: 'pay-2', status: PaymentAttemptStatus.APPROVED }],
+      payment: {
+        id: 'pay-2',
+        orderId: 'ord-1',
+        status: PaymentStatus.APPROVED,
+        amount: '44.00',
+      },
+      attempts: [
+        {
+          id: 'att-2',
+          paymentId: 'pay-2',
+          status: PaymentAttemptStatus.APPROVED,
+        },
+      ],
       receipt: { id: 'rec-1', status: PaymentReceiptStatus.PENDING },
     });
     const resApprovedPendingRec =
@@ -253,7 +264,9 @@ describe('WompiStatusService & WompiStatusController (BE-WOMPI-29)', () => {
     expect(res.redirectHashVerified).toBe(true);
     // Nunca aprueba desde el query string: sigue en PENDING porque finalizationPort no lo aprobó
     expect(res.paymentStatus).toBe(PaymentStatus.PENDING);
-    expect(finalizationPort.finalizeFromGatewayNotification).toHaveBeenCalledTimes(1);
+    expect(
+      finalizationPort.finalizeFromGatewayNotification,
+    ).toHaveBeenCalledTimes(1);
 
     // Parámetro monto alterado con el mismo hash -> 401 sin disparar conciliación
     await expect(
@@ -268,7 +281,9 @@ describe('WompiStatusService & WompiStatusController (BE-WOMPI-29)', () => {
         validHash,
       ),
     ).rejects.toThrow(UnauthorizedException);
-    expect(finalizationPort.finalizeFromGatewayNotification).toHaveBeenCalledTimes(1);
+    expect(
+      finalizationPort.finalizeFromGatewayNotification,
+    ).toHaveBeenCalledTimes(1);
   });
 
   it('protege contra enumeración con 404 para orden inexistente y 429 ante exceso de consultas repetidas', async () => {
@@ -301,9 +316,15 @@ describe('WompiStatusService & WompiStatusController (BE-WOMPI-29)', () => {
     ).rejects.toThrow(HttpException);
 
     // Coherencia de fixtures Swagger para Frontend
-    expect(WOMPI_STATUS_PENDING_FIXTURE.paymentStatus).toBe(PaymentStatus.PENDING);
-    expect(WOMPI_STATUS_APPROVED_RECEIPT_PENDING_FIXTURE.receiptStatus).toBe('PENDING');
-    expect(WOMPI_STATUS_FAILED_FIXTURE.paymentStatus).toBe(PaymentStatus.FAILED);
+    expect(WOMPI_STATUS_PENDING_FIXTURE.paymentStatus).toBe(
+      PaymentStatus.PENDING,
+    );
+    expect(WOMPI_STATUS_APPROVED_RECEIPT_PENDING_FIXTURE.receiptStatus).toBe(
+      'PENDING',
+    );
+    expect(WOMPI_STATUS_FAILED_FIXTURE.paymentStatus).toBe(
+      PaymentStatus.FAILED,
+    );
     expect(WOMPI_STATUS_UNKNOWN_FIXTURE.pendingExternalSync).toBe(true);
   });
 });

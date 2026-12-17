@@ -156,7 +156,8 @@ export class OrderStatusNotificationListener
         event.newStatus === OrderStatus.PENDING ||
         event.newStatus === OrderStatus.NEW
       ) {
-        technicalType = TECHNICAL_NOTIFICATION_EVENTS.ORDER_PENDING_CONFIRMATION;
+        technicalType =
+          TECHNICAL_NOTIFICATION_EVENTS.ORDER_PENDING_CONFIRMATION;
         priority = NotificationPriority.HIGH;
         title = `Pedido pendiente de confirmación #${event.orderNumber}`;
       } else if (

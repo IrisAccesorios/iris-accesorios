@@ -112,19 +112,34 @@ export class NotificationResponseDto {
   })
   readAt?: Date | null;
 
-  @ApiPropertyOptional({ description: 'Módulo de origen de la notificación', example: 'ORDERS' })
+  @ApiPropertyOptional({
+    description: 'Módulo de origen de la notificación',
+    example: 'ORDERS',
+  })
   module?: string;
 
-  @ApiPropertyOptional({ description: 'Prioridad de la notificación', example: 'HIGH' })
+  @ApiPropertyOptional({
+    description: 'Prioridad de la notificación',
+    example: 'HIGH',
+  })
   priority?: string;
 
-  @ApiPropertyOptional({ description: 'Estado de la notificación', example: 'NEW' })
+  @ApiPropertyOptional({
+    description: 'Estado de la notificación',
+    example: 'NEW',
+  })
   status?: string;
 
-  @ApiPropertyOptional({ description: 'UUID de entidad de referencia', nullable: true })
+  @ApiPropertyOptional({
+    description: 'UUID de entidad de referencia',
+    nullable: true,
+  })
   referenceId?: string | null;
 
-  @ApiPropertyOptional({ description: 'Tipo de entidad de referencia', nullable: true })
+  @ApiPropertyOptional({
+    description: 'Tipo de entidad de referencia',
+    nullable: true,
+  })
   referenceType?: string | null;
 
   @ApiProperty({

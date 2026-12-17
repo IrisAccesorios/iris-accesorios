@@ -89,14 +89,16 @@ describe('Orders Legal Acceptance Integration (*.spec.ts)', () => {
     }).compile();
 
     ordersService = module.get<OrdersService>(OrdersService);
-    adminOrdersController = module.get<AdminOrdersController>(AdminOrdersController);
+    adminOrdersController = module.get<AdminOrdersController>(
+      AdminOrdersController,
+    );
   });
 
   describe('BE-04: Guest Checkout Legal Acceptance', () => {
     it('debe validar aceptaciones de términos y privacidad para compras de invitados', async () => {
-      (legalAcceptanceService.validateAcceptances as jest.Mock).mockRejectedValue(
-        new LegalAcceptanceRequiredException(),
-      );
+      (
+        legalAcceptanceService.validateAcceptances as jest.Mock
+      ).mockRejectedValue(new LegalAcceptanceRequiredException());
 
       await expect(
         ordersService.checkout(
@@ -106,13 +108,15 @@ describe('Orders Legal Acceptance Integration (*.spec.ts)', () => {
         ),
       ).rejects.toThrow(LegalAcceptanceRequiredException);
 
-      expect(legalAcceptanceService.validateAcceptances).toHaveBeenCalledWith([]);
+      expect(legalAcceptanceService.validateAcceptances).toHaveBeenCalledWith(
+        [],
+      );
     });
 
     it('debe rechazar con 409 si la versión legal del invitado ha cambiado', async () => {
-      (legalAcceptanceService.validateAcceptances as jest.Mock).mockRejectedValue(
-        new LegalDocumentVersionChangedException(),
-      );
+      (
+        legalAcceptanceService.validateAcceptances as jest.Mock
+      ).mockRejectedValue(new LegalDocumentVersionChangedException());
 
       await expect(
         ordersService.checkout(
@@ -126,9 +130,9 @@ describe('Orders Legal Acceptance Integration (*.spec.ts)', () => {
 
   describe('BE-03: Authenticated Customer Legal Gate in Checkout', () => {
     it('debe bloquear el checkout si el cliente autenticado tiene aceptaciones pendientes (409)', async () => {
-      (legalAcceptanceService.assertCustomerCanCheckout as jest.Mock).mockRejectedValue(
-        new LegalReacceptanceRequiredException(),
-      );
+      (
+        legalAcceptanceService.assertCustomerCanCheckout as jest.Mock
+      ).mockRejectedValue(new LegalReacceptanceRequiredException());
 
       await expect(
         ordersService.checkout(
@@ -138,9 +142,9 @@ describe('Orders Legal Acceptance Integration (*.spec.ts)', () => {
         ),
       ).rejects.toThrow(LegalReacceptanceRequiredException);
 
-      expect(legalAcceptanceService.assertCustomerCanCheckout).toHaveBeenCalledWith(
-        'customer-uuid-1',
-      );
+      expect(
+        legalAcceptanceService.assertCustomerCanCheckout,
+      ).toHaveBeenCalledWith('customer-uuid-1');
     });
   });
 
@@ -166,7 +170,9 @@ describe('Orders Legal Acceptance Integration (*.spec.ts)', () => {
 
       expect(res.success).toBe(true);
       expect(res.data.customerType).toBe('GUEST');
-      expect(res.data.legalAcceptances).toEqual(mockOrder.contactSnapshot.legalAcceptances);
+      expect(res.data.legalAcceptances).toEqual(
+        mockOrder.contactSnapshot.legalAcceptances,
+      );
       expect(res.data.legalAcceptances).toHaveLength(2);
     });
 
@@ -185,22 +191,30 @@ describe('Orders Legal Acceptance Integration (*.spec.ts)', () => {
       };
 
       (orderRepository.findOne as jest.Mock).mockResolvedValue(mockOrder);
-      (legalAcceptanceService as any).getOrderLegalAcceptanceDetails = jest.fn().mockResolvedValue([
-        {
-          documentType: 'TERMS',
-          versionId: 'terms-v1',
-          acceptedAt: '2026-11-18T20:30:00.000Z',
-          publishedAt: '2026-11-18T18:00:00.000Z',
-          historicalContentAvailable: true,
-        },
-      ]);
+      (legalAcceptanceService as any).getOrderLegalAcceptanceDetails = jest
+        .fn()
+        .mockResolvedValue([
+          {
+            documentType: 'TERMS',
+            versionId: 'terms-v1',
+            acceptedAt: '2026-11-18T20:30:00.000Z',
+            publishedAt: '2026-11-18T18:00:00.000Z',
+            historicalContentAvailable: true,
+          },
+        ]);
 
       const res = await adminOrdersController.findOne('ORD-5678');
 
       expect(res.success).toBe(true);
-      expect(res.data.legalAcceptances[0].acceptedAt).toBe('2026-11-18T20:30:00.000Z');
-      expect(res.data.legalAcceptances[0].publishedAt).toBe('2026-11-18T18:00:00.000Z');
-      expect(res.data.legalAcceptances[0].historicalContentAvailable).toBe(true);
+      expect(res.data.legalAcceptances[0].acceptedAt).toBe(
+        '2026-11-18T20:30:00.000Z',
+      );
+      expect(res.data.legalAcceptances[0].publishedAt).toBe(
+        '2026-11-18T18:00:00.000Z',
+      );
+      expect(res.data.legalAcceptances[0].historicalContentAvailable).toBe(
+        true,
+      );
     });
   });
 });

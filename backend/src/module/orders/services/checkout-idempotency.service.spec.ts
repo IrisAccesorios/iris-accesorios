@@ -156,7 +156,7 @@ describe('OrdersService - Idempotencia de Checkout', () => {
     it('debe rechazar checkout si falta la clave de idempotencia (undefined o vacia)', async () => {
       // Sin pasar clave
       try {
-        await service.checkout(baseCheckoutDto, 'user-uuid-123', undefined as any);
+        await service.checkout(baseCheckoutDto, 'user-uuid-123', undefined);
         expect(true).toBe(false);
       } catch (err: any) {
         expect(err).toBeInstanceOf(BadRequestException);
@@ -177,7 +177,11 @@ describe('OrdersService - Idempotencia de Checkout', () => {
 
     it('debe rechazar checkout si la clave no cumple con el formato UUID v4', async () => {
       try {
-        await service.checkout(baseCheckoutDto, 'user-uuid-123', 'invalid-key-format-123');
+        await service.checkout(
+          baseCheckoutDto,
+          'user-uuid-123',
+          'invalid-key-format-123',
+        );
         expect(true).toBe(false);
       } catch (err: any) {
         expect(err).toBeInstanceOf(BadRequestException);
@@ -242,7 +246,9 @@ describe('OrdersService - Idempotencia de Checkout', () => {
       } catch (err: any) {
         expect(err).toBeInstanceOf(ConflictException);
         const resp = err.getResponse();
-        expect(resp.code || resp.error?.code).toBe('CHECKOUT_ALREADY_PROCESSING');
+        expect(resp.code || resp.error?.code).toBe(
+          'CHECKOUT_ALREADY_PROCESSING',
+        );
       }
     });
   });
@@ -381,37 +387,41 @@ describe('OrdersService - Idempotencia de Checkout', () => {
           getRepository: jest.fn().mockReturnValue({
             findOne: jest.fn().mockResolvedValue(null),
           }),
-          createQueryBuilder: jest.fn().mockImplementation((entityClass?: any) => {
-            const qb: any = {
-              insert: jest.fn().mockReturnThis(),
-              into: jest.fn().mockReturnThis(),
-              values: jest.fn().mockImplementation((vals) => {
-                savedIdempotencyRecord = { ...vals };
-                return qb;
-              }),
-              execute: jest.fn().mockResolvedValue({}),
-              setLock: jest.fn().mockReturnThis(),
-              where: jest.fn().mockReturnThis(),
-              andWhere: jest.fn().mockReturnThis(),
-              getOne: jest.fn().mockImplementation(() => {
-                if (entityClass === Inventory) {
-                  return Promise.resolve(mockInventory);
-                }
-                if (entityClass === InventoryDetail) {
-                  return Promise.resolve(mockInventoryDetail);
-                }
-                return Promise.resolve(null);
-              }),
-              getMany: jest.fn().mockResolvedValue([]),
-            };
-            return qb;
-          }),
-          update: jest.fn().mockImplementation((entityClass, criteria, values) => {
-            if (savedIdempotencyRecord) {
-              Object.assign(savedIdempotencyRecord, values);
-            }
-            return Promise.resolve({ affected: 1 });
-          }),
+          createQueryBuilder: jest
+            .fn()
+            .mockImplementation((entityClass?: any) => {
+              const qb: any = {
+                insert: jest.fn().mockReturnThis(),
+                into: jest.fn().mockReturnThis(),
+                values: jest.fn().mockImplementation((vals) => {
+                  savedIdempotencyRecord = { ...vals };
+                  return qb;
+                }),
+                execute: jest.fn().mockResolvedValue({}),
+                setLock: jest.fn().mockReturnThis(),
+                where: jest.fn().mockReturnThis(),
+                andWhere: jest.fn().mockReturnThis(),
+                getOne: jest.fn().mockImplementation(() => {
+                  if (entityClass === Inventory) {
+                    return Promise.resolve(mockInventory);
+                  }
+                  if (entityClass === InventoryDetail) {
+                    return Promise.resolve(mockInventoryDetail);
+                  }
+                  return Promise.resolve(null);
+                }),
+                getMany: jest.fn().mockResolvedValue([]),
+              };
+              return qb;
+            }),
+          update: jest
+            .fn()
+            .mockImplementation((entityClass, criteria, values) => {
+              if (savedIdempotencyRecord) {
+                Object.assign(savedIdempotencyRecord, values);
+              }
+              return Promise.resolve({ affected: 1 });
+            }),
         };
         return cb(fakeTx);
       });
@@ -427,7 +437,9 @@ describe('OrdersService - Idempotencia de Checkout', () => {
       expect(orderCreatedCount).toBe(1);
 
       // Ahora el registro de idempotencia quedó en COMPLETED
-      expect(savedIdempotencyRecord.status).toBe(CheckoutIdempotencyStatus.COMPLETED);
+      expect(savedIdempotencyRecord.status).toBe(
+        CheckoutIdempotencyStatus.COMPLETED,
+      );
       expect(savedIdempotencyRecord.orderId).toBe('ord-network-timeout-1');
 
       // Configuramos el mock de findOne para simular que la BD ya tiene el registro COMPLETED
@@ -491,7 +503,9 @@ describe('OrdersService - Idempotencia de Checkout', () => {
       );
       duplicateKeyError.code = '23505';
 
-      mockOrderRepo.manager.transaction.mockRejectedValueOnce(duplicateKeyError);
+      mockOrderRepo.manager.transaction.mockRejectedValueOnce(
+        duplicateKeyError,
+      );
 
       const result = await service.checkout(
         baseCheckoutDto,
@@ -521,7 +535,9 @@ describe('OrdersService - Idempotencia de Checkout', () => {
       );
       duplicateKeyError.code = '23505';
 
-      mockOrderRepo.manager.transaction.mockRejectedValueOnce(duplicateKeyError);
+      mockOrderRepo.manager.transaction.mockRejectedValueOnce(
+        duplicateKeyError,
+      );
 
       await expect(
         service.checkout(baseCheckoutDto, 'user-uuid-123', validKey),
@@ -622,7 +638,9 @@ describe('OrdersService - Idempotencia de Checkout', () => {
       expect(mockOrderRepo.manager.transaction).not.toHaveBeenCalled();
       expect(result.success).toBe(true);
       expect(result.data.orderNumber).toBe('WMP-0001');
-      expect(result.data.paymentAttemptStatus).toBe(PaymentAttemptStatus.ACTIVE);
+      expect(result.data.paymentAttemptStatus).toBe(
+        PaymentAttemptStatus.ACTIVE,
+      );
       expect(result.data.paymentUrl).toBe('https://checkout.wompi.sv/l/abc123');
       expect(result.data.paymentLinkExpired).toBe(false);
     });
@@ -812,7 +830,9 @@ describe('OrdersService - Idempotencia de Checkout', () => {
       );
       expect(mockOrderRepo.manager.transaction).not.toHaveBeenCalled();
       expect(result.data.orderNumber).toBe('ORD-EXP-1');
-      expect(result.data.paymentAttemptStatus).toBe(PaymentAttemptStatus.EXPIRED);
+      expect(result.data.paymentAttemptStatus).toBe(
+        PaymentAttemptStatus.EXPIRED,
+      );
       expect(result.data.paymentLinkExpired).toBe(true);
       expect(result.data.paymentUrl).toBeNull();
 

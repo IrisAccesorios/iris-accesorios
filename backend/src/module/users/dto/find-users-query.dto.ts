@@ -27,7 +27,8 @@ export class FindUsersQueryDto {
   limit?: number = 10;
 
   @ApiPropertyOptional({
-    description: 'Búsqueda por nombre, apellido, nombre completo, username o email',
+    description:
+      'Búsqueda por nombre, apellido, nombre completo, username o email',
   })
   @IsOptional()
   @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))

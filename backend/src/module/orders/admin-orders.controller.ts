@@ -45,7 +45,8 @@ export class AdminOrdersController {
   @Permissions('orders:read')
   @ApiBearerAuth()
   @ApiOperation({
-    summary: 'Listar ventas unificadas (Ecommerce + POS) para el panel administrativo',
+    summary:
+      'Listar ventas unificadas (Ecommerce + POS) para el panel administrativo',
     description:
       'Consulta de forma unificada pedidos Ecommerce y ventas POS con channel, deliveryType, estado coherente, cliente, fecha, total, referencia, items y paginación.',
   })
@@ -189,13 +190,15 @@ export class AdminOrdersController {
   @Permissions('orders:update')
   @ApiBearerAuth()
   @ApiOperation({
-    summary: 'Cancelar un pedido desde panel administrativo aplicando canCancelOrder',
+    summary:
+      'Cancelar un pedido desde panel administrativo aplicando canCancelOrder',
   })
   @ApiResponse({ status: 200, description: 'Pedido cancelado exitosamente' })
   @ApiResponse({
     status: 409,
     type: OrderErrorResponseDto,
-    description: 'El pedido no puede cancelarse en su estado actual (ORDER_CANNOT_BE_CANCELLED)',
+    description:
+      'El pedido no puede cancelarse en su estado actual (ORDER_CANNOT_BE_CANCELLED)',
   })
   cancelOrder(
     @Param('orderNumber') orderNumber: string,
@@ -220,7 +223,8 @@ export class AdminOrdersController {
   })
   @ApiResponse({
     status: 200,
-    description: 'Retiro en tienda completado y reservas consumidas exitosamente.',
+    description:
+      'Retiro en tienda completado y reservas consumidas exitosamente.',
   })
   @ApiBadRequestResponse({
     description: 'El pedido no se encuentra en estado READY_FOR_PICKUP.',
@@ -249,7 +253,8 @@ export class AdminOrdersController {
   })
   @ApiResponse({
     status: 200,
-    description: 'Pedido de retiro cancelado y reservas liberadas exitosamente.',
+    description:
+      'Pedido de retiro cancelado y reservas liberadas exitosamente.',
   })
   @ApiBadRequestResponse({
     description: 'Transición de estado no permitida.',

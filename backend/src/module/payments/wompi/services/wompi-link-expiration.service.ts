@@ -1,9 +1,4 @@
-import {
-  Inject,
-  Injectable,
-  Logger,
-  Optional,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import * as crypto from 'crypto';
 import { DataSource } from 'typeorm';
 import { Order } from '../../../orders/entities/order.entity';
@@ -85,7 +80,9 @@ export class WompiLinkExpirationService {
   public async expireOrDeactivateAttempt(
     attemptId: string,
     options: {
-      targetStatus: PaymentAttemptStatus.EXPIRED | PaymentAttemptStatus.DISABLED;
+      targetStatus:
+        | PaymentAttemptStatus.EXPIRED
+        | PaymentAttemptStatus.DISABLED;
       now?: Date;
       reason?: string;
       correlationId?: string;
@@ -226,7 +223,8 @@ export class WompiLinkExpirationService {
     } catch (error: any) {
       if (this.isTransientOrAmbiguousError(error)) {
         const safeReason = sanitizeWompiLogString(
-          error?.message || 'Error de transporte al conciliar/desactivar enlace',
+          error?.message ||
+            'Error de transporte al conciliar/desactivar enlace',
         );
         this.logger.warn(
           `[BE-WOMPI-28] Fallo transitorio/ambiguo al desactivar ref=${attempt.merchantReference}; manteniendo UNKNOWN sin liberar reservas: ${safeReason}`,

@@ -166,7 +166,10 @@ export interface WompiPaymentFinalizerContract {
 }
 
 export interface WompiReconciliationWorkerContract {
-  reconcilePendingBatch(now: Date, batchSize: number): Promise<{
+  reconcilePendingBatch(
+    now: Date,
+    batchSize: number,
+  ): Promise<{
     inspected: number;
     approved: number;
     expiredOrFailed: number;

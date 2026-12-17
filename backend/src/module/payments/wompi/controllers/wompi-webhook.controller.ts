@@ -46,24 +46,41 @@ export class WompiWebhookController {
   @Post('webhook')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Recibir notificaciones webhook servidor-a-servidor de Wompi El Salvador',
+    summary:
+      'Recibir notificaciones webhook servidor-a-servidor de Wompi El Salvador',
     description:
       'Endpoint público servidor-a-servidor (sin JWT ni dependencia de CORS). Valida Content-Type application/json, límite de tamaño, presencia del header wompi_hash y persiste de forma durable e idempotente en payment_webhook_events antes de responder 200 OK.',
   })
   @ApiHeader({
     name: 'wompi_hash',
     required: true,
-    description: 'Firma HMAC-SHA256 enviada por Wompi en el encabezado HTTP wompi_hash.',
+    description:
+      'Firma HMAC-SHA256 enviada por Wompi en el encabezado HTTP wompi_hash.',
   })
-  @ApiResponse({ status: 200, description: 'Evento persistido de forma durable' })
+  @ApiResponse({
+    status: 200,
+    description: 'Evento persistido de forma durable',
+  })
   @ApiResponse({ status: 400, description: 'Payload JSON inválido' })
-  @ApiResponse({ status: 401, description: 'Encabezado wompi_hash ausente o vacío' })
-  @ApiResponse({ status: 413, description: 'Payload excede el tamaño máximo permitido' })
-  @ApiResponse({ status: 415, description: 'Content-Type distinto de application/json' })
-  @ApiResponse({ status: 500, description: 'Error durable en persistencia (Wompi debe reintentar)' })
+  @ApiResponse({
+    status: 401,
+    description: 'Encabezado wompi_hash ausente o vacío',
+  })
+  @ApiResponse({
+    status: 413,
+    description: 'Payload excede el tamaño máximo permitido',
+  })
+  @ApiResponse({
+    status: 415,
+    description: 'Content-Type distinto de application/json',
+  })
+  @ApiResponse({
+    status: 500,
+    description: 'Error durable en persistencia (Wompi debe reintentar)',
+  })
   public async handleWebhook(@Req() req: WompiRawBodyRequest) {
     const contentType = this.extractHeaderCaseInsensitive(
-      req.headers as Record<string, unknown>,
+      req.headers,
       'content-type',
     );
     if (!this.isJsonContentType(contentType)) {
@@ -91,7 +108,7 @@ export class WompiWebhookController {
     }
 
     const wompiHash = this.extractHeaderCaseInsensitive(
-      req.headers as Record<string, unknown>,
+      req.headers,
       'wompi_hash',
     );
     if (!wompiHash) {
@@ -107,14 +124,8 @@ export class WompiWebhookController {
     const parsedPayload = this.resolvePlainJsonPayload(req, rawBuffer);
     this.validateAuthenticatedWebhookDto(parsedPayload);
     const correlationId =
-      this.extractHeaderCaseInsensitive(
-        req.headers as Record<string, unknown>,
-        'x-correlation-id',
-      ) ||
-      this.extractHeaderCaseInsensitive(
-        req.headers as Record<string, unknown>,
-        'x-request-id',
-      ) ||
+      this.extractHeaderCaseInsensitive(req.headers, 'x-correlation-id') ||
+      this.extractHeaderCaseInsensitive(req.headers, 'x-request-id') ||
       crypto.randomUUID();
 
     try {
@@ -144,14 +155,15 @@ export class WompiWebhookController {
       );
       throw new InternalServerErrorException({
         code: 'WOMPI_WEBHOOK_PERSISTENCE_FAILED',
-        message:
-          'No fue posible persistir el evento webhook de forma durable.',
+        message: 'No fue posible persistir el evento webhook de forma durable.',
       });
     }
   }
 
   private resolveMaxBodyBytes(): number {
-    const raw = this.configService?.get<unknown>('WOMPI_WEBHOOK_MAX_BODY_BYTES');
+    const raw = this.configService?.get<unknown>(
+      'WOMPI_WEBHOOK_MAX_BODY_BYTES',
+    );
     const parsed = Number(raw);
     if (Number.isInteger(parsed) && parsed > 0) {
       return parsed;
@@ -223,7 +235,11 @@ export class WompiWebhookController {
       }
     }
 
-    if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) {
+    if (
+      !candidate ||
+      typeof candidate !== 'object' ||
+      Array.isArray(candidate)
+    ) {
       throw new BadRequestException({
         code: 'WOMPI_WEBHOOK_INVALID_PAYLOAD',
         message: 'El payload del webhook debe ser un objeto JSON.',

@@ -43,7 +43,12 @@ describe('BE-FIX/EQP01-04: Flujo completo de primer acceso y revocación de sesi
   beforeAll(async () => {
     rolesStore = [
       { id: adminRoleId, name: 'ADMIN', description: 'Admin', permissions: [] },
-      { id: empRoleId, name: 'EMPLEADO', description: 'Empleado', permissions: [] },
+      {
+        id: empRoleId,
+        name: 'EMPLEADO',
+        description: 'Empleado',
+        permissions: [],
+      },
     ];
     usersStore = [
       {
@@ -72,7 +77,8 @@ describe('BE-FIX/EQP01-04: Flujo completo de primer acceso y revocación de sesi
         const id = opts?.where?.id;
         const email = opts?.where?.email;
         const found = usersStore.find(
-          (u) => (id ? u.id === id : true) && (email ? u.email === email : true),
+          (u) =>
+            (id ? u.id === id : true) && (email ? u.email === email : true),
         );
         if (!found) return null;
         return {
@@ -81,7 +87,7 @@ describe('BE-FIX/EQP01-04: Flujo completo de primer acceso y revocación de sesi
         };
       }),
       findOneBy: jest.fn(async (where: any) => {
-        return usersStore.find((u) => (!where?.id || u.id === where.id)) ?? null;
+        return usersStore.find((u) => !where?.id || u.id === where.id) ?? null;
       }),
       create: jest.fn((data: any) => ({ ...data })),
       save: jest.fn(async (entity: any) => {
@@ -94,7 +100,11 @@ describe('BE-FIX/EQP01-04: Flujo completo de primer acceso y revocación de sesi
         } else {
           const idx = usersStore.findIndex((u) => u.id === entity.id);
           if (idx >= 0) {
-            usersStore[idx] = { ...usersStore[idx], ...entity, updatedAt: new Date() };
+            usersStore[idx] = {
+              ...usersStore[idx],
+              ...entity,
+              updatedAt: new Date(),
+            };
           }
         }
         return entity;
@@ -126,8 +136,10 @@ describe('BE-FIX/EQP01-04: Flujo completo de primer acceso y revocación de sesi
                   u.email.toLowerCase() === state.params.identifier
                 );
               }
-              if (state.params.email) return u.email.toLowerCase() === state.params.email;
-              if (state.params.username) return u.username.toLowerCase() === state.params.username;
+              if (state.params.email)
+                return u.email.toLowerCase() === state.params.email;
+              if (state.params.username)
+                return u.username.toLowerCase() === state.params.username;
               if (state.params.userId) return u.id === state.params.userId;
               return false;
             });
@@ -158,17 +170,24 @@ describe('BE-FIX/EQP01-04: Flujo completo de primer acceso y revocación de sesi
     const refreshRepoMock: any = {
       create: jest.fn((d: any) => ({ id: crypto.randomUUID(), ...d })),
       save: jest.fn(async (d: any) => {
-        const idx = refreshTokensStore.findIndex((r) => r.tokenHash === d.tokenHash);
+        const idx = refreshTokensStore.findIndex(
+          (r) => r.tokenHash === d.tokenHash,
+        );
         if (idx >= 0) refreshTokensStore[idx] = d;
         else refreshTokensStore.push(d);
         return d;
       }),
       findOneBy: jest.fn(async ({ tokenHash }: any) => {
-        return refreshTokensStore.find((r) => r.tokenHash === tokenHash) ?? null;
+        return (
+          refreshTokensStore.find((r) => r.tokenHash === tokenHash) ?? null
+        );
       }),
       update: jest.fn(async (criteria: any, partial: any) => {
         for (const rt of refreshTokensStore) {
-          if (rt.userId === criteria.userId && rt.revoked === criteria.revoked) {
+          if (
+            rt.userId === criteria.userId &&
+            rt.revoked === criteria.revoked
+          ) {
             Object.assign(rt, partial);
           }
         }
@@ -183,7 +202,9 @@ describe('BE-FIX/EQP01-04: Flujo completo de primer acceso y revocación de sesi
             return qb;
           }),
           getOne: jest.fn(
-            async () => refreshTokensStore.find((r) => r.tokenHash === targetHash) ?? null,
+            async () =>
+              refreshTokensStore.find((r) => r.tokenHash === targetHash) ??
+              null,
           ),
         };
         return qb;
@@ -220,7 +241,10 @@ describe('BE-FIX/EQP01-04: Flujo completo de primer acceso y revocación de sesi
     const moduleRef: TestingModule = await Test.createTestingModule({
       imports: [
         PassportModule,
-        JwtModule.register({ secret: JWT_SECRET, signOptions: { expiresIn: '15m' } }),
+        JwtModule.register({
+          secret: JWT_SECRET,
+          signOptions: { expiresIn: '15m' },
+        }),
       ],
       controllers: [AuthController, UsersController],
       providers: [
@@ -238,7 +262,8 @@ describe('BE-FIX/EQP01-04: Flujo completo de primer acceso y revocación de sesi
           provide: ConfigService,
           useValue: {
             get: jest.fn((key: string, def?: any) => {
-              if (key === 'JWT_SECRET' || key === 'JWT_REFRESH_SECRET') return JWT_SECRET;
+              if (key === 'JWT_SECRET' || key === 'JWT_REFRESH_SECRET')
+                return JWT_SECRET;
               if (key === 'JWT_EXPIRES_IN') return '15m';
               if (key === 'JWT_REFRESH_EXPIRES_IN') return '7d';
               return def;
@@ -249,15 +274,30 @@ describe('BE-FIX/EQP01-04: Flujo completo de primer acceso y revocación de sesi
         { provide: getRepositoryToken(User), useValue: userRepoMock },
         { provide: getRepositoryToken(Role), useValue: roleRepoMock },
         { provide: getRepositoryToken(Cart), useValue: {} },
-        { provide: getRepositoryToken(RefreshToken), useValue: refreshRepoMock },
-        { provide: getRepositoryToken(PasswordResetToken), useValue: resetRepoMock },
-        { provide: getRepositoryToken(UserModulePermission), useValue: umpRepoMock },
+        {
+          provide: getRepositoryToken(RefreshToken),
+          useValue: refreshRepoMock,
+        },
+        {
+          provide: getRepositoryToken(PasswordResetToken),
+          useValue: resetRepoMock,
+        },
+        {
+          provide: getRepositoryToken(UserModulePermission),
+          useValue: umpRepoMock,
+        },
       ],
     }).compile();
 
     app = moduleRef.createNestApplication();
     app.setGlobalPrefix('api/v1');
-    app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
+    app.useGlobalPipes(
+      new ValidationPipe({
+        whitelist: true,
+        forbidNonWhitelisted: true,
+        transform: true,
+      }),
+    );
     await app.init();
   });
 

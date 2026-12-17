@@ -77,36 +77,65 @@ export class HeroBannerAdminController {
   @ApiOperation({ summary: 'Crear un nuevo Hero Banner con imagen y posición' })
   @ApiConsumes('multipart/form-data')
   @ApiResponse({ status: 201, description: 'Hero banner creado exitosamente.' })
-  @ApiResponse({ status: 400, description: 'Archivo inválido o datos malformados.' })
+  @ApiResponse({
+    status: 400,
+    description: 'Archivo inválido o datos malformados.',
+  })
   @ApiResponse({ status: 401, description: 'No autenticado.' })
-  @ApiResponse({ status: 403, description: 'No autorizado (falta permiso CONTENT_WRITE).' })
+  @ApiResponse({
+    status: 403,
+    description: 'No autorizado (falta permiso CONTENT_WRITE).',
+  })
   @ApiResponse({ status: 409, description: 'Límite de 3 banners alcanzado.' })
-  @UseInterceptors(FileFieldsInterceptor([
-    { name: 'file', maxCount: 1 },
-    { name: 'mobileFile', maxCount: 1 },
-  ]))
+  @UseInterceptors(
+    FileFieldsInterceptor([
+      { name: 'file', maxCount: 1 },
+      { name: 'mobileFile', maxCount: 1 },
+    ]),
+  )
   @HttpCode(HttpStatus.CREATED)
   async create(
     @Body() dto: CreateHeroBannerDto,
-    @UploadedFiles() files: { file?: Express.Multer.File[]; mobileFile?: Express.Multer.File[] } | Express.Multer.File,
+    @UploadedFiles()
+    files:
+      | { file?: Express.Multer.File[]; mobileFile?: Express.Multer.File[] }
+      | Express.Multer.File,
     @Req() req: any,
   ) {
     const userContext = this.extractUserContext(req);
     const desktopFile = files && 'buffer' in files ? files : files?.file?.[0];
-    const mobileFile = files && 'buffer' in files ? undefined : files?.mobileFile?.[0];
+    const mobileFile =
+      files && 'buffer' in files ? undefined : files?.mobileFile?.[0];
     const banner = mobileFile
-      ? await this.heroBannerAdminService.create(dto, desktopFile!, userContext, mobileFile)
-      : await this.heroBannerAdminService.create(dto, desktopFile!, userContext);
+      ? await this.heroBannerAdminService.create(
+          dto,
+          desktopFile!,
+          userContext,
+          mobileFile,
+        )
+      : await this.heroBannerAdminService.create(
+          dto,
+          desktopFile!,
+          userContext,
+        );
     return HeroBannerEnvelopeDto.wrap(banner);
   }
 
   @Get()
   @Permissions(CONTENT_READ)
   @RequirePermissions(CONTENT_READ)
-  @ApiOperation({ summary: 'Listar todos los hero banners para administración' })
-  @ApiResponse({ status: 200, description: 'Listado de hero banners obtenido.' })
+  @ApiOperation({
+    summary: 'Listar todos los hero banners para administración',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Listado de hero banners obtenido.',
+  })
   @ApiResponse({ status: 401, description: 'No autenticado.' })
-  @ApiResponse({ status: 403, description: 'No autorizado (falta permiso CONTENT_READ).' })
+  @ApiResponse({
+    status: 403,
+    description: 'No autorizado (falta permiso CONTENT_READ).',
+  })
   async findAll() {
     const banners = await this.heroBannerAdminService.findAllAdmin();
     return HeroBannerEnvelopeDto.wrap(banners);
@@ -154,7 +183,10 @@ export class HeroBannerAdminController {
   @ApiResponse({ status: 200, description: 'Detalle del banner.' })
   @ApiResponse({ status: 400, description: 'UUID inválido.' })
   @ApiResponse({ status: 401, description: 'No autenticado.' })
-  @ApiResponse({ status: 403, description: 'No autorizado (falta permiso CONTENT_READ).' })
+  @ApiResponse({
+    status: 403,
+    description: 'No autorizado (falta permiso CONTENT_READ).',
+  })
   @ApiResponse({ status: 404, description: 'Hero banner no encontrado.' })
   async findOne(@Param('id', new ParseUUIDPipe({ version: '4' })) id: string) {
     const banner = await this.heroBannerAdminService.findById(id);
@@ -166,27 +198,50 @@ export class HeroBannerAdminController {
   @RequirePermissions(CONTENT_WRITE)
   @ApiOperation({ summary: 'Actualizar parcialmente un hero banner' })
   @ApiConsumes('multipart/form-data')
-  @ApiResponse({ status: 200, description: 'Hero banner actualizado exitosamente.' })
+  @ApiResponse({
+    status: 200,
+    description: 'Hero banner actualizado exitosamente.',
+  })
   @ApiResponse({ status: 400, description: 'Datos o archivo inválido.' })
   @ApiResponse({ status: 401, description: 'No autenticado.' })
-  @ApiResponse({ status: 403, description: 'No autorizado (falta permiso CONTENT_WRITE).' })
+  @ApiResponse({
+    status: 403,
+    description: 'No autorizado (falta permiso CONTENT_WRITE).',
+  })
   @ApiResponse({ status: 404, description: 'Hero banner no encontrado.' })
-  @UseInterceptors(FileFieldsInterceptor([
-    { name: 'file', maxCount: 1 },
-    { name: 'mobileFile', maxCount: 1 },
-  ]))
+  @UseInterceptors(
+    FileFieldsInterceptor([
+      { name: 'file', maxCount: 1 },
+      { name: 'mobileFile', maxCount: 1 },
+    ]),
+  )
   async update(
     @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
     @Body() dto: UpdateHeroBannerDto,
-    @UploadedFiles() files?: { file?: Express.Multer.File[]; mobileFile?: Express.Multer.File[] } | Express.Multer.File,
+    @UploadedFiles()
+    files?:
+      | { file?: Express.Multer.File[]; mobileFile?: Express.Multer.File[] }
+      | Express.Multer.File,
     @Req() req?: any,
   ) {
     const userContext = this.extractUserContext(req);
     const desktopFile = files && 'buffer' in files ? files : files?.file?.[0];
-    const mobileFile = files && 'buffer' in files ? undefined : files?.mobileFile?.[0];
+    const mobileFile =
+      files && 'buffer' in files ? undefined : files?.mobileFile?.[0];
     const banner = mobileFile
-      ? await this.heroBannerAdminService.update(id, dto, desktopFile, userContext, mobileFile)
-      : await this.heroBannerAdminService.update(id, dto, desktopFile, userContext);
+      ? await this.heroBannerAdminService.update(
+          id,
+          dto,
+          desktopFile,
+          userContext,
+          mobileFile,
+        )
+      : await this.heroBannerAdminService.update(
+          id,
+          dto,
+          desktopFile,
+          userContext,
+        );
     return HeroBannerEnvelopeDto.wrap(banner);
   }
 

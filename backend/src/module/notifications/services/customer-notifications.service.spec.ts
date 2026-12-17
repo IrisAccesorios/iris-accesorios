@@ -746,7 +746,10 @@ describe('CustomerNotificationsService', () => {
 
       const qb = createMockQueryBuilder();
       qb.execute
-        .mockResolvedValueOnce({ raw: [{ id: 'notif-1' }], identifiers: [{ id: 'notif-1' }] })
+        .mockResolvedValueOnce({
+          raw: [{ id: 'notif-1' }],
+          identifiers: [{ id: 'notif-1' }],
+        })
         .mockResolvedValueOnce({ raw: [], identifiers: [] });
       mockNotificationRepo.createQueryBuilder.mockReturnValue(qb);
 
@@ -796,10 +799,12 @@ describe('CustomerNotificationsService', () => {
           {
             provide: getRepositoryToken(CustomerFavorite),
             useValue: {
-              find: jest.fn().mockResolvedValue([
-                { customerId: deletedCustomerId },
-                { customerId: activeCustomerId },
-              ]),
+              find: jest
+                .fn()
+                .mockResolvedValue([
+                  { customerId: deletedCustomerId },
+                  { customerId: activeCustomerId },
+                ]),
               count: jest.fn().mockResolvedValue(1),
             },
           },
@@ -815,10 +820,12 @@ describe('CustomerNotificationsService', () => {
       );
 
       mockNotificationRepo.save.mockClear();
-      mockNotificationRepo.findOne.mockImplementation(async ({ where }: any) => ({
-        ...mockNotificationEntity,
-        customerId: where.customerId,
-      }));
+      mockNotificationRepo.findOne.mockImplementation(
+        async ({ where }: any) => ({
+          ...mockNotificationEntity,
+          customerId: where.customerId,
+        }),
+      );
 
       const skippedOrderNotif =
         await isolatedService.createOrderStatusNotification({

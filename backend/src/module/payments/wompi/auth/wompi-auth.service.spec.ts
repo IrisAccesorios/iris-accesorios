@@ -39,8 +39,7 @@ function createJsonResponse(
   return {
     ok: status >= 200 && status < 300,
     status,
-    text: async () =>
-      typeof body === 'string' ? body : JSON.stringify(body),
+    text: async () => (typeof body === 'string' ? body : JSON.stringify(body)),
   };
 }
 
@@ -77,7 +76,15 @@ describe('WompiAuthService (BE-WOMPI-03)', () => {
     @Module({
       providers: [
         { provide: DataSource, useValue: mockDataSource },
-        { provide: NeonStorageService, useValue: { upload: jest.fn(), getObject: jest.fn(), headObject: jest.fn(), getSignedDownloadUrl: jest.fn() } },
+        {
+          provide: NeonStorageService,
+          useValue: {
+            upload: jest.fn(),
+            getObject: jest.fn(),
+            headObject: jest.fn(),
+            getSignedDownloadUrl: jest.fn(),
+          },
+        },
       ],
       exports: [DataSource, NeonStorageService],
     })
@@ -237,10 +244,7 @@ describe('WompiAuthService (BE-WOMPI-03)', () => {
     it.each([
       ['JSON corrupto', '{not-valid-json'],
       ['JSON no objeto', '["unexpected"]'],
-      [
-        'access_token ausente',
-        { token_type: 'Bearer', expires_in: 3600 },
-      ],
+      ['access_token ausente', { token_type: 'Bearer', expires_in: 3600 }],
       [
         'access_token vacío',
         { access_token: '   ', token_type: 'Bearer', expires_in: 3600 },
@@ -513,7 +517,9 @@ describe('WompiAuthService (BE-WOMPI-03)', () => {
       const secret = String(baseEnabledConfig.WOMPI_CLIENT_SECRET);
       const logSpy = jest.spyOn(Logger.prototype, 'log').mockImplementation();
       const warnSpy = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
-      const errorSpy = jest.spyOn(Logger.prototype, 'error').mockImplementation();
+      const errorSpy = jest
+        .spyOn(Logger.prototype, 'error')
+        .mockImplementation();
 
       const wompiConfig = new WompiConfigService(
         createMockConfigService(baseEnabledConfig),

@@ -8,12 +8,24 @@ const PERMISSIONS = [
   { code: 'pos:access', description: 'Acceder al punto de venta' },
   { code: 'branches:read', description: 'Consultar sucursales desde el ERP' },
   { code: 'branches:create', description: 'Crear sucursales desde el ERP' },
-  { code: 'branches:update', description: 'Modificar sucursales y disponibilidad de retiro' },
+  {
+    code: 'branches:update',
+    description: 'Modificar sucursales y disponibilidad de retiro',
+  },
   // Content-manager
   { code: 'CONTENT_READ', description: 'Ver contenido administrativo (CMS)' },
-  { code: 'CONTENT_WRITE', description: 'Modificar contenido administrativo (CMS)' },
-  { code: 'CONTENT_DELETE', description: 'Eliminar contenido administrativo (CMS)' },
-  { code: 'CONTENT_PUBLISH', description: 'Publicar contenido administrativo (CMS)' },
+  {
+    code: 'CONTENT_WRITE',
+    description: 'Modificar contenido administrativo (CMS)',
+  },
+  {
+    code: 'CONTENT_DELETE',
+    description: 'Eliminar contenido administrativo (CMS)',
+  },
+  {
+    code: 'CONTENT_PUBLISH',
+    description: 'Publicar contenido administrativo (CMS)',
+  },
 
   { code: 'users:read', description: 'Ver usuarios' },
   { code: 'users:create', description: 'Crear usuarios' },

@@ -1,5 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { BadRequestException, HttpStatus, ValidationPipe } from '@nestjs/common';
+import {
+  BadRequestException,
+  HttpStatus,
+  ValidationPipe,
+} from '@nestjs/common';
 import { EcommerceCheckoutController } from './ecommerce-checkout.controller';
 import { OrdersService } from './orders.service';
 import { CheckoutPreviewDto } from './dto/checkout.dto';
@@ -59,7 +63,9 @@ describe('EcommerceCheckoutController', () => {
 
       const req = { user: { id: 'user-uuid-123' } };
       const xCartToken = 'cart-token-456';
-      const mockResult = CHECKOUT_PREVIEW_FIXTURES.HOME_DELIVERY.responses.wompiEnabledSuccess.body;
+      const mockResult =
+        CHECKOUT_PREVIEW_FIXTURES.HOME_DELIVERY.responses.wompiEnabledSuccess
+          .body;
 
       ordersService.checkoutPreview.mockResolvedValue(mockResult);
 
@@ -108,7 +114,8 @@ describe('EcommerceCheckoutController', () => {
     it('debe propagar errores de política (CARD, WOMPI_PAYMENT_DISABLED, PAY_AT_STORE_DISABLED_BY_POLICY)', async () => {
       ordersService.checkoutPreview.mockRejectedValueOnce(
         new BadRequestException(
-          CHECKOUT_PREVIEW_FIXTURES.HOME_DELIVERY.responses.cardRejectedPermanently.body.error,
+          CHECKOUT_PREVIEW_FIXTURES.HOME_DELIVERY.responses
+            .cardRejectedPermanently.body.error,
         ),
       );
 

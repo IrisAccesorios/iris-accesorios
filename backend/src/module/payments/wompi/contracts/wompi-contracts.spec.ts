@@ -61,9 +61,9 @@ describe('Wompi OpenAPI v1 Contracts & Fixtures (BE-WOMPI-04)', () => {
       validateWompiTransactionResponse(WOMPI_TRANSACTION_APPROVED_FIXTURE),
     ).toEqual(WOMPI_TRANSACTION_APPROVED_FIXTURE);
 
-    expect(
-      validateWompiAplicativoResponse(WOMPI_APLICATIVO_FIXTURE),
-    ).toEqual(WOMPI_APLICATIVO_FIXTURE);
+    expect(validateWompiAplicativoResponse(WOMPI_APLICATIVO_FIXTURE)).toEqual(
+      WOMPI_APLICATIVO_FIXTURE,
+    );
   });
 
   it('debe rechazar campos externos inesperados y faltantes en WompiCreateLinkRequest', () => {

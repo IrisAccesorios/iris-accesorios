@@ -30,7 +30,10 @@ import { ProductStatus } from '../products/enums/product-status.enum';
 import { OrderStatusHistory } from './entities/order-status-history.entity';
 import { UpdateOrderStatusDto } from './dto/update-order-status.dto';
 import { OrderStatusChangedEvent } from './events/order-status-changed.event';
-import { OrderStateMachineService, OrderSideEffect } from './services/order-state-machine.service';
+import {
+  OrderStateMachineService,
+  OrderSideEffect,
+} from './services/order-state-machine.service';
 import { OrderCancellationCoordinatorService } from './services/order-cancellation-coordinator.service';
 import { OrderEventsPublisherService } from './services/order-events-publisher.service';
 import { OrderOutboxService } from './services/order-outbox.service';
@@ -145,7 +148,9 @@ export class OrdersService {
     return this.pricingService;
   }
 
-  public getInventoryCoordinator(): OrderInventoryCoordinatorService | undefined {
+  public getInventoryCoordinator():
+    | OrderInventoryCoordinatorService
+    | undefined {
     return this.inventoryCoordinator;
   }
 
@@ -162,7 +167,9 @@ export class OrdersService {
   }
 
   public getCancellationCoordinator(): OrderCancellationCoordinatorService {
-    return this.cancellationCoordinator ?? new OrderCancellationCoordinatorService();
+    return (
+      this.cancellationCoordinator ?? new OrderCancellationCoordinatorService()
+    );
   }
 
   private assertIdempotencyRecordOwnership(
@@ -172,7 +179,7 @@ export class OrdersService {
     const recordOwnerId =
       existing.customerId !== undefined
         ? existing.customerId
-        : (existing.response as any)?.data?.customerId;
+        : existing.response?.data?.customerId;
 
     if (recordOwnerId === undefined) {
       return;
@@ -193,7 +200,9 @@ export class OrdersService {
     }
   }
 
-  private normalizeAdminOrderStatus(rawStatus?: string | null): string | undefined {
+  private normalizeAdminOrderStatus(
+    rawStatus?: string | null,
+  ): string | undefined {
     if (!rawStatus) return undefined;
     const normalized = String(rawStatus).trim().toUpperCase();
     if (normalized === 'COMPLETED') {
@@ -203,7 +212,9 @@ export class OrdersService {
   }
 
   private mapSaleStatusToUnifiedStatus(rawStatus?: string | null): string {
-    const normalized = String(rawStatus || 'COMPLETED').trim().toUpperCase();
+    const normalized = String(rawStatus || 'COMPLETED')
+      .trim()
+      .toUpperCase();
     if (normalized === 'COMPLETED') {
       return OrderStatus.DELIVERED;
     }
@@ -237,8 +248,7 @@ export class OrdersService {
       orderNumber: order.orderNumber,
       customerName:
         order.customerName || order.guestCustomer?.name || 'Cliente',
-      customerEmail:
-        order.customerEmail || order.guestCustomer?.email || null,
+      customerEmail: order.customerEmail || order.guestCustomer?.email || null,
       createdAt: order.createdAt,
       date: order.createdAt,
       total: order.totalAmount,
@@ -327,8 +337,7 @@ export class OrdersService {
     }
 
     const skipSingle = (page - 1) * limit;
-    const fetchLimit =
-      includeEcommerce && includePos ? takeCombined : limit;
+    const fetchLimit = includeEcommerce && includePos ? takeCombined : limit;
     const fetchSkip = includeEcommerce && includePos ? 0 : skipSingle;
 
     let orders: Order[] = [];
@@ -639,7 +648,9 @@ export class OrdersService {
         where: { id: effectiveCustomerId },
       });
       if (!user) {
-        throw new NotFoundException(`Customer with ID ${effectiveCustomerId} not found`);
+        throw new NotFoundException(
+          `Customer with ID ${effectiveCustomerId} not found`,
+        );
       }
       order.customerId = user.id;
       order.customer = user;
@@ -651,7 +662,9 @@ export class OrdersService {
       order.customerName = customerName || user.fullName;
       order.customerPhone = customerPhone || user.phone || null;
     } else if (guestCustomer?.email || customerEmail) {
-      const email = (guestCustomer?.email || customerEmail)!.trim().toLowerCase();
+      const email = (guestCustomer?.email || customerEmail)!
+        .trim()
+        .toLowerCase();
       order.customerId = null;
       order.customer = null;
 
@@ -781,7 +794,9 @@ export class OrdersService {
     if (items && items.length) {
       order.items = [];
       const productIds = items.map((i) => i.productId);
-      const products = await this.productRepository.findBy({ id: In(productIds) });
+      const products = await this.productRepository.findBy({
+        id: In(productIds),
+      });
       const productMap = new Map(products.map((p) => [p.id, p]));
 
       for (const itemDto of items) {
@@ -814,7 +829,11 @@ export class OrdersService {
         const matchingCosts = itemDto.sku
           ? costCandidates.filter((detail) => detail.sku === itemDto.sku)
           : costCandidates;
-        if (matchingCosts.length !== 1 || !Number.isFinite(Number(matchingCosts[0].unitCost)) || Number(matchingCosts[0].unitCost) < 0) {
+        if (
+          matchingCosts.length !== 1 ||
+          !Number.isFinite(Number(matchingCosts[0].unitCost)) ||
+          Number(matchingCosts[0].unitCost) < 0
+        ) {
           throw new UnprocessableEntityException(
             `Costo histórico de inventario no verificable para el producto ${product.id}`,
           );
@@ -972,7 +991,9 @@ export class OrdersService {
       if (userId) {
         await this.legalAcceptanceService.assertCustomerCanCheckout(userId);
       } else {
-        await this.legalAcceptanceService.validateAcceptances(checkoutDto.legalAcceptances);
+        await this.legalAcceptanceService.validateAcceptances(
+          checkoutDto.legalAcceptances,
+        );
       }
     }
     // 0. Exigir obligatoriamente la clave de idempotencia (BE-FIX-ORD-07)
@@ -1008,14 +1029,8 @@ export class OrdersService {
 
     const normalizedIdempotencyKey = idempotencyKey.trim();
 
-    const {
-      source,
-      items,
-      contact,
-      delivery,
-      paymentMethod,
-      saveAddress,
-    } = checkoutDto;
+    const { source, items, contact, delivery, paymentMethod, saveAddress } =
+      checkoutDto;
 
     // 1. Validar método de pago según política Ecommerce y modalidad de entrega
     if (this.paymentMethodPolicy) {
@@ -1238,1064 +1253,1102 @@ export class OrdersService {
 
     let createdOrder: Order | undefined;
     let checkoutCorrelationId: string | null = null;
-    const updatedInventories: { inventory: Inventory; productId: string }[] = [];
+    const updatedInventories: { inventory: Inventory; productId: string }[] =
+      [];
 
     try {
       const result = await withDeadlockRetry(() =>
         this.orderRepository.manager.transaction(async (tx) => {
-        //Insertar atómicamente la key en estado PROCESSING dentro de la transacción
-        if (idempotencyKey) {
-          const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24h TTL
-          let cartId: string | null = null;
-          if (source === CheckoutSource.CART) {
-            let cart = userId
-              ? await tx.findOne(Cart, {
+          //Insertar atómicamente la key en estado PROCESSING dentro de la transacción
+          if (idempotencyKey) {
+            const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24h TTL
+            let cartId: string | null = null;
+            if (source === CheckoutSource.CART) {
+              let cart = userId
+                ? await tx.findOne(Cart, {
+                    where: {
+                      customerId: userId,
+                      status: CartStatus.ACTIVE,
+                      deletedAt: IsNull(),
+                    },
+                  })
+                : null;
+
+              if (!cart && xCartToken?.trim()) {
+                cart = await tx.findOne(Cart, {
                   where: {
-                    customerId: userId,
+                    guestTokenHash: hashGuestToken(xCartToken.trim()),
                     status: CartStatus.ACTIVE,
                     deletedAt: IsNull(),
                   },
-                })
-              : null;
+                });
+              }
+              if (cart) {
+                cartId = String(cart.id);
+              }
+            }
 
-            if (!cart && xCartToken?.trim()) {
-              cart = await tx.findOne(Cart, {
+            await tx
+              .createQueryBuilder()
+              .insert()
+              .into(CheckoutIdempotency)
+              .values({
+                key: normalizedIdempotencyKey,
+                requestHash,
+                source,
+                cartId,
+                customerId,
+                cartSnapshot: (checkoutDto.items || []) as any,
+                status: CheckoutIdempotencyStatus.PROCESSING,
+                expiresAt,
+              })
+              .execute();
+          }
+
+          // Resolver ítems reales basados en el origen (source)
+          let itemsToProcess: {
+            productId?: string;
+            variantId: string;
+            quantity: number;
+            size?: string;
+            color?: string;
+            sku?: string;
+            referencePrice?: number;
+          }[] = [];
+          let userCart: Cart | null = null;
+
+          if (source === CheckoutSource.BUY_NOW) {
+            if (!items || items.length === 0) {
+              throw new BadRequestException(
+                'Los ítems son obligatorios cuando source es BUY_NOW',
+              );
+            }
+            itemsToProcess = items.map((item) => ({
+              productId: (item as any).productId,
+              variantId: item.variantId,
+              quantity: item.quantity,
+              size: (item as any).size,
+              color: (item as any).color,
+              sku: (item as any).sku,
+              referencePrice: item.priceAtAdded
+                ? Number(item.priceAtAdded)
+                : (item as any).price !== undefined
+                  ? Number((item as any).price)
+                  : undefined,
+            }));
+          } else if (source === CheckoutSource.CART) {
+            if (userId) {
+              userCart = await tx.findOne(Cart, {
+                where: {
+                  customerId: userId,
+                  status: CartStatus.ACTIVE,
+                  deletedAt: IsNull(),
+                },
+                relations: [
+                  'items',
+                  'items.product',
+                  'items.product.inventory',
+                  'items.variantConfig',
+                  'items.variantConfig.inventoryDetail',
+                ],
+              });
+            }
+
+            if (!userCart && xCartToken?.trim()) {
+              userCart = await tx.findOne(Cart, {
                 where: {
                   guestTokenHash: hashGuestToken(xCartToken.trim()),
                   status: CartStatus.ACTIVE,
                   deletedAt: IsNull(),
                 },
+                relations: [
+                  'items',
+                  'items.product',
+                  'items.product.inventory',
+                  'items.variantConfig',
+                  'items.variantConfig.inventoryDetail',
+                ],
               });
             }
-            if (cart) {
-              cartId = String(cart.id);
+
+            if (!userCart && !userId && !xCartToken?.trim()) {
+              throw new BadRequestException({
+                code: 'CART_TOKEN_INVALID',
+                message:
+                  'El token del carrito es requerido para completar el checkout como invitado',
+              });
             }
-          }
 
-          await tx
-            .createQueryBuilder()
-            .insert()
-            .into(CheckoutIdempotency)
-            .values({
-              key: normalizedIdempotencyKey,
-              requestHash,
-              source,
-              cartId,
-              customerId,
-              cartSnapshot: (checkoutDto.items || []) as any,
-              status: CheckoutIdempotencyStatus.PROCESSING,
-              expiresAt,
-            })
-            .execute();
-        }
+            if (!userCart) {
+              throw new NotFoundException({
+                code: 'CART_TOKEN_INVALID',
+                message: 'El token del carrito no es válido',
+              });
+            }
 
-        // Resolver ítems reales basados en el origen (source)
-        let itemsToProcess: {
-          productId?: string;
-          variantId: string;
-          quantity: number;
-          size?: string;
-          color?: string;
-          sku?: string;
-          referencePrice?: number;
-        }[] = [];
-        let userCart: Cart | null = null;
-
-        if (source === CheckoutSource.BUY_NOW) {
-          if (!items || items.length === 0) {
-            throw new BadRequestException(
-              'Los ítems son obligatorios cuando source es BUY_NOW',
-            );
-          }
-          itemsToProcess = items.map((item) => ({
-            productId: (item as any).productId,
-            variantId: item.variantId,
-            quantity: item.quantity,
-            size: (item as any).size,
-            color: (item as any).color,
-            sku: (item as any).sku,
-            referencePrice: item.priceAtAdded
-              ? Number(item.priceAtAdded)
-              : (item as any).price !== undefined
-                ? Number((item as any).price)
-                : undefined,
-          }));
-        } else if (source === CheckoutSource.CART) {
-          if (userId) {
-            userCart = await tx.findOne(Cart, {
-              where: {
-                customerId: userId,
-                status: CartStatus.ACTIVE,
-                deletedAt: IsNull(),
-              },
-              relations: [
-                'items',
-                'items.product',
-                'items.product.inventory',
-                'items.variantConfig',
-                'items.variantConfig.inventoryDetail',
-              ],
-            });
-          }
-
-          if (!userCart && xCartToken?.trim()) {
-            userCart = await tx.findOne(Cart, {
-              where: {
-                guestTokenHash: hashGuestToken(xCartToken.trim()),
-                status: CartStatus.ACTIVE,
-                deletedAt: IsNull(),
-              },
-              relations: [
-                'items',
-                'items.product',
-                'items.product.inventory',
-                'items.variantConfig',
-                'items.variantConfig.inventoryDetail',
-              ],
-            });
-          }
-
-          if (!userCart && !userId && !xCartToken?.trim()) {
-            throw new BadRequestException({
-              code: 'CART_TOKEN_INVALID',
-              message:
-                'El token del carrito es requerido para completar el checkout como invitado',
-            });
-          }
-
-          if (!userCart) {
-            throw new NotFoundException({
-              code: 'CART_TOKEN_INVALID',
-              message: 'El token del carrito no es válido',
-            });
-          }
-
-          if (userCart.expiresAt && userCart.expiresAt.getTime() < Date.now()) {
-            throw new BadRequestException({
-              code: 'CART_TOKEN_INVALID',
-              message: 'El token del carrito no es válido',
-            });
-          }
-          if (!userCart.items || userCart.items.length === 0) {
-            throw new BadRequestException({
-              message: 'El carrito está vacío',
-              code: 'CART_EMPTY',
-            });
-          }
-          itemsToProcess = userCart.items.map((item) => {
-            if (!item.product) {
-              throw new BadRequestException(
-                'El carrito contiene un producto no válido',
+            if (
+              userCart.expiresAt &&
+              userCart.expiresAt.getTime() < Date.now()
+            ) {
+              throw new BadRequestException({
+                code: 'CART_TOKEN_INVALID',
+                message: 'El token del carrito no es válido',
+              });
+            }
+            if (!userCart.items || userCart.items.length === 0) {
+              throw new BadRequestException({
+                message: 'El carrito está vacío',
+                code: 'CART_EMPTY',
+              });
+            }
+            itemsToProcess = userCart.items.map((item) => {
+              if (!item.product) {
+                throw new BadRequestException(
+                  'El carrito contiene un producto no válido',
+                );
+              }
+              const dtoItem = items?.find(
+                (di) => di.variantId === item.variantId,
               );
-            }
-            const dtoItem = items?.find(
-              (di) => di.variantId === item.variantId,
-            );
-            const detail = item.variantConfig?.inventoryDetail;
-            // El carrito no persiste un snapshot del precio efectivo. Si el
-            // cliente no envía priceAtAdded, Backend recalcula el precio
-            // vigente sin provocar un falso PRICE_CHANGED por descuentos.
-            const refPrice = dtoItem?.priceAtAdded
-              ? Number(dtoItem.priceAtAdded)
-              : undefined;
-            return {
-              productId: item.product?.id,
-              variantId: item.variantId,
-              quantity: item.quantity,
-              size: detail?.size ?? undefined,
-              color: detail?.color ?? undefined,
-              sku: detail?.sku,
-              referencePrice: refPrice,
-            };
-          });
-        }
+              const detail = item.variantConfig?.inventoryDetail;
+              // El carrito no persiste un snapshot del precio efectivo. Si el
+              // cliente no envía priceAtAdded, Backend recalcula el precio
+              // vigente sin provocar un falso PRICE_CHANGED por descuentos.
+              const refPrice = dtoItem?.priceAtAdded
+                ? Number(dtoItem.priceAtAdded)
+                : undefined;
+              return {
+                productId: item.product?.id,
+                variantId: item.variantId,
+                quantity: item.quantity,
+                size: detail?.size ?? undefined,
+                color: detail?.color ?? undefined,
+                sku: detail?.sku,
+                referencePrice: refPrice,
+              };
+            });
+          }
 
-        // Calcular plazo de pago / TTL de reserva según método usando reloj UTC de BD unificado
-        const checkoutUtcNow = await this.resolveTransactionUtcNow(tx);
-        const isWompiCheckout = paymentMethod === PaymentMethod.WOMPI;
-        const wompiReservationTtlMinutes =
-          this.wompiConfigService?.getTimings().reservationTtlMinutes ?? 15;
-        const reservationExpiresAt = isWompiCheckout
-          ? new Date(
-              checkoutUtcNow.getTime() + wompiReservationTtlMinutes * 60 * 1000,
-            )
-          : new Date(checkoutUtcNow.getTime() + 3 * 24 * 60 * 60 * 1000);
-        const paymentDeadline =
-          paymentMethod === PaymentMethod.PAY_AT_STORE
-            ? reservationExpiresAt
+          // Calcular plazo de pago / TTL de reserva según método usando reloj UTC de BD unificado
+          const checkoutUtcNow = await this.resolveTransactionUtcNow(tx);
+          const isWompiCheckout = paymentMethod === PaymentMethod.WOMPI;
+          const wompiReservationTtlMinutes =
+            this.wompiConfigService?.getTimings().reservationTtlMinutes ?? 15;
+          const reservationExpiresAt = isWompiCheckout
+            ? new Date(
+                checkoutUtcNow.getTime() +
+                  wompiReservationTtlMinutes * 60 * 1000,
+              )
+            : new Date(checkoutUtcNow.getTime() + 3 * 24 * 60 * 60 * 1000);
+          const paymentDeadline =
+            paymentMethod === PaymentMethod.PAY_AT_STORE
+              ? reservationExpiresAt
+              : null;
+
+          // Validación y resolución estricta de la sucursal dentro de la transacción final
+          let pickupBranch: Branch | null = null;
+          if (deliveryMethod === DeliveryMethod.PICKUP) {
+            if (!delivery?.branchId) {
+              throw new BadRequestException({
+                code: 'BRANCH_REQUIRED_FOR_PICKUP',
+                message: 'branchId es obligatorio para retiro en tienda',
+              });
+            }
+
+            pickupBranch = await tx.findOne(Branch, {
+              where: { id: delivery.branchId },
+              // Serializar la confirmación de retiro con PATCH admin/branches/:id.
+              // La sucursal no puede deshabilitarse entre esta comprobación y COMMIT.
+              lock: { mode: 'pessimistic_write' },
+            });
+
+            if (!pickupBranch) {
+              throw new NotFoundException({
+                code: 'BRANCH_NOT_FOUND',
+                message: `Sucursal con ID ${delivery.branchId} no encontrada`,
+              });
+            }
+
+            if (!pickupBranch.isActive) {
+              throw new ConflictException({
+                code: 'BRANCH_NOT_AVAILABLE_FOR_PICKUP',
+                message:
+                  'La sucursal seleccionada no está activa o fue deshabilitada',
+              });
+            }
+
+            if (!pickupBranch.allowsPickup) {
+              throw new ConflictException({
+                code: 'BRANCH_NOT_AVAILABLE_FOR_PICKUP',
+                message: 'La sucursal seleccionada no permite retiro en tienda',
+              });
+            }
+          }
+
+          const pickupSchedule =
+            'Lunes a Viernes 08:00 - 17:00, Sábados 08:00 - 12:00';
+          const pickupSnapshot = pickupBranch
+            ? {
+                branchId: pickupBranch.id,
+                branchCode: pickupBranch.code,
+                branchName: pickupBranch.name,
+                branchAddress: pickupBranch.address || null,
+                branchPhone: pickupBranch.phone || null,
+                pickupSchedule,
+              }
             : null;
 
-        // Validación y resolución estricta de la sucursal dentro de la transacción final
-        let pickupBranch: Branch | null = null;
-        if (deliveryMethod === DeliveryMethod.PICKUP) {
-          if (!delivery?.branchId) {
-            throw new BadRequestException({
-              code: 'BRANCH_REQUIRED_FOR_PICKUP',
-              message: 'branchId es obligatorio para retiro en tienda',
-            });
-          }
-
-          pickupBranch = await tx.findOne(Branch, {
-            where: { id: delivery.branchId },
-            // Serializar la confirmación de retiro con PATCH admin/branches/:id.
-            // La sucursal no puede deshabilitarse entre esta comprobación y COMMIT.
-            lock: { mode: 'pessimistic_write' },
-          });
-
-          if (!pickupBranch) {
-            throw new NotFoundException({
-              code: 'BRANCH_NOT_FOUND',
-              message: `Sucursal con ID ${delivery.branchId} no encontrada`,
-            });
-          }
-
-          if (!pickupBranch.isActive) {
-            throw new ConflictException({
-              code: 'BRANCH_NOT_AVAILABLE_FOR_PICKUP',
-              message: 'La sucursal seleccionada no está activa o fue deshabilitada',
-            });
-          }
-
-          if (!pickupBranch.allowsPickup) {
-            throw new ConflictException({
-              code: 'BRANCH_NOT_AVAILABLE_FOR_PICKUP',
-              message: 'La sucursal seleccionada no permite retiro en tienda',
-            });
-          }
-        }
-
-        const pickupSchedule = 'Lunes a Viernes 08:00 - 17:00, Sábados 08:00 - 12:00';
-        const pickupSnapshot = pickupBranch
-          ? {
-              branchId: pickupBranch.id,
-              branchCode: pickupBranch.code,
-              branchName: pickupBranch.name,
-              branchAddress: pickupBranch.address || null,
-              branchPhone: pickupBranch.phone || null,
-              pickupSchedule,
-            }
-          : null;
-
-        // Crear objeto Order principal
-        const orderNumber = await this.generateUniqueOrderNumber(1, tx);
-        const order = tx.create(Order, {
-          orderNumber,
-          status: OrderStatus.NEW,
-          deliveryMethod,
-          subtotal: '0.00',
-          discountTotal: '0.00',
-          deliveryCost: '0.00',
-          totalAmount: '0.00',
-          paymentDeadline,
-          channel: 'ONLINE',
-          contactSnapshot: {
-            webCheckout: true,
-            fullName: contact.fullName,
-            email: emailNormal,
-            phone: phoneNormalized,
-            dui: contact.dui || null,
-            legalAcceptances: checkoutDto.legalAcceptances || [],
-            ...(pickupSnapshot ? { pickupSnapshot } : {}),
-          },
-        });
-
-        let rawGuestAccessToken: string | null = null;
-
-        // Vincular comprador según resolución
-        if (customerId) {
-          order.customerId = customerId;
-          order.guestOrderAccessTokenHash = null;
-          const userObj = await tx.findOne(Customer, {
-            where: { id: customerId },
-          });
-          order.customer = userObj!;
-        } else {
-          // Generar token de acceso seguro para la orden de invitado (Requerimientos 1 y 2)
-          rawGuestAccessToken = crypto.randomBytes(32).toString('hex');
-          order.guestOrderAccessTokenHash = crypto
-            .createHash('sha256')
-            .update(rawGuestAccessToken)
-            .digest('hex');
-
-          // Crear/usar GuestCustomer
-          let guest = await tx.findOne(GuestCustomer, {
-            where: { email: emailNormal },
-          });
-          if (!guest) {
-            guest = tx.create(GuestCustomer, {
+          // Crear objeto Order principal
+          const orderNumber = await this.generateUniqueOrderNumber(1, tx);
+          const order = tx.create(Order, {
+            orderNumber,
+            status: OrderStatus.NEW,
+            deliveryMethod,
+            subtotal: '0.00',
+            discountTotal: '0.00',
+            deliveryCost: '0.00',
+            totalAmount: '0.00',
+            paymentDeadline,
+            channel: 'ONLINE',
+            contactSnapshot: {
+              webCheckout: true,
+              fullName: contact.fullName,
               email: emailNormal,
-              name: contact.fullName,
               phone: phoneNormalized,
-            });
-            const saved = await tx.save(GuestCustomer, guest);
-            if (saved) {
-              guest = saved;
-            }
-          } else {
-            guest.phone = phoneNormalized;
-            if (contact.fullName) {
-              guest.name = contact.fullName;
-            }
-          }
-          order.guestCustomer = guest;
-          order.guestCustomerId = guest?.id || null;
-        }
-
-        order.customerEmail = emailNormal;
-        order.customerName = contact.fullName;
-        order.customerPhone = phoneNormalized;
-
-        // D. Procesar, validar y recalcular precios, stock e inmutabilidad en tiempo real
-        order.items = [];
-        const priceChangedDetails: any[] = [];
-        let totalSubtotal = 0;
-        let totalDiscount = 0;
-        let totalEffective = 0;
-        let hasPriceChanged = false;
-
-        const loadedItemsData: {
-          product: Product;
-          inventory: Inventory;
-          inventoryDetail: InventoryDetail;
-          itemDto: (typeof itemsToProcess)[0];
-          salePrice: number;
-          effectivePrice: number;
-          discountSnapshot: number;
-          subtotal: number;
-        }[] = [];
-
-        const stockInsufficientDetails: {
-          variantId: string;
-          sku?: string;
-          productName?: string;
-          size?: string;
-          color?: string;
-          requestedQuantity: number;
-          availableStock: number;
-          physicalStock?: number;
-          reservedStock?: number;
-        }[] = [];
-
-        const resolvedVariantEntries: {
-          itemDto: (typeof itemsToProcess)[0];
-          variant: ProductVariantConfig;
-          product: Product;
-          inventoryId: string;
-          inventoryDetailId: string;
-        }[] = [];
-
-        const lockTargets: InventoryLockTarget[] = [];
-
-        for (const itemDto of itemsToProcess) {
-          const variant = await tx.findOne(ProductVariantConfig, {
-            where: { id: itemDto.variantId },
-            relations: ['product', 'product.inventory', 'inventoryDetail'],
-          });
-          if (!variant?.product || !variant.inventoryDetail) {
-            throw new NotFoundException({
-              code: 'VARIANT_NOT_FOUND',
-              message: `Variante con ID ${itemDto.variantId} no encontrada`,
-            });
-          }
-
-          // 5.1 Verificar pertenencia de la variante al producto especificado
-          if (
-            itemDto.productId &&
-            variant.productId &&
-            variant.productId !== itemDto.productId
-          ) {
-            throw new BadRequestException({
-              success: false,
-              code: 'VARIANT_PRODUCT_MISMATCH',
-              message: `La variante con ID ${itemDto.variantId} no pertenece al producto ${itemDto.productId}`,
-            });
-          }
-
-          const product = variant.product;
-          if (
-            product.status !== ProductStatus.ACTIVE ||
-            !product.isActive ||
-            !product.isPublished ||
-            product.deletedAt !== null
-          ) {
-            throw new BadRequestException(
-              `El producto "${product.commercialName}" no está disponible para venta.`,
-            );
-          }
-
-          // 5.2 Verificar pertenencia de la variante a la sucursal seleccionada antes de adquirir locks
-          const selectedBranchId = delivery?.branchId;
-          if (
-            selectedBranchId &&
-            variant.inventoryDetail.branchId &&
-            variant.inventoryDetail.branchId !== selectedBranchId
-          ) {
-            throw new ConflictException({
-              success: false,
-              error: {
-                code: 'BRANCH_MISMATCH',
-                message: `La variante "${variant.inventoryDetail.sku || itemDto.variantId}" no pertenece a la sucursal seleccionada.`,
-                details: {
-                  variantId: itemDto.variantId,
-                  sku: variant.inventoryDetail.sku,
-                  selectedBranchId,
-                  variantBranchId: variant.inventoryDetail.branchId,
-                },
-              },
-            });
-          }
-
-          const inventoryId =
-            variant.inventoryDetail.inventoryId ||
-            variant.inventoryDetail.inventory?.id ||
-            variant.product?.inventory?.id;
-          if (!inventoryId) {
-            throw new BadRequestException(
-              `El producto ${product.id} no tiene inventario asignado`,
-            );
-          }
-          const inventoryDetailId =
-            variant.inventoryDetailId || variant.inventoryDetail.id;
-
-          resolvedVariantEntries.push({
-            itemDto,
-            variant,
-            product,
-            inventoryId,
-            inventoryDetailId,
-          });
-
-          lockTargets.push({
-            branchId:
-              variant.inventoryDetail.branchId ?? delivery?.branchId ?? null,
-            inventoryId,
-            inventoryDetailId,
-            productVariantId: itemDto.variantId,
-            productId: product.id,
-            quantity: itemDto.quantity,
-          });
-        }
-
-        // Adquirir bloqueos pesimistas en orden canónico determinista (branchId -> inventoryId -> detailId)
-        const {
-          inventories: lockedInventories,
-          details: lockedDetails,
-        } = await acquireCanonicalInventoryLocks(tx, lockTargets);
-
-        const reservedInTxByDetail = new Map<string, number>();
-
-        for (const entry of resolvedVariantEntries) {
-          const { itemDto, product, inventoryId, inventoryDetailId } = entry;
-          const inventory = lockedInventories.get(inventoryId);
-          if (!inventory) {
-            throw new BadRequestException(
-              `El producto ${product.id} no tiene inventario asignado`,
-            );
-          }
-
-          const inventoryDetail = lockedDetails.get(inventoryDetailId);
-          if (!inventoryDetail) {
-            throw new BadRequestException({
-              code: 'VARIANT_NOT_FOUND',
-              message:
-                'La variante seleccionada no tiene inventario disponible',
-            });
-          }
-
-          // Revalidar el stock disponible neto (físico menos reservas activas no expiradas) bajo bloqueo pesimista
-          let activeReservations: InventoryReservation[] = [];
-          try {
-            if (typeof (tx as any).createQueryBuilder === 'function') {
-              const qb = (tx as any).createQueryBuilder(InventoryReservation, 'res');
-              if (typeof qb.where === 'function' && typeof qb.andWhere === 'function' && typeof qb.getMany === 'function') {
-                activeReservations = await qb
-                  .where(
-                    '(res.inventoryDetailId = :detailId OR (res.inventoryDetailId IS NULL AND res.inventoryId = :inventoryId AND res.productId = :productId))',
-                    {
-                      detailId: inventoryDetail.id,
-                      inventoryId: inventory.id,
-                      productId: product.id,
-                    },
-                  )
-                  .andWhere('res.status = :activeStatus', {
-                    activeStatus: ReservationStatus.ACTIVE,
-                  })
-                  .andWhere('res.expiresAt > :now', { now: checkoutUtcNow })
-                  .getMany();
-              } else if (typeof tx.find === 'function') {
-                activeReservations = await tx.find(InventoryReservation, {
-                  where: [
-                    { inventoryDetailId: inventoryDetail.id, status: ReservationStatus.ACTIVE },
-                    { inventoryId: inventory.id, productId: product.id, status: ReservationStatus.ACTIVE },
-                  ] as any,
-                });
-              }
-            } else if (typeof tx.find === 'function') {
-              activeReservations = await tx.find(InventoryReservation, {
-                where: [
-                  { inventoryDetailId: inventoryDetail.id, status: ReservationStatus.ACTIVE },
-                  { inventoryId: inventory.id, productId: product.id, status: ReservationStatus.ACTIVE },
-                ] as any,
-              });
-            }
-          } catch {
-            activeReservations = [];
-          }
-
-          const reservedPreviously = activeReservations.reduce(
-            (acc, r) => acc + Number(r.quantity || 0),
-            0,
-          );
-          const reservedInCurrentTx =
-            reservedInTxByDetail.get(inventoryDetail.id) ?? 0;
-          const reservedForVariant = reservedPreviously + reservedInCurrentTx;
-
-          const physicalStock = Number(inventoryDetail.stock || 0);
-          const netAvailableStock = physicalStock - reservedForVariant;
-
-          if (netAvailableStock < itemDto.quantity) {
-            stockInsufficientDetails.push({
-              variantId: itemDto.variantId,
-              sku: inventoryDetail.sku,
-              productName: product.commercialName,
-              size: inventoryDetail.size ?? undefined,
-              color: inventoryDetail.color ?? undefined,
-              requestedQuantity: itemDto.quantity,
-              availableStock: Math.max(0, netAvailableStock),
-              physicalStock,
-              reservedStock: reservedForVariant,
-            });
-          } else {
-            reservedInTxByDetail.set(
-              inventoryDetail.id,
-              reservedInCurrentTx + itemDto.quantity,
-            );
-          }
-
-          // Recálculo canónico de precios y descuentos vigentes
-          const now = new Date();
-          let isDiscountActive = false;
-          if (product.discount && product.discount > 0) {
-            const starts = product.discountStartsAt
-              ? new Date(product.discountStartsAt)
-              : null;
-            const ends = product.discountEndsAt
-              ? new Date(product.discountEndsAt)
-              : null;
-            const hasStarted = !starts || now >= starts;
-            const hasNotEnded = !ends || now <= ends;
-            if (hasStarted && hasNotEnded) {
-              isDiscountActive = true;
-            }
-          }
-
-          const salePrice = Number(product.salePrice);
-          const discountPercentage = isDiscountActive
-            ? Number(product.discount || 0)
-            : 0;
-          const discountAmount = salePrice * (discountPercentage / 100);
-          const effectivePrice = Number(
-            (salePrice - discountAmount).toFixed(2),
-          );
-          const lineBaseTotal = Number(
-            (salePrice * itemDto.quantity).toFixed(2),
-          );
-          const lineTotal = Number(
-            (effectivePrice * itemDto.quantity).toFixed(2),
-          );
-          const lineDiscountTotal = Number(
-            (lineBaseTotal - lineTotal).toFixed(2),
-          );
-
-          totalSubtotal += lineBaseTotal;
-          totalDiscount += lineDiscountTotal;
-          totalEffective += lineTotal;
-
-          // Detección de fluctuación de precios (PRICE_CHANGED)
-          if (
-            itemDto.referencePrice !== undefined &&
-            Number(itemDto.referencePrice.toFixed(2)) !== effectivePrice
-          ) {
-            hasPriceChanged = true;
-          }
-
-          priceChangedDetails.push({
-            variantId: itemDto.variantId,
-            salePrice: salePrice.toFixed(2),
-            effectivePrice: effectivePrice.toFixed(2),
-            quantity: itemDto.quantity,
-            lineTotal: lineTotal.toFixed(2),
-          });
-
-          loadedItemsData.push({
-            product,
-            inventory,
-            inventoryDetail,
-            itemDto,
-            salePrice,
-            effectivePrice,
-            discountSnapshot: isDiscountActive ? Number(product.discount || 0) : 0,
-            subtotal: lineTotal,
-          });
-        }
-
-        // 4. Si cualquier variante tiene stock insuficiente, abortar transacción completa (Rollback total con HTTP 409)
-        if (stockInsufficientDetails.length > 0) {
-          const firstConflict = stockInsufficientDetails[0];
-          throw new ConflictException({
-            success: false,
-            error: {
-              code: 'STOCK_CONFLICT',
-              message: `Conflicto de disponibilidad: el SKU "${firstConflict.sku}" (${firstConflict.productName || 'Producto'} - Talla: ${firstConflict.size || 'N/A'}, Color: ${firstConflict.color || 'N/A'}) no cuenta con stock disponible suficiente. Solicitado: ${firstConflict.requestedQuantity}, Disponible neto: ${firstConflict.availableStock}`,
-              details: stockInsufficientDetails,
+              dui: contact.dui || null,
+              legalAcceptances: checkoutDto.legalAcceptances || [],
+              ...(pickupSnapshot ? { pickupSnapshot } : {}),
             },
           });
-        }
 
-        // Si se detecta fluctuación de precios, detenemos el flujo y lanzamos el error estructurado
-        if (hasPriceChanged) {
-          throw new ConflictException({
-            success: false,
-            error: {
-              code: 'PRICE_CHANGED',
-              message: 'Uno o más productos cambiaron de precio',
-              details: {
-                items: priceChangedDetails,
-                subtotal: totalSubtotal.toFixed(2),
-                discountTotal: totalDiscount.toFixed(2),
-                effectiveSubtotal: totalEffective.toFixed(2),
-              },
-            },
-          });
-        }
+          let rawGuestAccessToken: string | null = null;
 
-        // 5. Crear ítems de orden
-        for (const loaded of loadedItemsData) {
-          const {
-            product,
-            inventoryDetail,
-            itemDto,
-            salePrice,
-            effectivePrice,
-            subtotal,
-          } = loaded;
-
-          const unitCostSnapshot = Number(inventoryDetail.unitCost);
-          if (!Number.isFinite(unitCostSnapshot) || unitCostSnapshot < 0) {
-            throw new UnprocessableEntityException(
-              `Costo histórico no verificable para variante ${itemDto.variantId}`,
-            );
-          }
-
-          const orderItem = tx.create(OrderItem, {
-            product,
-            quantity: itemDto.quantity,
-            unitPrice: effectivePrice,
-            unitCostSnapshot,
-            salePriceSnapshot: salePrice,
-            discountSnapshot: loaded.discountSnapshot,
-            subtotal,
-            size: inventoryDetail.size,
-            color: inventoryDetail.color,
-            sku: inventoryDetail.sku,
-          });
-          order.items.push(orderItem);
-        }
-
-        // F. Cálculo de totales y verificación de consistencia con detalle
-        const calculatedSubtotal = totalSubtotal;
-        const calculatedDiscountTotal = totalDiscount;
-
-        let shippingTotal = '0.00';
-        if (deliveryMethod === DeliveryMethod.HOME_DELIVERY) {
-          shippingTotal = (
-            totalEffective >= CHECKOUT_CONFIG.FREE_SHIPPING_THRESHOLD
-              ? 0
-              : CHECKOUT_CONFIG.STANDARD_SHIPPING_FEE
-          ).toFixed(2);
-        }
-
-        const total = Number(
-          (totalEffective + Number(shippingTotal)).toFixed(2),
-        );
-        const detailItemsSum = Number(
-          order.items
-            .reduce((sum, item) => sum + Number(item.subtotal || 0), 0)
-            .toFixed(2),
-        );
-        const expectedTotalFromDetails = Number(
-          (detailItemsSum + Number(shippingTotal)).toFixed(2),
-        );
-        if (Math.abs(expectedTotalFromDetails - total) > 0.005) {
-          throw new ConflictException({
-            success: false,
-            code: OrderErrorCode.PAYMENT_INVARIANT_VIOLATION,
-            message:
-              'Inconsistencia entre la suma del detalle y el total calculado por el servidor.',
-          });
-        }
-
-        if (isWompiCheckout && total < 0.01) {
-          throw new UnprocessableEntityException({
-            success: false,
-            code: OrderErrorCode.PAYMENT_METHOD_NOT_ALLOWED,
-            message:
-              'El monto mínimo para pagos en línea con Wompi es de 0.01 USD.',
-            details: {
-              currency: 'USD',
-              total: total.toFixed(2),
-              minimumAmount: '0.01',
-              paymentMethod: PaymentMethod.WOMPI,
-            },
-          });
-        }
-
-        order.subtotal = calculatedSubtotal.toFixed(2);
-        order.discountTotal = calculatedDiscountTotal.toFixed(2);
-        order.deliveryCost = shippingTotal;
-        order.totalAmount = total.toFixed(2);
-        order.idempotencyKey = normalizedIdempotencyKey;
-
-        // G. Historial inicial
-        checkoutCorrelationId = crypto.randomUUID();
-        const initialHistory = tx.create(OrderStatusHistory, {
-          statusBefore: null,
-          statusAfter: order.status,
-          notes: 'Creación inicial de la orden',
-          // El estado inicial lo genera el checkout. El comprador no es un
-          // actor administrativo y no debe guardarse en changed_by_id.
-          changedById: null,
-          correlationId: checkoutCorrelationId ?? undefined,
-        });
-        order.statusHistory = [initialHistory];
-
-        // H. Guardar orden (cascada)
-        const savedOrder = await tx.save(Order, order);
-        createdOrder = savedOrder;
-
-        // Guardar aceptaciones legales de la orden en la misma transacción (BE-04)
-        if (this.legalAcceptanceService && checkoutDto.legalAcceptances) {
-          await this.legalAcceptanceService.recordOrderAcceptances(
-            savedOrder.id,
-            checkoutDto.legalAcceptances,
-            clientIp,
-            userAgent,
-            tx,
-          );
-        }
-
-        // I. Reservas atómicas de inventario por variante y línea (sin descuento físico ni Kardex definitivo en checkout pendiente)
-        for (const loaded of loadedItemsData) {
-          const { product, inventory, inventoryDetail, itemDto } = loaded;
-
-          const matchingOrderItem = savedOrder.items?.find(
-            (oi) =>
-              oi.sku === inventoryDetail.sku ||
-              (oi.size === inventoryDetail.size &&
-                oi.color === inventoryDetail.color),
-          );
-
-          if (this.inventoryAvailabilityService) {
-            await this.inventoryAvailabilityService.reserveVariantStock(
-              {
-                orderId: savedOrder.id,
-                orderItemId: matchingOrderItem?.id || null,
-                productId: product.id,
-                productVariantId: itemDto.variantId,
-                variantId: itemDto.variantId,
-                quantity: itemDto.quantity,
-                expiresAt: reservationExpiresAt,
-                branchId: delivery?.branchId ?? inventoryDetail.branchId ?? null,
-              },
-              tx,
-            );
-          } else {
-            inventory.reserved =
-              Number(inventory.reserved || 0) + itemDto.quantity;
-            await tx.save(Inventory, inventory);
-
-            const reservation = tx.create(InventoryReservation, {
-              orderId: savedOrder.id,
-              orderItemId: matchingOrderItem?.id || null,
-              productId: product.id,
-              inventoryId: inventory.id,
-              productVariantId: itemDto.variantId,
-              variantId: itemDto.variantId,
-              inventoryDetailId: inventoryDetail.id,
-              branchId: delivery?.branchId ?? inventoryDetail.branchId ?? null,
-              sku: inventoryDetail.sku,
-              isAmbiguous: false,
-              quantity: itemDto.quantity,
-              status: ReservationStatus.ACTIVE,
-              expiresAt: reservationExpiresAt,
-            });
-            await tx.save(InventoryReservation, reservation);
-          }
-        }
-
-        // J. Guardar entrega (OrderDelivery) - Snapshot inmutable
-        let orderDelivery: OrderDelivery;
-        if (deliveryMethod === DeliveryMethod.HOME_DELIVERY) {
-          const { departmentId, districtId, city, addressLine } = delivery;
-          const DEPARTMENTS: Record<string, string> = {
-            AH: 'Ahuachapán',
-            CA: 'Cabañas',
-            CH: 'Chalatenango',
-            CU: 'Cuscatlán',
-            LL: 'La Libertad',
-            LP: 'La Paz',
-            LM: 'La Unión',
-            MO: 'Morazán',
-            SM: 'San Miguel',
-            SS: 'San Salvador',
-            SV: 'San Vicente',
-            SA: 'Santa Ana',
-            SO: 'Sonsonate',
-            US: 'Usulután',
-          };
-          const departmentName = DEPARTMENTS[departmentId!] || departmentId!;
-          const districtName = districtId!;
-
-          orderDelivery = tx.create(OrderDelivery, {
-            orderId: savedOrder.id,
-            deliveryType: DeliveryType.HOME_DELIVERY,
-            departmentId,
-            districtId,
-            departmentName,
-            districtName,
-            city,
-            addressLine,
-            shippingTotal,
-            trackingNumber: undefined,
-            estimatedDeliveryDate: undefined,
-            branch: null,
-            branchId: null,
-            branchName: null,
-            branchAddress: null,
-            branchPhone: null,
-          });
-        } else {
-          const branchToUse = pickupBranch || (await tx.findOne(Branch, { where: { id: delivery.branchId } })) || (await this.branchRepository.findOne({ where: { id: delivery.branchId } }));
-          orderDelivery = tx.create(OrderDelivery, {
-            orderId: savedOrder.id,
-            deliveryType: DeliveryType.STORE_PICKUP,
-            shippingTotal: '0.00',
-            trackingNumber: undefined,
-            estimatedDeliveryDate: undefined,
-            branch: branchToUse,
-            branchId: branchToUse!.id,
-            branchName: branchToUse!.name,
-            branchAddress: branchToUse!.address || null,
-            branchPhone: branchToUse!.phone || null,
-            department: null,
-            district: null,
-            city: null,
-            addressLine: null,
-          });
-        }
-        await tx.save(OrderDelivery, orderDelivery);
-
-        const initialPaymentStatus = PaymentStatus.PENDING;
-
-        // K. Crear pago asociado en estado PENDING (BE-WOMPI-13)
-        const payment = tx.create(Payment, {
-          orderId: savedOrder.id,
-          paymentMethod,
-          amount: savedOrder.totalAmount,
-          currency: 'USD',
-          status: initialPaymentStatus,
-          cardLastFour: null,
-          cardBrand: null,
-          externalReference: checkoutCorrelationId,
-          approvedAt: null,
-          responseCode: 'PENDING',
-        });
-        const savedPayment = (await tx.save(Payment, payment)) || payment;
-
-        let createdAttempt: {
-          id: string;
-          merchantReference: string;
-          status: PaymentAttemptStatus;
-          expiresAt: Date;
-        } | null = null;
-
-        if (isWompiCheckout) {
-          const merchantReference = `IRIS-${savedOrder.orderNumber}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
-          if (this.paymentAttemptRepository) {
-            const environment =
-              this.paymentAttemptRepository.resolveConfiguredEnvironment();
-            const persistedAttempt =
-              await this.paymentAttemptRepository.createAttempt(
-                {
-                  paymentId: savedPayment.id,
-                  provider: PaymentProvider.WOMPI,
-                  merchantReference,
-                  expiresAt: reservationExpiresAt,
-                  environment,
-                },
-                tx,
-              );
-            if (!persistedAttempt?.id) {
-              throw new InternalServerErrorException({
-                success: false,
-                code: 'PAYMENT_ATTEMPT_PERSISTENCE_FAILED',
-                message:
-                  'No fue posible registrar el intento de pago para la orden.',
-              });
-            }
-            createdAttempt = {
-              id: persistedAttempt.id,
-              merchantReference: persistedAttempt.merchantReference,
-              status: persistedAttempt.status,
-              expiresAt: persistedAttempt.expiresAt,
-            };
-          }
-        }
-
-        // J. Guardar dirección permanente si corresponde
-        if (
-          saveAddress &&
-          customerId &&
-          deliveryMethod === DeliveryMethod.HOME_DELIVERY
-        ) {
-          if (delivery.isDefault) {
-            // Desactivar default en otras direcciones del cliente para unicidad
-            await tx.update(
-              CustomerAddress,
-              { customerId },
-              { isDefault: false },
-            );
-          }
-          const address = tx.create(CustomerAddress, {
-            customerId,
-            departmentId: delivery.departmentId!,
-            districtId: delivery.districtId!,
-            city: delivery.city!,
-            addressLine: delivery.addressLine!,
-            label: 'Principal',
-            isDefault: !!delivery.isDefault,
-          });
-          await tx.save(CustomerAddress, address);
-        }
-
-        // K. Vaciar carrito y actualizar métricas únicamente en flujos no-WOMPI (en WOMPI se pospone a confirmación por webhook)
-        if (!isWompiCheckout) {
-          if (source === CheckoutSource.CART && userCart) {
-            await tx.delete(CartItem, { cart: { id: userCart.id } });
-          }
-
-          if (customerId && !savedOrder.customerMetricsCountedAt) {
-            savedOrder.customerMetricsCountedAt = new Date();
-            await tx.save(Order, savedOrder);
-
+          // Vincular comprador según resolución
+          if (customerId) {
+            order.customerId = customerId;
+            order.guestOrderAccessTokenHash = null;
             const userObj = await tx.findOne(Customer, {
               where: { id: customerId },
             });
-            if (userObj) {
-              userObj.totalOrders = Number(userObj.totalOrders || 0) + 1;
-              const currentSpent = Number(userObj.totalSpent || 0);
-              const orderTotal = Number(savedOrder.totalAmount || 0);
-              userObj.totalSpent = (currentSpent + orderTotal).toFixed(2);
-              userObj.lastOrderAt = savedOrder.createdAt || new Date();
-              await tx.save(Customer, userObj);
-            }
-          }
-        }
+            order.customer = userObj!;
+          } else {
+            // Generar token de acceso seguro para la orden de invitado (Requerimientos 1 y 2)
+            rawGuestAccessToken = crypto.randomBytes(32).toString('hex');
+            order.guestOrderAccessTokenHash = crypto
+              .createHash('sha256')
+              .update(rawGuestAccessToken)
+              .digest('hex');
 
-        if (rawGuestAccessToken) {
-          (savedOrder as any).guestOrderAccessToken = rawGuestAccessToken;
-        }
-
-        // M. Construir y guardar responseBody inmutable en la Idempotencia
-        const responseBody = CheckoutResponseDto.buildSafeResponse({
-          isGuest: !customerId,
-          data: {
-            orderNumber: savedOrder.orderNumber,
-            status: savedOrder.status,
-            paymentMethod,
-            paymentStatus: savedPayment.status,
-            currency: 'USD',
-            paymentDeadline: savedOrder.paymentDeadline
-              ? savedOrder.paymentDeadline.toISOString()
-              : null,
-            subtotal: savedOrder.subtotal,
-            discountTotal: savedOrder.discountTotal,
-            shippingTotal: savedOrder.deliveryCost,
-            total: savedOrder.totalAmount,
-            delivery: {
-              deliveryMethod,
-              deliveryType: delivery.deliveryType,
-              branchId: delivery.branchId ?? null,
-              departmentId: delivery.departmentId ?? null,
-              districtId: delivery.districtId ?? null,
-              city: delivery.city ?? null,
-            },
-            ...(createdAttempt
-              ? {
-                  paymentId: savedPayment.id,
-                  paymentAttemptId: createdAttempt.id,
-                  attemptStatus: createdAttempt.status,
-                  paymentAttemptStatus: createdAttempt.status,
-                  merchantReference: createdAttempt.merchantReference,
-                  expiresAt: createdAttempt.expiresAt.toISOString(),
-                  reservationExpiresAt: createdAttempt.expiresAt.toISOString(),
-                  paymentUrl: null,
-                }
-              : { paymentUrl: null }),
-            ...(rawGuestAccessToken
-              ? { guestOrderAccessToken: rawGuestAccessToken }
-              : {}),
-          },
-        });
-
-      if (normalizedIdempotencyKey) {
-          if (typeof tx.update === 'function') {
-            await tx.update(
-              CheckoutIdempotency,
-              { key: normalizedIdempotencyKey },
-              {
-                status: CheckoutIdempotencyStatus.COMPLETED,
-                orderId: savedOrder.id,
-                calculatedTotal: savedOrder.totalAmount,
-                response: responseBody as any,
-              },
-            );
-          } else if (typeof tx.findOne === 'function') {
-            const idemp = await tx.findOne(CheckoutIdempotency, {
-              where: { key: normalizedIdempotencyKey },
+            // Crear/usar GuestCustomer
+            let guest = await tx.findOne(GuestCustomer, {
+              where: { email: emailNormal },
             });
-            if (idemp) {
-              idemp.status = CheckoutIdempotencyStatus.COMPLETED;
-              idemp.orderId = savedOrder.id;
-              idemp.calculatedTotal = savedOrder.totalAmount;
-              idemp.response = responseBody as any;
-              await tx.save(CheckoutIdempotency, idemp);
+            if (!guest) {
+              guest = tx.create(GuestCustomer, {
+                email: emailNormal,
+                name: contact.fullName,
+                phone: phoneNormalized,
+              });
+              const saved = await tx.save(GuestCustomer, guest);
+              if (saved) {
+                guest = saved;
+              }
+            } else {
+              guest.phone = phoneNormalized;
+              if (contact.fullName) {
+                guest.name = contact.fullName;
+              }
+            }
+            order.guestCustomer = guest;
+            order.guestCustomerId = guest?.id || null;
+          }
+
+          order.customerEmail = emailNormal;
+          order.customerName = contact.fullName;
+          order.customerPhone = phoneNormalized;
+
+          // D. Procesar, validar y recalcular precios, stock e inmutabilidad en tiempo real
+          order.items = [];
+          const priceChangedDetails: any[] = [];
+          let totalSubtotal = 0;
+          let totalDiscount = 0;
+          let totalEffective = 0;
+          let hasPriceChanged = false;
+
+          const loadedItemsData: {
+            product: Product;
+            inventory: Inventory;
+            inventoryDetail: InventoryDetail;
+            itemDto: (typeof itemsToProcess)[0];
+            salePrice: number;
+            effectivePrice: number;
+            discountSnapshot: number;
+            subtotal: number;
+          }[] = [];
+
+          const stockInsufficientDetails: {
+            variantId: string;
+            sku?: string;
+            productName?: string;
+            size?: string;
+            color?: string;
+            requestedQuantity: number;
+            availableStock: number;
+            physicalStock?: number;
+            reservedStock?: number;
+          }[] = [];
+
+          const resolvedVariantEntries: {
+            itemDto: (typeof itemsToProcess)[0];
+            variant: ProductVariantConfig;
+            product: Product;
+            inventoryId: string;
+            inventoryDetailId: string;
+          }[] = [];
+
+          const lockTargets: InventoryLockTarget[] = [];
+
+          for (const itemDto of itemsToProcess) {
+            const variant = await tx.findOne(ProductVariantConfig, {
+              where: { id: itemDto.variantId },
+              relations: ['product', 'product.inventory', 'inventoryDetail'],
+            });
+            if (!variant?.product || !variant.inventoryDetail) {
+              throw new NotFoundException({
+                code: 'VARIANT_NOT_FOUND',
+                message: `Variante con ID ${itemDto.variantId} no encontrada`,
+              });
+            }
+
+            // 5.1 Verificar pertenencia de la variante al producto especificado
+            if (
+              itemDto.productId &&
+              variant.productId &&
+              variant.productId !== itemDto.productId
+            ) {
+              throw new BadRequestException({
+                success: false,
+                code: 'VARIANT_PRODUCT_MISMATCH',
+                message: `La variante con ID ${itemDto.variantId} no pertenece al producto ${itemDto.productId}`,
+              });
+            }
+
+            const product = variant.product;
+            if (
+              product.status !== ProductStatus.ACTIVE ||
+              !product.isActive ||
+              !product.isPublished ||
+              product.deletedAt !== null
+            ) {
+              throw new BadRequestException(
+                `El producto "${product.commercialName}" no está disponible para venta.`,
+              );
+            }
+
+            // 5.2 Verificar pertenencia de la variante a la sucursal seleccionada antes de adquirir locks
+            const selectedBranchId = delivery?.branchId;
+            if (
+              selectedBranchId &&
+              variant.inventoryDetail.branchId &&
+              variant.inventoryDetail.branchId !== selectedBranchId
+            ) {
+              throw new ConflictException({
+                success: false,
+                error: {
+                  code: 'BRANCH_MISMATCH',
+                  message: `La variante "${variant.inventoryDetail.sku || itemDto.variantId}" no pertenece a la sucursal seleccionada.`,
+                  details: {
+                    variantId: itemDto.variantId,
+                    sku: variant.inventoryDetail.sku,
+                    selectedBranchId,
+                    variantBranchId: variant.inventoryDetail.branchId,
+                  },
+                },
+              });
+            }
+
+            const inventoryId =
+              variant.inventoryDetail.inventoryId ||
+              variant.inventoryDetail.inventory?.id ||
+              variant.product?.inventory?.id;
+            if (!inventoryId) {
+              throw new BadRequestException(
+                `El producto ${product.id} no tiene inventario asignado`,
+              );
+            }
+            const inventoryDetailId =
+              variant.inventoryDetailId || variant.inventoryDetail.id;
+
+            resolvedVariantEntries.push({
+              itemDto,
+              variant,
+              product,
+              inventoryId,
+              inventoryDetailId,
+            });
+
+            lockTargets.push({
+              branchId:
+                variant.inventoryDetail.branchId ?? delivery?.branchId ?? null,
+              inventoryId,
+              inventoryDetailId,
+              productVariantId: itemDto.variantId,
+              productId: product.id,
+              quantity: itemDto.quantity,
+            });
+          }
+
+          // Adquirir bloqueos pesimistas en orden canónico determinista (branchId -> inventoryId -> detailId)
+          const { inventories: lockedInventories, details: lockedDetails } =
+            await acquireCanonicalInventoryLocks(tx, lockTargets);
+
+          const reservedInTxByDetail = new Map<string, number>();
+
+          for (const entry of resolvedVariantEntries) {
+            const { itemDto, product, inventoryId, inventoryDetailId } = entry;
+            const inventory = lockedInventories.get(inventoryId);
+            if (!inventory) {
+              throw new BadRequestException(
+                `El producto ${product.id} no tiene inventario asignado`,
+              );
+            }
+
+            const inventoryDetail = lockedDetails.get(inventoryDetailId);
+            if (!inventoryDetail) {
+              throw new BadRequestException({
+                code: 'VARIANT_NOT_FOUND',
+                message:
+                  'La variante seleccionada no tiene inventario disponible',
+              });
+            }
+
+            // Revalidar el stock disponible neto (físico menos reservas activas no expiradas) bajo bloqueo pesimista
+            let activeReservations: InventoryReservation[] = [];
+            try {
+              if (typeof (tx as any).createQueryBuilder === 'function') {
+                const qb = (tx as any).createQueryBuilder(
+                  InventoryReservation,
+                  'res',
+                );
+                if (
+                  typeof qb.where === 'function' &&
+                  typeof qb.andWhere === 'function' &&
+                  typeof qb.getMany === 'function'
+                ) {
+                  activeReservations = await qb
+                    .where(
+                      '(res.inventoryDetailId = :detailId OR (res.inventoryDetailId IS NULL AND res.inventoryId = :inventoryId AND res.productId = :productId))',
+                      {
+                        detailId: inventoryDetail.id,
+                        inventoryId: inventory.id,
+                        productId: product.id,
+                      },
+                    )
+                    .andWhere('res.status = :activeStatus', {
+                      activeStatus: ReservationStatus.ACTIVE,
+                    })
+                    .andWhere('res.expiresAt > :now', { now: checkoutUtcNow })
+                    .getMany();
+                } else if (typeof tx.find === 'function') {
+                  activeReservations = await tx.find(InventoryReservation, {
+                    where: [
+                      {
+                        inventoryDetailId: inventoryDetail.id,
+                        status: ReservationStatus.ACTIVE,
+                      },
+                      {
+                        inventoryId: inventory.id,
+                        productId: product.id,
+                        status: ReservationStatus.ACTIVE,
+                      },
+                    ] as any,
+                  });
+                }
+              } else if (typeof tx.find === 'function') {
+                activeReservations = await tx.find(InventoryReservation, {
+                  where: [
+                    {
+                      inventoryDetailId: inventoryDetail.id,
+                      status: ReservationStatus.ACTIVE,
+                    },
+                    {
+                      inventoryId: inventory.id,
+                      productId: product.id,
+                      status: ReservationStatus.ACTIVE,
+                    },
+                  ] as any,
+                });
+              }
+            } catch {
+              activeReservations = [];
+            }
+
+            const reservedPreviously = activeReservations.reduce(
+              (acc, r) => acc + Number(r.quantity || 0),
+              0,
+            );
+            const reservedInCurrentTx =
+              reservedInTxByDetail.get(inventoryDetail.id) ?? 0;
+            const reservedForVariant = reservedPreviously + reservedInCurrentTx;
+
+            const physicalStock = Number(inventoryDetail.stock || 0);
+            const netAvailableStock = physicalStock - reservedForVariant;
+
+            if (netAvailableStock < itemDto.quantity) {
+              stockInsufficientDetails.push({
+                variantId: itemDto.variantId,
+                sku: inventoryDetail.sku,
+                productName: product.commercialName,
+                size: inventoryDetail.size ?? undefined,
+                color: inventoryDetail.color ?? undefined,
+                requestedQuantity: itemDto.quantity,
+                availableStock: Math.max(0, netAvailableStock),
+                physicalStock,
+                reservedStock: reservedForVariant,
+              });
+            } else {
+              reservedInTxByDetail.set(
+                inventoryDetail.id,
+                reservedInCurrentTx + itemDto.quantity,
+              );
+            }
+
+            // Recálculo canónico de precios y descuentos vigentes
+            const now = new Date();
+            let isDiscountActive = false;
+            if (product.discount && product.discount > 0) {
+              const starts = product.discountStartsAt
+                ? new Date(product.discountStartsAt)
+                : null;
+              const ends = product.discountEndsAt
+                ? new Date(product.discountEndsAt)
+                : null;
+              const hasStarted = !starts || now >= starts;
+              const hasNotEnded = !ends || now <= ends;
+              if (hasStarted && hasNotEnded) {
+                isDiscountActive = true;
+              }
+            }
+
+            const salePrice = Number(product.salePrice);
+            const discountPercentage = isDiscountActive
+              ? Number(product.discount || 0)
+              : 0;
+            const discountAmount = salePrice * (discountPercentage / 100);
+            const effectivePrice = Number(
+              (salePrice - discountAmount).toFixed(2),
+            );
+            const lineBaseTotal = Number(
+              (salePrice * itemDto.quantity).toFixed(2),
+            );
+            const lineTotal = Number(
+              (effectivePrice * itemDto.quantity).toFixed(2),
+            );
+            const lineDiscountTotal = Number(
+              (lineBaseTotal - lineTotal).toFixed(2),
+            );
+
+            totalSubtotal += lineBaseTotal;
+            totalDiscount += lineDiscountTotal;
+            totalEffective += lineTotal;
+
+            // Detección de fluctuación de precios (PRICE_CHANGED)
+            if (
+              itemDto.referencePrice !== undefined &&
+              Number(itemDto.referencePrice.toFixed(2)) !== effectivePrice
+            ) {
+              hasPriceChanged = true;
+            }
+
+            priceChangedDetails.push({
+              variantId: itemDto.variantId,
+              salePrice: salePrice.toFixed(2),
+              effectivePrice: effectivePrice.toFixed(2),
+              quantity: itemDto.quantity,
+              lineTotal: lineTotal.toFixed(2),
+            });
+
+            loadedItemsData.push({
+              product,
+              inventory,
+              inventoryDetail,
+              itemDto,
+              salePrice,
+              effectivePrice,
+              discountSnapshot: isDiscountActive
+                ? Number(product.discount || 0)
+                : 0,
+              subtotal: lineTotal,
+            });
+          }
+
+          // 4. Si cualquier variante tiene stock insuficiente, abortar transacción completa (Rollback total con HTTP 409)
+          if (stockInsufficientDetails.length > 0) {
+            const firstConflict = stockInsufficientDetails[0];
+            throw new ConflictException({
+              success: false,
+              error: {
+                code: 'STOCK_CONFLICT',
+                message: `Conflicto de disponibilidad: el SKU "${firstConflict.sku}" (${firstConflict.productName || 'Producto'} - Talla: ${firstConflict.size || 'N/A'}, Color: ${firstConflict.color || 'N/A'}) no cuenta con stock disponible suficiente. Solicitado: ${firstConflict.requestedQuantity}, Disponible neto: ${firstConflict.availableStock}`,
+                details: stockInsufficientDetails,
+              },
+            });
+          }
+
+          // Si se detecta fluctuación de precios, detenemos el flujo y lanzamos el error estructurado
+          if (hasPriceChanged) {
+            throw new ConflictException({
+              success: false,
+              error: {
+                code: 'PRICE_CHANGED',
+                message: 'Uno o más productos cambiaron de precio',
+                details: {
+                  items: priceChangedDetails,
+                  subtotal: totalSubtotal.toFixed(2),
+                  discountTotal: totalDiscount.toFixed(2),
+                  effectiveSubtotal: totalEffective.toFixed(2),
+                },
+              },
+            });
+          }
+
+          // 5. Crear ítems de orden
+          for (const loaded of loadedItemsData) {
+            const {
+              product,
+              inventoryDetail,
+              itemDto,
+              salePrice,
+              effectivePrice,
+              subtotal,
+            } = loaded;
+
+            const unitCostSnapshot = Number(inventoryDetail.unitCost);
+            if (!Number.isFinite(unitCostSnapshot) || unitCostSnapshot < 0) {
+              throw new UnprocessableEntityException(
+                `Costo histórico no verificable para variante ${itemDto.variantId}`,
+              );
+            }
+
+            const orderItem = tx.create(OrderItem, {
+              product,
+              quantity: itemDto.quantity,
+              unitPrice: effectivePrice,
+              unitCostSnapshot,
+              salePriceSnapshot: salePrice,
+              discountSnapshot: loaded.discountSnapshot,
+              subtotal,
+              size: inventoryDetail.size,
+              color: inventoryDetail.color,
+              sku: inventoryDetail.sku,
+            });
+            order.items.push(orderItem);
+          }
+
+          // F. Cálculo de totales y verificación de consistencia con detalle
+          const calculatedSubtotal = totalSubtotal;
+          const calculatedDiscountTotal = totalDiscount;
+
+          let shippingTotal = '0.00';
+          if (deliveryMethod === DeliveryMethod.HOME_DELIVERY) {
+            shippingTotal = (
+              totalEffective >= CHECKOUT_CONFIG.FREE_SHIPPING_THRESHOLD
+                ? 0
+                : CHECKOUT_CONFIG.STANDARD_SHIPPING_FEE
+            ).toFixed(2);
+          }
+
+          const total = Number(
+            (totalEffective + Number(shippingTotal)).toFixed(2),
+          );
+          const detailItemsSum = Number(
+            order.items
+              .reduce((sum, item) => sum + Number(item.subtotal || 0), 0)
+              .toFixed(2),
+          );
+          const expectedTotalFromDetails = Number(
+            (detailItemsSum + Number(shippingTotal)).toFixed(2),
+          );
+          if (Math.abs(expectedTotalFromDetails - total) > 0.005) {
+            throw new ConflictException({
+              success: false,
+              code: OrderErrorCode.PAYMENT_INVARIANT_VIOLATION,
+              message:
+                'Inconsistencia entre la suma del detalle y el total calculado por el servidor.',
+            });
+          }
+
+          if (isWompiCheckout && total < 0.01) {
+            throw new UnprocessableEntityException({
+              success: false,
+              code: OrderErrorCode.PAYMENT_METHOD_NOT_ALLOWED,
+              message:
+                'El monto mínimo para pagos en línea con Wompi es de 0.01 USD.',
+              details: {
+                currency: 'USD',
+                total: total.toFixed(2),
+                minimumAmount: '0.01',
+                paymentMethod: PaymentMethod.WOMPI,
+              },
+            });
+          }
+
+          order.subtotal = calculatedSubtotal.toFixed(2);
+          order.discountTotal = calculatedDiscountTotal.toFixed(2);
+          order.deliveryCost = shippingTotal;
+          order.totalAmount = total.toFixed(2);
+          order.idempotencyKey = normalizedIdempotencyKey;
+
+          // G. Historial inicial
+          checkoutCorrelationId = crypto.randomUUID();
+          const initialHistory = tx.create(OrderStatusHistory, {
+            statusBefore: null,
+            statusAfter: order.status,
+            notes: 'Creación inicial de la orden',
+            // El estado inicial lo genera el checkout. El comprador no es un
+            // actor administrativo y no debe guardarse en changed_by_id.
+            changedById: null,
+            correlationId: checkoutCorrelationId ?? undefined,
+          });
+          order.statusHistory = [initialHistory];
+
+          // H. Guardar orden (cascada)
+          const savedOrder = await tx.save(Order, order);
+          createdOrder = savedOrder;
+
+          // Guardar aceptaciones legales de la orden en la misma transacción (BE-04)
+          if (this.legalAcceptanceService && checkoutDto.legalAcceptances) {
+            await this.legalAcceptanceService.recordOrderAcceptances(
+              savedOrder.id,
+              checkoutDto.legalAcceptances,
+              clientIp,
+              userAgent,
+              tx,
+            );
+          }
+
+          // I. Reservas atómicas de inventario por variante y línea (sin descuento físico ni Kardex definitivo en checkout pendiente)
+          for (const loaded of loadedItemsData) {
+            const { product, inventory, inventoryDetail, itemDto } = loaded;
+
+            const matchingOrderItem = savedOrder.items?.find(
+              (oi) =>
+                oi.sku === inventoryDetail.sku ||
+                (oi.size === inventoryDetail.size &&
+                  oi.color === inventoryDetail.color),
+            );
+
+            if (this.inventoryAvailabilityService) {
+              await this.inventoryAvailabilityService.reserveVariantStock(
+                {
+                  orderId: savedOrder.id,
+                  orderItemId: matchingOrderItem?.id || null,
+                  productId: product.id,
+                  productVariantId: itemDto.variantId,
+                  variantId: itemDto.variantId,
+                  quantity: itemDto.quantity,
+                  expiresAt: reservationExpiresAt,
+                  branchId:
+                    delivery?.branchId ?? inventoryDetail.branchId ?? null,
+                },
+                tx,
+              );
+            } else {
+              inventory.reserved =
+                Number(inventory.reserved || 0) + itemDto.quantity;
+              await tx.save(Inventory, inventory);
+
+              const reservation = tx.create(InventoryReservation, {
+                orderId: savedOrder.id,
+                orderItemId: matchingOrderItem?.id || null,
+                productId: product.id,
+                inventoryId: inventory.id,
+                productVariantId: itemDto.variantId,
+                variantId: itemDto.variantId,
+                inventoryDetailId: inventoryDetail.id,
+                branchId:
+                  delivery?.branchId ?? inventoryDetail.branchId ?? null,
+                sku: inventoryDetail.sku,
+                isAmbiguous: false,
+                quantity: itemDto.quantity,
+                status: ReservationStatus.ACTIVE,
+                expiresAt: reservationExpiresAt,
+              });
+              await tx.save(InventoryReservation, reservation);
             }
           }
-        }
 
-        // Persistir en Outbox solo cuando la compra no queda pendiente de pago online (WOMPI emite tras webhook)
-        if (!isWompiCheckout && this.outboxService) {
-          await this.outboxService.enqueue(tx, {
-            aggregateId: savedOrder.id,
-            eventType: ORDER_STATUS_CHANGED,
-            correlationId: checkoutCorrelationId,
-            payload: {
-              eventId: crypto.randomUUID(),
-              correlationId: checkoutCorrelationId,
+          // J. Guardar entrega (OrderDelivery) - Snapshot inmutable
+          let orderDelivery: OrderDelivery;
+          if (deliveryMethod === DeliveryMethod.HOME_DELIVERY) {
+            const { departmentId, districtId, city, addressLine } = delivery;
+            const DEPARTMENTS: Record<string, string> = {
+              AH: 'Ahuachapán',
+              CA: 'Cabañas',
+              CH: 'Chalatenango',
+              CU: 'Cuscatlán',
+              LL: 'La Libertad',
+              LP: 'La Paz',
+              LM: 'La Unión',
+              MO: 'Morazán',
+              SM: 'San Miguel',
+              SS: 'San Salvador',
+              SV: 'San Vicente',
+              SA: 'Santa Ana',
+              SO: 'Sonsonate',
+              US: 'Usulután',
+            };
+            const departmentName = DEPARTMENTS[departmentId!] || departmentId!;
+            const districtName = districtId!;
+
+            orderDelivery = tx.create(OrderDelivery, {
               orderId: savedOrder.id,
+              deliveryType: DeliveryType.HOME_DELIVERY,
+              departmentId,
+              districtId,
+              departmentName,
+              districtName,
+              city,
+              addressLine,
+              shippingTotal,
+              trackingNumber: undefined,
+              estimatedDeliveryDate: undefined,
+              branch: null,
+              branchId: null,
+              branchName: null,
+              branchAddress: null,
+              branchPhone: null,
+            });
+          } else {
+            const branchToUse =
+              pickupBranch ||
+              (await tx.findOne(Branch, {
+                where: { id: delivery.branchId },
+              })) ||
+              (await this.branchRepository.findOne({
+                where: { id: delivery.branchId },
+              }));
+            orderDelivery = tx.create(OrderDelivery, {
+              orderId: savedOrder.id,
+              deliveryType: DeliveryType.STORE_PICKUP,
+              shippingTotal: '0.00',
+              trackingNumber: undefined,
+              estimatedDeliveryDate: undefined,
+              branch: branchToUse,
+              branchId: branchToUse!.id,
+              branchName: branchToUse!.name,
+              branchAddress: branchToUse!.address || null,
+              branchPhone: branchToUse!.phone || null,
+              department: null,
+              district: null,
+              city: null,
+              addressLine: null,
+            });
+          }
+          await tx.save(OrderDelivery, orderDelivery);
+
+          const initialPaymentStatus = PaymentStatus.PENDING;
+
+          // K. Crear pago asociado en estado PENDING (BE-WOMPI-13)
+          const payment = tx.create(Payment, {
+            orderId: savedOrder.id,
+            paymentMethod,
+            amount: savedOrder.totalAmount,
+            currency: 'USD',
+            status: initialPaymentStatus,
+            cardLastFour: null,
+            cardBrand: null,
+            externalReference: checkoutCorrelationId,
+            approvedAt: null,
+            responseCode: 'PENDING',
+          });
+          const savedPayment = (await tx.save(Payment, payment)) || payment;
+
+          let createdAttempt: {
+            id: string;
+            merchantReference: string;
+            status: PaymentAttemptStatus;
+            expiresAt: Date;
+          } | null = null;
+
+          if (isWompiCheckout) {
+            const merchantReference = `IRIS-${savedOrder.orderNumber}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+            if (this.paymentAttemptRepository) {
+              const environment =
+                this.paymentAttemptRepository.resolveConfiguredEnvironment();
+              const persistedAttempt =
+                await this.paymentAttemptRepository.createAttempt(
+                  {
+                    paymentId: savedPayment.id,
+                    provider: PaymentProvider.WOMPI,
+                    merchantReference,
+                    expiresAt: reservationExpiresAt,
+                    environment,
+                  },
+                  tx,
+                );
+              if (!persistedAttempt?.id) {
+                throw new InternalServerErrorException({
+                  success: false,
+                  code: 'PAYMENT_ATTEMPT_PERSISTENCE_FAILED',
+                  message:
+                    'No fue posible registrar el intento de pago para la orden.',
+                });
+              }
+              createdAttempt = {
+                id: persistedAttempt.id,
+                merchantReference: persistedAttempt.merchantReference,
+                status: persistedAttempt.status,
+                expiresAt: persistedAttempt.expiresAt,
+              };
+            }
+          }
+
+          // J. Guardar dirección permanente si corresponde
+          if (
+            saveAddress &&
+            customerId &&
+            deliveryMethod === DeliveryMethod.HOME_DELIVERY
+          ) {
+            if (delivery.isDefault) {
+              // Desactivar default en otras direcciones del cliente para unicidad
+              await tx.update(
+                CustomerAddress,
+                { customerId },
+                { isDefault: false },
+              );
+            }
+            const address = tx.create(CustomerAddress, {
+              customerId,
+              departmentId: delivery.departmentId!,
+              districtId: delivery.districtId!,
+              city: delivery.city!,
+              addressLine: delivery.addressLine!,
+              label: 'Principal',
+              isDefault: !!delivery.isDefault,
+            });
+            await tx.save(CustomerAddress, address);
+          }
+
+          // K. Vaciar carrito y actualizar métricas únicamente en flujos no-WOMPI (en WOMPI se pospone a confirmación por webhook)
+          if (!isWompiCheckout) {
+            if (source === CheckoutSource.CART && userCart) {
+              await tx.delete(CartItem, { cart: { id: userCart.id } });
+            }
+
+            if (customerId && !savedOrder.customerMetricsCountedAt) {
+              savedOrder.customerMetricsCountedAt = new Date();
+              await tx.save(Order, savedOrder);
+
+              const userObj = await tx.findOne(Customer, {
+                where: { id: customerId },
+              });
+              if (userObj) {
+                userObj.totalOrders = Number(userObj.totalOrders || 0) + 1;
+                const currentSpent = Number(userObj.totalSpent || 0);
+                const orderTotal = Number(savedOrder.totalAmount || 0);
+                userObj.totalSpent = (currentSpent + orderTotal).toFixed(2);
+                userObj.lastOrderAt = savedOrder.createdAt || new Date();
+                await tx.save(Customer, userObj);
+              }
+            }
+          }
+
+          if (rawGuestAccessToken) {
+            (savedOrder as any).guestOrderAccessToken = rawGuestAccessToken;
+          }
+
+          // M. Construir y guardar responseBody inmutable en la Idempotencia
+          const responseBody = CheckoutResponseDto.buildSafeResponse({
+            isGuest: !customerId,
+            data: {
               orderNumber: savedOrder.orderNumber,
-              customerId: savedOrder.customerId ?? null,
-              previousStatus: OrderStatus.NEW,
-              newStatus: savedOrder.status || OrderStatus.NEW,
-              changedById: userId || null,
-              changedAt: new Date(),
+              status: savedOrder.status,
+              paymentMethod,
+              paymentStatus: savedPayment.status,
+              currency: 'USD',
+              paymentDeadline: savedOrder.paymentDeadline
+                ? savedOrder.paymentDeadline.toISOString()
+                : null,
+              subtotal: savedOrder.subtotal,
+              discountTotal: savedOrder.discountTotal,
+              shippingTotal: savedOrder.deliveryCost,
+              total: savedOrder.totalAmount,
+              delivery: {
+                deliveryMethod,
+                deliveryType: delivery.deliveryType,
+                branchId: delivery.branchId ?? null,
+                departmentId: delivery.departmentId ?? null,
+                districtId: delivery.districtId ?? null,
+                city: delivery.city ?? null,
+              },
+              ...(createdAttempt
+                ? {
+                    paymentId: savedPayment.id,
+                    paymentAttemptId: createdAttempt.id,
+                    attemptStatus: createdAttempt.status,
+                    paymentAttemptStatus: createdAttempt.status,
+                    merchantReference: createdAttempt.merchantReference,
+                    expiresAt: createdAttempt.expiresAt.toISOString(),
+                    reservationExpiresAt:
+                      createdAttempt.expiresAt.toISOString(),
+                    paymentUrl: null,
+                  }
+                : { paymentUrl: null }),
+              ...(rawGuestAccessToken
+                ? { guestOrderAccessToken: rawGuestAccessToken }
+                : {}),
             },
           });
-        }
 
-        return responseBody;
-      }),
+          if (normalizedIdempotencyKey) {
+            if (typeof tx.update === 'function') {
+              await tx.update(
+                CheckoutIdempotency,
+                { key: normalizedIdempotencyKey },
+                {
+                  status: CheckoutIdempotencyStatus.COMPLETED,
+                  orderId: savedOrder.id,
+                  calculatedTotal: savedOrder.totalAmount,
+                  response: responseBody as any,
+                },
+              );
+            } else if (typeof tx.findOne === 'function') {
+              const idemp = await tx.findOne(CheckoutIdempotency, {
+                where: { key: normalizedIdempotencyKey },
+              });
+              if (idemp) {
+                idemp.status = CheckoutIdempotencyStatus.COMPLETED;
+                idemp.orderId = savedOrder.id;
+                idemp.calculatedTotal = savedOrder.totalAmount;
+                idemp.response = responseBody as any;
+                await tx.save(CheckoutIdempotency, idemp);
+              }
+            }
+          }
+
+          // Persistir en Outbox solo cuando la compra no queda pendiente de pago online (WOMPI emite tras webhook)
+          if (!isWompiCheckout && this.outboxService) {
+            await this.outboxService.enqueue(tx, {
+              aggregateId: savedOrder.id,
+              eventType: ORDER_STATUS_CHANGED,
+              correlationId: checkoutCorrelationId,
+              payload: {
+                eventId: crypto.randomUUID(),
+                correlationId: checkoutCorrelationId,
+                orderId: savedOrder.id,
+                orderNumber: savedOrder.orderNumber,
+                customerId: savedOrder.customerId ?? null,
+                previousStatus: OrderStatus.NEW,
+                newStatus: savedOrder.status || OrderStatus.NEW,
+                changedById: userId || null,
+                changedAt: new Date(),
+              },
+            });
+          }
+
+          return responseBody;
+        }),
       );
 
       if (paymentMethod !== PaymentMethod.WOMPI) {
@@ -2529,7 +2582,9 @@ export class OrdersService {
   ): Promise<any> {
     const baseResponse = existing.response;
     const baseData =
-      baseResponse && typeof baseResponse === 'object' ? baseResponse.data : null;
+      baseResponse && typeof baseResponse === 'object'
+        ? baseResponse.data
+        : null;
     const guestToken =
       typeof baseData?.guestOrderAccessToken === 'string'
         ? baseData.guestOrderAccessToken
@@ -2552,7 +2607,8 @@ export class OrdersService {
       return baseResponse;
     }
 
-    const attempts = await this.paymentAttemptRepository.findByPaymentId(paymentId);
+    const attempts =
+      await this.paymentAttemptRepository.findByPaymentId(paymentId);
     const latestAttempt =
       Array.isArray(attempts) && attempts.length > 0
         ? attempts[attempts.length - 1]
@@ -2619,7 +2675,8 @@ export class OrdersService {
       replayData = {
         ...replayData,
         paymentUrl: null,
-        paymentLinkExpired: latestAttempt.status === PaymentAttemptStatus.EXPIRED,
+        paymentLinkExpired:
+          latestAttempt.status === PaymentAttemptStatus.EXPIRED,
       };
     }
 
@@ -3042,9 +3099,7 @@ export class OrdersService {
     actor?: any,
   ): Promise<Order> {
     const actorId =
-      actor?.id ||
-      actor?.userId ||
-      (typeof actor === 'string' ? actor : null);
+      actor?.id || actor?.userId || (typeof actor === 'string' ? actor : null);
 
     const updatedResult = await this.orderRepository.manager.transaction(
       async (tx) => {
@@ -3108,7 +3163,11 @@ export class OrdersService {
     changedByIdOrActor?: string | any,
     explicitActor?: any,
   ): Promise<Order & { domainEvent?: OrderStatusChangedEvent }> {
-    if (!orderNumber || typeof orderNumber !== 'string' || !orderNumber.trim()) {
+    if (
+      !orderNumber ||
+      typeof orderNumber !== 'string' ||
+      !orderNumber.trim()
+    ) {
       throw new BadRequestException({
         success: false,
         error: {
@@ -3210,9 +3269,7 @@ export class OrdersService {
     const { status: newStatus, notes } = updateStatusDto;
 
     const actorId =
-      actor?.id ||
-      actor?.userId ||
-      (typeof actor === 'string' ? actor : null);
+      actor?.id || actor?.userId || (typeof actor === 'string' ? actor : null);
     const actorRole = this.resolveActorRole(actor);
     const actorBranchId = actor?.branchId || actor?.assignedBranchId || null;
     const oldStatus = order.status;
@@ -3291,7 +3348,9 @@ export class OrdersService {
       if (hasDeliveredItems) {
         const isPartialQuantity = updateStatusDto.deliveredItems!.some(
           (dItem) => {
-            const matching = order.items?.find((i) => i.id === dItem.orderItemId);
+            const matching = order.items?.find(
+              (i) => i.id === dItem.orderItemId,
+            );
             return matching && dItem.quantity < matching.quantity;
           },
         );
@@ -3768,8 +3827,15 @@ export class OrdersService {
       try {
         const mgr = this.orderRepository.manager;
         if (mgr && typeof (mgr as any).createQueryBuilder === 'function') {
-          const qb = (mgr as any).createQueryBuilder(InventoryReservation, 'res');
-          if (typeof qb.where === 'function' && typeof qb.andWhere === 'function' && typeof qb.getMany === 'function') {
+          const qb = (mgr as any).createQueryBuilder(
+            InventoryReservation,
+            'res',
+          );
+          if (
+            typeof qb.where === 'function' &&
+            typeof qb.andWhere === 'function' &&
+            typeof qb.getMany === 'function'
+          ) {
             activeReservations = await qb
               .where(
                 '(res.inventoryDetailId = :detailId OR (res.inventoryDetailId IS NULL AND res.inventoryId = :inventoryId AND res.productId = :productId))',
@@ -3787,16 +3853,30 @@ export class OrdersService {
           } else if (typeof mgr.find === 'function') {
             activeReservations = await mgr.find(InventoryReservation, {
               where: [
-                { inventoryDetailId: variant.inventoryDetail.id, status: ReservationStatus.ACTIVE },
-                { inventoryId: variant.inventoryDetail.inventoryId, productId: product.id, status: ReservationStatus.ACTIVE },
+                {
+                  inventoryDetailId: variant.inventoryDetail.id,
+                  status: ReservationStatus.ACTIVE,
+                },
+                {
+                  inventoryId: variant.inventoryDetail.inventoryId,
+                  productId: product.id,
+                  status: ReservationStatus.ACTIVE,
+                },
               ] as any,
             });
           }
         } else if (mgr && typeof mgr.find === 'function') {
           activeReservations = await mgr.find(InventoryReservation, {
             where: [
-              { inventoryDetailId: variant.inventoryDetail.id, status: ReservationStatus.ACTIVE },
-              { inventoryId: variant.inventoryDetail.inventoryId, productId: product.id, status: ReservationStatus.ACTIVE },
+              {
+                inventoryDetailId: variant.inventoryDetail.id,
+                status: ReservationStatus.ACTIVE,
+              },
+              {
+                inventoryId: variant.inventoryDetail.inventoryId,
+                productId: product.id,
+                status: ReservationStatus.ACTIVE,
+              },
             ] as any,
           });
         }
@@ -4235,7 +4315,7 @@ export class OrdersService {
           productId: targetProductId,
           currentStock,
           minStock,
-          eventType: TECHNICAL_NOTIFICATION_EVENTS.INVENTORY_OUT_OF_STOCK as any,
+          eventType: TECHNICAL_NOTIFICATION_EVENTS.INVENTORY_OUT_OF_STOCK,
         }),
       );
     } else if (currentStock <= minStock) {
@@ -4245,7 +4325,7 @@ export class OrdersService {
           productId: targetProductId,
           currentStock,
           minStock,
-          eventType: TECHNICAL_NOTIFICATION_EVENTS.INVENTORY_LOW_STOCK as any,
+          eventType: TECHNICAL_NOTIFICATION_EVENTS.INVENTORY_LOW_STOCK,
         }),
       );
     }
@@ -4259,7 +4339,13 @@ export class OrdersService {
     orderId: string;
     orderNumber: string;
     orderStatus: OrderStatus;
-    financialStatus: 'UNPAID' | 'PAID' | 'REFUND_PENDING' | 'REFUNDED' | 'REFUND_FAILED' | 'VOIDED';
+    financialStatus:
+      | 'UNPAID'
+      | 'PAID'
+      | 'REFUND_PENDING'
+      | 'REFUNDED'
+      | 'REFUND_FAILED'
+      | 'VOIDED';
     stockStatus: 'RESTORED' | 'RESERVED' | 'DEDUCTED' | 'DELIVERED';
     requiresOperationalIntervention: boolean;
     summary: string;
@@ -4282,7 +4368,9 @@ export class OrdersService {
       );
 
     const order = await this.orderRepository.findOne({
-      where: isUuid ? { id: orderIdOrNumber } : { orderNumber: orderIdOrNumber },
+      where: isUuid
+        ? { id: orderIdOrNumber }
+        : { orderNumber: orderIdOrNumber },
       relations: ['delivery'],
     });
 
@@ -4383,8 +4471,13 @@ export class OrdersService {
     actor?: any,
   ): Promise<Order> {
     return await this.orderRepository.manager.transaction(async (tx) => {
-      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(orderIdentifier);
-      const whereClause = isUuid ? { id: orderIdentifier } : { orderNumber: orderIdentifier };
+      const isUuid =
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+          orderIdentifier,
+        );
+      const whereClause = isUuid
+        ? { id: orderIdentifier }
+        : { orderNumber: orderIdentifier };
 
       const order = await tx.findOne(Order, {
         where: whereClause,
@@ -4402,18 +4495,24 @@ export class OrdersService {
       if (order.deliveryMethod !== DeliveryMethod.PICKUP) {
         throw new BadRequestException({
           code: 'INVALID_DELIVERY_METHOD',
-          message: 'Solo se puede cambiar la sucursal en pedidos de retiro en tienda',
+          message:
+            'Solo se puede cambiar la sucursal en pedidos de retiro en tienda',
         });
       }
 
-      if (order.status !== OrderStatus.NEW && order.status !== OrderStatus.PENDING) {
+      if (
+        order.status !== OrderStatus.NEW &&
+        order.status !== OrderStatus.PENDING
+      ) {
         throw new BadRequestException({
           code: 'ORDER_STATUS_NOT_MODIFIABLE',
           message: `No se puede cambiar la sucursal en estado terminal o avanzado (${order.status})`,
         });
       }
 
-      const newBranch = (await tx.findOne(Branch, { where: { id: newBranchId } })) || (await this.branchRepository.findOne({ where: { id: newBranchId } }));
+      const newBranch =
+        (await tx.findOne(Branch, { where: { id: newBranchId } })) ||
+        (await this.branchRepository.findOne({ where: { id: newBranchId } }));
 
       if (!newBranch) {
         throw new NotFoundException({
@@ -4425,7 +4524,8 @@ export class OrdersService {
       if (!newBranch.isActive || !newBranch.allowsPickup) {
         throw new ConflictException({
           code: 'BRANCH_NOT_AVAILABLE_FOR_PICKUP',
-          message: 'La nueva sucursal seleccionada no está activa o no permite retiros en tienda',
+          message:
+            'La nueva sucursal seleccionada no está activa o no permite retiros en tienda',
         });
       }
 
@@ -4460,7 +4560,8 @@ export class OrdersService {
           });
         }
 
-        const netAvailable = detailInNewBranch.stock - Number(detailInNewBranch.minStock || 0);
+        const netAvailable =
+          detailInNewBranch.stock - Number(detailInNewBranch.minStock || 0);
         if (netAvailable < item.quantity) {
           throw new ConflictException({
             code: 'STOCK_CONFLICT',
@@ -4473,7 +4574,9 @@ export class OrdersService {
 
         let inventory: Inventory | null = null;
         if (tx.findOne) {
-          inventory = await tx.findOne(Inventory, { where: { id: detailInNewBranch.inventoryId } });
+          inventory = await tx.findOne(Inventory, {
+            where: { id: detailInNewBranch.inventoryId },
+          });
         }
         if (inventory) {
           inventory.reserved = Number(inventory.reserved || 0) + item.quantity;
@@ -4489,7 +4592,8 @@ export class OrdersService {
             sku: detailInNewBranch.sku,
             quantity: item.quantity,
             status: ReservationStatus.ACTIVE,
-            expiresAt: order.paymentDeadline || new Date(Date.now() + 72 * 3600 * 1000),
+            expiresAt:
+              order.paymentDeadline || new Date(Date.now() + 72 * 3600 * 1000),
           });
           await tx.save(InventoryReservation, newRes);
         }
@@ -4571,7 +4675,11 @@ export class OrdersService {
       createdAt: Date;
     }>;
   }> {
-    if (!orderIdentifier || typeof orderIdentifier !== 'string' || orderIdentifier.trim() === '') {
+    if (
+      !orderIdentifier ||
+      typeof orderIdentifier !== 'string' ||
+      orderIdentifier.trim() === ''
+    ) {
       throw new BadRequestException({
         code: 'ORDER_IDENTIFIER_REQUIRED',
         message: 'El identificador de orden es requerido',
@@ -4600,7 +4708,8 @@ export class OrdersService {
 
     // 3. Búsqueda por correlationId en OrderStatusHistory si no fue encontrado
     if (!order) {
-      const historyRepo = this.orderRepository.manager.getRepository(OrderStatusHistory);
+      const historyRepo =
+        this.orderRepository.manager.getRepository(OrderStatusHistory);
       const historyMatch = await historyRepo.findOne({
         where: { correlationId: trimmed },
         relations: ['order'],
@@ -4678,7 +4787,8 @@ export class OrdersService {
     }
 
     // Consultar el historial completo con autor y ordenado cronológicamente
-    const historyRepo = this.orderRepository.manager.getRepository(OrderStatusHistory);
+    const historyRepo =
+      this.orderRepository.manager.getRepository(OrderStatusHistory);
     let historyEntries: OrderStatusHistory[] = [];
     if (typeof historyRepo.find === 'function') {
       historyEntries = await historyRepo.find({
@@ -4698,7 +4808,8 @@ export class OrdersService {
     }
 
     // Consultar movimientos de inventario asociados
-    const movementRepo = this.orderRepository.manager.getRepository(InventoryMovement);
+    const movementRepo =
+      this.orderRepository.manager.getRepository(InventoryMovement);
     let movements: InventoryMovement[] = [];
     if (typeof movementRepo.find === 'function') {
       movements = await movementRepo.find({
@@ -4927,12 +5038,14 @@ export class OrdersService {
       }
 
       // BE-FIX-INV-10: Bloquear recursos en orden canónico global (branchId -> inventoryId ASC -> detailId ASC)
-      const pickupTargets: InventoryLockTarget[] = activeReservations.map((r) => ({
-        branchId: r.branchId ?? null,
-        inventoryId: r.inventoryId,
-        inventoryDetailId: r.inventoryDetailId ?? null,
-        productVariantId: r.productVariantId ?? null,
-      }));
+      const pickupTargets: InventoryLockTarget[] = activeReservations.map(
+        (r) => ({
+          branchId: r.branchId ?? null,
+          inventoryId: r.inventoryId,
+          inventoryDetailId: r.inventoryDetailId ?? null,
+          productVariantId: r.productVariantId ?? null,
+        }),
+      );
 
       const { inventories: lockedInvs, details: detailsMap } =
         await acquireCanonicalInventoryLocks(tx, pickupTargets);
@@ -5016,7 +5129,9 @@ export class OrdersService {
 
     const finalOrder = manager
       ? await runInTx(manager)
-      : await withDeadlockRetry(() => this.orderRepository.manager.transaction(runInTx));
+      : await withDeadlockRetry(() =>
+          this.orderRepository.manager.transaction(runInTx),
+        );
 
     // 9. Emitir evento de dominio solo si la transacción completó exitosamente
     const domainEvent = new OrderStatusChangedEvent({
@@ -5038,11 +5153,7 @@ export class OrdersService {
    * libera reservas activas transicionándolas a RELEASED, decrementa contadores reservados >= 0
    * y emite movimiento Kardex IN bajo bloqueo pesimista ordenado anti-deadlocks.
    */
-  async cancelOrder(
-    orderIdentifier: string,
-    actor?: any,
-    reason?: string,
-  ) {
+  async cancelOrder(orderIdentifier: string, actor?: any, reason?: string) {
     const trimmed = (orderIdentifier || '').trim();
     const isUuid = this.isValidUuid(trimmed);
     const actorRole = this.resolveActorRole(actor);
@@ -5054,7 +5165,9 @@ export class OrdersService {
 
     return this.orderRepository.manager.transaction(async (tx) => {
       const lockedOrder = await tx.findOne(Order, {
-        where: isUuid ? { id: trimmed } : { orderNumber: trimmed.toUpperCase() },
+        where: isUuid
+          ? { id: trimmed }
+          : { orderNumber: trimmed.toUpperCase() },
         lock: { mode: 'pessimistic_write' },
       });
 
@@ -5276,7 +5389,6 @@ export class OrdersService {
     return finalOrder;
   }
 
-  
   async restockCardOrder(
     orderIdOrNumber: string,
     options?: { changedById?: string; notes?: string },
@@ -5465,5 +5577,4 @@ export class OrdersService {
       ? await runInTx(manager)
       : await this.orderRepository.manager.transaction(runInTx);
   }
-
 }

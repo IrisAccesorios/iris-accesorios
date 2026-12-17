@@ -1,8 +1,6 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class IsolateInventoryReservationsByVariant1793102400000
-  implements MigrationInterface
-{
+export class IsolateInventoryReservationsByVariant1793102400000 implements MigrationInterface {
   name = 'IsolateInventoryReservationsByVariant1793102400000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {

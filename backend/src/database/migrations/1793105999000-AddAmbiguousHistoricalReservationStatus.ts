@@ -6,9 +6,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  * Esta migración debe ejecutarse antes de EnforceProductVariantInReservations
  * con --transaction each (nunca con --transaction all).
  */
-export class AddAmbiguousHistoricalReservationStatus1793105999000
-  implements MigrationInterface
-{
+export class AddAmbiguousHistoricalReservationStatus1793105999000 implements MigrationInterface {
   name = 'AddAmbiguousHistoricalReservationStatus1793105999000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {

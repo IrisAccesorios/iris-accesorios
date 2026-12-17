@@ -22,13 +22,9 @@ import type { SanitizedWompiWebhookPayload } from '../wompi/webhook/wompi-webhoo
 @Index('IDX_payment_webhook_events_order_id', ['orderId'])
 @Index('IDX_payment_webhook_events_payment_id', ['paymentId'])
 @Index('IDX_payment_webhook_events_correlation_id', ['correlationId'])
-@Index(
-  'IDX_payment_webhook_events_poll_due',
-  ['status', 'nextAttemptAt'],
-  {
-    where: '"status" IN (\'RECEIVED\', \'RETRYABLE\')',
-  },
-)
+@Index('IDX_payment_webhook_events_poll_due', ['status', 'nextAttemptAt'], {
+  where: "\"status\" IN ('RECEIVED', 'RETRYABLE')",
+})
 @Index('IDX_payment_webhook_events_stale_lease', ['leaseExpiresAt'], {
   where: '"status" = \'PROCESSING\'',
 })

@@ -225,7 +225,7 @@ export class PaymentAttemptRepository {
     const validatedUrl =
       input.paymentUrl !== undefined && input.paymentUrl !== null
         ? validateWompiPaymentUrl(input.paymentUrl)
-        : input.paymentUrl ?? null;
+        : (input.paymentUrl ?? null);
 
     const normalizedLinkId =
       normalizeOptionalLinkId(input.externalLinkId) ?? null;
@@ -267,8 +267,7 @@ export class PaymentAttemptRepository {
           .where('pa.paymentId = :paymentId', { paymentId: input.paymentId })
           .getRawOne<{ maxAttemptNumber?: string | number | null }>();
 
-        const nextAttemptNumber =
-          Number(maxRow?.maxAttemptNumber ?? 0) + 1;
+        const nextAttemptNumber = Number(maxRow?.maxAttemptNumber ?? 0) + 1;
 
         const attempt = txManager.create(PaymentAttempt, {
           paymentId: input.paymentId,

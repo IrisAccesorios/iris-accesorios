@@ -150,7 +150,8 @@ export class CustomersAdminController {
 
     let legalAcceptances: any[] = [];
     if (this.legalAcceptanceService) {
-      legalAcceptances = await this.legalAcceptanceService.getCustomerAcceptanceHistory(id);
+      legalAcceptances =
+        await this.legalAcceptanceService.getCustomerAcceptanceHistory(id);
     }
 
     const mapped = {

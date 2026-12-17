@@ -48,9 +48,17 @@ function extractEqualsValue(where: Record<string, unknown>, key: string) {
   return where[key];
 }
 
-function extractInValues(where: Record<string, unknown>, key: string): unknown[] | null {
+function extractInValues(
+  where: Record<string, unknown>,
+  key: string,
+): unknown[] | null {
   const val = where[key] as { _type?: string; _value?: unknown[] } | undefined;
-  if (val && typeof val === 'object' && val._type === 'in' && Array.isArray(val._value)) {
+  if (
+    val &&
+    typeof val === 'object' &&
+    val._type === 'in' &&
+    Array.isArray(val._value)
+  ) {
     return val._value;
   }
   return null;
@@ -66,7 +74,9 @@ function createBackedMocks(store: InMemoryStore) {
     for (const key of Object.keys(where)) {
       const inVals = extractInValues(where, key);
       if (inVals) {
-        if (!inVals.includes((attempt as unknown as Record<string, unknown>)[key])) {
+        if (
+          !inVals.includes((attempt as unknown as Record<string, unknown>)[key])
+        ) {
           return false;
         }
       } else {
@@ -111,12 +121,14 @@ function createBackedMocks(store: InMemoryStore) {
             }
             return qb;
           }),
-          andWhere: jest.fn((clause: string, params: Record<string, unknown>) => {
-            if (clause.includes('attempt.environment')) {
-              envFilter = params.environment as PaymentAttemptEnvironment;
-            }
-            return qb;
-          }),
+          andWhere: jest.fn(
+            (clause: string, params: Record<string, unknown>) => {
+              if (clause.includes('attempt.environment')) {
+                envFilter = params.environment as PaymentAttemptEnvironment;
+              }
+              return qb;
+            },
+          ),
           orderBy: jest.fn().mockReturnThis(),
           addOrderBy: jest.fn().mockReturnThis(),
           take: jest.fn().mockReturnThis(),
@@ -147,20 +159,24 @@ function createBackedMocks(store: InMemoryStore) {
       }),
     }) as unknown as Repository<PaymentAttempt>;
 
-  const runTx = async <T>(work: (m: EntityManager) => Promise<T>): Promise<T> => {
+  const runTx = async <T>(
+    work: (m: EntityManager) => Promise<T>,
+  ): Promise<T> => {
     const run = txChain.then(async () => {
       const attemptRepoMock = makeAttemptRepo();
       const txManager = {
-        findOne: jest.fn(async (entity: unknown, opts: { where: Record<string, unknown> }) => {
-          if (entity === Payment) {
-            const p = store.payments.get(opts.where.id as string);
-            return p ? { ...p } : null;
-          }
-          if (entity === PaymentAttempt) {
-            return (attemptRepoMock.findOne as jest.Mock)(opts);
-          }
-          return null;
-        }),
+        findOne: jest.fn(
+          async (entity: unknown, opts: { where: Record<string, unknown> }) => {
+            if (entity === Payment) {
+              const p = store.payments.get(opts.where.id as string);
+              return p ? { ...p } : null;
+            }
+            if (entity === PaymentAttempt) {
+              return (attemptRepoMock.findOne as jest.Mock)(opts);
+            }
+            return null;
+          },
+        ),
         createQueryBuilder: attemptRepoMock.createQueryBuilder,
         create: jest.fn((_entity: unknown, data: Partial<PaymentAttempt>) => ({
           ...data,
@@ -349,9 +365,7 @@ describe('PaymentAttemptRepository (BE-WOMPI-07)', () => {
 
     expect(fulfilled).toHaveLength(1);
     expect(rejected).toHaveLength(1);
-    expect((rejected[0] as PromiseRejectedResult).reason).toBeInstanceOf(
-      PaymentAttemptConflictError,
-    );
+    expect(rejected[0].reason).toBeInstanceOf(PaymentAttemptConflictError);
   });
 
   it('rechaza merchantReference duplicado y (provider, transactionId) duplicado', async () => {

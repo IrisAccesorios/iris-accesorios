@@ -30,7 +30,8 @@ export class WompiRetryController {
   @UseGuards(OptionalCustomerJwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({
-    summary: 'Reintentar pago Wompi generando un nuevo intento único sin cobro duplicado',
+    summary:
+      'Reintentar pago Wompi generando un nuevo intento único sin cobro duplicado',
     description:
       'Serializa por lock pesimista sobre Payment, verifica estado externo del intento previo antes de emitir nuevo enlace, desactiva enlaces ACTIVE previos, revalida precio y stock si las reservas expiraron e incrementa attemptNumber.',
   })
@@ -46,10 +47,19 @@ export class WompiRetryController {
     description: 'Token de acceso de invitado emitido en el checkout',
   })
   @ApiResponse({ status: 201, description: 'Reintento procesado' })
-  @ApiResponse({ status: 400, description: 'Idempotency-Key ausente o inválida' })
-  @ApiResponse({ status: 401, description: 'No autorizado o token de invitado inválido' })
+  @ApiResponse({
+    status: 400,
+    description: 'Idempotency-Key ausente o inválida',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'No autorizado o token de invitado inválido',
+  })
   @ApiResponse({ status: 403, description: 'Acceso prohibido a orden ajena' })
-  @ApiResponse({ status: 409, description: 'Reintento no permitido, cambio de precio o sin stock' })
+  @ApiResponse({
+    status: 409,
+    description: 'Reintento no permitido, cambio de precio o sin stock',
+  })
   @ApiResponse({ status: 429, description: 'Límite de tasa excedido' })
   public async retry(
     @Param('orderNumber') orderNumber: string,

@@ -13,13 +13,12 @@ import { PublicTermsResponseDto } from '../dto/public-terms-response.dto';
 )
 @Controller('public/content/legal/terms')
 export class ContentTermsPublicController {
-  constructor(
-    private readonly contentTermsService: ContentTermsService,
-  ) {}
+  constructor(private readonly contentTermsService: ContentTermsService) {}
 
   @Get()
   @ApiOperation({
-    summary: 'Consultar Términos y Condiciones vigentes para storefront público',
+    summary:
+      'Consultar Términos y Condiciones vigentes para storefront público',
     description:
       'Retorna exclusivamente la versión publicada de los Términos y Condiciones. Arroja 404 si el documento aún no ha sido publicado.',
   })

@@ -5,7 +5,10 @@ import { WompiReceiptStorageService } from './wompi-receipt-storage.service';
 
 describe('WompiReceiptStorageService (BE-WOMPI-32)', () => {
   const samplePdf = Buffer.from('%PDF-1.4\nReceiptBody\n%%EOF', 'utf8');
-  const expectedSha = crypto.createHash('sha256').update(samplePdf).digest('hex');
+  const expectedSha = crypto
+    .createHash('sha256')
+    .update(samplePdf)
+    .digest('hex');
 
   const makeDeps = (env: WompiEnvironment = WompiEnvironment.TEST) => {
     const storage: any = {

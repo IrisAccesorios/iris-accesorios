@@ -10,9 +10,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  * - Unicidad parcial de `(provider, transaction_id)` y `(provider, environment, external_link_id)`.
  * - Índices parciales para expiración y conciliación por lotes (`BE-WOMPI-27`).
  */
-export class CreatePaymentAttemptsTable1795900001000
-  implements MigrationInterface
-{
+export class CreatePaymentAttemptsTable1795900001000 implements MigrationInterface {
   name = 'CreatePaymentAttemptsTable1795900001000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {

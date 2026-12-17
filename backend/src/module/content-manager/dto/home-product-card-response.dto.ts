@@ -2,19 +2,19 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 /**
  * DELIMITACIÓN DE ALCANCE Y ARQUITECTURA (Subtareas 14, 19 y 20):
- * 
+ *
  * 1. Proyección mínima optimizada: Este DTO contiene exclusivamente las propiedades indispensables
  *    para renderizar la tarjeta de producto en los componentes Showcase de la página de inicio
  *    (Home), previniendo overfetching y reduciendo la carga de red en el cliente.
- * 
+ *
  * 2. Respuestas vacías (Subtarea 14): Si no existen productos que cumplan las condiciones del algoritmo
  *    (ej. catálogo nuevo sin ventas registradas o sin ofertas activas), los endpoints deben responder
  *    siempre HTTP 200 con un arreglo vacío `[]` dentro del envelope estándar, evitando errores 404 o excepciones
  *    que quiebren la renderización del storefront.
- * 
+ *
  * 3. Naturaleza algorítmica: No existen tablas CMS para estas colecciones ni CRUDs administrativos.
  *    La información se calcula dinámicamente o se consume desde los dominios de Catálogo y Pedidos.
- * 
+ *
  * 4. La sección "¿Por qué elegirnos?" (US-42) no cuenta con DTO ni endpoint backend al ser contenido
  *    estático frontend.
  */
@@ -85,7 +85,8 @@ export class HomeProductCardEnvelopeDto<T = HomeProductCardResponseDto[]> {
   success!: boolean;
 
   @ApiProperty({
-    description: 'Lista de tarjetas de productos o arreglo vacío si no hay coincidencias',
+    description:
+      'Lista de tarjetas de productos o arreglo vacío si no hay coincidencias',
     type: [HomeProductCardResponseDto],
   })
   data!: T;

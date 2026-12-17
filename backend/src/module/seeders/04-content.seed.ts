@@ -8,7 +8,9 @@ import { DataSource } from 'typeorm';
  * - No publica documentos legales ni la página Sobre Nosotros.
  * - Todas las operaciones se confirman o revierten juntas.
  */
-export async function seedInitialContent(dataSource: DataSource): Promise<void> {
+export async function seedInitialContent(
+  dataSource: DataSource,
+): Promise<void> {
   await dataSource.transaction(async (manager) => {
     await manager.query(`
       INSERT INTO public.content_about_us_page (singleton_key, status)
@@ -79,5 +81,7 @@ export async function seedInitialContent(dataSource: DataSource): Promise<void> 
     `);
   });
 
-  console.log('✅ Contenido inicial del CMS verificado sin sobrescribir borradores.');
+  console.log(
+    '✅ Contenido inicial del CMS verificado sin sobrescribir borradores.',
+  );
 }

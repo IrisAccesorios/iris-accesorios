@@ -7,9 +7,7 @@ import {
 } from 'class-validator';
 
 @ValidatorConstraint({ name: 'isValidReorderSequence', async: false })
-export class IsValidReorderSequenceConstraint
-  implements ValidatorConstraintInterface
-{
+export class IsValidReorderSequenceConstraint implements ValidatorConstraintInterface {
   validate(items: any, _args: ValidationArguments): boolean {
     if (!Array.isArray(items) || items.length === 0) {
       return false;

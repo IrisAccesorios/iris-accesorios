@@ -59,7 +59,12 @@ describe('OrderCancellationCoordinatorService', () => {
       const mockTx = {} as any;
 
       await expect(
-        service.cancelOrder(order as Order, mockTx, { role: 'ADMIN' }, 'Prueba'),
+        service.cancelOrder(
+          order as Order,
+          mockTx,
+          { role: 'ADMIN' },
+          'Prueba',
+        ),
       ).rejects.toThrow(ConflictException);
     });
 
@@ -208,7 +213,9 @@ describe('OrderCancellationCoordinatorService', () => {
       expect(inventoryDetail.stock).toBe(7); // 5 + 2 restaurados
 
       // Verificar Kardex de entrada IN
-      const movement = createdEntities.find((e) => e.entityClass === InventoryMovement);
+      const movement = createdEntities.find(
+        (e) => e.entityClass === InventoryMovement,
+      );
       expect(movement).toBeDefined();
       expect(movement.data.type).toBe(MovementType.IN);
       expect(movement.data.quantity).toBe(2);
@@ -222,7 +229,9 @@ describe('OrderCancellationCoordinatorService', () => {
       expect(result.financialStatus).toBe('REFUND_PENDING');
 
       // Verificar historial de auditoria
-      const history = createdEntities.find((e) => e.entityClass === OrderStatusHistory);
+      const history = createdEntities.find(
+        (e) => e.entityClass === OrderStatusHistory,
+      );
       expect(history).toBeDefined();
       expect(history.data.statusAfter).toBe(OrderStatus.CANCELLED);
       expect(history.data.statusBefore).toBe(OrderStatus.PAID);
@@ -270,7 +279,8 @@ describe('OrderCancellationCoordinatorService', () => {
         }),
         findOne: jest.fn().mockImplementation((entityClass, options) => {
           if (entityClass === Payment) return Promise.resolve(existingPayment);
-          if (entityClass === InventoryDetail) return Promise.resolve(inventoryDetail);
+          if (entityClass === InventoryDetail)
+            return Promise.resolve(inventoryDetail);
           return Promise.resolve(null);
         }),
         save: jest.fn().mockImplementation((c, e) => {
@@ -345,7 +355,8 @@ describe('OrderCancellationCoordinatorService', () => {
         }),
         findOne: jest.fn().mockImplementation((entityClass) => {
           if (entityClass === Payment) return Promise.resolve(existingPayment);
-          if (entityClass === InventoryDetail) return Promise.resolve(inventoryDetail);
+          if (entityClass === InventoryDetail)
+            return Promise.resolve(inventoryDetail);
           return Promise.resolve(null);
         }),
         save: jest.fn().mockImplementation((c, e) => Promise.resolve(e || c)),
@@ -458,13 +469,19 @@ describe('OrderCancellationCoordinatorService', () => {
       expect(existingPayment.status).toBe(PaymentStatus.CANCELLED);
 
       // No se modifico InventoryDetail fisico (evitando inflacion de stock)
-      const detailSaves = savedEntities.filter((e) => e.inventoryId === 'inv-det-store-1');
+      const detailSaves = savedEntities.filter(
+        (e) => e.inventoryId === 'inv-det-store-1',
+      );
       expect(detailSaves.length).toBe(0);
 
       // Movimiento Kardex generado registra liberacion logica
-      const reservationMovements = createdEntities.filter((e) => e.entityClass === InventoryMovement);
+      const reservationMovements = createdEntities.filter(
+        (e) => e.entityClass === InventoryMovement,
+      );
       expect(reservationMovements.length).toBe(1);
-      expect(reservationMovements[0].data.notes).toContain('Liberación lógica de reserva');
+      expect(reservationMovements[0].data.notes).toContain(
+        'Liberación lógica de reserva',
+      );
     });
 
     it('debe fallar si una de las reservas ya fue CONSUMED', async () => {
@@ -488,7 +505,12 @@ describe('OrderCancellationCoordinatorService', () => {
       } as any;
 
       await expect(
-        service.cancelOrder(order as Order, mockTx, { role: 'ADMIN' }, 'Cancelacion tardia'),
+        service.cancelOrder(
+          order as Order,
+          mockTx,
+          { role: 'ADMIN' },
+          'Cancelacion tardia',
+        ),
       ).rejects.toThrow(BadRequestException);
     });
 
@@ -518,7 +540,9 @@ describe('OrderCancellationCoordinatorService', () => {
         create: jest.fn().mockImplementation((c, d) => d),
       } as any;
 
-      const result = await service.cancelOrder(order as Order, mockTx, { role: 'ADMIN' });
+      const result = await service.cancelOrder(order as Order, mockTx, {
+        role: 'ADMIN',
+      });
       expect(result.releasedReservationsCount).toBe(0);
       expect(savedEntities.find((e) => e.id === 'res-rel')).toBeUndefined();
     });
@@ -569,9 +593,15 @@ describe('OrderCancellationCoordinatorService', () => {
         }),
         findOne: jest.fn().mockImplementation((entityClass, options) => {
           if (entityClass?.name === 'Product' || entityClass === Product) {
-            return Promise.resolve({ id: 'prod-uuid-9', inventory: { id: 'inv-2' } });
+            return Promise.resolve({
+              id: 'prod-uuid-9',
+              inventory: { id: 'inv-2' },
+            });
           }
-          if (entityClass?.name === 'InventoryDetail' || entityClass === InventoryDetail) {
+          if (
+            entityClass?.name === 'InventoryDetail' ||
+            entityClass === InventoryDetail
+          ) {
             return Promise.resolve(detail2);
           }
           return Promise.resolve(null);
@@ -580,13 +610,17 @@ describe('OrderCancellationCoordinatorService', () => {
         create: jest.fn().mockImplementation((c, d) => d),
       } as any;
 
-      const result = await service.cancelOrder(order as Order, mockTx, { role: 'ADMIN' });
+      const result = await service.cancelOrder(order as Order, mockTx, {
+        role: 'ADMIN',
+      });
       expect(result.restoredItemsCount).toBe(2);
       expect(detail1.stock).toBe(11); // 10 + 1
-      expect(detail2.stock).toBe(6);  // 4 + 2
+      expect(detail2.stock).toBe(6); // 4 + 2
 
       // Segunda llamada con la misma orden ya cancelada: Idempotencia estricta
-      const repeatedResult = await service.cancelOrder(order as Order, mockTx, { role: 'ADMIN' });
+      const repeatedResult = await service.cancelOrder(order as Order, mockTx, {
+        role: 'ADMIN',
+      });
       expect(repeatedResult.restoredItemsCount).toBe(0);
       expect(detail1.stock).toBe(11); // No incrementa de nuevo
       expect(detail2.stock).toBe(6);
@@ -619,7 +653,11 @@ describe('OrderCancellationCoordinatorService', () => {
           find: jest.fn().mockImplementation((cls: any) => {
             if (cls === PaymentAttempt) {
               return Promise.resolve([
-                { id: 'att-blk', paymentId: 'pay-wmp-blk', status: attemptStatus },
+                {
+                  id: 'att-blk',
+                  paymentId: 'pay-wmp-blk',
+                  status: attemptStatus,
+                },
               ]);
             }
             return Promise.resolve([]);
@@ -673,11 +711,15 @@ describe('OrderCancellationCoordinatorService', () => {
           if (cls === PaymentAttempt) return Promise.resolve([activeAttempt]);
           return Promise.resolve([]);
         }),
-        save: jest.fn().mockImplementation((_cls: any, d: any) => Promise.resolve(d)),
+        save: jest
+          .fn()
+          .mockImplementation((_cls: any, d: any) => Promise.resolve(d)),
         create: jest.fn().mockImplementation((_cls: any, d: any) => d),
       };
 
-      const res = await service.cancelOrder(order as Order, mockTx, { role: 'ADMIN' });
+      const res = await service.cancelOrder(order as Order, mockTx, {
+        role: 'ADMIN',
+      });
       expect(res.order.status).toBe(OrderStatus.CANCELLED);
       expect(activeAttempt.status).toBe(PaymentAttemptStatus.DISABLED);
     });

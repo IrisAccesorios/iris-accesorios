@@ -106,12 +106,14 @@ function createBackedMocks(store: StoreState) {
             }
             return qb;
           }),
-          andWhere: jest.fn((clause: string, params: Record<string, unknown>) => {
-            if (clause.includes('nextAttemptAt')) {
-              nowFilter = params.now as Date;
-            }
-            return qb;
-          }),
+          andWhere: jest.fn(
+            (clause: string, params: Record<string, unknown>) => {
+              if (clause.includes('nextAttemptAt')) {
+                nowFilter = params.now as Date;
+              }
+              return qb;
+            },
+          ),
           orderBy: jest.fn().mockReturnThis(),
           addOrderBy: jest.fn().mockReturnThis(),
           take: jest.fn().mockReturnThis(),
@@ -137,7 +139,9 @@ function createBackedMocks(store: StoreState) {
       }),
     }) as unknown as Repository<PaymentReceipt>;
 
-  const runTx = async <T>(work: (m: EntityManager) => Promise<T>): Promise<T> => {
+  const runTx = async <T>(
+    work: (m: EntityManager) => Promise<T>,
+  ): Promise<T> => {
     const receiptRepoMock = makeReceiptRepo();
     const txManager = {
       findOne: jest.fn(

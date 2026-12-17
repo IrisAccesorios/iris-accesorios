@@ -96,9 +96,9 @@ describe('payment-receipt-metadata.validator (BE-WOMPI-08)', () => {
   });
 
   it('compara monto en centavos exactos y moneda USD rechazando discrepancia de 0.01 USD', () => {
-    expect(assertReceiptMatchesPaymentAmount('45.50', 'USD', '45.50', 'USD')).toBe(
-      '45.50',
-    );
+    expect(
+      assertReceiptMatchesPaymentAmount('45.50', 'USD', '45.50', 'USD'),
+    ).toBe('45.50');
     expect(assertReceiptMatchesPaymentAmount(45.5, 'USD', '45.50', 'USD')).toBe(
       '45.50',
     );

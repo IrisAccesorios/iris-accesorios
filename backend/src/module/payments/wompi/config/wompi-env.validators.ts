@@ -13,9 +13,7 @@ export const WOMPI_OFFICIAL_API_HOSTS: readonly string[] = [
   'sandbox.api.wompi.sv',
 ];
 
-export const WOMPI_OFFICIAL_TOKEN_HOSTS: readonly string[] = [
-  'id.wompi.sv',
-];
+export const WOMPI_OFFICIAL_TOKEN_HOSTS: readonly string[] = ['id.wompi.sv'];
 
 export const WOMPI_TIMING_BOUNDS = {
   RESERVATION_TTL_MINUTES: { default: 15, min: 5, max: 120 },
@@ -227,7 +225,9 @@ export function collectAllowedWebhookOrigins(
 export function collectAllowedFrontendOrigins(
   config: Record<string, unknown>,
 ): string[] {
-  const fromAllowedReturn = parseOriginsList(config.WOMPI_ALLOWED_RETURN_ORIGINS);
+  const fromAllowedReturn = parseOriginsList(
+    config.WOMPI_ALLOWED_RETURN_ORIGINS,
+  );
   const fromCors = parseOriginsList(config.CORS_ORIGINS);
 
   return Array.from(
@@ -290,7 +290,10 @@ export function validateIrisEndpointUrl(
       return `${variableName} no puede apuntar a localhost ni a direcciones IP en producción`;
     }
   } else {
-    if (parsed.protocol !== 'https:' && !(parsed.protocol === 'http:' && isLocal)) {
+    if (
+      parsed.protocol !== 'https:' &&
+      !(parsed.protocol === 'http:' && isLocal)
+    ) {
       return `${variableName} debe usar https:// (solo se admite http://localhost en desarrollo local)`;
     }
   }

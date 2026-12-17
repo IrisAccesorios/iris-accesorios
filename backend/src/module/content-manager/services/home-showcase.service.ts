@@ -17,7 +17,7 @@ import { ProductSpecification } from '../../products/helpers/product-specificati
 
 /**
  * DELIMITACIÓN DE ALCANCE Y ARQUITECTURA (Subtareas 19 y 20):
- * 
+ *
  * Este servicio implementa la lógica 100% algorítmica y dinámica para los escaparates de Home
  * (Más vendidos, Novedades y Ofertas) sin recurrir a tablas intermedias ni CRUD administrativo CMS.
  * Consume proyecciones optimizadas de los dominios Products, Orders e Inventory previniendo

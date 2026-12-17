@@ -249,7 +249,9 @@ describe('PaymentsService', () => {
 
       expect(result.gatewayStatus).toBe('FAILED');
       expect(result.payment.status).toBe(PaymentStatus.REFUND_FAILED);
-      expect(result.payment.refundFailedReason).toContain('Pasarela bancaria rechazó');
+      expect(result.payment.refundFailedReason).toContain(
+        'Pasarela bancaria rechazó',
+      );
     });
 
     it('debe permanecer en REFUND_PENDING si la pasarela requiere liquidacion asincrona', async () => {
@@ -369,7 +371,8 @@ describe('PaymentsService', () => {
 
       const result = await service.reconcilePayment('payment-uuid-1', {
         action: ReconciliationAction.RETRY_GATEWAY,
-        notes: 'Reintento automatico tras recuperacion de conexion con procesador',
+        notes:
+          'Reintento automatico tras recuperacion de conexion con procesador',
       });
 
       expect(result.status).toBe(PaymentStatus.REFUND_PENDING);

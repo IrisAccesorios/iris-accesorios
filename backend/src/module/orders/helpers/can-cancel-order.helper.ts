@@ -143,10 +143,7 @@ export function canCancelOrder(
     roles.some((r) => r === 'BODEGA' || r === 'WAREHOUSE') &&
     !roles.some(
       (r) =>
-        r === 'STAFF' ||
-        r === 'CAJERO' ||
-        r === 'CASHIER' ||
-        r === 'VENDEDOR',
+        r === 'STAFF' || r === 'CAJERO' || r === 'CASHIER' || r === 'VENDEDOR',
     );
 
   if (isWarehouseOnly) {

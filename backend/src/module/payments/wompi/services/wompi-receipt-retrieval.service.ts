@@ -52,7 +52,10 @@ const MIME_TO_EXTENSION: Record<string, string> = {
 export function validateWompiReceiptBinary(
   buffer: Buffer,
   rawContentType: string | null | undefined,
-): { mimeType: 'application/pdf' | 'image/png' | 'image/jpeg'; extension: string } {
+): {
+  mimeType: 'application/pdf' | 'image/png' | 'image/jpeg';
+  extension: string;
+} {
   if (!Buffer.isBuffer(buffer) || buffer.byteLength === 0) {
     throw new WompiApiError(
       WompiApiErrorCode.WOMPI_INVALID_RESPONSE,
@@ -89,7 +92,11 @@ export function validateWompiReceiptBinary(
   }
 
   // Detectar HTML disfrazado independientemente del Content-Type
-  const headText = buffer.subarray(0, 256).toString('utf8').trimStart().toLowerCase();
+  const headText = buffer
+    .subarray(0, 256)
+    .toString('utf8')
+    .trimStart()
+    .toLowerCase();
   if (
     headText.startsWith('<!doctype html') ||
     headText.startsWith('<html') ||
@@ -103,7 +110,8 @@ export function validateWompiReceiptBinary(
   }
 
   const isPdf =
-    buffer.byteLength >= 5 && buffer.subarray(0, 5).toString('ascii') === '%PDF-';
+    buffer.byteLength >= 5 &&
+    buffer.subarray(0, 5).toString('ascii') === '%PDF-';
   const isPng =
     buffer.byteLength >= 8 &&
     buffer[0] === 0x89 &&
@@ -120,7 +128,8 @@ export function validateWompiReceiptBinary(
     buffer[1] === 0xd8 &&
     buffer[2] === 0xff;
 
-  let detectedMime: 'application/pdf' | 'image/png' | 'image/jpeg' | null = null;
+  let detectedMime: 'application/pdf' | 'image/png' | 'image/jpeg' | null =
+    null;
   if (isPdf) detectedMime = 'application/pdf';
   else if (isPng) detectedMime = 'image/png';
   else if (isJpeg) detectedMime = 'image/jpeg';
@@ -180,16 +189,21 @@ export class WompiReceiptRetrievalService {
     }
 
     // 1. Exigir aprobación bancaria verificada (PaymentStatus.APPROVED) en Iris
-    const { payment, attempt } = await this.assertApprovedTransaction(cleanTxId);
+    const { payment, attempt } =
+      await this.assertApprovedTransaction(cleanTxId);
 
     try {
       // 2. Invocar GET /TransaccionCompra/{idTransaccion}/comprobante
-      const rawResponse = await this.wompiHttp.getComprobanteTransaccion(cleanTxId);
+      const rawResponse =
+        await this.wompiHttp.getComprobanteTransaccion(cleanTxId);
       let finalBuffer = rawResponse.content;
       let finalContentType = rawResponse.contentType;
 
       // 3. Si el proveedor responde JSON con URL de descarga, validarla estrictamente (HTTPS + allowlist, sin redirecciones)
-      const trimmedMime = String(finalContentType || '').split(';')[0].trim().toLowerCase();
+      const trimmedMime = String(finalContentType || '')
+        .split(';')[0]
+        .trim()
+        .toLowerCase();
       if (
         trimmedMime === 'application/json' ||
         finalBuffer.subarray(0, 1).toString('utf8') === '{'
@@ -406,7 +420,8 @@ export class WompiReceiptRetrievalService {
 
       return {
         buffer,
-        contentType: response.headers.get('content-type') || 'application/octet-stream',
+        contentType:
+          response.headers.get('content-type') || 'application/octet-stream',
       };
     } catch (error: any) {
       if (error instanceof WompiApiError) {

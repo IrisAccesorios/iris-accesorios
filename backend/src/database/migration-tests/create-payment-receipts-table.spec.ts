@@ -2,7 +2,6 @@ import { getMetadataArgsStorage, QueryRunner } from 'typeorm';
 import { PaymentReceipt } from '../../module/payments/entities/payment-receipt.entity';
 import { CreatePaymentReceiptsTable1795900002000 } from '../migrations/1795900002000-CreatePaymentReceiptsTable';
 
-// eslint-disable-next-line @typescript-eslint/no-require-imports
 const migrationSafety = require('../../../scripts/migration-safety.cjs');
 
 describe('CreatePaymentReceiptsTable1795900002000 (BE-WOMPI-08)', () => {
@@ -49,7 +48,9 @@ describe('CreatePaymentReceiptsTable1795900002000 (BE-WOMPI-08)', () => {
     const fullSql = executedSql.join('\n');
 
     expect(fullSql).toContain('public.payment_receipts_status_enum');
-    expect(fullSql).toContain('CREATE TABLE IF NOT EXISTS "public"."payment_receipts"');
+    expect(fullSql).toContain(
+      'CREATE TABLE IF NOT EXISTS "public"."payment_receipts"',
+    );
     expect(fullSql).toContain(
       'REFERENCES "public"."payments"("id") ON DELETE RESTRICT',
     );
@@ -80,8 +81,12 @@ describe('CreatePaymentReceiptsTable1795900002000 (BE-WOMPI-08)', () => {
     await migration.down(runner);
     const fullDownSql = executedSql.join('\n');
 
-    expect(fullDownSql).toContain('DROP TABLE IF EXISTS "public"."payment_receipts"');
-    expect(fullDownSql).toContain('DROP TYPE IF EXISTS "public"."payment_receipts_status_enum"');
+    expect(fullDownSql).toContain(
+      'DROP TABLE IF EXISTS "public"."payment_receipts"',
+    );
+    expect(fullDownSql).toContain(
+      'DROP TYPE IF EXISTS "public"."payment_receipts_status_enum"',
+    );
     expect(fullDownSql).not.toContain('payment_provider_enum');
     expect(fullDownSql).not.toContain('sale_payments');
   });

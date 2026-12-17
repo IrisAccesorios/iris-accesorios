@@ -14,7 +14,9 @@ describe('CustomerRegisteredNotificationListener', () => {
       publish: jest.fn().mockResolvedValue({ id: 'notif-1' }),
     };
     mockUserRepo = {
-      findOne: jest.fn().mockResolvedValue({ id: 'cust-123', email: 'juan@example.com' }),
+      findOne: jest
+        .fn()
+        .mockResolvedValue({ id: 'cust-123', email: 'juan@example.com' }),
     };
 
     listener = new CustomerRegisteredNotificationListener(

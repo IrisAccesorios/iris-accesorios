@@ -1,8 +1,5 @@
 import { NotFoundException } from '@nestjs/common';
-import {
-  AboutUsBlockType,
-  AboutUsPageStatus,
-} from '../enums/about-us.enum';
+import { AboutUsBlockType, AboutUsPageStatus } from '../enums/about-us.enum';
 import { ContentAboutUsPage } from '../entities/content-about-us-page.entity';
 import { ContentAboutUsBlock } from '../entities/content-about-us-block.entity';
 import { ContentMediaAsset } from '../entities/content-media-asset.entity';
@@ -76,9 +73,7 @@ describe('PublicAboutUsResponseDto & PublicAboutUsBlockResponseDto (*.spec.ts)',
       blocks: createMockBlocks(), // Proporcionados en orden desordenado [VISION, HISTORY, MISSION]
     };
 
-    const dto = PublicAboutUsResponseDto.fromEntity(
-      page as ContentAboutUsPage,
-    );
+    const dto = PublicAboutUsResponseDto.fromEntity(page as ContentAboutUsPage);
 
     expect(dto).toBeDefined();
     expect(dto.publishedAt).toEqual(publishedDate);
@@ -91,12 +86,8 @@ describe('PublicAboutUsResponseDto & PublicAboutUsBlockResponseDto (*.spec.ts)',
     expect(dto.blocks[0].text).toBe(
       'Texto publicado de historia de la compañía',
     );
-    expect(dto.blocks[1].text).toBe(
-      'Texto publicado de misión de la compañía',
-    );
-    expect(dto.blocks[2].text).toBe(
-      'Texto publicado de visión de la compañía',
-    );
+    expect(dto.blocks[1].text).toBe('Texto publicado de misión de la compañía');
+    expect(dto.blocks[2].text).toBe('Texto publicado de visión de la compañía');
 
     expect(dto.blocks[0].image).toEqual({
       id: 'asset-pub-history-1',

@@ -151,7 +151,7 @@ export class CreateLegalAcceptanceTables1795300000001 implements MigrationInterf
     // Evidencia legal: una reversión automática no debe borrar aceptaciones.
     throw new Error(
       'Reversión bloqueada: borraría el historial de aceptaciones legales. ' +
-      'Prepare una migración inversa revisada y un respaldo antes de proceder.',
+        'Prepare una migración inversa revisada y un respaldo antes de proceder.',
     );
   }
 }

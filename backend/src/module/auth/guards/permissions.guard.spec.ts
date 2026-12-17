@@ -87,7 +87,9 @@ describe('PermissionsGuard (BE-EQP02-06)', () => {
       modulePermissions: ['dashboard'],
       permissions: ['dashboard:read'],
     });
-    await expect(guard.canActivate(context)).rejects.toThrow(ForbiddenException);
+    await expect(guard.canActivate(context)).rejects.toThrow(
+      ForbiddenException,
+    );
   });
 
   it('permite acceso cuando el usuario posee todos los permisos canonicos requeridos', async () => {
@@ -115,7 +117,9 @@ describe('PermissionsGuard (BE-EQP02-06)', () => {
       roles: ['EMPLEADO'],
       permissions: ['suppliers:read'],
     });
-    await expect(guard.canActivate(context)).rejects.toThrow(ForbiddenException);
+    await expect(guard.canActivate(context)).rejects.toThrow(
+      ForbiddenException,
+    );
   });
 
   it('rechaza coincidencias parciales o conversiones ambiguas', async () => {
@@ -130,6 +134,8 @@ describe('PermissionsGuard (BE-EQP02-06)', () => {
       roles: ['EMPLEADO'],
       permissions: ['dashboard_read', 'dashboard'],
     });
-    await expect(guard.canActivate(context)).rejects.toThrow(ForbiddenException);
+    await expect(guard.canActivate(context)).rejects.toThrow(
+      ForbiddenException,
+    );
   });
 });

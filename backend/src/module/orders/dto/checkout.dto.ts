@@ -68,7 +68,9 @@ export class CheckoutContactDto {
   })
   @IsString()
   @IsNotEmpty({ message: 'El nombre completo es obligatorio' })
-  @MinLength(2, { message: 'El nombre completo debe tener al menos 2 caracteres' })
+  @MinLength(2, {
+    message: 'El nombre completo debe tener al menos 2 caracteres',
+  })
   @MaxLength(150, {
     message: 'El nombre completo no puede exceder 150 caracteres',
   })

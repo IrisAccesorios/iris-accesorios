@@ -55,7 +55,9 @@ export interface WompiHttpTransportResponse {
 }
 
 export interface WompiHttpTransport {
-  execute(request: WompiHttpTransportRequest): Promise<WompiHttpTransportResponse>;
+  execute(
+    request: WompiHttpTransportRequest,
+  ): Promise<WompiHttpTransportResponse>;
 }
 
 export interface WompiHttpSleeper {
@@ -228,8 +230,7 @@ export class WompiHttpClient {
     );
     return {
       content: result.buffer,
-      contentType:
-        result.contentType || 'application/pdf',
+      contentType: result.contentType || 'application/pdf',
       byteLength: result.buffer.byteLength,
     };
   }
@@ -308,7 +309,11 @@ export class WompiHttpClient {
           body,
         );
       } catch (err) {
-        const apiError = this.normalizeCaughtError(err, isMutation, currentToken);
+        const apiError = this.normalizeCaughtError(
+          err,
+          isMutation,
+          currentToken,
+        );
 
         // Manejo controlado de HTTP 401: máximo 1 renovación por operación
         if (
@@ -330,9 +335,7 @@ export class WompiHttpClient {
 
         // Política estricta: solo GET reintenta ante errores transitorios acotados
         const canRetryTransient =
-          method === 'GET' &&
-          apiError.retryable &&
-          attempt < maxAttempts;
+          method === 'GET' && apiError.retryable && attempt < maxAttempts;
 
         if (!canRetryTransient) {
           this.logger.error(
@@ -344,7 +347,10 @@ export class WompiHttpClient {
           throw apiError;
         }
 
-        const delayMs = this.computeRetryDelayMs(attempt, apiError.retryAfterMs);
+        const delayMs = this.computeRetryDelayMs(
+          attempt,
+          apiError.retryAfterMs,
+        );
         this.logger.warn(
           sanitizeWompiLogString(
             `Reintentando lectura Wompi ${method} ${relativePath} en ${delayMs}ms (intento ${attempt + 1}/${maxAttempts}, motivo=${apiError.code})`,
@@ -435,11 +441,10 @@ export class WompiHttpClient {
         );
       }
       if (err.code === WompiAuthErrorCode.WOMPI_AUTH_TIMEOUT) {
-        return new WompiApiError(
-          WompiApiErrorCode.WOMPI_TIMEOUT,
-          err.message,
-          { retryable: false, ambiguous: false },
-        );
+        return new WompiApiError(WompiApiErrorCode.WOMPI_TIMEOUT, err.message, {
+          retryable: false,
+          ambiguous: false,
+        });
       }
       if (
         err.code === WompiAuthErrorCode.WOMPI_AUTH_INVALID_CREDENTIALS ||
@@ -448,13 +453,21 @@ export class WompiHttpClient {
         return new WompiApiError(
           WompiApiErrorCode.WOMPI_UNAUTHORIZED,
           err.message,
-          { httpStatus: err.httpStatus ?? 401, retryable: false, ambiguous: false },
+          {
+            httpStatus: err.httpStatus ?? 401,
+            retryable: false,
+            ambiguous: false,
+          },
         );
       }
       return new WompiApiError(
         WompiApiErrorCode.WOMPI_TRANSPORT_ERROR,
         err.message,
-        { httpStatus: err.httpStatus, retryable: err.retryable, ambiguous: false },
+        {
+          httpStatus: err.httpStatus,
+          retryable: err.retryable,
+          ambiguous: false,
+        },
       );
     }
     return new WompiApiError(
@@ -549,7 +562,10 @@ export class WompiHttpClient {
     const contentLengthHeader = response.headers?.get('content-length');
     if (contentLengthHeader) {
       const declaredBytes = Number(contentLengthHeader);
-      if (Number.isFinite(declaredBytes) && declaredBytes > this.maxResponseBytes) {
+      if (
+        Number.isFinite(declaredBytes) &&
+        declaredBytes > this.maxResponseBytes
+      ) {
         throw new WompiApiError(
           WompiApiErrorCode.WOMPI_RESPONSE_TOO_LARGE,
           `La respuesta de Wompi excede el límite máximo permitido (${this.maxResponseBytes} bytes).`,
@@ -626,10 +642,7 @@ export class WompiHttpClient {
     return undefined;
   }
 
-  private computeRetryDelayMs(
-    attempt: number,
-    retryAfterMs?: number,
-  ): number {
+  private computeRetryDelayMs(attempt: number, retryAfterMs?: number): number {
     if (retryAfterMs !== undefined && Number.isFinite(retryAfterMs)) {
       return Math.max(0, Math.min(retryAfterMs, this.maxRetryAfterMs));
     }
@@ -653,7 +666,9 @@ export class WompiHttpClient {
       return err;
     }
     const rawMessage =
-      err instanceof Error ? err.message : 'Error inesperado en cliente HTTP Wompi';
+      err instanceof Error
+        ? err.message
+        : 'Error inesperado en cliente HTTP Wompi';
     return new WompiApiError(
       WompiApiErrorCode.WOMPI_TRANSPORT_ERROR,
       sanitizeWompiLogString(rawMessage, [tokenToScrub]),

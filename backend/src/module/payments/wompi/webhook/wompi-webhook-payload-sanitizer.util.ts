@@ -186,10 +186,7 @@ export function sanitizeWompiWebhookPayload(
   );
   assignIfDefined(
     'moduloUtilizado',
-    extractSafeString(
-      pickProp(obj, 'moduloUtilizado', 'ModuloUtilizado'),
-      120,
-    ),
+    extractSafeString(pickProp(obj, 'moduloUtilizado', 'ModuloUtilizado'), 120),
   );
 
   const rawAplicativo = asRecord(pickProp(obj, 'aplicativo', 'Aplicativo'));
@@ -228,7 +225,7 @@ export function sanitizeWompiWebhookPayload(
     }
   }
 
-  return out as SanitizedWompiWebhookPayload;
+  return out;
 }
 
 export function extractWompiWebhookCorrelationMeta(

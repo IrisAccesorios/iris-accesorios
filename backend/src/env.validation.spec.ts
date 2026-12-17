@@ -191,7 +191,8 @@ describe('env.validation (BE-WOMPI-02)', () => {
       expect(() =>
         validate({
           ...validEnabledTestEnv,
-          WOMPI_WEBHOOK_URL: 'https://otro-dominio.com/api/v1/payments/wompi/webhook',
+          WOMPI_WEBHOOK_URL:
+            'https://otro-dominio.com/api/v1/payments/wompi/webhook',
         }),
       ).toThrow(/WOMPI_WEBHOOK_URL/);
 

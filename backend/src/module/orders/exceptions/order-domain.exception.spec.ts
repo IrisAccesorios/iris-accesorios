@@ -64,7 +64,8 @@ describe('OrderDomainException', () => {
     });
 
     it('debe mapear BRANCH_NOT_AVAILABLE_FOR_PICKUP al codigo de estado HTTP 422 Unprocessable Entity', () => {
-      const ex = OrderDomainException.branchNotAvailableForPickup('Sucursal Central');
+      const ex =
+        OrderDomainException.branchNotAvailableForPickup('Sucursal Central');
       expect(ex.getStatus()).toBe(HttpStatus.UNPROCESSABLE_ENTITY);
       expect(ex.errorCode).toBe(OrderErrorCode.BRANCH_NOT_AVAILABLE_FOR_PICKUP);
     });
@@ -136,4 +137,3 @@ describe('OrderDomainException', () => {
     });
   });
 });
-

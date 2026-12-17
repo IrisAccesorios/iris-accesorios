@@ -177,7 +177,7 @@ export class ProductsService {
       );
     }
 
-    const endsAt = new Date(discountEndsAt as string | Date);
+    const endsAt = new Date(discountEndsAt);
     if (isNaN(endsAt.getTime()) || endsAt <= new Date()) {
       throw new UnprocessableEntityException(
         'La fecha de fin del descuento debe ser una fecha válida mayor a la fecha actual',
@@ -185,7 +185,7 @@ export class ProductsService {
     }
 
     if (hasStartDate) {
-      const startsAt = new Date(discountStartsAt as string | Date);
+      const startsAt = new Date(discountStartsAt);
       if (isNaN(startsAt.getTime()) || startsAt >= endsAt) {
         throw new UnprocessableEntityException(
           'La fecha de inicio del descuento debe ser válida y anterior a la fecha de fin',
@@ -251,10 +251,7 @@ export class ProductsService {
       ) {
         return false;
       }
-      if (
-        constraint.includes('inventory') ||
-        detail.includes('inventory_id')
-      ) {
+      if (constraint.includes('inventory') || detail.includes('inventory_id')) {
         return true;
       }
     }
@@ -545,18 +542,24 @@ export class ProductsService {
 
     const effectiveDiscount =
       updateProductDto.discount !== undefined
-        ? (updateProductDto.discount !== null ? updateProductDto.discount : 0)
+        ? updateProductDto.discount !== null
+          ? updateProductDto.discount
+          : 0
         : product.discount;
 
     const effectiveDiscountEndsAt =
       updateProductDto.discountEndsAt !== undefined
         ? updateProductDto.discountEndsAt
-        : (isClearingDiscount ? null : product.discountEndsAt);
+        : isClearingDiscount
+          ? null
+          : product.discountEndsAt;
 
     const effectiveDiscountStartsAt =
       updateProductDto.discountStartsAt !== undefined
         ? updateProductDto.discountStartsAt
-        : (isClearingDiscount ? null : product.discountStartsAt);
+        : isClearingDiscount
+          ? null
+          : product.discountStartsAt;
 
     const hasDiscountChanges =
       updateProductDto.discount !== undefined ||
@@ -799,10 +802,7 @@ export class ProductsService {
       }
     }
 
-    return ProductResponseDto.fromEntity(
-      updatedProduct,
-      newEffectivePrice,
-    );
+    return ProductResponseDto.fromEntity(updatedProduct, newEffectivePrice);
   }
 
   async updateStatus(
@@ -859,7 +859,9 @@ export class ProductsService {
           {
             status: newStatus,
             isPublished,
-            publishedAt: isPublished ? (product.publishedAt ?? new Date()) : null,
+            publishedAt: isPublished
+              ? (product.publishedAt ?? new Date())
+              : null,
             updatedById: actorId,
           },
         );
@@ -1279,10 +1281,7 @@ export class ProductsService {
       }
     }
 
-    const targetSizes = this.extractFilterList(
-      filterDto.sizes,
-      filterDto.size,
-    );
+    const targetSizes = this.extractFilterList(filterDto.sizes, filterDto.size);
 
     const targetColors = this.extractFilterList(
       filterDto.colors,
@@ -1639,7 +1638,12 @@ export class ProductsService {
         const inStock = p.inventory
           ? p.inventory.status !== InventoryStatus.OUT_OF_STOCK
           : true;
-        return PublicProductResponseDto.fromEntity(p, effPrice, inStock, netStockMap);
+        return PublicProductResponseDto.fromEntity(
+          p,
+          effPrice,
+          inStock,
+          netStockMap,
+        );
       });
   }
 
@@ -1660,7 +1664,11 @@ export class ProductsService {
       order = SortOrder.DESC,
     } = queryDto;
 
-    if (minPrice !== undefined && maxPrice !== undefined && minPrice > maxPrice) {
+    if (
+      minPrice !== undefined &&
+      maxPrice !== undefined &&
+      minPrice > maxPrice
+    ) {
       throw new UnprocessableEntityException(
         'minPrice no puede ser mayor que maxPrice',
       );
@@ -1812,7 +1820,10 @@ export class ProductsService {
     if (variantConfigs.length > 0) {
       for (const vc of variantConfigs) {
         if (vc.inventoryDetail) {
-          allDetails.push({ id: vc.inventoryDetail.id, stock: Number(vc.inventoryDetail.stock) });
+          allDetails.push({
+            id: vc.inventoryDetail.id,
+            stock: Number(vc.inventoryDetail.stock),
+          });
         }
       }
     } else if (inventoryDetails.length > 0) {
@@ -1831,9 +1842,10 @@ export class ProductsService {
       const mappedVariants = variantConfigs.map((vc) => {
         const detail = vc.inventoryDetail;
         const rawStock = detail ? Number(detail.stock) : 0;
-        const stock = detail && netStockMap.has(detail.id)
-          ? (netStockMap.get(detail.id) ?? rawStock)
-          : rawStock;
+        const stock =
+          detail && netStockMap.has(detail.id)
+            ? (netStockMap.get(detail.id) ?? rawStock)
+            : rawStock;
         const minStock =
           vc.minStock !== undefined
             ? Number(vc.minStock)
@@ -1974,7 +1986,9 @@ export class ProductsService {
     } else {
       dto.hasVariants = false;
       dto.variants = [];
-      dto.totalStock = product.inventory ? Number(product.inventory.stock ?? 0) : 0;
+      dto.totalStock = product.inventory
+        ? Number(product.inventory.stock ?? 0)
+        : 0;
     }
 
     return dto;
@@ -1996,14 +2010,7 @@ export class ProductsService {
     ) {
       return 'b';
     }
-    if (
-      [
-        'c',
-        'general',
-        'marca_precio',
-        'brand_price',
-      ].includes(normalized)
-    ) {
+    if (['c', 'general', 'marca_precio', 'brand_price'].includes(normalized)) {
       return 'c';
     }
     return 'a';
@@ -2059,7 +2066,10 @@ export class ProductsService {
       `;
 
       const [materialRows, colorBaseRows, colorDetailRows] = await Promise.all([
-        this.dataSource.query(buildIrisAttrQuery('material', 'material'), params),
+        this.dataSource.query(
+          buildIrisAttrQuery('material', 'material'),
+          params,
+        ),
         this.dataSource.query(
           buildIrisAttrQuery('color_base', 'color_base'),
           params,

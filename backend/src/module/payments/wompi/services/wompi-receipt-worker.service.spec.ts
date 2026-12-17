@@ -22,7 +22,10 @@ describe('WompiReceiptWorkerService (BE-WOMPI-33)', () => {
     verifiedAt: now.toISOString(),
   };
 
-  const makeDeps = (overrides?: { paymentStatus?: PaymentStatus; receipt?: any }) => {
+  const makeDeps = (overrides?: {
+    paymentStatus?: PaymentStatus;
+    receipt?: any;
+  }) => {
     const payment: any = {
       id: 'pay-1',
       orderId: 'ord-1',
@@ -45,19 +48,25 @@ describe('WompiReceiptWorkerService (BE-WOMPI-33)', () => {
       findByProviderAndTransactionId: jest.fn().mockResolvedValue(null),
       createPendingReceipt: jest.fn().mockResolvedValue(receipt),
       findById: jest.fn().mockResolvedValue(receipt),
-      markFailed: jest.fn().mockImplementation(async (_id: string, input: any) => {
-        receipt.status = PaymentReceiptStatus.FAILED;
-        receipt.attemptCount += 1;
-        receipt.nextAttemptAt = input.nextAttemptAt;
-        receipt.lastError = input.errorMessage;
-        return receipt;
-      }),
+      markFailed: jest
+        .fn()
+        .mockImplementation(async (_id: string, input: any) => {
+          receipt.status = PaymentReceiptStatus.FAILED;
+          receipt.attemptCount += 1;
+          receipt.nextAttemptAt = input.nextAttemptAt;
+          receipt.lastError = input.errorMessage;
+          return receipt;
+        }),
       findPendingRecoveryBatch: jest.fn().mockResolvedValue([receipt]),
     };
 
     const receiptRetrieval: any = {
       fetchVerifiedReceipt: jest.fn().mockResolvedValue({
-        file: { content: samplePdf, contentType: 'application/pdf', byteLength: samplePdf.byteLength },
+        file: {
+          content: samplePdf,
+          contentType: 'application/pdf',
+          byteLength: samplePdf.byteLength,
+        },
         metadata: {
           transactionId: 'tx-worker-1',
           authorizationCode: 'AUTH-W1',
@@ -72,7 +81,8 @@ describe('WompiReceiptWorkerService (BE-WOMPI-33)', () => {
     const receiptStorage: any = {
       storeAndPersistReceipt: jest.fn().mockImplementation(async () => {
         receipt.status = PaymentReceiptStatus.READY;
-        receipt.storageKey = 'private/wompi-receipts/test/wompi/tx-worker-1.pdf';
+        receipt.storageKey =
+          'private/wompi-receipts/test/wompi/tx-worker-1.pdf';
         return {
           storageKey: receipt.storageKey,
           mimeType: 'application/pdf',
@@ -126,7 +136,9 @@ describe('WompiReceiptWorkerService (BE-WOMPI-33)', () => {
     // Primera ejecución crea PENDING y lo lleva a READY
     const r1 = await approvedDeps.worker.handleApprovedOutboxEvent(basePayload);
     expect(r1.status).toBe(PaymentReceiptStatus.READY);
-    expect(approvedDeps.receiptRepo.createPendingReceipt).toHaveBeenCalledTimes(1);
+    expect(approvedDeps.receiptRepo.createPendingReceipt).toHaveBeenCalledTimes(
+      1,
+    );
 
     // Evento Outbox repetido encuentra el receipt READY -> no vuelve a descargar ni crear
     approvedDeps.receiptRepo.findByProviderAndTransactionId.mockResolvedValueOnce(
@@ -134,8 +146,12 @@ describe('WompiReceiptWorkerService (BE-WOMPI-33)', () => {
     );
     const r2 = await approvedDeps.worker.handleApprovedOutboxEvent(basePayload);
     expect(r2.status).toBe(PaymentReceiptStatus.READY);
-    expect(approvedDeps.receiptRepo.createPendingReceipt).toHaveBeenCalledTimes(1);
-    expect(approvedDeps.receiptRetrieval.fetchVerifiedReceipt).toHaveBeenCalledTimes(1);
+    expect(approvedDeps.receiptRepo.createPendingReceipt).toHaveBeenCalledTimes(
+      1,
+    );
+    expect(
+      approvedDeps.receiptRetrieval.fetchVerifiedReceipt,
+    ).toHaveBeenCalledTimes(1);
   });
 
   it('dos workers concurrentes con lease/advisory lock: solo uno descarga y sube', async () => {
@@ -148,7 +164,11 @@ describe('WompiReceiptWorkerService (BE-WOMPI-33)', () => {
     receiptRetrieval.fetchVerifiedReceipt.mockImplementationOnce(async () => {
       await hold;
       return {
-        file: { content: samplePdf, contentType: 'application/pdf', byteLength: samplePdf.byteLength },
+        file: {
+          content: samplePdf,
+          contentType: 'application/pdf',
+          byteLength: samplePdf.byteLength,
+        },
         metadata: {
           transactionId: 'tx-worker-1',
           authorizationCode: 'AUTH-W1',
@@ -180,7 +200,8 @@ describe('WompiReceiptWorkerService (BE-WOMPI-33)', () => {
   });
 
   it('ante 404/429/5xx o fallo S3 aplica backoff, marca FAILED recuperable al agotar intentos sin revertir Payment APPROVED', async () => {
-    const { worker, payment, receipt, receiptRepo, receiptRetrieval } = makeDeps();
+    const { worker, payment, receipt, receiptRepo, receiptRetrieval } =
+      makeDeps();
     const errorSpy = jest
       .spyOn(Logger.prototype, 'error')
       .mockImplementation(() => undefined);

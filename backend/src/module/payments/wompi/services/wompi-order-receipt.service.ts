@@ -31,7 +31,10 @@ export class OrderReceiptMetadataDto {
   @ApiPropertyOptional({ nullable: true, example: 'tx-wmp-100' })
   transactionId!: string | null;
 
-  @ApiProperty({ enum: PaymentReceiptStatus, example: PaymentReceiptStatus.READY })
+  @ApiProperty({
+    enum: PaymentReceiptStatus,
+    example: PaymentReceiptStatus.READY,
+  })
   status!: PaymentReceiptStatus;
 
   @ApiProperty({ example: '44.00' })
@@ -100,7 +103,8 @@ export class WompiOrderReceiptService {
       if (payment.status !== PaymentStatus.APPROVED) {
         throw new ConflictException({
           code: 'RECEIPT_NOT_AVAILABLE',
-          message: 'El comprobante no está disponible hasta que el pago sea aprobado.',
+          message:
+            'El comprobante no está disponible hasta que el pago sea aprobado.',
         });
       }
       return {
@@ -181,7 +185,8 @@ export class WompiOrderReceiptService {
     } else {
       throw new NotFoundException({
         code: 'RECEIPT_FILE_NOT_FOUND',
-        message: 'Archivo de comprobante no encontrado en almacenamiento privado.',
+        message:
+          'Archivo de comprobante no encontrado en almacenamiento privado.',
       });
     }
 
@@ -270,7 +275,8 @@ export class WompiOrderReceiptService {
         );
         throw new ForbiddenException({
           code: 'ORDER_FORBIDDEN',
-          message: 'No tiene autorización para acceder al comprobante de este pedido.',
+          message:
+            'No tiene autorización para acceder al comprobante de este pedido.',
         });
       }
       actorLabel = `customer:${input.user.id}`;
@@ -335,7 +341,8 @@ export class WompiOrderReceiptService {
     ) {
       throw new ConflictException({
         code: 'RECEIPT_REFERENCE_INCONSISTENT',
-        message: 'Inconsistencia referencial entre Order, Payment y PaymentReceipt.',
+        message:
+          'Inconsistencia referencial entre Order, Payment y PaymentReceipt.',
       });
     }
 

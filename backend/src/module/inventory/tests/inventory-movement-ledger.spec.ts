@@ -1,12 +1,13 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
-import {
-  BadRequestException,
-  ConflictException,
-} from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import { InventoryMovement } from '../entities/inventory-movement.entity';
 import { InventoryDetail } from '../entities/inventory-detail.entity';
-import { MovementType, isPhysicalMovement, isLogicalMovement } from '../enums/movement-type.enum';
+import {
+  MovementType,
+  isPhysicalMovement,
+  isLogicalMovement,
+} from '../enums/movement-type.enum';
 import { MovementReferenceType } from '../enums/movement-reference-type.enum';
 import { InventoryMovementRepository } from '../repositories/inventory-movement.repository';
 import { ImmutableLedgerException } from '../exceptions/immutable-ledger.exception';
@@ -87,9 +88,11 @@ describe('BE-FIX-INV-09: Bitácora inmutable (Ledger) de movimientos de inventar
             id: 'mov-uuid-1',
             ...data,
           })),
-          save: jest.fn().mockImplementation((cls: any, entity: any) =>
-            Promise.resolve(entity || cls),
-          ),
+          save: jest
+            .fn()
+            .mockImplementation((cls: any, entity: any) =>
+              Promise.resolve(entity || cls),
+            ),
         };
         return cb(fakeTx);
       });
@@ -134,9 +137,11 @@ describe('BE-FIX-INV-09: Bitácora inmutable (Ledger) de movimientos de inventar
             id: 'mov-out-1',
             ...data,
           })),
-          save: jest.fn().mockImplementation((cls: any, entity: any) =>
-            Promise.resolve(entity || cls),
-          ),
+          save: jest
+            .fn()
+            .mockImplementation((cls: any, entity: any) =>
+              Promise.resolve(entity || cls),
+            ),
         };
         return cb(fakeTx);
       });
@@ -177,9 +182,11 @@ describe('BE-FIX-INV-09: Bitácora inmutable (Ledger) de movimientos de inventar
             id: 'mov-reserve-1',
             ...data,
           })),
-          save: jest.fn().mockImplementation((cls: any, entity: any) =>
-            Promise.resolve(entity || cls),
-          ),
+          save: jest
+            .fn()
+            .mockImplementation((cls: any, entity: any) =>
+              Promise.resolve(entity || cls),
+            ),
         };
         return cb(fakeTx);
       });
@@ -201,7 +208,8 @@ describe('BE-FIX-INV-09: Bitácora inmutable (Ledger) de movimientos de inventar
       mockDataSource.transaction.mockImplementation(async (cb: any) => {
         const fakeTx: any = {
           findOne: jest.fn().mockImplementation((cls: any, opts: any) => {
-            if (cls === InventoryMovement) return Promise.resolve(existingMovement);
+            if (cls === InventoryMovement)
+              return Promise.resolve(existingMovement);
             return Promise.resolve(null);
           }),
         };
@@ -257,9 +265,9 @@ describe('BE-FIX-INV-09: Bitácora inmutable (Ledger) de movimientos de inventar
     });
 
     it('debe bloquear cualquier intento de mutación o borrado lanzando ImmutableLedgerException (append-only)', async () => {
-      await expect(repository.update('any-id', { quantity: 99 })).rejects.toThrow(
-        ImmutableLedgerException,
-      );
+      await expect(
+        repository.update('any-id', { quantity: 99 }),
+      ).rejects.toThrow(ImmutableLedgerException);
 
       await expect(repository.delete('any-id')).rejects.toThrow(
         ImmutableLedgerException,

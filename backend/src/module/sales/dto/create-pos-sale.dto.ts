@@ -24,12 +24,20 @@ export class CreatePosSaleDto {
   @IsUUID('4', { message: 'El customerId debe ser un UUIDv4 válido' })
   customerId?: string;
 
-  @ApiPropertyOptional({ example: 10, description: 'Porcentaje de descuento global (0 a 100)' })
+  @ApiPropertyOptional({
+    example: 10,
+    description: 'Porcentaje de descuento global (0 a 100)',
+  })
   @IsOptional()
   @Type(() => Number)
-  @IsNumber({}, { message: 'El porcentaje de descuento debe ser un número válido' })
+  @IsNumber(
+    {},
+    { message: 'El porcentaje de descuento debe ser un número válido' },
+  )
   @Min(0, { message: 'El porcentaje de descuento debe ser mayor o igual a 0' })
-  @Max(100, { message: 'El porcentaje de descuento no puede ser superior a 100' })
+  @Max(100, {
+    message: 'El porcentaje de descuento no puede ser superior a 100',
+  })
   discountPercentage?: number;
 
   @ApiProperty({

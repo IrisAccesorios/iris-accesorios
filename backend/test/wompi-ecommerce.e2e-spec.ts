@@ -1,10 +1,6 @@
 /* eslint-disable @typescript-eslint/no-unsafe-argument */
 jest.setTimeout(30000);
-import {
-  HttpStatus,
-  INestApplication,
-  ValidationPipe,
-} from '@nestjs/common';
+import { HttpStatus, INestApplication, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -39,11 +35,11 @@ import { PaymentAttemptStatus } from '../src/module/payments/enums/payment-attem
 import { PaymentMethod } from '../src/module/payments/enums/payment-method.enum';
 import { PaymentReceiptStatus } from '../src/module/payments/enums/payment-receipt-status.enum';
 import { PaymentStatus } from '../src/module/payments/enums/payment-status.enum';
+import { WOMPI_PROVIDER, WompiProvider } from '../src/module/payments/wompi';
 import {
-  WOMPI_PROVIDER,
-  WompiProvider,
-} from '../src/module/payments/wompi';
-import { WompiApiError, WompiApiErrorCode } from '../src/module/payments/wompi/http/wompi-api.errors';
+  WompiApiError,
+  WompiApiErrorCode,
+} from '../src/module/payments/wompi/http/wompi-api.errors';
 import { WompiHttpClient } from '../src/module/payments/wompi/http/wompi-http.client';
 import { WompiCapabilitiesService } from '../src/module/payments/wompi/capabilities/wompi-capabilities.service';
 import { WompiLinkExpirationService } from '../src/module/payments/wompi/services/wompi-link-expiration.service';
@@ -76,7 +72,10 @@ describe('Wompi Ecommerce Integral Flows & Security (e2e)', () => {
     >
   >;
   let storageMock: jest.Mocked<
-    Pick<NeonStorageService, 'upload' | 'getObject' | 'headObject' | 'getSignedDownloadUrl'>
+    Pick<
+      NeonStorageService,
+      'upload' | 'getObject' | 'headObject' | 'getSignedDownloadUrl'
+    >
   >;
 
   let webhookProcessor: WompiWebhookProcessorService;
@@ -104,7 +103,11 @@ describe('Wompi Ecommerce Integral Flows & Security (e2e)', () => {
   let customerB: Customer;
   let customerAToken: string;
   let customerBToken: string;
-  let legalAcceptances: Array<{ type: LegalDocType; versionId: string; accepted: boolean }>;
+  let legalAcceptances: Array<{
+    type: LegalDocType;
+    versionId: string;
+    accepted: boolean;
+  }>;
   let branch: Branch;
   let product: Product;
   let variant: ProductVariantConfig;
@@ -119,7 +122,10 @@ describe('Wompi Ecommerce Integral Flows & Security (e2e)', () => {
       configService.get<string>('WOMPI_WEBHOOK_SECRET') ||
       configService.get<string>('WOMPI_CLIENT_SECRET') ||
       'test_wompi_secret';
-    return crypto.createHmac('sha256', secret).update(rawBody, 'utf8').digest('hex');
+    return crypto
+      .createHmac('sha256', secret)
+      .update(rawBody, 'utf8')
+      .digest('hex');
   };
 
   beforeAll(async () => {
@@ -129,7 +135,7 @@ describe('Wompi Ecommerce Integral Flows & Security (e2e)', () => {
       disableLink: jest.fn(),
       getTransaction: jest.fn(),
       getReceipt: jest.fn(),
-    } as unknown as jest.Mocked<WompiProvider>;
+    };
 
     wompiHttpMock = {
       getAplicativo: jest.fn().mockResolvedValue({
@@ -148,12 +154,17 @@ describe('Wompi Ecommerce Integral Flows & Security (e2e)', () => {
       getComprobanteTransaccion: jest.fn(),
     };
 
-    const storageObjects = new Map<string, { body: Buffer; contentType: string }>();
+    const storageObjects = new Map<
+      string,
+      { body: Buffer; contentType: string }
+    >();
     storageMock = {
-      upload: jest.fn(async (buffer: Buffer, key: string, contentType: string) => {
-        storageObjects.set(key, { body: Buffer.from(buffer), contentType });
-        return key;
-      }),
+      upload: jest.fn(
+        async (buffer: Buffer, key: string, contentType: string) => {
+          storageObjects.set(key, { body: Buffer.from(buffer), contentType });
+          return key;
+        },
+      ),
       getObject: jest.fn(async (key: string) => {
         const entry = storageObjects.get(key);
         if (!entry) {
@@ -178,7 +189,8 @@ describe('Wompi Ecommerce Integral Flows & Security (e2e)', () => {
         } as any;
       }),
       getSignedDownloadUrl: jest.fn(
-        async (key: string) => `https://storage.example.invalid/signed/${encodeURIComponent(key)}`,
+        async (key: string) =>
+          `https://storage.example.invalid/signed/${encodeURIComponent(key)}`,
       ),
     };
 
@@ -241,7 +253,9 @@ describe('Wompi Ecommerce Integral Flows & Security (e2e)', () => {
     configService = moduleFixture.get(ConfigService);
 
     webhookProcessor = moduleFixture.get(WompiWebhookProcessorService);
-    reconciliationScheduler = moduleFixture.get(WompiReconciliationSchedulerService);
+    reconciliationScheduler = moduleFixture.get(
+      WompiReconciliationSchedulerService,
+    );
     linkExpirationService = moduleFixture.get(WompiLinkExpirationService);
     receiptWorker = moduleFixture.get(WompiReceiptWorkerService);
 
@@ -249,9 +263,13 @@ describe('Wompi Ecommerce Integral Flows & Security (e2e)', () => {
     productRepo = moduleFixture.get(getRepositoryToken(Product));
     variantRepo = moduleFixture.get(getRepositoryToken(ProductVariantConfig));
     inventoryRepo = moduleFixture.get(getRepositoryToken(Inventory));
-    inventoryDetailRepo = moduleFixture.get(getRepositoryToken(InventoryDetail));
+    inventoryDetailRepo = moduleFixture.get(
+      getRepositoryToken(InventoryDetail),
+    );
     movementRepo = moduleFixture.get(getRepositoryToken(InventoryMovement));
-    reservationRepo = moduleFixture.get(getRepositoryToken(InventoryReservation));
+    reservationRepo = moduleFixture.get(
+      getRepositoryToken(InventoryReservation),
+    );
     branchRepo = moduleFixture.get(getRepositoryToken(Branch));
     cartRepo = moduleFixture.get(getRepositoryToken(Cart));
     cartItemRepo = moduleFixture.get(getRepositoryToken(CartItem));
@@ -263,7 +281,7 @@ describe('Wompi Ecommerce Integral Flows & Security (e2e)', () => {
 
     const ts = Date.now();
     const duiSuffix = String(ts).slice(-8);
-    customerA = (await customerRepo.save({
+    customerA = await customerRepo.save({
       email: `wompi.e2e.a.${ts}@test.local`,
       fullName: 'Ana Wompi',
       firstName: 'Ana',
@@ -272,8 +290,8 @@ describe('Wompi Ecommerce Integral Flows & Security (e2e)', () => {
       phone: '+50370000001',
       passwordHash: 'hash',
       isActive: true,
-    } as any)) as unknown as Customer;
-    customerB = (await customerRepo.save({
+    } as any);
+    customerB = await customerRepo.save({
       email: `wompi.e2e.b.${ts}@test.local`,
       fullName: 'Luis Tercero',
       firstName: 'Luis',
@@ -282,7 +300,7 @@ describe('Wompi Ecommerce Integral Flows & Security (e2e)', () => {
       phone: '+50370000002',
       passwordHash: 'hash',
       isActive: true,
-    } as any)) as unknown as Customer;
+    } as any);
 
     const jwtSecret = configService.get<string>('JWT_SECRET') || 'secret';
     customerAToken = jwtService.sign(
@@ -297,56 +315,64 @@ describe('Wompi Ecommerce Integral Flows & Security (e2e)', () => {
     const legalAcceptanceService = moduleFixture.get(LegalAcceptanceService);
     const currentVersions = await legalAcceptanceService.getCurrentVersions();
     legalAcceptances = [
-      { type: LegalDocType.TERMS, versionId: currentVersions.TERMS.versionId, accepted: true },
-      { type: LegalDocType.PRIVACY, versionId: currentVersions.PRIVACY.versionId, accepted: true },
+      {
+        type: LegalDocType.TERMS,
+        versionId: currentVersions.TERMS.versionId,
+        accepted: true,
+      },
+      {
+        type: LegalDocType.PRIVACY,
+        versionId: currentVersions.PRIVACY.versionId,
+        accepted: true,
+      },
     ];
     await legalAcceptanceService.recordCustomerAcceptances(
       customerA.id,
       legalAcceptances,
     );
 
-    branch = (await branchRepo.save({
+    branch = await branchRepo.save({
       name: `Sucursal E2E Wompi ${ts}`,
       code: `E2E-WMP-${ts % 10000}`,
       address: 'San Salvador',
       isActive: true,
       allowsPickup: true,
-    } as any)) as unknown as Branch;
+    } as any);
 
-    product = (await productRepo.save({
+    product = await productRepo.save({
       commercialName: `Producto Wompi E2E ${ts}`,
       description: 'Producto E2E Wompi',
       salePrice: 25.0,
       status: ProductStatus.ACTIVE,
       isPublished: true,
-    } as any)) as unknown as Product;
+    } as any);
 
-    inventory = (await inventoryRepo.save({
+    inventory = await inventoryRepo.save({
       productId: product.id,
       productName: product.commercialName,
       brand: 'Iris E2E',
       stock: 20,
-    } as any)) as unknown as Inventory;
+    } as any);
 
     product.inventoryId = inventory.id;
     await productRepo.save(product);
 
-    inventoryDetail = (await inventoryDetailRepo.save({
+    inventoryDetail = await inventoryDetailRepo.save({
       inventoryId: inventory.id,
       sku: `WMP-VAR-1-${ts}`,
       color: '#000000',
       size: 'M',
       stock: 20,
       unitCost: 10.0,
-    } as any)) as unknown as InventoryDetail;
+    } as any);
 
-    variant = (await variantRepo.save({
+    variant = await variantRepo.save({
       productId: product.id,
       inventoryDetailId: inventoryDetail.id,
       sku: `WMP-VAR-1-${ts}`,
       price: 25.0,
       isActive: true,
-    } as any)) as unknown as ProductVariantConfig;
+    } as any);
 
     const extraInventoryDetail = (await inventoryDetailRepo.save({
       inventoryId: inventory.id,
@@ -357,13 +383,13 @@ describe('Wompi Ecommerce Integral Flows & Security (e2e)', () => {
       unitCost: 8.0,
     } as any)) as unknown as InventoryDetail;
 
-    extraVariant = (await variantRepo.save({
+    extraVariant = await variantRepo.save({
       productId: product.id,
       inventoryDetailId: extraInventoryDetail.id,
       sku: `WMP-VAR-2-${ts}`,
       price: 15.0,
       isActive: true,
-    } as any)) as unknown as ProductVariantConfig;
+    } as any);
   });
 
   afterEach(async () => {
@@ -382,11 +408,15 @@ describe('Wompi Ecommerce Integral Flows & Security (e2e)', () => {
       await paymentRepo.delete({ orderId } as any).catch(() => undefined);
       await webhookRepo.delete({ orderId } as any).catch(() => undefined);
       await reservationRepo.delete({ orderId } as any).catch(() => undefined);
-      await movementRepo.delete({ referenceId: orderId } as any).catch(() => undefined);
+      await movementRepo
+        .delete({ referenceId: orderId } as any)
+        .catch(() => undefined);
       await orderRepo.delete({ id: orderId } as any).catch(() => undefined);
     }
     if (inventoryDetail?.id) {
-      await inventoryDetailRepo.delete({ id: inventoryDetail.id }).catch(() => undefined);
+      await inventoryDetailRepo
+        .delete({ id: inventoryDetail.id })
+        .catch(() => undefined);
     }
     if (inventory?.id) {
       await inventoryRepo.delete({ id: inventory.id }).catch(() => undefined);
@@ -404,7 +434,9 @@ describe('Wompi Ecommerce Integral Flows & Security (e2e)', () => {
       await branchRepo.delete({ id: branch.id }).catch(() => undefined);
     }
     if (customerA?.id) {
-      await cartRepo.delete({ customerId: customerA.id } as any).catch(() => undefined);
+      await cartRepo
+        .delete({ customerId: customerA.id } as any)
+        .catch(() => undefined);
       await customerRepo.delete({ id: customerA.id }).catch(() => undefined);
     }
     if (customerB?.id) {
@@ -416,7 +448,9 @@ describe('Wompi Ecommerce Integral Flows & Security (e2e)', () => {
   });
 
   it('1. Cliente registrado CART -> orden pendiente, reserva activa, sin Kardex OUT ni totalSpent ni vaciado de carrito', async () => {
-    const cart = (await cartRepo.save({ customerId: customerA.id } as any)) as unknown as Cart;
+    const cart = (await cartRepo.save({
+      customerId: customerA.id,
+    } as any)) as unknown as Cart;
     await cartItemRepo.save({
       cartId: cart.id,
       productId: product.id,
@@ -429,7 +463,7 @@ describe('Wompi Ecommerce Integral Flows & Security (e2e)', () => {
       idEnlace: 1001,
       urlEnlace: 'https://checkout.wompi.sv/link/1001',
       estaProductivo: false,
-    } as any);
+    });
 
     const idemKey = crypto.randomUUID();
     const res = await request(app.getHttpServer())
@@ -457,7 +491,9 @@ describe('Wompi Ecommerce Integral Flows & Security (e2e)', () => {
     expect(order).toBeDefined();
     createdOrderIds.push(order!.id);
 
-    const payment = await paymentRepo.findOne({ where: { orderId: order!.id } });
+    const payment = await paymentRepo.findOne({
+      where: { orderId: order!.id },
+    });
     expect(payment?.status).toBe(PaymentStatus.PENDING);
 
     const activeRes = await reservationRepo.find({
@@ -470,10 +506,14 @@ describe('Wompi Ecommerce Integral Flows & Security (e2e)', () => {
     });
     expect(outMovements).toHaveLength(0);
 
-    const reloadedCustomer = await customerRepo.findOne({ where: { id: customerA.id } });
+    const reloadedCustomer = await customerRepo.findOne({
+      where: { id: customerA.id },
+    });
     expect(Number(reloadedCustomer?.totalSpent || 0)).toBe(0);
 
-    const remainingCartItems = await cartItemRepo.find({ where: { cartId: cart.id } });
+    const remainingCartItems = await cartItemRepo.find({
+      where: { cartId: cart.id },
+    });
     expect(remainingCartItems).toHaveLength(1);
   });
 
@@ -482,7 +522,7 @@ describe('Wompi Ecommerce Integral Flows & Security (e2e)', () => {
       idEnlace: 1002,
       urlEnlace: 'https://checkout.wompi.sv/link/1002',
       estaProductivo: false,
-    } as any);
+    });
 
     const res = await request(app.getHttpServer())
       .post('/api/v1/orders/checkout')
@@ -503,7 +543,9 @@ describe('Wompi Ecommerce Integral Flows & Security (e2e)', () => {
         legalAcceptances,
       });
     if (res.status !== HttpStatus.CREATED) {
-      throw new Error(`Guest checkout failed (${res.status}): ${JSON.stringify(res.body)}`);
+      throw new Error(
+        `Guest checkout failed (${res.status}): ${JSON.stringify(res.body)}`,
+      );
     }
 
     const { orderNumber, guestOrderAccessToken } = res.body.data;
@@ -521,16 +563,22 @@ describe('Wompi Ecommerce Integral Flows & Security (e2e)', () => {
       .get(`/api/v1/payments/wompi/status/${orderNumber}`)
       .set('Authorization', `Bearer ${customerBToken}`)
       .expect((r) => {
-        expect([HttpStatus.FORBIDDEN, HttpStatus.NOT_FOUND]).toContain(r.status);
+        expect([HttpStatus.FORBIDDEN, HttpStatus.NOT_FOUND]).toContain(
+          r.status,
+        );
       });
   });
 
   it('3. Timeout ambiguo (UNKNOWN) en createLink + replay idempotente -> sin orden duplicada ni doble POST /EnlacePago', async () => {
     wompiHttpMock.createEnlacePago.mockRejectedValueOnce(
-      new WompiApiError(WompiApiErrorCode.WOMPI_TIMEOUT, 'Timeout ambiguo en POST /EnlacePago', {
-        retryable: false,
-        ambiguous: true,
-      }),
+      new WompiApiError(
+        WompiApiErrorCode.WOMPI_TIMEOUT,
+        'Timeout ambiguo en POST /EnlacePago',
+        {
+          retryable: false,
+          ambiguous: true,
+        },
+      ),
     );
 
     const idemKey = crypto.randomUUID();
@@ -576,7 +624,9 @@ describe('Wompi Ecommerce Integral Flows & Security (e2e)', () => {
   });
 
   it('4. Webhook válido + duplicado -> 1 consumo de reserva, 1 Kardex OUT, 1 suma totalSpent y limpieza selectiva de carrito', async () => {
-    const cart = await cartRepo.findOne({ where: { customerId: customerA.id } });
+    const cart = await cartRepo.findOne({
+      where: { customerId: customerA.id },
+    });
     if (cart) {
       await cartItemRepo.save({
         cartId: cart.id,
@@ -611,7 +661,7 @@ describe('Wompi Ecommerce Integral Flows & Security (e2e)', () => {
       idAplicativo: '11111111-1111-4111-8111-111111111111',
       idEnlace: Number(attempt!.externalLinkId),
       identificadorEnlaceComercio: attempt!.merchantReference,
-    } as any);
+    });
 
     const webhookPayload = JSON.stringify({
       IdTransaccion: txId,
@@ -641,7 +691,9 @@ describe('Wompi Ecommerce Integral Flows & Security (e2e)', () => {
 
     await webhookProcessor.processDueEventsBatch();
 
-    const payment = await paymentRepo.findOne({ where: { orderId: order!.id } });
+    const payment = await paymentRepo.findOne({
+      where: { orderId: order!.id },
+    });
     expect(payment?.status).toBe(PaymentStatus.APPROVED);
 
     const consumedRes = await reservationRepo.find({
@@ -654,12 +706,16 @@ describe('Wompi Ecommerce Integral Flows & Security (e2e)', () => {
     });
     expect(outMovements).toHaveLength(1);
 
-    const updatedCustomer = await customerRepo.findOne({ where: { id: customerA.id } });
+    const updatedCustomer = await customerRepo.findOne({
+      where: { id: customerA.id },
+    });
     expect(Number(updatedCustomer?.totalSpent || 0)).toBeGreaterThan(0);
 
     if (cart) {
       const remaining = await cartItemRepo.find({ where: { cartId: cart.id } });
-      expect(remaining.some((item) => item.variantId === extraVariant.id)).toBe(true);
+      expect(remaining.some((item) => item.variantId === extraVariant.id)).toBe(
+        true,
+      );
     }
 
     // Reintento concurrente sobre orden ya aprobada -> bloqueado sin nuevo enlace
@@ -673,15 +729,21 @@ describe('Wompi Ecommerce Integral Flows & Security (e2e)', () => {
   });
 
   it('5. Comprobante PENDING, READY y FAILED -> descarga autorizada y pago APPROVED intacto ante fallo', async () => {
-    const order = await orderRepo.findOne({ where: { id: createdOrderIds[0] } });
-    const payment = await paymentRepo.findOne({ where: { orderId: order!.id } });
+    const order = await orderRepo.findOne({
+      where: { id: createdOrderIds[0] },
+    });
+    const payment = await paymentRepo.findOne({
+      where: { orderId: order!.id },
+    });
     const attempt = await attemptRepo.findOne({
       where: { paymentId: payment!.id },
       order: { attemptNumber: 'DESC' },
     });
 
     // Fallo de recibo deja Payment APPROVED intacto
-    wompiProviderMock.getReceipt.mockRejectedValueOnce(new Error('Comprobante temporalmente caido'));
+    wompiProviderMock.getReceipt.mockRejectedValueOnce(
+      new Error('Comprobante temporalmente caido'),
+    );
     await receiptWorker.handleApprovedOutboxEvent({
       orderId: order!.id,
       paymentId: attempt!.paymentId,
@@ -694,7 +756,9 @@ describe('Wompi Ecommerce Integral Flows & Security (e2e)', () => {
       verifiedAt: new Date().toISOString(),
     });
 
-    const paymentAfterFail = await paymentRepo.findOne({ where: { orderId: order!.id } });
+    const paymentAfterFail = await paymentRepo.findOne({
+      where: { orderId: order!.id },
+    });
     expect(paymentAfterFail?.status).toBe(PaymentStatus.APPROVED);
 
     await request(app.getHttpServer())
@@ -703,7 +767,9 @@ describe('Wompi Ecommerce Integral Flows & Security (e2e)', () => {
       .expect((r) => expect([404, 409, 422]).toContain(r.status));
 
     // Reintento exitoso -> READY y descarga autorizada, bloqueado para tercero
-    const pdfBytes = Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF');
+    const pdfBytes = Buffer.from(
+      '%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF',
+    );
     wompiProviderMock.getReceipt.mockResolvedValueOnce({
       content: pdfBytes,
       mimeType: 'application/pdf',
@@ -713,7 +779,9 @@ describe('Wompi Ecommerce Integral Flows & Security (e2e)', () => {
 
     await receiptWorker.processPendingRecoveryBatch();
 
-    const readyReceipt = await receiptRepo.findOne({ where: { orderId: order!.id } });
+    const readyReceipt = await receiptRepo.findOne({
+      where: { orderId: order!.id },
+    });
     if (readyReceipt && readyReceipt.status === PaymentReceiptStatus.READY) {
       await request(app.getHttpServer())
         .get(`/api/v1/orders/${order!.id}/receipt`)
@@ -734,11 +802,15 @@ describe('Wompi Ecommerce Integral Flows & Security (e2e)', () => {
 
   it('6. Enlace rechazado (4xx definitivo) -> FAILED sin paymentUrl y libera reservas activas', async () => {
     wompiHttpMock.createEnlacePago.mockRejectedValueOnce(
-      new WompiApiError(WompiApiErrorCode.WOMPI_BAD_REQUEST, 'Payload rechazado por Wompi', {
-        statusCode: 400,
-        retryable: false,
-        ambiguous: false,
-      }),
+      new WompiApiError(
+        WompiApiErrorCode.WOMPI_BAD_REQUEST,
+        'Payload rechazado por Wompi',
+        {
+          statusCode: 400,
+          retryable: false,
+          ambiguous: false,
+        },
+      ),
     );
 
     const res = await request(app.getHttpServer())
@@ -781,7 +853,7 @@ describe('Wompi Ecommerce Integral Flows & Security (e2e)', () => {
       idEnlace: 1007,
       urlEnlace: 'https://checkout.wompi.sv/link/1007',
       estaProductivo: false,
-    } as any);
+    });
 
     const res = await request(app.getHttpServer())
       .post('/api/v1/orders/checkout')
@@ -809,7 +881,9 @@ describe('Wompi Ecommerce Integral Flows & Security (e2e)', () => {
     expect(order).toBeDefined();
     createdOrderIds.push(order!.id);
 
-    const payment = await paymentRepo.findOne({ where: { orderId: order!.id } });
+    const payment = await paymentRepo.findOne({
+      where: { orderId: order!.id },
+    });
     const attempt = await attemptRepo.findOne({
       where: { paymentId: payment!.id },
       order: { attemptNumber: 'DESC' },
@@ -817,7 +891,9 @@ describe('Wompi Ecommerce Integral Flows & Security (e2e)', () => {
 
     await attemptRepo.update(
       { id: attempt!.id },
-      { nextReconcileAt: new Date(Date.now() - 5_000) } as any,
+      {
+        nextReconcileAt: new Date(Date.now() - 5_000),
+      },
     );
 
     const txId = `tx-wmp-rec-${Math.floor(100000 + Math.random() * 900000)}`;
@@ -849,13 +925,15 @@ describe('Wompi Ecommerce Integral Flows & Security (e2e)', () => {
       idAplicativo: '11111111-1111-4111-8111-111111111111',
       idEnlace: Number(attempt!.externalLinkId),
       identificadorEnlaceComercio: attempt!.merchantReference,
-    } as any);
+    });
 
     await reconciliationScheduler.runReconciliationCycle({
       now: new Date(Date.now() + 2 * 60 * 1000),
     });
 
-    const updatedPayment = await paymentRepo.findOne({ where: { orderId: order!.id } });
+    const updatedPayment = await paymentRepo.findOne({
+      where: { orderId: order!.id },
+    });
     expect(updatedPayment?.status).toBe(PaymentStatus.APPROVED);
 
     const outMovements = await movementRepo.find({
@@ -869,7 +947,7 @@ describe('Wompi Ecommerce Integral Flows & Security (e2e)', () => {
       idEnlace: 1008,
       urlEnlace: 'https://checkout.wompi.sv/link/1008',
       estaProductivo: false,
-    } as any);
+    });
 
     const res = await request(app.getHttpServer())
       .post('/api/v1/orders/checkout')
@@ -897,7 +975,9 @@ describe('Wompi Ecommerce Integral Flows & Security (e2e)', () => {
     expect(order).toBeDefined();
     createdOrderIds.push(order!.id);
 
-    const payment = await paymentRepo.findOne({ where: { orderId: order!.id } });
+    const payment = await paymentRepo.findOne({
+      where: { orderId: order!.id },
+    });
     const attempt = await attemptRepo.findOne({
       where: { paymentId: payment!.id },
       order: { attemptNumber: 'DESC' },

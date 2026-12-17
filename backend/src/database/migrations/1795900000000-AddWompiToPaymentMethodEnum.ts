@@ -11,9 +11,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  * deben confirmarse antes de referenciarse en DML/índices posteriores.
  * Ejecutar siempre las migraciones con `--transaction each` (`pnpm run migration:run`).
  */
-export class AddWompiToPaymentMethodEnum1795900000000
-  implements MigrationInterface
-{
+export class AddWompiToPaymentMethodEnum1795900000000 implements MigrationInterface {
   name = 'AddWompiToPaymentMethodEnum1795900000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {

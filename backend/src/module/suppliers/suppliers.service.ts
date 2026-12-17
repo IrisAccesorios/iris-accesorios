@@ -146,14 +146,17 @@ export class SuppliersService {
     const payload: Partial<Supplier> = {
       name: normalizedName,
       contactName:
-        this.sanitizeOptionalField('contactName', createSupplierDto.contactName) ??
-        null,
+        this.sanitizeOptionalField(
+          'contactName',
+          createSupplierDto.contactName,
+        ) ?? null,
       phone:
         this.sanitizeOptionalField('phone', createSupplierDto.phone) ?? null,
       email:
         this.sanitizeOptionalField('email', createSupplierDto.email) ?? null,
       address:
-        this.sanitizeOptionalField('address', createSupplierDto.address) ?? null,
+        this.sanitizeOptionalField('address', createSupplierDto.address) ??
+        null,
       nrc: this.sanitizeOptionalField('nrc', createSupplierDto.nrc) ?? null,
       taxpayerType:
         this.sanitizeOptionalField(

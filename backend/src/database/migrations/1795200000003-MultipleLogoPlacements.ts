@@ -37,11 +37,19 @@ export class MultipleLogoPlacements1795200000003 implements MigrationInterface {
     const extras: Array<{ placement: string }> = await queryRunner.query(`
       SELECT "placement" FROM "content_logo_config" WHERE "placement" != 'store_header' LIMIT 1`);
     if (extras.length) {
-      throw new Error('No se puede revertir logos múltiples sin perder configuraciones erp/store_footer');
+      throw new Error(
+        'No se puede revertir logos múltiples sin perder configuraciones erp/store_footer',
+      );
     }
-    await queryRunner.query('ALTER TABLE "content_logo_config" DROP CONSTRAINT IF EXISTS "CHK_logo_placement"');
+    await queryRunner.query(
+      'ALTER TABLE "content_logo_config" DROP CONSTRAINT IF EXISTS "CHK_logo_placement"',
+    );
     await queryRunner.query('DROP INDEX IF EXISTS "uq_logo_placement"');
-    await queryRunner.query('ALTER TABLE "content_logo_config" DROP COLUMN IF EXISTS "placement"');
-    await queryRunner.query('CREATE UNIQUE INDEX IF NOT EXISTS "uq_logo_singleton" ON "content_logo_config" ("singleton_key")');
+    await queryRunner.query(
+      'ALTER TABLE "content_logo_config" DROP COLUMN IF EXISTS "placement"',
+    );
+    await queryRunner.query(
+      'CREATE UNIQUE INDEX IF NOT EXISTS "uq_logo_singleton" ON "content_logo_config" ("singleton_key")',
+    );
   }
 }

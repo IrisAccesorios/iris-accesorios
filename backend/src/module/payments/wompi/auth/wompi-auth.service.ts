@@ -160,7 +160,9 @@ export class WompiAuthService {
    */
   public async executeWithBearerToken<T>(
     operation: (authorizationHeader: string, accessToken: string) => Promise<T>,
-    isUnauthorizedError: (error: unknown) => boolean = defaultIsUnauthorizedError,
+    isUnauthorizedError: (
+      error: unknown,
+    ) => boolean = defaultIsUnauthorizedError,
   ): Promise<T> {
     const firstToken = await this.getAccessToken();
     try {
@@ -246,13 +248,14 @@ export class WompiAuthService {
 
     if (!this.inFlightTokenPromise) {
       const epochAtStart = this.cacheEpoch;
-      this.inFlightTokenPromise = this.requestNewToken(fingerprint, epochAtStart).finally(
-        () => {
-          if (this.cacheEpoch === epochAtStart) {
-            this.inFlightTokenPromise = null;
-          }
-        },
-      );
+      this.inFlightTokenPromise = this.requestNewToken(
+        fingerprint,
+        epochAtStart,
+      ).finally(() => {
+        if (this.cacheEpoch === epochAtStart) {
+          this.inFlightTokenPromise = null;
+        }
+      });
     }
 
     return this.inFlightTokenPromise;
@@ -342,7 +345,10 @@ export class WompiAuthService {
       throw new WompiAuthError(
         WompiAuthErrorCode.WOMPI_AUTH_UNAVAILABLE,
         `El servidor OAuth de Wompi respondió con estado HTTP inesperado (${response.status}).`,
-        { httpStatus: response.status, retryable: response.status >= 500 || response.status === 429 },
+        {
+          httpStatus: response.status,
+          retryable: response.status >= 500 || response.status === 429,
+        },
       );
     }
 

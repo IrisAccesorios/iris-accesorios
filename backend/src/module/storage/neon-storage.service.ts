@@ -1,4 +1,10 @@
-import { BadRequestException, ForbiddenException, Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  Logger,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
 import { Readable } from 'node:stream';
@@ -22,7 +28,9 @@ export class NeonStorageService {
   constructor(private readonly config: ConfigService) {
     const endpoint = this.config.get<string>('AWS_ENDPOINT_URL_S3')?.trim();
     const accessKeyId = this.config.get<string>('AWS_ACCESS_KEY_ID')?.trim();
-    const secretAccessKey = this.config.get<string>('AWS_SECRET_ACCESS_KEY')?.trim();
+    const secretAccessKey = this.config
+      .get<string>('AWS_SECRET_ACCESS_KEY')
+      ?.trim();
     this.bucket = this.config.get<string>('AWS_S3_BUCKET', 'assets').trim();
     if (!endpoint || !accessKeyId || !secretAccessKey || !this.bucket) {
       throw new Error(
@@ -42,9 +50,12 @@ export class NeonStorageService {
   normalizeKey(key: string): string {
     const normalized = key.replace(/^\/+/, '');
     if (
-      !normalized || normalized.length > 1024 ||
+      !normalized ||
+      normalized.length > 1024 ||
       /[\\\x00-\x1f\x7f?#]/.test(normalized) ||
-      normalized.split('/').some((part) => !part || part === '.' || part === '..')
+      normalized
+        .split('/')
+        .some((part) => !part || part === '.' || part === '..')
     ) {
       throw new BadRequestException('Ruta de archivo no válida');
     }
@@ -65,12 +76,16 @@ export class NeonStorageService {
       !normalized ||
       normalized.length > 512 ||
       /[\\\x00-\x1f\x7f?#]/.test(normalized) ||
-      normalized.split('/').some((part) => !part || part === '.' || part === '..')
+      normalized
+        .split('/')
+        .some((part) => !part || part === '.' || part === '..')
     ) {
       throw new BadRequestException('Ruta privada de archivo no válida');
     }
     if (!/^private\/wompi-receipts\//.test(normalized)) {
-      throw new ForbiddenException('Prefijo privado de comprobantes no permitido');
+      throw new ForbiddenException(
+        'Prefijo privado de comprobantes no permitido',
+      );
     }
     return normalized;
   }
@@ -81,47 +96,69 @@ export class NeonStorageService {
     return `${UrlUtil.getBaseUrl()}/uploads/${encoded}`;
   }
 
-  async upload(buffer: Buffer, key: string, contentType: string): Promise<string> {
+  async upload(
+    buffer: Buffer,
+    key: string,
+    contentType: string,
+  ): Promise<string> {
     const validKey = this.normalizeKey(key);
     if (!buffer?.length) throw new BadRequestException('El archivo está vacío');
     try {
-      await this.s3.send(new PutObjectCommand({
-        Bucket: this.bucket,
-        Key: validKey,
-        Body: buffer,
-        ContentType: contentType || 'application/octet-stream',
-        ContentDisposition: 'inline',
-        CacheControl: 'public, max-age=86400',
-      }));
+      await this.s3.send(
+        new PutObjectCommand({
+          Bucket: this.bucket,
+          Key: validKey,
+          Body: buffer,
+          ContentType: contentType || 'application/octet-stream',
+          ContentDisposition: 'inline',
+          CacheControl: 'public, max-age=86400',
+        }),
+      );
       return this.getPublicUrl(validKey);
     } catch (error) {
-      this.logger.error(`No se pudo subir ${validKey} a Neon`, error instanceof Error ? error.stack : String(error));
-      throw new ServiceUnavailableException('No se pudo almacenar el archivo en Neon Storage');
+      this.logger.error(
+        `No se pudo subir ${validKey} a Neon`,
+        error instanceof Error ? error.stack : String(error),
+      );
+      throw new ServiceUnavailableException(
+        'No se pudo almacenar el archivo en Neon Storage',
+      );
     }
   }
 
   async getObject(key: string, range?: string) {
-    return this.s3.send(new GetObjectCommand({
-      Bucket: this.bucket,
-      Key: this.normalizeKey(key),
-      ...(range ? { Range: range } : {}),
-    }));
+    return this.s3.send(
+      new GetObjectCommand({
+        Bucket: this.bucket,
+        Key: this.normalizeKey(key),
+        ...(range ? { Range: range } : {}),
+      }),
+    );
   }
 
   /** Descarga directa temporal de un objeto privado (útil para integraciones futuras). */
-  async getSignedDownloadUrl(key: string, expiresInSeconds = 900): Promise<string> {
+  async getSignedDownloadUrl(
+    key: string,
+    expiresInSeconds = 900,
+  ): Promise<string> {
     const seconds = Math.min(Math.max(expiresInSeconds, 60), 3600);
-    return getSignedUrl(this.s3, new GetObjectCommand({
-      Bucket: this.bucket,
-      Key: this.normalizeKey(key),
-    }), { expiresIn: seconds });
+    return getSignedUrl(
+      this.s3,
+      new GetObjectCommand({
+        Bucket: this.bucket,
+        Key: this.normalizeKey(key),
+      }),
+      { expiresIn: seconds },
+    );
   }
 
   async headObject(key: string) {
-    return this.s3.send(new HeadObjectCommand({
-      Bucket: this.bucket,
-      Key: this.normalizeKey(key),
-    }));
+    return this.s3.send(
+      new HeadObjectCommand({
+        Bucket: this.bucket,
+        Key: this.normalizeKey(key),
+      }),
+    );
   }
 
   /** Sube un comprobante al prefijo privado sin ACL pública ni URL pública. */
@@ -129,13 +166,20 @@ export class NeonStorageService {
     buffer: Buffer,
     key: string,
     contentType: string,
-  ): Promise<{ storageKey: string; sha256: string; fileSize: number; contentType: string }> {
+  ): Promise<{
+    storageKey: string;
+    sha256: string;
+    fileSize: number;
+    contentType: string;
+  }> {
     const validKey = this.normalizePrivateKey(key);
     if (!buffer?.length) {
       throw new BadRequestException('El archivo privado está vacío');
     }
     const sha256 = crypto.createHash('sha256').update(buffer).digest('hex');
-    const sse = this.config.get<string>('AWS_S3_SERVER_SIDE_ENCRYPTION')?.trim();
+    const sse = this.config
+      .get<string>('AWS_S3_SERVER_SIDE_ENCRYPTION')
+      ?.trim();
 
     try {
       await this.s3.send(
@@ -246,15 +290,23 @@ export class NeonStorageService {
   }
 
   async delete(key: string): Promise<void> {
-    await this.s3.send(new DeleteObjectCommand({
-      Bucket: this.bucket,
-      Key: this.normalizeKey(key),
-    }));
+    await this.s3.send(
+      new DeleteObjectCommand({
+        Bucket: this.bucket,
+        Key: this.normalizeKey(key),
+      }),
+    );
   }
 
   isNotFound(error: unknown): boolean {
-    const e = error as { name?: string; $metadata?: { httpStatusCode?: number } } | null;
-    return e?.$metadata?.httpStatusCode === 404 ||
-      e?.name === 'NoSuchKey' || e?.name === 'NotFound';
+    const e = error as {
+      name?: string;
+      $metadata?: { httpStatusCode?: number };
+    } | null;
+    return (
+      e?.$metadata?.httpStatusCode === 404 ||
+      e?.name === 'NoSuchKey' ||
+      e?.name === 'NotFound'
+    );
   }
 }

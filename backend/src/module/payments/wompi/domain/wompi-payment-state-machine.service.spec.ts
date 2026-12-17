@@ -139,7 +139,11 @@ describe('WompiPaymentStateMachineService (BE-WOMPI-10)', () => {
 
     for (const origin of forbiddenOrigins) {
       try {
-        service.evaluateVerifiedApproval(baseSnapshot(), origin, baseEvidence());
+        service.evaluateVerifiedApproval(
+          baseSnapshot(),
+          origin,
+          baseEvidence(),
+        );
         fail(`Debió rechazar origen ${origin}`);
       } catch (err) {
         expect(err).toBeInstanceOf(WompiDomainException);

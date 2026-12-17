@@ -64,36 +64,36 @@ describe('OrderStateTransitionService', () => {
 
     it('debe resolver CLIENTE cuando el actor posee tipo CUSTOMER o rol CLIENTE', () => {
       expect(service.resolveActorRole({ type: 'CUSTOMER' })).toBe('CLIENTE');
-      expect(
-        service.resolveActorRole({ roles: [{ name: 'CLIENTE' }] }),
-      ).toBe('CLIENTE');
+      expect(service.resolveActorRole({ roles: [{ name: 'CLIENTE' }] })).toBe(
+        'CLIENTE',
+      );
     });
 
     it('debe resolver ADMIN si posee rol administrativo o permiso orders:update', () => {
       expect(
         service.resolveActorRole({ roles: [{ name: 'SUPERADMIN' }] }),
       ).toBe('ADMIN');
-      expect(
-        service.resolveActorRole({ permissions: ['orders:update'] }),
-      ).toBe('ADMIN');
+      expect(service.resolveActorRole({ permissions: ['orders:update'] })).toBe(
+        'ADMIN',
+      );
     });
 
     it('debe resolver CAJERO si posee rol de caja o ventas', () => {
-      expect(
-        service.resolveActorRole({ roles: [{ name: 'CAJERO' }] }),
-      ).toBe('CAJERO');
+      expect(service.resolveActorRole({ roles: [{ name: 'CAJERO' }] })).toBe(
+        'CAJERO',
+      );
     });
 
     it('debe resolver BODEGA si posee rol de almacen o bodega', () => {
-      expect(
-        service.resolveActorRole({ roles: [{ name: 'BODEGA' }] }),
-      ).toBe('BODEGA');
+      expect(service.resolveActorRole({ roles: [{ name: 'BODEGA' }] })).toBe(
+        'BODEGA',
+      );
     });
 
     it('debe resolver OTHER para cualquier rol no mapeado', () => {
-      expect(
-        service.resolveActorRole({ roles: [{ name: 'AUDITOR' }] }),
-      ).toBe('OTHER');
+      expect(service.resolveActorRole({ roles: [{ name: 'AUDITOR' }] })).toBe(
+        'OTHER',
+      );
     });
   });
 

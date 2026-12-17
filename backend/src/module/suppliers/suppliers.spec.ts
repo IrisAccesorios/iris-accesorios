@@ -244,9 +244,9 @@ describe('Suppliers Module — FE-02 (Datos fiscales y semántica PATCH)', () =>
       id: 'dup-id',
       name: 'Proveedor Válido',
     });
-    await expect(
-      service.create({ name: 'Proveedor Válido' }),
-    ).rejects.toThrow(ConflictException);
+    await expect(service.create({ name: 'Proveedor Válido' })).rejects.toThrow(
+      ConflictException,
+    );
   });
 
   it('migración AddFiscalFieldsToSuppliers1795700000000 es incremental y reversible', async () => {
@@ -262,7 +262,9 @@ describe('Suppliers Module — FE-02 (Datos fiscales y semántica PATCH)', () =>
     expect(queries[0]).toContain('ADD COLUMN IF NOT EXISTS "nrc"');
     expect(queries[0]).toContain('ADD COLUMN IF NOT EXISTS "taxpayer_type"');
     expect(queries[0]).toContain('ADD COLUMN IF NOT EXISTS "nit"');
-    expect(queries[0]).toContain('ADD COLUMN IF NOT EXISTS "economic_activity"');
+    expect(queries[0]).toContain(
+      'ADD COLUMN IF NOT EXISTS "economic_activity"',
+    );
 
     await migration.down(qr as any);
     expect(queries[1]).toContain('DROP COLUMN IF EXISTS "nrc"');
@@ -322,7 +324,10 @@ describe('Suppliers Module — FE-03 (Acceso de lectura desde Compras)', () => {
         AuthorizationService,
         PermissionsGuard,
         { provide: getRepositoryToken(Supplier), useValue: supplierRepo },
-        { provide: getRepositoryToken(SupplierPurchase), useValue: purchaseRepo },
+        {
+          provide: getRepositoryToken(SupplierPurchase),
+          useValue: purchaseRepo,
+        },
       ],
     })
       .overrideGuard(JwtAuthGuard)

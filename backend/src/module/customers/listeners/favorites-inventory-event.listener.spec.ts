@@ -132,9 +132,11 @@ describe('FavoritesInventoryEventListener', () => {
   });
 
   it('debe operar con seguridad si el publisher no está inyectado (tolerancia a fallos)', () => {
-    const safeListener = new FavoritesInventoryEventListener(cacheService, undefined);
+    const safeListener = new FavoritesInventoryEventListener(
+      cacheService,
+      undefined,
+    );
     expect(() => safeListener.onModuleInit()).not.toThrow();
     expect(() => safeListener.onModuleDestroy()).not.toThrow();
   });
 });
-

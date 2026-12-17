@@ -177,7 +177,8 @@ export class ContentServicesAdminController {
   })
   @ApiResponse({
     status: 500,
-    description: 'Error interno en el servidor durante el reordenamiento transaccional.',
+    description:
+      'Error interno en el servidor durante el reordenamiento transaccional.',
   })
   async reorder(@Body() dto: ReorderServicesDto, @Req() req: any) {
     const userContext = this.extractUserContext(req);
@@ -235,7 +236,12 @@ export class ContentServicesAdminController {
     @UploadedFile() file?: Express.Multer.File,
     @Req() req?: any,
   ) {
-    if (dto.removeImage === true && file && file.buffer && file.buffer.length > 0) {
+    if (
+      dto.removeImage === true &&
+      file &&
+      file.buffer &&
+      file.buffer.length > 0
+    ) {
       throw new BadRequestException(
         'No se puede enviar un archivo de imagen y solicitar su remoción al mismo tiempo',
       );
@@ -266,8 +272,7 @@ export class ContentServicesAdminController {
   })
   @ApiResponse({
     status: 200,
-    description:
-      'Servicio eliminado y posiciones recompactadas exitosamente.',
+    description: 'Servicio eliminado y posiciones recompactadas exitosamente.',
   })
   @ApiResponse({
     status: 400,

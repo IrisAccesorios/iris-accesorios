@@ -1,4 +1,10 @@
-import { Controller, Get, Param, UsePipes, ValidationPipe } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Param,
+  UsePipes,
+  ValidationPipe,
+} from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ContentLogoService } from '../services/content-logo.service';
 import {
@@ -19,10 +25,15 @@ export class ContentLogoPublicController {
   constructor(private readonly contentLogoService: ContentLogoService) {}
 
   @Get(':placement')
-  @ApiOperation({ summary: 'Consultar logo ERP, header o footer, con fallback declarado' })
+  @ApiOperation({
+    summary: 'Consultar logo ERP, header o footer, con fallback declarado',
+  })
   async getPublicLogoByPlacement(@Param('placement') placement: string) {
-    const state = await this.contentLogoService.getResolvedLogoConfig(placement);
-    return ContentLogoEnvelopeDto.wrap(ContentLogoPublicResponseDto.fromResolved(state));
+    const state =
+      await this.contentLogoService.getResolvedLogoConfig(placement);
+    return ContentLogoEnvelopeDto.wrap(
+      ContentLogoPublicResponseDto.fromResolved(state),
+    );
   }
 
   @Get()

@@ -8,9 +8,13 @@ import {
 import { LegalDocType } from '../dto/legal-acceptance.dto';
 
 @Entity('customer_legal_acceptances')
-@Index('uq_customer_legal_acceptance', ['customerId', 'documentType', 'versionId'], {
-  unique: true,
-})
+@Index(
+  'uq_customer_legal_acceptance',
+  ['customerId', 'documentType', 'versionId'],
+  {
+    unique: true,
+  },
+)
 @Index('idx_customer_legal_acceptance_customer', ['customerId'])
 export class CustomerLegalAcceptance {
   @PrimaryGeneratedColumn('uuid')

@@ -18,7 +18,10 @@ export function sanitizeWompiLogString(
   }
 
   // Tokens Bearer y parámetros sensibles en texto/URL/headers
-  out = out.replace(/Bearer\s+[A-Za-z0-9\-._~+/]+=*/gi, 'Bearer [REDACTED_TOKEN]');
+  out = out.replace(
+    /Bearer\s+[A-Za-z0-9\-._~+/]+=*/gi,
+    'Bearer [REDACTED_TOKEN]',
+  );
   out = out.replace(
     /(Authorization\s*[:=]\s*)(?!Bearer\s+\[REDACTED_TOKEN\])([^\s,;]+)/gi,
     '$1[REDACTED]',
@@ -67,10 +70,10 @@ export function sanitizeWompiLogPayload(
     return value;
   }
 
-  if (seen.has(value as object)) {
+  if (seen.has(value)) {
     return '[Circular]';
   }
-  seen.add(value as object);
+  seen.add(value);
 
   if (Array.isArray(value)) {
     return value.map((item) =>

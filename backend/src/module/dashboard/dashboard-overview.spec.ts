@@ -296,7 +296,10 @@ describe('DashboardOverview Automated Integration & Reactive Parity Suite (dashb
       providers: [
         DashboardOverviewService,
         DashboardPeriodService,
-        { provide: DATE_PROVIDER, useValue: new FixedDateProvider('2026-10-15T12:00:00.000Z') },
+        {
+          provide: DATE_PROVIDER,
+          useValue: new FixedDateProvider('2026-10-15T12:00:00.000Z'),
+        },
         ComparisonPeriodService,
         TopProductsService,
         SalesChannelsService,

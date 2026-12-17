@@ -130,8 +130,12 @@ export class WompiTransactionVerificationService {
         : null;
     let resolvedMerchantRef = tx.identificadorEnlaceComercio?.trim() || null;
 
-    if (!resolvedMerchantRef && (resolvedLinkId || input.paymentAttempt.externalLinkId)) {
-      const lookupLinkId = resolvedLinkId || String(input.paymentAttempt.externalLinkId);
+    if (
+      !resolvedMerchantRef &&
+      (resolvedLinkId || input.paymentAttempt.externalLinkId)
+    ) {
+      const lookupLinkId =
+        resolvedLinkId || String(input.paymentAttempt.externalLinkId);
       const linkDetails = await this.wompiHttp.getEnlacePago(lookupLinkId);
       resolvedLinkId = String(linkDetails.idEnlace);
       resolvedMerchantRef =
@@ -198,13 +202,14 @@ export class WompiTransactionVerificationService {
 
     if (!isApproved) {
       const lower = normalizedOutcome.toLowerCase();
-      const status: WompiTransactionStatus = lower.includes('declin') || lower.includes('rechaz')
-        ? 'DECLINED'
-        : lower.includes('anul') || lower.includes('void')
-          ? 'VOIDED'
-          : lower.includes('fall') || lower.includes('error')
-            ? 'ERROR'
-            : 'PENDING';
+      const status: WompiTransactionStatus =
+        lower.includes('declin') || lower.includes('rechaz')
+          ? 'DECLINED'
+          : lower.includes('anul') || lower.includes('void')
+            ? 'VOIDED'
+            : lower.includes('fall') || lower.includes('error')
+              ? 'ERROR'
+              : 'PENDING';
 
       return {
         approved: false,

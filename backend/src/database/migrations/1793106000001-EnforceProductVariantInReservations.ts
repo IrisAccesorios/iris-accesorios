@@ -1,8 +1,6 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class EnforceProductVariantInReservations1793106000001
-  implements MigrationInterface
-{
+export class EnforceProductVariantInReservations1793106000001 implements MigrationInterface {
   name = 'EnforceProductVariantInReservations1793106000001';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
@@ -99,7 +97,9 @@ export class EnforceProductVariantInReservations1793106000001
 
   public async down(queryRunner: QueryRunner): Promise<void> {
     // 1. Eliminar índices
-    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_inv_res_variant_status"`);
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "IDX_inv_res_variant_status"`,
+    );
     await queryRunner.query(
       `DROP INDEX IF EXISTS "IDX_inv_res_branch_variant_status"`,
     );

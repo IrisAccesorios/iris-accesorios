@@ -75,7 +75,12 @@ export class UpdateServiceDto {
   removeImage?: boolean;
 
   validateMultipartConflict(file?: Express.Multer.File): void {
-    if (this.removeImage === true && file && file.buffer && file.buffer.length > 0) {
+    if (
+      this.removeImage === true &&
+      file &&
+      file.buffer &&
+      file.buffer.length > 0
+    ) {
       throw new BadRequestException(
         'No se puede enviar un archivo de imagen y solicitar su remoción al mismo tiempo',
       );
@@ -94,7 +99,9 @@ export class UpdateServiceDto {
     const finalStatus = this.status ?? currentEntity.status;
     if (finalStatus === ContentServiceStatus.PUBLISHED) {
       const finalTitle =
-        this.title !== undefined ? this.title.trim() : currentEntity.title?.trim();
+        this.title !== undefined
+          ? this.title.trim()
+          : currentEntity.title?.trim();
       const finalDescription =
         this.description !== undefined
           ? this.description.trim()

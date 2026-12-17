@@ -144,7 +144,7 @@ export class WompiWebhookProcessorService
       for (const evt of claimed) {
         try {
           const links = this.eventHandler
-            ? (await this.eventHandler.handleEvent(evt)) ?? undefined
+            ? ((await this.eventHandler.handleEvent(evt)) ?? undefined)
             : undefined;
 
           await this.webhookEventRepository.markProcessed(

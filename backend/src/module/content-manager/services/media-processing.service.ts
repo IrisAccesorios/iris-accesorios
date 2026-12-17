@@ -84,7 +84,10 @@ export class MediaProcessingService {
 
     const resolvedMime = detectedMime ?? declaredMime;
     const originalName = MediaAssetUtil.sanitizeOriginalName(file.originalname);
-    const extension = MediaAssetUtil.deduceExtension(originalName, resolvedMime);
+    const extension = MediaAssetUtil.deduceExtension(
+      originalName,
+      resolvedMime,
+    );
     const storageKey = MediaAssetUtil.generateStorageKey(
       extension,
       options?.prefix,
@@ -95,7 +98,10 @@ export class MediaProcessingService {
 
     const dimensions = this.extractDimensions(file.buffer, resolvedMime);
 
-    if (options?.enforceDimensions && (!dimensions.width || !dimensions.height)) {
+    if (
+      options?.enforceDimensions &&
+      (!dimensions.width || !dimensions.height)
+    ) {
       throw new BadRequestException(
         'No se pudieron determinar las dimensiones válidas de la imagen proporcionada.',
       );
@@ -195,7 +201,10 @@ export class MediaProcessingService {
       return 'video/webm';
     }
 
-    const textPreview = buffer.slice(0, Math.min(buffer.length, 1024)).toString('utf8').trim();
+    const textPreview = buffer
+      .slice(0, Math.min(buffer.length, 1024))
+      .toString('utf8')
+      .trim();
     if (
       textPreview.startsWith('<svg') ||
       (textPreview.startsWith('<?xml') && textPreview.includes('<svg'))
@@ -285,9 +294,10 @@ export class MediaProcessingService {
     return { width: null, height: null };
   }
 
-  private extractJpegDimensions(
-    buffer: Buffer,
-  ): { width: number | null; height: number | null } {
+  private extractJpegDimensions(buffer: Buffer): {
+    width: number | null;
+    height: number | null;
+  } {
     let offset = 2;
     while (offset < buffer.length - 8) {
       if (buffer[offset] !== 0xff) {
@@ -315,9 +325,10 @@ export class MediaProcessingService {
     return { width: null, height: null };
   }
 
-  private extractWebpDimensions(
-    buffer: Buffer,
-  ): { width: number | null; height: number | null } {
+  private extractWebpDimensions(buffer: Buffer): {
+    width: number | null;
+    height: number | null;
+  } {
     const riff = buffer.toString('ascii', 0, 4);
     const webp = buffer.toString('ascii', 8, 12);
     if (riff !== 'RIFF' || webp !== 'WEBP') {

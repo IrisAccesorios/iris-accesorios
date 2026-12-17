@@ -23,13 +23,9 @@ import { PaymentReceiptStatus } from '../enums/payment-receipt-status.enum';
 )
 @Index('IDX_payment_receipts_payment_id', ['paymentId'])
 @Index('IDX_payment_receipts_order_id', ['orderId'])
-@Index(
-  'IDX_payment_receipts_pending_recovery',
-  ['status', 'nextAttemptAt'],
-  {
-    where: '"status" IN (\'PENDING\', \'FAILED\')',
-  },
-)
+@Index('IDX_payment_receipts_pending_recovery', ['status', 'nextAttemptAt'], {
+  where: "\"status\" IN ('PENDING', 'FAILED')",
+})
 @Check('CHK_payment_receipts_amount_positive', '"amount" > 0')
 @Check('CHK_payment_receipts_currency_usd', '"currency" = \'USD\'')
 @Check(

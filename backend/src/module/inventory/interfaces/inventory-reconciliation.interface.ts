@@ -36,4 +36,3 @@ export interface ReconciliationRepairResult {
   movements: InventoryMovement[];
   discrepancies: ReconciliationDiscrepancy[];
 }
-

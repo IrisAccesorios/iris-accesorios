@@ -9,7 +9,9 @@ import { NotificationEntity } from '../entities/notification.entity';
 
 describe('GET /unread Endpoint & Service Unit Tests', () => {
   let service: NotificationsService;
-  let mockNotificationsRepository: jest.Mocked<Partial<NotificationsRepository>>;
+  let mockNotificationsRepository: jest.Mocked<
+    Partial<NotificationsRepository>
+  >;
 
   const userAId = '550e8400-e29b-41d4-a716-446655440001';
   const userBId = '550e8400-e29b-41d4-a716-446655440002';
@@ -168,28 +170,34 @@ describe('GET /unread Endpoint & Service Unit Tests', () => {
     mockNotificationsRepository = {
       findAllPaginated: jest.fn<Promise<[NotificationEntity[], number]>, [any]>(
         async ({ userId, query }) => {
-        let filtered = dataset.filter((n) => !n.deletedAt);
+          let filtered = dataset.filter((n) => !n.deletedAt);
 
-        if (userId) {
-          filtered = filtered.filter((n) => n.userId === userId);
-        }
+          if (userId) {
+            filtered = filtered.filter((n) => n.userId === userId);
+          }
 
-        if (typeof query.isRead === 'boolean') {
-          filtered = filtered.filter((n) => n.isRead === query.isRead);
-        }
+          if (typeof query.isRead === 'boolean') {
+            filtered = filtered.filter((n) => n.isRead === query.isRead);
+          }
 
-        const sortOrder = query.sortOrder === 'ASC' ? 1 : -1;
-        filtered.sort((a, b) => (a.createdAt.getTime() - b.createdAt.getTime()) * sortOrder);
+          const sortOrder = query.sortOrder === 'ASC' ? 1 : -1;
+          filtered.sort(
+            (a, b) =>
+              (a.createdAt.getTime() - b.createdAt.getTime()) * sortOrder,
+          );
 
-        const page = query.page || 1;
-        const limit = query.limit || 5;
-        const total = filtered.length;
-        const paginated = filtered.slice((page - 1) * limit, page * limit);
+          const page = query.page || 1;
+          const limit = query.limit || 5;
+          const total = filtered.length;
+          const paginated = filtered.slice((page - 1) * limit, page * limit);
 
-        return [paginated, total];
-      }),
+          return [paginated, total];
+        },
+      ),
       countUnread: jest.fn(async (userId: string) => {
-        return dataset.filter((n) => n.userId === userId && !n.isRead && !n.deletedAt).length;
+        return dataset.filter(
+          (n) => n.userId === userId && !n.isRead && !n.deletedAt,
+        ).length;
       }),
     };
 
@@ -211,7 +219,12 @@ describe('GET /unread Endpoint & Service Unit Tests', () => {
   });
 
   it('1. Temporal Descending Order: should return unread notifications sorted by createdAt DESC', async () => {
-    const res = await service.findUnread(userAId, { page: 1, limit: 10, sortBy: 'createdAt', sortOrder: 'DESC' } as any);
+    const res = await service.findUnread(userAId, {
+      page: 1,
+      limit: 10,
+      sortBy: 'createdAt',
+      sortOrder: 'DESC',
+    } as any);
 
     expect(res.items.length).toBe(5);
     expect(res.items[0].id).toBe('notif-a3'); // Newest (12:00)
@@ -219,7 +232,12 @@ describe('GET /unread Endpoint & Service Unit Tests', () => {
   });
 
   it('2. Exact Limit Enforcement: should respect limit parameter (e.g. limit=3 returns max 3 items)', async () => {
-    const res = await service.findUnread(userAId, { page: 1, limit: 3, sortBy: 'createdAt', sortOrder: 'DESC' } as any);
+    const res = await service.findUnread(userAId, {
+      page: 1,
+      limit: 3,
+      sortBy: 'createdAt',
+      sortOrder: 'DESC',
+    } as any);
 
     expect(res.items.length).toBe(3);
     expect(res.meta.totalItems).toBe(5);
@@ -228,25 +246,37 @@ describe('GET /unread Endpoint & Service Unit Tests', () => {
   });
 
   it('3. Exclusion of Read Notifications: should exclude all records with isRead=true', async () => {
-    const res = await service.findUnread(userAId, { page: 1, limit: 10 } as any);
+    const res = await service.findUnread(userAId, {
+      page: 1,
+      limit: 10,
+    } as any);
     const containsRead = res.items.some((n) => n.id === 'notif-a6-read');
     expect(containsRead).toBe(false);
   });
 
   it('4. Soft Delete Exclusion: should exclude all records with deletedAt NOT NULL', async () => {
-    const res = await service.findUnread(userAId, { page: 1, limit: 10 } as any);
+    const res = await service.findUnread(userAId, {
+      page: 1,
+      limit: 10,
+    } as any);
     const containsDeleted = res.items.some((n) => n.id === 'notif-a7-deleted');
     expect(containsDeleted).toBe(false);
   });
 
   it('5. Multi-Tenant User Isolation: User A should receive 0 notifications belonging to User B', async () => {
-    const resA = await service.findUnread(userAId, { page: 1, limit: 10 } as any);
+    const resA = await service.findUnread(userAId, {
+      page: 1,
+      limit: 10,
+    } as any);
     const containsUserBNotif = resA.items.some((n) => n.userId === userBId);
     expect(containsUserBNotif).toBe(false);
   });
 
   it('6. Empty List: should return 200 OK with empty items array and total 0 for user with no unread notifications', async () => {
-    const res = await service.findUnread(emptyUserId, { page: 1, limit: 5 } as any);
+    const res = await service.findUnread(emptyUserId, {
+      page: 1,
+      limit: 5,
+    } as any);
 
     expect(res.items).toEqual([]);
     expect(res.meta.totalItems).toBe(0);

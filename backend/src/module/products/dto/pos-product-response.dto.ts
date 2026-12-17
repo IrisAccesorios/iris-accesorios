@@ -46,13 +46,17 @@ export class PosProductResponseDto {
   @ApiProperty({ description: 'Precio final de venta con IVA incluido' })
   salePrice!: number;
 
-  @ApiProperty({ description: 'Precio efectivo aplicando descuentos vigentes (IVA incluido)' })
+  @ApiProperty({
+    description: 'Precio efectivo aplicando descuentos vigentes (IVA incluido)',
+  })
   effectivePrice!: number;
 
   @ApiProperty({ enum: ProductStatus })
   status!: ProductStatus;
 
-  @ApiProperty({ description: 'Indica si el producto está publicado en e-commerce' })
+  @ApiProperty({
+    description: 'Indica si el producto está publicado en e-commerce',
+  })
   isPublished!: boolean;
 
   @ApiPropertyOptional()
@@ -90,7 +94,10 @@ export class PosProductResponseDto {
     dto.createdAt = product.createdAt;
 
     // Main image url (from product images or inventory mainImageUrl)
-    const firstImage = product.images && product.images.length > 0 ? product.images[0].imageUrl : null;
+    const firstImage =
+      product.images && product.images.length > 0
+        ? product.images[0].imageUrl
+        : null;
     dto.imageUrl = firstImage || product.inventory?.mainImageUrl || null;
 
     // Category
@@ -113,9 +120,12 @@ export class PosProductResponseDto {
       dto.variants = variantConfigs.map((vc) => {
         const detail = vc.inventoryDetail;
         const rawStock = detail ? Number(detail.stock) : 0;
-        const stock = detail && netStockMap && (netStockMap.has(detail.id) || netStockMap.has(vc.id))
-          ? (netStockMap.get(detail.id) ?? netStockMap.get(vc.id) ?? rawStock)
-          : rawStock;
+        const stock =
+          detail &&
+          netStockMap &&
+          (netStockMap.has(detail.id) || netStockMap.has(vc.id))
+            ? (netStockMap.get(detail.id) ?? netStockMap.get(vc.id) ?? rawStock)
+            : rawStock;
         return {
           id: vc.id,
           sku: detail?.sku ?? '',
@@ -128,16 +138,20 @@ export class PosProductResponseDto {
 
       // Stock is sum of variants or inventory stock
       dto.stock = dto.variants.reduce((sum, v) => sum + v.stock, 0);
-      
+
       // Top-level SKU is the SKU of the first variant if available
-      dto.sku = dto.variants.length > 0 && dto.variants[0].sku ? dto.variants[0].sku : null;
+      dto.sku =
+        dto.variants.length > 0 && dto.variants[0].sku
+          ? dto.variants[0].sku
+          : null;
     } else if (details.length > 0) {
       dto.hasVariants = true;
       dto.variants = details.map((d) => {
         const rawStock = Number(d.stock);
-        const stock = netStockMap && netStockMap.has(d.id)
-          ? (netStockMap.get(d.id) ?? rawStock)
-          : rawStock;
+        const stock =
+          netStockMap && netStockMap.has(d.id)
+            ? (netStockMap.get(d.id) ?? rawStock)
+            : rawStock;
         return {
           id: d.id,
           sku: d.sku,
@@ -152,10 +166,15 @@ export class PosProductResponseDto {
     } else {
       dto.hasVariants = false;
       dto.variants = [];
-      const rawStock = product.inventory ? Number(product.inventory.stock ?? 0) : 0;
-      dto.stock = product.inventory && netStockMap && netStockMap.has(product.inventory.id)
-        ? (netStockMap.get(product.inventory.id) ?? rawStock)
-        : rawStock;
+      const rawStock = product.inventory
+        ? Number(product.inventory.stock ?? 0)
+        : 0;
+      dto.stock =
+        product.inventory &&
+        netStockMap &&
+        netStockMap.has(product.inventory.id)
+          ? (netStockMap.get(product.inventory.id) ?? rawStock)
+          : rawStock;
       dto.sku = null;
     }
 

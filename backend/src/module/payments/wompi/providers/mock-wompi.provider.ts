@@ -39,7 +39,8 @@ export class MockWompiProvider implements WompiProvider {
     if (!reference) {
       throw new BadRequestException({
         code: 'WOMPI_MOCK_INVALID_REFERENCE',
-        message: 'La referencia de la orden es obligatoria para generar un enlace Wompi',
+        message:
+          'La referencia de la orden es obligatoria para generar un enlace Wompi',
       });
     }
 

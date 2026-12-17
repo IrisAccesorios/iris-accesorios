@@ -11,7 +11,8 @@ export class ContentServiceMediaDto {
   id!: string;
 
   @ApiProperty({
-    description: 'URL pública segura de CDN o almacenamiento para renderizar la imagen',
+    description:
+      'URL pública segura de CDN o almacenamiento para renderizar la imagen',
     example: 'https://cdn.example.com/content/services/service-1.png',
   })
   publicUrl!: string;

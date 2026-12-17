@@ -288,7 +288,9 @@ describe('AuthService (Pruebas Unitarias de Seguridad)', () => {
       expect(dbUser.failedLoginAttempts).toBe(0);
       expect(dbUser.tokenVersion).toBe(2);
       expect(await bcrypt.compare(oldPass, dbUser.passwordHash)).toBe(false);
-      expect(await bcrypt.compare(validNewPass, dbUser.passwordHash)).toBe(true);
+      expect(await bcrypt.compare(validNewPass, dbUser.passwordHash)).toBe(
+        true,
+      );
       expect(userRepository.save).toHaveBeenCalledWith(dbUser);
       expect(refreshTokenRepository.update).toHaveBeenCalledWith(
         { userId: mockUser.id, revoked: false },
@@ -671,7 +673,10 @@ describe('AuthService (Pruebas Unitarias de Seguridad)', () => {
         expect.any(Object),
       );
 
-      jwtService.verifyAsync.mockResolvedValue({ sub: 'emp-1', type: 'refresh' });
+      jwtService.verifyAsync.mockResolvedValue({
+        sub: 'emp-1',
+        type: 'refresh',
+      });
       refreshTokenRepository.findOneBy.mockResolvedValue({
         id: 'rt-1',
         userId: 'emp-1',
@@ -699,7 +704,10 @@ describe('AuthService (Pruebas Unitarias de Seguridad)', () => {
       };
       jwtService.signAsync.mockClear();
       await service.issueAccessToken(adminUser);
-      const adminPayload = jwtService.signAsync.mock.calls[0][0] as Record<string, any>;
+      const adminPayload = jwtService.signAsync.mock.calls[0][0] as Record<
+        string,
+        any
+      >;
       expect(adminPayload.branchId).toBeUndefined();
       expect(adminPayload.branchIds).toBeUndefined();
 
@@ -711,7 +719,10 @@ describe('AuthService (Pruebas Unitarias de Seguridad)', () => {
         expiresAt: new Date(Date.now() + 60000),
         revoked: false,
       });
-      jwtService.verifyAsync.mockResolvedValue({ sub: 'admin-1', type: 'refresh' });
+      jwtService.verifyAsync.mockResolvedValue({
+        sub: 'admin-1',
+        type: 'refresh',
+      });
       const rotatedAdmin = await service.validateAndRotate('raw-rt-admin');
       expect(rotatedAdmin).toEqual({
         access_token: 'signed.jwt.token',
@@ -743,7 +754,9 @@ describe('AuthService (Pruebas Unitarias de Seguridad)', () => {
       };
       const mockRefreshSvc: any = {
         revokeAllUserTokens: jest.fn(async (userId: string, mgr?: any) => {
-          const r = mgr ? mgr.getRepository(RefreshToken) : refreshTokenRepository;
+          const r = mgr
+            ? mgr.getRepository(RefreshToken)
+            : refreshTokenRepository;
           await r.update({ userId, revoked: false }, { revoked: true });
         }),
       };
@@ -775,7 +788,10 @@ describe('AuthService (Pruebas Unitarias de Seguridad)', () => {
         getOne: jest.fn().mockResolvedValue(rtRow),
       };
       txRefreshRepo.createQueryBuilder.mockReturnValue(rtQb);
-      jwtService.verifyAsync.mockResolvedValue({ sub: 'user-race-1', type: 'refresh' });
+      jwtService.verifyAsync.mockResolvedValue({
+        sub: 'user-race-1',
+        type: 'refresh',
+      });
       jwtService.signAsync.mockResolvedValue('rotated.token');
 
       txUserRepo.findOne.mockResolvedValueOnce({
@@ -792,7 +808,10 @@ describe('AuthService (Pruebas Unitarias de Seguridad)', () => {
       await expect(
         txAuthService.validateAndRotate('race.refresh.token'),
       ).rejects.toThrow(UnauthorizedException);
-      expect(mockRefreshSvc.revokeAllUserTokens).toHaveBeenCalledWith('user-race-1', undefined);
+      expect(mockRefreshSvc.revokeAllUserTokens).toHaveBeenCalledWith(
+        'user-race-1',
+        undefined,
+      );
       expect(refreshTokenRepository.update).toHaveBeenCalledWith(
         { userId: 'user-race-1', revoked: false },
         { revoked: true },

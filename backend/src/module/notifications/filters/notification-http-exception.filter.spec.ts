@@ -34,7 +34,10 @@ describe('NotificationHttpExceptionFilter Unit Tests', () => {
       {
         statusCode: 400,
         error: 'Bad Request',
-        message: ['limit no puede ser mayor a 100', 'page debe ser mayor o igual a 1'],
+        message: [
+          'limit no puede ser mayor a 100',
+          'page debe ser mayor o igual a 1',
+        ],
       },
       HttpStatus.BAD_REQUEST,
     );
@@ -47,20 +50,28 @@ describe('NotificationHttpExceptionFilter Unit Tests', () => {
         statusCode: 400,
         error: 'Bad Request',
         message: 'Validation failed',
-        details: ['limit no puede ser mayor a 100', 'page debe ser mayor o igual a 1'],
+        details: [
+          'limit no puede ser mayor a 100',
+          'page debe ser mayor o igual a 1',
+        ],
         path: '/api/v1/notifications',
       }),
     );
   });
 
   it('Subtask 9 & 10 & 18: should sanitize 500 Internal Server Error, returning generic message and hiding stack traces / SQL details', () => {
-    const dbException = new Error('SELECT * FROM notifications WHERE syntax error near FROM');
-    dbException.stack = 'Error: SELECT syntax error at FileSystem/postgres.ts:42';
+    const dbException = new Error(
+      'SELECT * FROM notifications WHERE syntax error near FROM',
+    );
+    dbException.stack =
+      'Error: SELECT syntax error at FileSystem/postgres.ts:42';
 
     filter.catch(dbException, mockArgumentsHost);
 
     expect((filter as any).logger.error).toHaveBeenCalledWith(
-      expect.stringContaining('[Unhandled Exception] SELECT * FROM notifications WHERE syntax error near FROM'),
+      expect.stringContaining(
+        '[Unhandled Exception] SELECT * FROM notifications WHERE syntax error near FROM',
+      ),
       dbException.stack,
     );
 

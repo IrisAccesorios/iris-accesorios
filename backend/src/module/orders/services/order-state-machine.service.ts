@@ -62,7 +62,8 @@ export class OrderStateMachineService {
         OrderSideEffect.CANCEL_PENDING_PAYMENT,
         OrderSideEffect.EMIT_STATUS_CHANGED_EVENT,
       ],
-      description: 'Cancelación temprana de orden a domicilio en estado inicial',
+      description:
+        'Cancelación temprana de orden a domicilio en estado inicial',
     },
     {
       from: OrderStatus.PENDING,
@@ -325,7 +326,7 @@ export class OrderStateMachineService {
 
     // 5. Validación de roles autorizados para la transición específica
     if (role && role !== 'ADMIN' && role !== 'CLIENTE') {
-      if (!matchedRule.allowedRoles.includes(role as any)) {
+      if (!matchedRule.allowedRoles.includes(role)) {
         throw new ForbiddenException({
           success: false,
           error: {

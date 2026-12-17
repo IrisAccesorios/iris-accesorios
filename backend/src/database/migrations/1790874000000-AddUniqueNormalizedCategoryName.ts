@@ -1,8 +1,6 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class AddUniqueNormalizedCategoryName1790874000000
-  implements MigrationInterface
-{
+export class AddUniqueNormalizedCategoryName1790874000000 implements MigrationInterface {
   name = 'AddUniqueNormalizedCategoryName1790874000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {

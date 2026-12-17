@@ -83,4 +83,3 @@ export class OrderOutbox {
   @UpdateDateColumn({ name: 'updated_at' })
   updatedAt!: Date;
 }
-

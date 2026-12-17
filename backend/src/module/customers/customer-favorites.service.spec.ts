@@ -274,9 +274,24 @@ describe('CustomerFavoritesService', () => {
           ],
         } as any,
         variantConfigs: [
-          { id: 'vc-1', productId: 'prod-multi-1', inventoryDetailId: 'det-30-b1', minStock: 2 } as any,
-          { id: 'vc-2', productId: 'prod-multi-1', inventoryDetailId: 'det-30-b2', minStock: 2 } as any,
-          { id: 'vc-3', productId: 'prod-multi-1', inventoryDetailId: 'det-32', minStock: 2 } as any,
+          {
+            id: 'vc-1',
+            productId: 'prod-multi-1',
+            inventoryDetailId: 'det-30-b1',
+            minStock: 2,
+          } as any,
+          {
+            id: 'vc-2',
+            productId: 'prod-multi-1',
+            inventoryDetailId: 'det-30-b2',
+            minStock: 2,
+          } as any,
+          {
+            id: 'vc-3',
+            productId: 'prod-multi-1',
+            inventoryDetailId: 'det-32',
+            minStock: 2,
+          } as any,
         ],
       };
 
@@ -286,7 +301,9 @@ describe('CustomerFavoritesService', () => {
         product: multiBranchProduct,
       };
 
-      jest.spyOn(productRepository, 'findOne').mockResolvedValue(multiBranchProduct);
+      jest
+        .spyOn(productRepository, 'findOne')
+        .mockResolvedValue(multiBranchProduct);
       jest.spyOn(favoriteRepository, 'findOne').mockResolvedValue(null);
       jest.spyOn(favoriteRepository, 'create').mockReturnValue(multiFavorite);
       jest.spyOn(favoriteRepository, 'save').mockResolvedValue(multiFavorite);
@@ -350,7 +367,9 @@ describe('CustomerFavoritesService', () => {
       };
 
       const outOfStockFav = { ...mockFavorite, product: outOfStockProduct };
-      jest.spyOn(productRepository, 'findOne').mockResolvedValue(outOfStockProduct);
+      jest
+        .spyOn(productRepository, 'findOne')
+        .mockResolvedValue(outOfStockProduct);
       jest.spyOn(favoriteRepository, 'findOne').mockResolvedValue(null);
       jest.spyOn(favoriteRepository, 'create').mockReturnValue(outOfStockFav);
       jest.spyOn(favoriteRepository, 'save').mockResolvedValue(outOfStockFav);
@@ -391,7 +410,9 @@ describe('CustomerFavoritesService', () => {
       };
 
       const lowStockFav = { ...mockFavorite, product: lowStockProduct };
-      jest.spyOn(productRepository, 'findOne').mockResolvedValue(lowStockProduct);
+      jest
+        .spyOn(productRepository, 'findOne')
+        .mockResolvedValue(lowStockProduct);
       jest.spyOn(favoriteRepository, 'findOne').mockResolvedValue(null);
       jest.spyOn(favoriteRepository, 'create').mockReturnValue(lowStockFav);
       jest.spyOn(favoriteRepository, 'save').mockResolvedValue(lowStockFav);
@@ -447,7 +468,9 @@ describe('CustomerFavoritesService', () => {
         },
       ]);
 
-      jest.spyOn(productRepository, 'findOne').mockResolvedValue(productWithoutLoadedDetails);
+      jest
+        .spyOn(productRepository, 'findOne')
+        .mockResolvedValue(productWithoutLoadedDetails);
       jest.spyOn(favoriteRepository, 'findOne').mockResolvedValue(null);
       jest.spyOn(favoriteRepository, 'create').mockReturnValue(mockFavorite);
       jest.spyOn(favoriteRepository, 'save').mockResolvedValue(mockFavorite);
@@ -475,11 +498,13 @@ describe('CustomerFavoritesService', () => {
         ...mockProduct,
         deletedAt: new Date(),
       };
-      jest.spyOn(productRepository, 'findOne').mockResolvedValue(deletedProduct as any);
+      jest
+        .spyOn(productRepository, 'findOne')
+        .mockResolvedValue(deletedProduct as any);
 
-      await expect(
-        service.add('cust-uuid-1', 'prod-uuid-1'),
-      ).rejects.toThrow(NotFoundException);
+      await expect(service.add('cust-uuid-1', 'prod-uuid-1')).rejects.toThrow(
+        NotFoundException,
+      );
     });
 
     it('BE-FIX-FAV-06: debe ser idempotente y retornar el favorito existente con su fecha original si el producto ya era favorito', async () => {
@@ -505,7 +530,9 @@ describe('CustomerFavoritesService', () => {
         return mockFavorite;
       });
       jest.spyOn(favoriteRepository, 'create').mockReturnValue(mockFavorite);
-      jest.spyOn(favoriteRepository, 'save').mockRejectedValue({ code: '23505' });
+      jest
+        .spyOn(favoriteRepository, 'save')
+        .mockRejectedValue({ code: '23505' });
 
       const result = await service.add('cust-uuid-1', 'prod-uuid-1');
 
@@ -574,7 +601,9 @@ describe('CustomerFavoritesService', () => {
       };
 
       const fav = { ...mockFavorite, product: productWithZeroHeaderStock };
-      jest.spyOn(favoriteRepository, 'findAndCount').mockResolvedValue([[fav], 1]);
+      jest
+        .spyOn(favoriteRepository, 'findAndCount')
+        .mockResolvedValue([[fav], 1]);
 
       const result = await service.findAll('cust-uuid-1');
 
@@ -630,7 +659,9 @@ describe('CustomerFavoritesService', () => {
       };
 
       const fav = { ...mockFavorite, product: productMultiBranch };
-      jest.spyOn(favoriteRepository, 'findAndCount').mockResolvedValue([[fav], 1]);
+      jest
+        .spyOn(favoriteRepository, 'findAndCount')
+        .mockResolvedValue([[fav], 1]);
 
       const result = await service.findAll('cust-uuid-1');
 
@@ -671,7 +702,9 @@ describe('CustomerFavoritesService', () => {
       };
 
       const fav = { ...mockFavorite, product: productLowStock };
-      jest.spyOn(favoriteRepository, 'findAndCount').mockResolvedValue([[fav], 1]);
+      jest
+        .spyOn(favoriteRepository, 'findAndCount')
+        .mockResolvedValue([[fav], 1]);
 
       const result = await service.findAll('cust-uuid-1');
 
@@ -702,7 +735,9 @@ describe('CustomerFavoritesService', () => {
       };
 
       const fav = { ...mockFavorite, product: productOutOfStock };
-      jest.spyOn(favoriteRepository, 'findAndCount').mockResolvedValue([[fav], 1]);
+      jest
+        .spyOn(favoriteRepository, 'findAndCount')
+        .mockResolvedValue([[fav], 1]);
 
       const result = await service.findAll('cust-uuid-1');
 
@@ -812,10 +847,12 @@ describe('CustomerFavoritesService', () => {
 
   describe('findCustomerIdsByProduct()', () => {
     it('debe retornar lista de customerIds para un producto específico', async () => {
-      jest.spyOn(favoriteRepository, 'find').mockResolvedValue([
-        { customerId: 'cust-1' } as any,
-        { customerId: 'cust-2' } as any,
-      ]);
+      jest
+        .spyOn(favoriteRepository, 'find')
+        .mockResolvedValue([
+          { customerId: 'cust-1' } as any,
+          { customerId: 'cust-2' } as any,
+        ]);
 
       const result = await service.findCustomerIdsByProduct('prod-uuid-1');
 
@@ -868,7 +905,8 @@ describe('CustomerFavoritesService', () => {
         100,
         true,
       );
-      const favLowStock = FavoriteProductSummaryDto.fromPublicDto(publicLowStock);
+      const favLowStock =
+        FavoriteProductSummaryDto.fromPublicDto(publicLowStock);
 
       expect(publicLowStock.availability).toBe('LOW_STOCK');
       expect(favLowStock.availability).toBe('LOW_STOCK');
@@ -931,7 +969,9 @@ describe('CustomerFavoritesService', () => {
         discount: 25,
         discountStartsAt: new Date(Date.now() - 10000),
         discountEndsAt: new Date(Date.now() + 10000),
-        images: [{ imageUrl: 'https://cdn.example.com/front.jpg', sortOrder: 0 }],
+        images: [
+          { imageUrl: 'https://cdn.example.com/front.jpg', sortOrder: 0 },
+        ],
       } as any as Product;
 
       const publicDto = PublicProductResponseDto.fromEntity(
@@ -970,7 +1010,7 @@ describe('CustomerFavoritesService', () => {
         .mockResolvedValue([[mockFavorite], 1]);
 
       // Caso 1: Valores inválidos / negativos / ceros usan valores por defecto seguros (page: 1, limit: 10)
-      await service.findAll('cust-uuid-1', { page: -2, limit: 0 } as any);
+      await service.findAll('cust-uuid-1', { page: -2, limit: 0 });
       expect(favoriteRepository.findAndCount).toHaveBeenCalledWith(
         expect.objectContaining({ skip: 0, take: 10 }),
       );
@@ -1011,14 +1051,19 @@ describe('CustomerFavoritesService', () => {
         { ...mockFavorite, id: 'f-3', productId: 'p-batch-3', product: p3 },
       ];
 
-      jest.spyOn(favoriteRepository, 'findAndCount').mockResolvedValue([favs, 3]);
+      jest
+        .spyOn(favoriteRepository, 'findAndCount')
+        .mockResolvedValue([favs, 3]);
       mockDetailsRepository.find.mockResolvedValue([
         { id: 'd-1', inventoryId: 'inv-1', stock: 10, minStock: 2 },
         { id: 'd-2', inventoryId: 'inv-2', stock: 15, minStock: 3 },
         { id: 'd-3', inventoryId: 'inv-3', stock: 20, minStock: 4 },
       ]);
 
-      const result = await service.findAll('cust-uuid-1', { page: 1, limit: 10 });
+      const result = await service.findAll('cust-uuid-1', {
+        page: 1,
+        limit: 10,
+      });
 
       // Debe llamar a detailsRepo.find UNA SOLA VEZ con todos los IDs agrupados (WHERE inventoryId IN (...))
       expect(mockDetailsRepository.find).toHaveBeenCalledTimes(1);
@@ -1082,12 +1127,13 @@ describe('CustomerFavoritesService', () => {
     });
 
     it('debe manejar lista vacía de favoritos de forma eficiente sin llamadas adicionales a base de datos', async () => {
-      jest
-        .spyOn(favoriteRepository, 'findAndCount')
-        .mockResolvedValue([[], 0]);
+      jest.spyOn(favoriteRepository, 'findAndCount').mockResolvedValue([[], 0]);
       mockDetailsRepository.find.mockClear();
 
-      const result = await service.findAll('cust-uuid-1', { page: 1, limit: 10 });
+      const result = await service.findAll('cust-uuid-1', {
+        page: 1,
+        limit: 10,
+      });
 
       expect(result.items).toHaveLength(0);
       expect(result.total).toBe(0);
@@ -1118,15 +1164,17 @@ describe('CustomerFavoritesService', () => {
         customerId: customerA,
       };
 
-      jest.spyOn(favoriteRepository, 'findOne').mockImplementation(async (options: any) => {
-        const clauses = options?.where as any[];
-        const matches = clauses.some(
-          (c) =>
-            c.customerId === customerA &&
-            (c.id === ownFavoriteId || c.productId === ownFavoriteId),
-        );
-        return matches ? ownFavorite : null;
-      });
+      jest
+        .spyOn(favoriteRepository, 'findOne')
+        .mockImplementation(async (options: any) => {
+          const clauses = options?.where as any[];
+          const matches = clauses.some(
+            (c) =>
+              c.customerId === customerA &&
+              (c.id === ownFavoriteId || c.productId === ownFavoriteId),
+          );
+          return matches ? ownFavorite : null;
+        });
       jest.spyOn(favoriteRepository, 'remove').mockResolvedValue(ownFavorite);
 
       const result = await service.remove(customerA, ownFavoriteId);
@@ -1137,37 +1185,45 @@ describe('CustomerFavoritesService', () => {
 
     it('Cliente A NO debe poder eliminar un favorito exclusivo de Cliente B pasando el productId de B (retorna 404)', async () => {
       // En la base de datos solo existe el favorito de Cliente B
-      jest.spyOn(favoriteRepository, 'findOne').mockImplementation(async (options: any) => {
-        const clauses = options?.where as any[];
-        const row = favoriteOfCustomerB;
-        const matches = clauses.some(
-          (c) =>
-            c.customerId === row.customerId &&
-            (c.productId === row.productId || c.id === row.id),
-        );
-        return matches ? row : null;
-      });
+      jest
+        .spyOn(favoriteRepository, 'findOne')
+        .mockImplementation(async (options: any) => {
+          const clauses = options?.where as any[];
+          const row = favoriteOfCustomerB;
+          const matches = clauses.some(
+            (c) =>
+              c.customerId === row.customerId &&
+              (c.productId === row.productId || c.id === row.id),
+          );
+          return matches ? row : null;
+        });
       const removeSpy = jest.spyOn(favoriteRepository, 'remove');
 
-      await expect(service.remove(customerA, productB)).rejects.toThrow(NotFoundException);
+      await expect(service.remove(customerA, productB)).rejects.toThrow(
+        NotFoundException,
+      );
       expect(removeSpy).not.toHaveBeenCalled();
     });
 
     it('Cliente A NO debe poder eliminar un favorito de Cliente B adivinando o enumerando su favoriteId (retorna 404, prevención IDOR)', async () => {
       // Simular que el favorito existe en la BD pero pertenece exclusivamente a Cliente B
-      jest.spyOn(favoriteRepository, 'findOne').mockImplementation(async (options: any) => {
-        const clauses = options?.where as any[];
-        const row = favoriteOfCustomerB;
-        const matches = clauses.some(
-          (c) =>
-            c.customerId === row.customerId &&
-            (c.productId === row.productId || c.id === row.id),
-        );
-        return matches ? row : null;
-      });
+      jest
+        .spyOn(favoriteRepository, 'findOne')
+        .mockImplementation(async (options: any) => {
+          const clauses = options?.where as any[];
+          const row = favoriteOfCustomerB;
+          const matches = clauses.some(
+            (c) =>
+              c.customerId === row.customerId &&
+              (c.productId === row.productId || c.id === row.id),
+          );
+          return matches ? row : null;
+        });
       const removeSpy = jest.spyOn(favoriteRepository, 'remove');
 
-      await expect(service.remove(customerA, favoriteBId)).rejects.toThrow(NotFoundException);
+      await expect(service.remove(customerA, favoriteBId)).rejects.toThrow(
+        NotFoundException,
+      );
       expect(removeSpy).not.toHaveBeenCalled();
     });
 
@@ -1204,12 +1260,17 @@ describe('CustomerFavoritesService', () => {
     });
 
     it('Cliente A consultando isFavorite para un producto exclusivo de Cliente B debe retornar false', async () => {
-      jest.spyOn(favoriteRepository, 'count').mockImplementation(async (options: any) => {
-        if (options?.where?.customerId === customerB && options?.where?.productId === productB) {
-          return 1;
-        }
-        return 0;
-      });
+      jest
+        .spyOn(favoriteRepository, 'count')
+        .mockImplementation(async (options: any) => {
+          if (
+            options?.where?.customerId === customerB &&
+            options?.where?.productId === productB
+          ) {
+            return 1;
+          }
+          return 0;
+        });
 
       const resA = await service.isFavorite(customerA, productB);
       expect(resA.isFavorite).toBe(false);
@@ -1236,7 +1297,9 @@ describe('CustomerFavoritesService', () => {
       expect(firstTry.success).toBe(true);
 
       // Segundo intento (reintento del mismo remove) -> 404
-      await expect(service.remove(customerA, 'prod-uuid-1')).rejects.toThrow(NotFoundException);
+      await expect(service.remove(customerA, 'prod-uuid-1')).rejects.toThrow(
+        NotFoundException,
+      );
     });
   });
 
@@ -1291,7 +1354,9 @@ describe('CustomerFavoritesService', () => {
         return existingFavoriteRecord;
       });
 
-      jest.spyOn(favoriteRepository, 'create').mockReturnValue(existingFavoriteRecord);
+      jest
+        .spyOn(favoriteRepository, 'create')
+        .mockReturnValue(existingFavoriteRecord);
       let saveAttempt = 0;
       jest.spyOn(favoriteRepository, 'save').mockImplementation(async () => {
         saveAttempt++;
@@ -1299,7 +1364,9 @@ describe('CustomerFavoritesService', () => {
           return existingFavoriteRecord;
         }
         // Segundo intento concurrentemente choca con la restricción UQ_customer_favorite_customer_product
-        const conflictErr: any = new Error('duplicate key value violates unique constraint');
+        const conflictErr: any = new Error(
+          'duplicate key value violates unique constraint',
+        );
         conflictErr.code = '23505';
         throw conflictErr;
       });
@@ -1449,7 +1516,9 @@ describe('CustomerFavoritesService', () => {
       expect(resultBranchA.items[0].product.stockTotal).toBe(10);
       expect(resultBranchA.items[0].product.inStock).toBe(true);
       expect(resultBranchA.items[0].product.availability).toBe('IN_STOCK');
-      expect(resultBranchA.items[0].product.availableInOtherBranches).toBe(true);
+      expect(resultBranchA.items[0].product.availableInOtherBranches).toBe(
+        true,
+      );
     });
 
     it('08. Cubrir dos sucursales con inventarios opuestos: Talla 40 en A, Talla 42 en B', async () => {
@@ -1493,7 +1562,9 @@ describe('CustomerFavoritesService', () => {
         .mockResolvedValue([[favOpposite], 1]);
 
       const resA = await service.findAll('cust-uuid-1', { branchId: branchA });
-      const var2A = resA.items[0].product.variants.find((v) => v.size === '42')!;
+      const var2A = resA.items[0].product.variants.find(
+        (v) => v.size === '42',
+      )!;
 
       // En Sucursal A la talla 42 tiene 0 existencias. Se marca availableInOtherBranches: true,
       // pero NUNCA se suman las 8 unidades de Sucursal B a su stock local.
@@ -1534,21 +1605,38 @@ describe('CustomerFavoritesService', () => {
     it('03. Debe resolver sucursal predeterminada del cliente cuando se solicita branchId = "default"', async () => {
       const defaultBranchId = '33333333-3333-4333-a333-333333333333';
       const mockBranchRepo = {
-        findOne: jest.fn().mockResolvedValue({ id: defaultBranchId, isActive: true }),
+        findOne: jest
+          .fn()
+          .mockResolvedValue({ id: defaultBranchId, isActive: true }),
       };
       const mockAddressRepo = {
-        findOne: jest.fn().mockResolvedValue({ customerId: 'cust-uuid-1', departmentId: 1, isDefault: true }),
+        findOne: jest.fn().mockResolvedValue({
+          customerId: 'cust-uuid-1',
+          departmentId: 1,
+          isDefault: true,
+        }),
       };
 
       (service as any).dataSource = {
         getRepository: jest.fn().mockImplementation((entity) => {
-          if (entity?.name === 'Branch' || entity?.toString().includes('Branch')) return mockBranchRepo;
-          if (entity?.name === 'CustomerAddress' || entity?.toString().includes('CustomerAddress')) return mockAddressRepo;
+          if (
+            entity?.name === 'Branch' ||
+            entity?.toString().includes('Branch')
+          )
+            return mockBranchRepo;
+          if (
+            entity?.name === 'CustomerAddress' ||
+            entity?.toString().includes('CustomerAddress')
+          )
+            return mockAddressRepo;
           return { findOne: jest.fn() };
         }),
       };
 
-      const resolved = await service.resolveEffectiveBranchId('cust-uuid-1', 'default');
+      const resolved = await service.resolveEffectiveBranchId(
+        'cust-uuid-1',
+        'default',
+      );
       expect(resolved).toBe(defaultBranchId);
     });
 
@@ -1558,7 +1646,11 @@ describe('CustomerFavoritesService', () => {
         .mockResolvedValue(productOppositeInventories);
       jest.spyOn(favoriteRepository, 'findOne').mockResolvedValue(favOpposite);
 
-      const res = await service.add('cust-uuid-1', 'prod-opp-branches', branchA);
+      const res = await service.add(
+        'cust-uuid-1',
+        'prod-opp-branches',
+        branchA,
+      );
 
       expect(res.product.selectedBranchId).toBe(branchA);
       expect(res.product.stockTotal).toBe(10);
@@ -1624,12 +1716,16 @@ describe('CustomerFavoritesService', () => {
     });
 
     it('02. Criterio de Aceptación: El indicador vuelve a disponible tras liberar una reserva vigente', async () => {
-      jest.spyOn(favoriteRepository, 'findAndCount').mockResolvedValue([[singleStockFavorite], 1]);
+      jest
+        .spyOn(favoriteRepository, 'findAndCount')
+        .mockResolvedValue([[singleStockFavorite], 1]);
 
       // 1. Simular que hay 1 reserva activa en BD (1 físico - 1 reservado = 0 disponible)
-      mockDataSource.query = jest.fn().mockResolvedValue([
-        { inventory_detail_id: 'det-single-1', reserved_qty: 1 },
-      ]);
+      mockDataSource.query = jest
+        .fn()
+        .mockResolvedValue([
+          { inventory_detail_id: 'det-single-1', reserved_qty: 1 },
+        ]);
 
       // Primera consulta: producto agotado por reserva vigente
       const firstRes = await favServiceWithCache.findAll('cust-uuid-1');
@@ -1667,7 +1763,9 @@ describe('CustomerFavoritesService', () => {
     });
 
     it('08. Probar secuencia reservar-cancelar mientras el cliente refresca', async () => {
-      jest.spyOn(favoriteRepository, 'findAndCount').mockResolvedValue([[singleStockFavorite], 1]);
+      jest
+        .spyOn(favoriteRepository, 'findAndCount')
+        .mockResolvedValue([[singleStockFavorite], 1]);
 
       // Estado Inicial: Sin reservas -> Disponible
       mockDataSource.query = jest.fn().mockResolvedValue([]);
@@ -1675,9 +1773,11 @@ describe('CustomerFavoritesService', () => {
       expect(step1.items[0].product.inStock).toBe(true);
 
       // Paso 1: Se crea una reserva de 1 unidad
-      mockDataSource.query = jest.fn().mockResolvedValue([
-        { inventory_detail_id: 'det-single-1', reserved_qty: 1 },
-      ]);
+      mockDataSource.query = jest
+        .fn()
+        .mockResolvedValue([
+          { inventory_detail_id: 'det-single-1', reserved_qty: 1 },
+        ]);
       publisher.publishAvailabilityUpdated(
         new InventoryAvailabilityUpdatedEvent({
           inventoryId: 'inv-single-1',
@@ -1714,7 +1814,9 @@ describe('CustomerFavoritesService', () => {
     });
 
     it('06. Debe descartar eventos atrasados para no revertir la disponibilidad liberada', async () => {
-      jest.spyOn(favoriteRepository, 'findAndCount').mockResolvedValue([[singleStockFavorite], 1]);
+      jest
+        .spyOn(favoriteRepository, 'findAndCount')
+        .mockResolvedValue([[singleStockFavorite], 1]);
       mockDataSource.query = jest.fn().mockResolvedValue([]);
 
       // 1. Producto consultado y cacheado como disponible en el tiempo T
@@ -1744,7 +1846,9 @@ describe('CustomerFavoritesService', () => {
     });
 
     it('07. Fallback a consulta en caliente ante cache miss o ausencia del recurso', async () => {
-      jest.spyOn(favoriteRepository, 'findAndCount').mockResolvedValue([[singleStockFavorite], 1]);
+      jest
+        .spyOn(favoriteRepository, 'findAndCount')
+        .mockResolvedValue([[singleStockFavorite], 1]);
       mockDataSource.query = jest.fn().mockResolvedValue([]);
 
       // Cache completamente vacío
@@ -1767,17 +1871,33 @@ describe('CustomerFavoritesService', () => {
           status: InventoryStatus.ACTIVE,
           stock: 5,
           minStock: 2,
-          details: [{ id: 'det-partial-5', stock: 5, minStock: 2, branchId: null, inventoryId: 'inv-partial-5' }],
+          details: [
+            {
+              id: 'det-partial-5',
+              stock: 5,
+              minStock: 2,
+              branchId: null,
+              inventoryId: 'inv-partial-5',
+            },
+          ],
         } as any,
       };
-      const partialFav = { ...singleStockFavorite, productId: 'prod-partial-5', product: partialProduct };
+      const partialFav = {
+        ...singleStockFavorite,
+        productId: 'prod-partial-5',
+        product: partialProduct,
+      };
 
-      jest.spyOn(favoriteRepository, 'findAndCount').mockResolvedValue([[partialFav], 1]);
+      jest
+        .spyOn(favoriteRepository, 'findAndCount')
+        .mockResolvedValue([[partialFav], 1]);
 
       // Reserva de 2 unidades de 5
-      mockDataSource.query = jest.fn().mockResolvedValue([
-        { inventory_detail_id: 'det-partial-5', reserved_qty: 2 },
-      ]);
+      mockDataSource.query = jest
+        .fn()
+        .mockResolvedValue([
+          { inventory_detail_id: 'det-partial-5', reserved_qty: 2 },
+        ]);
 
       const res = await favServiceWithCache.findAll('cust-uuid-1');
       expect(res.items[0].product.inStock).toBe(true);
@@ -1927,7 +2047,9 @@ describe('CustomerFavoritesService', () => {
     };
 
     it('02. Criterio de Aceptación: Un favorito no revela costos, proveedores ni datos internos en findAll()', async () => {
-      jest.spyOn(favoriteRepository, 'findAndCount').mockResolvedValue([[rawFavoriteWithCustomer], 1]);
+      jest
+        .spyOn(favoriteRepository, 'findAndCount')
+        .mockResolvedValue([[rawFavoriteWithCustomer], 1]);
       mockDataSource.query = jest.fn().mockResolvedValue([]);
 
       const result = await service.findAll('cust-sensitive-1');
@@ -1978,12 +2100,19 @@ describe('CustomerFavoritesService', () => {
     });
 
     it('05. Excluir costo de compra, proveedor y datos internos en POST add()', async () => {
-      jest.spyOn(productRepository, 'findOne').mockResolvedValue(rawSensitiveProduct as any);
+      jest
+        .spyOn(productRepository, 'findOne')
+        .mockResolvedValue(rawSensitiveProduct);
       jest.spyOn(favoriteRepository, 'findOne').mockResolvedValue(null);
-      jest.spyOn(favoriteRepository, 'save').mockResolvedValue(rawFavoriteWithCustomer as any);
+      jest
+        .spyOn(favoriteRepository, 'save')
+        .mockResolvedValue(rawFavoriteWithCustomer);
       mockDataSource.query = jest.fn().mockResolvedValue([]);
 
-      const result: any = await service.add('cust-sensitive-1', 'prod-leak-123');
+      const result: any = await service.add(
+        'cust-sensitive-1',
+        'prod-leak-123',
+      );
 
       expect(result.favoriteId).toBe('fav-uuid-sensitive-1');
       expect(result.customer).toBeUndefined();
@@ -1999,7 +2128,10 @@ describe('CustomerFavoritesService', () => {
     });
 
     it('06. Revisar nested DTO para filtrar relaciones completas de ORM (variants y category)', () => {
-      const summary = FavoriteProductSummaryDto.fromPublicDto(rawSensitiveProduct, false);
+      const summary = FavoriteProductSummaryDto.fromPublicDto(
+        rawSensitiveProduct,
+        false,
+      );
 
       // Variantes nested sanitizadas
       expect(summary.variants).toBeDefined();
@@ -2028,18 +2160,28 @@ describe('CustomerFavoritesService', () => {
     });
 
     it('04. Generar slug seguro y URL-friendly a partir del nombre comercial', () => {
-      expect(FavoriteProductSummaryDto.generateSlug('Camisa Manga Larga Niño & Niña 2026!')).toBe(
-        'camisa-manga-larga-nino-nina-2026',
-      );
-      expect(FavoriteProductSummaryDto.generateSlug('   ¡SÚPER OFERTA! Zapatos Café #42   ')).toBe(
-        'super-oferta-zapatos-cafe-42',
-      );
+      expect(
+        FavoriteProductSummaryDto.generateSlug(
+          'Camisa Manga Larga Niño & Niña 2026!',
+        ),
+      ).toBe('camisa-manga-larga-nino-nina-2026');
+      expect(
+        FavoriteProductSummaryDto.generateSlug(
+          '   ¡SÚPER OFERTA! Zapatos Café #42   ',
+        ),
+      ).toBe('super-oferta-zapatos-cafe-42');
       expect(FavoriteProductSummaryDto.generateSlug('')).toBe('');
     });
 
     it('08. Snapshot de DTO público sin atributos privados (Exact Whitelist)', () => {
-      const summary = FavoriteProductSummaryDto.fromPublicDto(rawSensitiveProduct, false);
-      const favoriteResponse = FavoriteResponseDto.fromEntity(rawFavoriteWithCustomer, summary);
+      const summary = FavoriteProductSummaryDto.fromPublicDto(
+        rawSensitiveProduct,
+        false,
+      );
+      const favoriteResponse = FavoriteResponseDto.fromEntity(
+        rawFavoriteWithCustomer,
+        summary,
+      );
 
       // Snapshot de las propiedades de primer nivel de FavoriteResponseDto
       const rootKeys = Object.keys(favoriteResponse).sort();
@@ -2086,7 +2228,10 @@ describe('CustomerFavoritesService', () => {
         variants: null,
       };
 
-      const summary = FavoriteProductSummaryDto.fromPublicDto(dirtyProduct, false);
+      const summary = FavoriteProductSummaryDto.fromPublicDto(
+        dirtyProduct,
+        false,
+      );
 
       expect(summary.id).toBe('prod-dirty-1');
       expect(summary.commercialName).toBe('');
@@ -2105,14 +2250,20 @@ describe('CustomerFavoritesService', () => {
     it('09. Ausencia del recurso: add() con producto no encontrado o soft-deleted no revela datos', async () => {
       jest.spyOn(productRepository, 'findOne').mockResolvedValue(null);
 
-      await expect(service.add('cust-sensitive-1', 'prod-inexistente')).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(
+        service.add('cust-sensitive-1', 'prod-inexistente'),
+      ).rejects.toThrow(NotFoundException);
     });
 
     it('09. Reintento e Idempotencia de serialización: múltiples llamadas consecutivas no mutan ni acumulan claves', () => {
-      const summary1 = FavoriteProductSummaryDto.fromPublicDto(rawSensitiveProduct, false);
-      const summary2 = FavoriteProductSummaryDto.fromPublicDto(rawSensitiveProduct, false);
+      const summary1 = FavoriteProductSummaryDto.fromPublicDto(
+        rawSensitiveProduct,
+        false,
+      );
+      const summary2 = FavoriteProductSummaryDto.fromPublicDto(
+        rawSensitiveProduct,
+        false,
+      );
 
       expect(summary1).toEqual(summary2);
       expect(Object.keys(summary1)).toEqual(Object.keys(summary2));
@@ -2122,7 +2273,11 @@ describe('CustomerFavoritesService', () => {
   describe('BE-FIX-FAV-11: Establecer orden y paginación estables', () => {
     // 5 favoritos sintéticos ordenados por fecha descendente
     const baseDate = new Date('2026-08-25T12:00:00.000Z');
-    const makeFav = (id: string, dateOffsetMinutes: number, prodId: string): CustomerFavorite => ({
+    const makeFav = (
+      id: string,
+      dateOffsetMinutes: number,
+      prodId: string,
+    ): CustomerFavorite => ({
       id,
       customerId: 'cust-uuid-pag',
       productId: prodId,
@@ -2135,7 +2290,7 @@ describe('CustomerFavoritesService', () => {
       createdAt: new Date(baseDate.getTime() - dateOffsetMinutes * 60000),
     });
 
-    const favF1 = makeFav('fav-id-01', 0, 'prod-01');  // T0 (más reciente)
+    const favF1 = makeFav('fav-id-01', 0, 'prod-01'); // T0 (más reciente)
     const favF2 = makeFav('fav-id-02', 10, 'prod-02'); // T-10m
     const favF3 = makeFav('fav-id-03', 20, 'prod-03'); // T-20m
     const favF4 = makeFav('fav-id-04', 30, 'prod-04'); // T-30m
@@ -2145,17 +2300,22 @@ describe('CustomerFavoritesService', () => {
       mockDataSource.query = jest.fn().mockResolvedValue([]);
 
       // PÁGINA 1: limit = 2 (pide 3 registros a BD para evaluar hasNext)
-      jest.spyOn(favoriteRepository, 'findAndCount').mockImplementation(async (options: any) => {
-        if (!options.where[0]) {
-          // Primera página sin cursor: devuelve [F1, F2, F3]
-          return [[favF1, favF2, favF3], 5];
-        }
-        return [[], 5];
-      });
+      jest
+        .spyOn(favoriteRepository, 'findAndCount')
+        .mockImplementation(async (options: any) => {
+          if (!options.where[0]) {
+            // Primera página sin cursor: devuelve [F1, F2, F3]
+            return [[favF1, favF2, favF3], 5];
+          }
+          return [[], 5];
+        });
 
       const page1 = await service.findAll('cust-uuid-pag', { limit: 2 });
       expect(page1.items).toHaveLength(2);
-      expect(page1.items.map((i) => i.favoriteId)).toEqual(['fav-id-01', 'fav-id-02']);
+      expect(page1.items.map((i) => i.favoriteId)).toEqual([
+        'fav-id-01',
+        'fav-id-02',
+      ]);
       expect(page1.hasNext).toBe(true);
       expect(page1.nextCursor).toBeDefined();
 
@@ -2164,15 +2324,23 @@ describe('CustomerFavoritesService', () => {
       expect(decoded1.id).toBe('fav-id-02');
 
       // PÁGINA 2: limit = 2 con cursor de F2 (devuelve [F3, F4, F5])
-      jest.spyOn(favoriteRepository, 'findAndCount').mockImplementation(async (options: any) => {
-        expect(options.skip).toBe(0); // Keyset O(1)
-        expect(options.take).toBe(3);  // limit + 1
-        return [[favF3, favF4, favF5], 5];
-      });
+      jest
+        .spyOn(favoriteRepository, 'findAndCount')
+        .mockImplementation(async (options: any) => {
+          expect(options.skip).toBe(0); // Keyset O(1)
+          expect(options.take).toBe(3); // limit + 1
+          return [[favF3, favF4, favF5], 5];
+        });
 
-      const page2 = await service.findAll('cust-uuid-pag', { limit: 2, cursor: cursor1 });
+      const page2 = await service.findAll('cust-uuid-pag', {
+        limit: 2,
+        cursor: cursor1,
+      });
       expect(page2.items).toHaveLength(2);
-      expect(page2.items.map((i) => i.favoriteId)).toEqual(['fav-id-03', 'fav-id-04']);
+      expect(page2.items.map((i) => i.favoriteId)).toEqual([
+        'fav-id-03',
+        'fav-id-04',
+      ]);
       expect(page2.hasNext).toBe(true);
       expect(page2.nextCursor).toBeDefined();
 
@@ -2181,11 +2349,16 @@ describe('CustomerFavoritesService', () => {
       expect(decoded2.id).toBe('fav-id-04');
 
       // PÁGINA 3: limit = 2 con cursor de F4 (devuelve solo [F5])
-      jest.spyOn(favoriteRepository, 'findAndCount').mockImplementation(async () => {
-        return [[favF5], 5];
-      });
+      jest
+        .spyOn(favoriteRepository, 'findAndCount')
+        .mockImplementation(async () => {
+          return [[favF5], 5];
+        });
 
-      const page3 = await service.findAll('cust-uuid-pag', { limit: 2, cursor: cursor2 });
+      const page3 = await service.findAll('cust-uuid-pag', {
+        limit: 2,
+        cursor: cursor2,
+      });
       expect(page3.items).toHaveLength(1);
       expect(page3.items.map((i) => i.favoriteId)).toEqual(['fav-id-05']);
       expect(page3.hasNext).toBe(false);
@@ -2197,7 +2370,13 @@ describe('CustomerFavoritesService', () => {
         ...page2.items.map((i) => i.favoriteId),
         ...page3.items.map((i) => i.favoriteId),
       ];
-      expect(allFetchedIds).toEqual(['fav-id-01', 'fav-id-02', 'fav-id-03', 'fav-id-04', 'fav-id-05']);
+      expect(allFetchedIds).toEqual([
+        'fav-id-01',
+        'fav-id-02',
+        'fav-id-03',
+        'fav-id-04',
+        'fav-id-05',
+      ]);
       expect(new Set(allFetchedIds).size).toBe(5);
     });
 
@@ -2205,23 +2384,34 @@ describe('CustomerFavoritesService', () => {
       mockDataSource.query = jest.fn().mockResolvedValue([]);
 
       // 1. Cliente leyó Página 1 y obtuvo cursor de F2
-      const cursorAfterF2 = FavoriteCursorUtil.encode(favF2.createdAt, favF2.id);
+      const cursorAfterF2 = FavoriteCursorUtil.encode(
+        favF2.createdAt,
+        favF2.id,
+      );
 
       // 2. Simulación: Un usuario insertó concurrentemente un favorito nuevo F0 con fecha muy reciente,
       // o se eliminó F1 de la página 1.
       // En paginación por offset (skip=2), F2 reaparecería en la página 2 (duplicación) o F3 se saltaría (omisión).
       // En paginación por cursor, la cláusula SQL busca WHERE (createdAt < F2.createdAt) OR (createdAt = F2.createdAt AND id > F2.id)
-      jest.spyOn(favoriteRepository, 'findAndCount').mockImplementation(async (options: any) => {
-        // Valida que la consulta keyset se basa en el cursor y no en offset
-        expect(options.skip).toBe(0);
-        expect(options.where).toHaveLength(2);
-        return [[favF3, favF4], 5];
+      jest
+        .spyOn(favoriteRepository, 'findAndCount')
+        .mockImplementation(async (options: any) => {
+          // Valida que la consulta keyset se basa en el cursor y no en offset
+          expect(options.skip).toBe(0);
+          expect(options.where).toHaveLength(2);
+          return [[favF3, favF4], 5];
+        });
+
+      const page2 = await service.findAll('cust-uuid-pag', {
+        limit: 2,
+        cursor: cursorAfterF2,
       });
 
-      const page2 = await service.findAll('cust-uuid-pag', { limit: 2, cursor: cursorAfterF2 });
-
       // Los elementos devueltos son estrictamente F3 y F4: ni se repitió F2 ni se omitió F3
-      expect(page2.items.map((i) => i.favoriteId)).toEqual(['fav-id-03', 'fav-id-04']);
+      expect(page2.items.map((i) => i.favoriteId)).toEqual([
+        'fav-id-03',
+        'fav-id-04',
+      ]);
     });
 
     it('05. Devolver hasNext y cursor siguiente sin contar filas ocultas (filterUnavailable: true)', async () => {
@@ -2238,7 +2428,9 @@ describe('CustomerFavoritesService', () => {
       favInactive.product = inactiveProduct;
 
       // BD devuelve F1, favInactive y F2
-      jest.spyOn(favoriteRepository, 'findAndCount').mockResolvedValue([[favF1, favInactive, favF2], 3]);
+      jest
+        .spyOn(favoriteRepository, 'findAndCount')
+        .mockResolvedValue([[favF1, favInactive, favF2], 3]);
 
       const result = await service.findAll('cust-uuid-pag', {
         limit: 10,
@@ -2246,7 +2438,10 @@ describe('CustomerFavoritesService', () => {
       });
 
       // Se entregaron solo F1 y F2 comercializables
-      expect(result.items.map((i) => i.favoriteId)).toEqual(['fav-id-01', 'fav-id-02']);
+      expect(result.items.map((i) => i.favoriteId)).toEqual([
+        'fav-id-01',
+        'fav-id-02',
+      ]);
       // Al ser el último elemento de la colección, hasNext es false
       expect(result.hasNext).toBe(false);
       expect(result.nextCursor).toBeNull();
@@ -2257,7 +2452,9 @@ describe('CustomerFavoritesService', () => {
         service.findAll('cust-uuid-pag', { cursor: 'cursor-invalido-123' }),
       ).rejects.toThrow(BadRequestException);
 
-      const corruptedJsonCursor = Buffer.from('{"fecha": "2026-01-01"}').toString('base64url');
+      const corruptedJsonCursor = Buffer.from(
+        '{"fecha": "2026-01-01"}',
+      ).toString('base64url');
       await expect(
         service.findAll('cust-uuid-pag', { cursor: corruptedJsonCursor }),
       ).rejects.toThrow(BadRequestException);
@@ -2265,7 +2462,9 @@ describe('CustomerFavoritesService', () => {
 
     it('07. Evitar paginación por offset costosa para colecciones grandes (Keyset seek O(1))', async () => {
       const cursor = FavoriteCursorUtil.encode(favF3.createdAt, favF3.id);
-      const findSpy = jest.spyOn(favoriteRepository, 'findAndCount').mockResolvedValue([[favF4], 1000]);
+      const findSpy = jest
+        .spyOn(favoriteRepository, 'findAndCount')
+        .mockResolvedValue([[favF4], 1000]);
 
       await service.findAll('cust-uuid-pag', { limit: 50, cursor });
 
@@ -2282,7 +2481,10 @@ describe('CustomerFavoritesService', () => {
       const cursorEnd = FavoriteCursorUtil.encode(favF5.createdAt, favF5.id);
       jest.spyOn(favoriteRepository, 'findAndCount').mockResolvedValue([[], 5]);
 
-      const result = await service.findAll('cust-uuid-pag', { limit: 10, cursor: cursorEnd });
+      const result = await service.findAll('cust-uuid-pag', {
+        limit: 10,
+        cursor: cursorEnd,
+      });
 
       expect(result.items).toEqual([]);
       expect(result.hasNext).toBe(false);
@@ -2291,7 +2493,9 @@ describe('CustomerFavoritesService', () => {
 
     it('09. Reintento de la misma operación: llamadas repetidas con igual cursor son deterministas', async () => {
       const cursor = FavoriteCursorUtil.encode(favF1.createdAt, favF1.id);
-      jest.spyOn(favoriteRepository, 'findAndCount').mockResolvedValue([[favF2], 5]);
+      jest
+        .spyOn(favoriteRepository, 'findAndCount')
+        .mockResolvedValue([[favF2], 5]);
 
       const res1 = await service.findAll('cust-uuid-pag', { limit: 1, cursor });
       const res2 = await service.findAll('cust-uuid-pag', { limit: 1, cursor });
@@ -2304,16 +2508,22 @@ describe('CustomerFavoritesService', () => {
 
   describe('BE-FIX-FAV-12: Evitar referencia huérfana al borrar cliente', () => {
     it('04 & 08. handleCustomerDeletion: purga favoritos asociados al cliente al eliminar cuenta (sin PII)', async () => {
-      jest.spyOn(favoriteRepository, 'delete').mockResolvedValue({ affected: 4, raw: [] });
+      jest
+        .spyOn(favoriteRepository, 'delete')
+        .mockResolvedValue({ affected: 4, raw: [] });
 
       const result = await service.handleCustomerDeletion('cust-uuid-del');
 
-      expect(favoriteRepository.delete).toHaveBeenCalledWith({ customerId: 'cust-uuid-del' });
+      expect(favoriteRepository.delete).toHaveBeenCalledWith({
+        customerId: 'cust-uuid-del',
+      });
       expect(result.deletedFavoritesCount).toBe(4);
     });
 
     it('09. handleCustomerDeletion: es idempotente y retorna 0 si no tenía favoritos', async () => {
-      jest.spyOn(favoriteRepository, 'delete').mockResolvedValue({ affected: 0, raw: [] });
+      jest
+        .spyOn(favoriteRepository, 'delete')
+        .mockResolvedValue({ affected: 0, raw: [] });
 
       const result = await service.handleCustomerDeletion('cust-uuid-empty');
 
@@ -2332,14 +2542,15 @@ describe('CustomerFavoritesService', () => {
     });
 
     it('06. cleanupOrphanFavorites: maneja excepciones de base de datos de forma resiliente', async () => {
-      mockDataSource.query = jest.fn().mockRejectedValue(new Error('DB Timeout'));
+      mockDataSource.query = jest
+        .fn()
+        .mockRejectedValue(new Error('DB Timeout'));
 
       const result = await service.cleanupOrphanFavorites();
 
       expect(result.deletedCount).toBe(0);
     });
   });
-
 
   describe('BE-FIX-FAV-13: Mantener consistencia del contador de favoritos', () => {
     it('02 & 04. Criterio de Aceptación: El total visual coincide con relaciones únicas persistidas', async () => {
@@ -2370,7 +2581,11 @@ describe('CustomerFavoritesService', () => {
         { product_id: 'prod-B', count: 25 },
       ]);
 
-      const map = await service.getProductFavoritesCountBatch(['prod-A', 'prod-B', 'prod-C']);
+      const map = await service.getProductFavoritesCountBatch([
+        'prod-A',
+        'prod-B',
+        'prod-C',
+      ]);
 
       expect(map.get('prod-A')).toBe(10);
       expect(map.get('prod-B')).toBe(25);
@@ -2378,9 +2593,9 @@ describe('CustomerFavoritesService', () => {
     });
 
     it('07. reconcileFavoriteCounts: evalúa y reconstruye contadores sin divergencias', async () => {
-      mockDataSource.query = jest.fn().mockResolvedValue([
-        { product_id: 'prod-A', count: 15 },
-      ]);
+      mockDataSource.query = jest
+        .fn()
+        .mockResolvedValue([{ product_id: 'prod-A', count: 15 }]);
 
       const reconciliation = await service.reconcileFavoriteCounts(['prod-A']);
 
@@ -2407,7 +2622,6 @@ describe('CustomerFavoritesService', () => {
     });
   });
 
-
   describe('BE-FIX-FAV-14: Crear contratos de prueba de todos los favoritos', () => {
     it('02 & 04. Criterio de Aceptación: Nunca se marca agotado por ausencia de relaciones ORM (físico positivo en variantes)', async () => {
       // Producto con inventario general en 0, pero con existencias reales en variantConfigs / inventory_details
@@ -2419,20 +2633,48 @@ describe('CustomerFavoritesService', () => {
           status: InventoryStatus.ACTIVE,
           stock: 0, // Parecía 0 a nivel de cabecera antes del fix
           details: [
-            { id: 'det-pos-1', sku: 'SKU-V-1', size: '42', color: '#000', stock: 8, minStock: 2 },
-            { id: 'det-pos-2', sku: 'SKU-V-2', size: '44', color: '#FFF', stock: 4, minStock: 2 },
+            {
+              id: 'det-pos-1',
+              sku: 'SKU-V-1',
+              size: '42',
+              color: '#000',
+              stock: 8,
+              minStock: 2,
+            },
+            {
+              id: 'det-pos-2',
+              sku: 'SKU-V-2',
+              size: '44',
+              color: '#FFF',
+              stock: 4,
+              minStock: 2,
+            },
           ],
         } as any,
         variantConfigs: [
           {
             id: 'vc-1',
             inventoryDetailId: 'det-pos-1',
-            inventoryDetail: { id: 'det-pos-1', sku: 'SKU-V-1', size: '42', color: '#000', stock: 8, minStock: 2 },
+            inventoryDetail: {
+              id: 'det-pos-1',
+              sku: 'SKU-V-1',
+              size: '42',
+              color: '#000',
+              stock: 8,
+              minStock: 2,
+            },
           } as any,
           {
             id: 'vc-2',
             inventoryDetailId: 'det-pos-2',
-            inventoryDetail: { id: 'det-pos-2', sku: 'SKU-V-2', size: '44', color: '#FFF', stock: 4, minStock: 2 },
+            inventoryDetail: {
+              id: 'det-pos-2',
+              sku: 'SKU-V-2',
+              size: '44',
+              color: '#FFF',
+              stock: 4,
+              minStock: 2,
+            },
           } as any,
         ],
       };
@@ -2444,7 +2686,9 @@ describe('CustomerFavoritesService', () => {
         product: productWithPositiveVariants,
       };
 
-      jest.spyOn(favoriteRepository, 'findAndCount').mockResolvedValue([[favPositive], 1]);
+      jest
+        .spyOn(favoriteRepository, 'findAndCount')
+        .mockResolvedValue([[favPositive], 1]);
       mockDataSource.query = jest.fn().mockResolvedValue([]); // Sin reservas activas
 
       const res = await service.findAll('cust-uuid-1');
@@ -2486,15 +2730,29 @@ describe('CustomerFavoritesService', () => {
         variantConfigs: [],
       };
 
-      const favZero = { ...mockFavorite, id: 'fav-z', productId: 'prod-physical-zero', product: physicalOutOfStockProduct };
-      const favReserved = { ...mockFavorite, id: 'fav-r', productId: 'prod-fully-reserved', product: fullyReservedProduct };
+      const favZero = {
+        ...mockFavorite,
+        id: 'fav-z',
+        productId: 'prod-physical-zero',
+        product: physicalOutOfStockProduct,
+      };
+      const favReserved = {
+        ...mockFavorite,
+        id: 'fav-r',
+        productId: 'prod-fully-reserved',
+        product: fullyReservedProduct,
+      };
 
-      jest.spyOn(favoriteRepository, 'findAndCount').mockResolvedValue([[favZero, favReserved], 2]);
+      jest
+        .spyOn(favoriteRepository, 'findAndCount')
+        .mockResolvedValue([[favZero, favReserved], 2]);
 
       // Reserva de 5 unidades sobre det-res
-      mockDataSource.query = jest.fn().mockResolvedValue([
-        { inventory_detail_id: 'det-res', reserved_qty: 5 },
-      ]);
+      mockDataSource.query = jest
+        .fn()
+        .mockResolvedValue([
+          { inventory_detail_id: 'det-res', reserved_qty: 5 },
+        ]);
 
       const res = await service.findAll('cust-uuid-1');
 
@@ -2524,7 +2782,10 @@ describe('CustomerFavoritesService', () => {
       );
 
       // DTO de favoritos
-      const summaryDto = FavoriteProductSummaryDto.fromPublicDto(catalogDto, false);
+      const summaryDto = FavoriteProductSummaryDto.fromPublicDto(
+        catalogDto,
+        false,
+      );
 
       // Verificación de paridad estricta de contrato
       expect(summaryDto.id).toBe(catalogDto.id);
@@ -2539,9 +2800,24 @@ describe('CustomerFavoritesService', () => {
 
     it('07. Rendimiento de listado paginado: Zero N+1 queries al resolver múltiples productos', async () => {
       // 3 productos sin detalles de inventario precargados
-      const prodA = { ...mockProduct, id: 'p-1', inventory: { id: 'inv-1', details: [] } as any, variantConfigs: [] };
-      const prodB = { ...mockProduct, id: 'p-2', inventory: { id: 'inv-2', details: [] } as any, variantConfigs: [] };
-      const prodC = { ...mockProduct, id: 'p-3', inventory: { id: 'inv-3', details: [] } as any, variantConfigs: [] };
+      const prodA = {
+        ...mockProduct,
+        id: 'p-1',
+        inventory: { id: 'inv-1', details: [] } as any,
+        variantConfigs: [],
+      };
+      const prodB = {
+        ...mockProduct,
+        id: 'p-2',
+        inventory: { id: 'inv-2', details: [] } as any,
+        variantConfigs: [],
+      };
+      const prodC = {
+        ...mockProduct,
+        id: 'p-3',
+        inventory: { id: 'inv-3', details: [] } as any,
+        variantConfigs: [],
+      };
 
       const favs = [
         { ...mockFavorite, id: 'f-1', productId: 'p-1', product: prodA },
@@ -2549,7 +2825,9 @@ describe('CustomerFavoritesService', () => {
         { ...mockFavorite, id: 'f-3', productId: 'p-3', product: prodC },
       ];
 
-      jest.spyOn(favoriteRepository, 'findAndCount').mockResolvedValue([favs, 3]);
+      jest
+        .spyOn(favoriteRepository, 'findAndCount')
+        .mockResolvedValue([favs, 3]);
       mockDataSource.query = jest.fn().mockResolvedValue([]);
 
       const mockDetailsFind = jest.fn().mockResolvedValue([
@@ -2581,15 +2859,29 @@ describe('CustomerFavoritesService', () => {
             stock: 20,
             reserved: 2,
             details: [
-              { id: 'det-fav15-m', size: 'M', color: '#000000', stock: 10, minStock: 2 },
-              { id: 'det-fav15-l', size: 'L', color: '#000000', stock: 8, minStock: 2 },
+              {
+                id: 'det-fav15-m',
+                size: 'M',
+                color: '#000000',
+                stock: 10,
+                minStock: 2,
+              },
+              {
+                id: 'det-fav15-l',
+                size: 'L',
+                color: '#000000',
+                stock: 8,
+                minStock: 2,
+              },
             ],
           } as any,
           variantConfigs: [],
         },
       };
 
-      jest.spyOn(favoriteRepository, 'findAndCount').mockResolvedValue([[fav], 1]);
+      jest
+        .spyOn(favoriteRepository, 'findAndCount')
+        .mockResolvedValue([[fav], 1]);
 
       const res = await service.findAll('cust-uuid-1');
       const product = res.items[0].product;
@@ -2599,7 +2891,9 @@ describe('CustomerFavoritesService', () => {
       expect(product.availability).toBe('IN_STOCK');
       expect(product.isDeactivated).toBe(false);
       expect(product.availableInOtherBranches).toBe(false);
-      expect(product.availableSizes).toEqual(expect.arrayContaining(['M', 'L']));
+      expect(product.availableSizes).toEqual(
+        expect.arrayContaining(['M', 'L']),
+      );
       expect(product.stockTotal).toBe(18); // 10 + 8
 
       // Whitelist estricta: nunca revela datos privados de administración
@@ -2616,7 +2910,9 @@ describe('CustomerFavoritesService', () => {
       };
 
       await expect(
-        service.findAll('cust-uuid-1', { branchId: '00000000-0000-0000-0000-000000000000' } as any),
+        service.findAll('cust-uuid-1', {
+          branchId: '00000000-0000-0000-0000-000000000000',
+        } as any),
       ).rejects.toThrow(NotFoundException);
     });
 
@@ -2644,7 +2940,9 @@ describe('CustomerFavoritesService', () => {
         },
       };
 
-      jest.spyOn(favoriteRepository, 'findAndCount').mockResolvedValue([[fav], 1]);
+      jest
+        .spyOn(favoriteRepository, 'findAndCount')
+        .mockResolvedValue([[fav], 1]);
 
       const res = await service.findAll('cust-uuid-1');
       const product = res.items[0].product;
@@ -2679,7 +2977,9 @@ describe('CustomerFavoritesService', () => {
         },
       };
 
-      jest.spyOn(favoriteRepository, 'findAndCount').mockResolvedValue([[fav], 1]);
+      jest
+        .spyOn(favoriteRepository, 'findAndCount')
+        .mockResolvedValue([[fav], 1]);
 
       const res = await service.findAll('cust-uuid-1');
       const product = res.items[0].product;
@@ -2689,5 +2989,4 @@ describe('CustomerFavoritesService', () => {
       expect(product.availability).toBe('OUT_OF_STOCK');
     });
   });
-
 });

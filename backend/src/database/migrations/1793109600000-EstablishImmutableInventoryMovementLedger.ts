@@ -1,8 +1,6 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class EstablishImmutableInventoryMovementLedger1793109600000
-  implements MigrationInterface
-{
+export class EstablishImmutableInventoryMovementLedger1793109600000 implements MigrationInterface {
   name = 'EstablishImmutableInventoryMovementLedger1793109600000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {

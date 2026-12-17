@@ -58,13 +58,21 @@ describe('NotificationsRepository Unit Tests', () => {
 
       await repository.findAllPaginated({ userId: sampleUserId, query });
 
-      expect(mockQueryBuilder.where).toHaveBeenCalledWith('n.user_id = :userId', {
-        userId: sampleUserId,
-      });
-      expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith('n.deleted_at IS NULL');
-      expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith('n.module = :module', {
-        module: 'ORDERS',
-      });
+      expect(mockQueryBuilder.where).toHaveBeenCalledWith(
+        'n.user_id = :userId',
+        {
+          userId: sampleUserId,
+        },
+      );
+      expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith(
+        'n.deleted_at IS NULL',
+      );
+      expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith(
+        'n.module = :module',
+        {
+          module: 'ORDERS',
+        },
+      );
       expect(mockQueryBuilder.skip).toHaveBeenCalledWith(0);
       expect(mockQueryBuilder.take).toHaveBeenCalledWith(20);
     });
@@ -87,7 +95,10 @@ describe('NotificationsRepository Unit Tests', () => {
 
       await repository.findAllPaginated({ userId: sampleUserId, query });
 
-      expect(mockQueryBuilder.orderBy).toHaveBeenCalledWith('n.created_at', 'DESC');
+      expect(mockQueryBuilder.orderBy).toHaveBeenCalledWith(
+        'n.created_at',
+        'DESC',
+      );
     });
   });
 

@@ -42,7 +42,9 @@ describe('NotificationsController KPI Endpoints Unit Tests', () => {
 
   describe('GET /api/v1/notifications/kpis/pending-orders', () => {
     it('Subtask 8 & 18: should return 200 OK with { count: 0 } when pending orders is 0', async () => {
-      (kpiService.getPendingOrdersCount as jest.Mock).mockResolvedValue({ count: 0 });
+      (kpiService.getPendingOrdersCount as jest.Mock).mockResolvedValue({
+        count: 0,
+      });
 
       const response = await controller.getPendingOrdersKpi();
 
@@ -51,7 +53,9 @@ describe('NotificationsController KPI Endpoints Unit Tests', () => {
     });
 
     it('Subtask 16: should return 200 OK with { count: 12 } for multiple pending orders', async () => {
-      (kpiService.getPendingOrdersCount as jest.Mock).mockResolvedValue({ count: 12 });
+      (kpiService.getPendingOrdersCount as jest.Mock).mockResolvedValue({
+        count: 12,
+      });
 
       const response = await controller.getPendingOrdersKpi();
 
@@ -62,7 +66,9 @@ describe('NotificationsController KPI Endpoints Unit Tests', () => {
 
   describe('GET /api/v1/notifications/kpis/out-of-stock-products', () => {
     it('Subtask 8 & 18: should return 200 OK with { count: 0 } when out-of-stock products is 0', async () => {
-      (kpiService.getOutOfStockProductsCount as jest.Mock).mockResolvedValue({ count: 0 });
+      (kpiService.getOutOfStockProductsCount as jest.Mock).mockResolvedValue({
+        count: 0,
+      });
 
       const response = await controller.getOutOfStockProductsKpi();
 
@@ -71,7 +77,9 @@ describe('NotificationsController KPI Endpoints Unit Tests', () => {
     });
 
     it('Subtask 17: should return 200 OK with { count: 5 } for multiple out-of-stock products', async () => {
-      (kpiService.getOutOfStockProductsCount as jest.Mock).mockResolvedValue({ count: 5 });
+      (kpiService.getOutOfStockProductsCount as jest.Mock).mockResolvedValue({
+        count: 5,
+      });
 
       const response = await controller.getOutOfStockProductsKpi();
 

@@ -57,7 +57,15 @@ describe('BE-WOMPI-01 Architecture & Channel Limits', () => {
               createQueryRunner: jest.fn(),
             },
           },
-          { provide: NeonStorageService, useValue: { upload: jest.fn(), getObject: jest.fn(), headObject: jest.fn(), getSignedDownloadUrl: jest.fn() } },
+          {
+            provide: NeonStorageService,
+            useValue: {
+              upload: jest.fn(),
+              getObject: jest.fn(),
+              headObject: jest.fn(),
+              getSignedDownloadUrl: jest.fn(),
+            },
+          },
         ],
         exports: [DataSource, NeonStorageService],
       })

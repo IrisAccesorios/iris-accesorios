@@ -32,8 +32,12 @@ export class UpdateSupplierDto {
     typeof value === 'string' ? value.trim() : value,
   )
   @IsString({ message: 'El nombre comercial debe ser una cadena de texto' })
-  @MinLength(2, { message: 'El nombre comercial debe tener al menos 2 caracteres' })
-  @MaxLength(150, { message: 'El nombre comercial no puede exceder 150 caracteres' })
+  @MinLength(2, {
+    message: 'El nombre comercial debe tener al menos 2 caracteres',
+  })
+  @MaxLength(150, {
+    message: 'El nombre comercial no puede exceder 150 caracteres',
+  })
   @Matches(COMMERCIAL_NAME_REGEX, {
     message: 'El nombre comercial contiene caracteres de control no permitidos',
   })
@@ -49,8 +53,12 @@ export class UpdateSupplierDto {
   )
   @ValidateIf((_obj, value) => value !== undefined && value !== null)
   @IsString({ message: 'El nombre de contacto debe ser una cadena de texto' })
-  @MinLength(2, { message: 'El nombre de contacto debe tener al menos 2 caracteres' })
-  @MaxLength(150, { message: 'El nombre de contacto no puede exceder 150 caracteres' })
+  @MinLength(2, {
+    message: 'El nombre de contacto debe tener al menos 2 caracteres',
+  })
+  @MaxLength(150, {
+    message: 'El nombre de contacto no puede exceder 150 caracteres',
+  })
   contactName?: string | null;
 
   @ApiPropertyOptional({
@@ -80,7 +88,9 @@ export class UpdateSupplierDto {
   @ValidateIf((_obj, value) => value !== undefined && value !== null)
   @IsString({ message: 'El correo electrónico debe ser una cadena de texto' })
   @IsEmail({}, { message: 'El correo electrónico no tiene un formato válido' })
-  @MaxLength(150, { message: 'El correo electrónico no puede exceder 150 caracteres' })
+  @MaxLength(150, {
+    message: 'El correo electrónico no puede exceder 150 caracteres',
+  })
   email?: string | null;
 
   @ApiPropertyOptional({
@@ -108,7 +118,8 @@ export class UpdateSupplierDto {
   @IsString({ message: 'El NRC debe ser una cadena de texto' })
   @MaxLength(20, { message: 'El NRC no puede exceder 20 caracteres' })
   @Matches(SV_NRC_REGEX, {
-    message: 'El NRC debe tener formato válido de El Salvador (ej. 123456-7 o 1234567)',
+    message:
+      'El NRC debe tener formato válido de El Salvador (ej. 123456-7 o 1234567)',
   })
   nrc?: string | null;
 
@@ -122,7 +133,9 @@ export class UpdateSupplierDto {
     transformOptionalSupplierString(value, 'upper'),
   )
   @ValidateIf((_obj, value) => value !== undefined && value !== null)
-  @IsString({ message: 'El tipo de contribuyente debe ser una cadena de texto' })
+  @IsString({
+    message: 'El tipo de contribuyente debe ser una cadena de texto',
+  })
   @IsIn(SUPPLIER_TAXPAYER_TYPES, {
     message: 'El tipo de contribuyente no es válido',
   })

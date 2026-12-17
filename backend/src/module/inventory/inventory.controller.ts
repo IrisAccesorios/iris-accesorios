@@ -11,7 +11,10 @@ import {
   UseGuards,
   Res,
 } from '@nestjs/common';
-import { ReconcileInventoryDto, RepairReconciliationDto } from './dto/reconcile-inventory.dto';
+import {
+  ReconcileInventoryDto,
+  RepairReconciliationDto,
+} from './dto/reconcile-inventory.dto';
 import { InventoryReconciliationService } from './services/inventory-reconciliation.service';
 import {
   ApiTags,
@@ -225,15 +228,18 @@ export class InventoryController {
   })
   @ApiResponse({
     status: 201,
-    description: 'Ajuste de inventario aplicado o registrado exitosamente (APPLIED o PENDING_APPROVAL)',
+    description:
+      'Ajuste de inventario aplicado o registrado exitosamente (APPLIED o PENDING_APPROVAL)',
   })
   @ApiResponse({
     status: 400,
-    description: 'Solicitud inválida (motivo faltante, nota no válida, cantidad cero)',
+    description:
+      'Solicitud inválida (motivo faltante, nota no válida, cantidad cero)',
   })
   @ApiResponse({
     status: 403,
-    description: 'Prohibido: Intento de ajuste cruzado en sucursal no asignada al usuario',
+    description:
+      'Prohibido: Intento de ajuste cruzado en sucursal no asignada al usuario',
   })
   @ApiResponse({
     status: 404,
@@ -241,12 +247,10 @@ export class InventoryController {
   })
   @ApiResponse({
     status: 409,
-    description: 'Conflicto: Ajuste negativo invade existencias comprometidas en reservas activas',
+    description:
+      'Conflicto: Ajuste negativo invade existencias comprometidas en reservas activas',
   })
-  adjustStock(
-    @Body() dto: AdjustInventoryDto,
-    @CurrentUser() user: any,
-  ) {
+  adjustStock(@Body() dto: AdjustInventoryDto, @CurrentUser() user: any) {
     return this.inventoryService.adjustInventory(dto, user);
   }
 
@@ -260,7 +264,8 @@ export class InventoryController {
     @Query() query: ReconcileInventoryDto,
     @Res({ passthrough: true }) res: any,
   ) {
-    const report = await this.reconciliationService.diagnoseDiscrepancies(query);
+    const report =
+      await this.reconciliationService.diagnoseDiscrepancies(query);
     if (query.format === 'csv') {
       res.setHeader('Content-Type', 'text/csv');
       res.setHeader(

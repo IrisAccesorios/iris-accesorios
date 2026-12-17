@@ -126,8 +126,14 @@ export class EcommercePaymentMethodPolicy {
   /**
    * Determina si un método persistido corresponde a un registro histórico de solo lectura.
    */
-  public isHistoricalReadOnlyMethod(method: string | null | undefined): boolean {
-    return String(method || '').trim().toUpperCase() === PaymentMethod.CARD;
+  public isHistoricalReadOnlyMethod(
+    method: string | null | undefined,
+  ): boolean {
+    return (
+      String(method || '')
+        .trim()
+        .toUpperCase() === PaymentMethod.CARD
+    );
   }
 
   /**
@@ -135,8 +141,9 @@ export class EcommercePaymentMethodPolicy {
    */
   public requiresOnlineGateway(method: string | null | undefined): boolean {
     return (
-      String(method || '').trim().toUpperCase() ===
-      TargetEcommercePaymentMethod.WOMPI
+      String(method || '')
+        .trim()
+        .toUpperCase() === TargetEcommercePaymentMethod.WOMPI
     );
   }
 
@@ -149,8 +156,12 @@ export class EcommercePaymentMethodPolicy {
     method: string | null | undefined,
     deliveryType: DeliveryType | 'HOME_DELIVERY' | 'STORE_PICKUP',
     options?: EcommercePaymentMethodPolicyOptions,
-  ): TargetEcommercePaymentMethod.WOMPI | TargetEcommercePaymentMethod.PAY_AT_STORE {
-    const normalized = String(method || '').trim().toUpperCase();
+  ):
+    | TargetEcommercePaymentMethod.WOMPI
+    | TargetEcommercePaymentMethod.PAY_AT_STORE {
+    const normalized = String(method || '')
+      .trim()
+      .toUpperCase();
 
     if (normalized === TargetEcommercePaymentMethod.CARD) {
       throw new BadRequestException({

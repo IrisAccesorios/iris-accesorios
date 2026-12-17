@@ -7,8 +7,7 @@ export const PAYMENT_RECEIPT_MIME_TYPE_MAX_LENGTH = 120;
 export const PAYMENT_RECEIPT_MAX_FILE_SIZE_BYTES = 15 * 1024 * 1024; // 15 MB
 export const PAYMENT_RECEIPT_LAST_ERROR_MAX_LENGTH = 500;
 
-const STRICT_MIME_TYPE_REGEX =
-  /^[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+$/i;
+const STRICT_MIME_TYPE_REGEX = /^[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+$/i;
 const DISALLOWED_RECEIPT_MIME_TYPES: ReadonlySet<string> = new Set([
   'text/html',
   'application/xhtml+xml',
@@ -231,8 +230,7 @@ export function parseMoneyToExactCents(
   }
 
   const [wholePart, fracPart = ''] = rawStr.split('.');
-  const cents =
-    Number(wholePart) * 100 + Number(fracPart.padEnd(2, '0'));
+  const cents = Number(wholePart) * 100 + Number(fracPart.padEnd(2, '0'));
 
   if (!Number.isSafeInteger(cents) || cents <= 0) {
     throw new PaymentReceiptValidationError(

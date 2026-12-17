@@ -24,7 +24,8 @@ describe('wompi-domain-errors (BE-WOMPI-10)', () => {
       success: false,
       error: {
         code: WompiDomainErrorCode.PAYMENT_METHOD_NOT_ALLOWED,
-        message: 'El método CARD no está permitido para nuevas compras Ecommerce.',
+        message:
+          'El método CARD no está permitido para nuevas compras Ecommerce.',
         details: { requestedMethod: 'CARD' },
       },
       timestamp: '2026-12-15T18:45:00.000Z',

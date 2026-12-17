@@ -17,7 +17,9 @@ import { TaxClassification } from '../enums/tax-classification.enum';
 @Index(['saleId'])
 @Index(['itemType'])
 export class SaleDetail {
-  @ApiProperty({ description: 'Identificador único UUIDv4 del detalle de venta' })
+  @ApiProperty({
+    description: 'Identificador único UUIDv4 del detalle de venta',
+  })
   @PrimaryGeneratedColumn('uuid')
   id!: string;
 
@@ -43,11 +45,15 @@ export class SaleDetail {
   @Column({ name: 'product_id', type: 'uuid', nullable: true })
   productId!: string | null;
 
-  @ApiPropertyOptional({ description: 'ID de la variante (null si es SERVICE o producto simple)' })
+  @ApiPropertyOptional({
+    description: 'ID de la variante (null si es SERVICE o producto simple)',
+  })
   @Column({ name: 'variant_id', type: 'uuid', nullable: true })
   variantId!: string | null;
 
-  @ApiPropertyOptional({ description: 'ID del servicio de catálogo (null si es PRODUCT)' })
+  @ApiPropertyOptional({
+    description: 'ID del servicio de catálogo (null si es PRODUCT)',
+  })
   @Column({ name: 'service_id', type: 'uuid', nullable: true })
   serviceId!: string | null;
 
@@ -59,28 +65,69 @@ export class SaleDetail {
   @Column({ type: 'varchar', length: 100, nullable: true })
   sku!: string | null;
 
-  @ApiProperty({ example: 25.0, description: 'Precio unitario congelado/snapshot (IVA incluido)' })
-  @Column({ name: 'unit_price', type: 'numeric', precision: 10, scale: 2, nullable: false })
+  @ApiProperty({
+    example: 25.0,
+    description: 'Precio unitario congelado/snapshot (IVA incluido)',
+  })
+  @Column({
+    name: 'unit_price',
+    type: 'numeric',
+    precision: 10,
+    scale: 2,
+    nullable: false,
+  })
   unitPrice!: number;
 
   // Valor congelado al registrar la venta. Nunca se recalcula con inventario actual.
-  @ApiPropertyOptional({ description: 'Costo unitario histórico de la venta (null para servicios)' })
-  @Column({ name: 'unit_cost_snapshot', type: 'numeric', precision: 12, scale: 2, nullable: true, default: null })
+  @ApiPropertyOptional({
+    description: 'Costo unitario histórico de la venta (null para servicios)',
+  })
+  @Column({
+    name: 'unit_cost_snapshot',
+    type: 'numeric',
+    precision: 12,
+    scale: 2,
+    nullable: true,
+    default: null,
+  })
   unitCostSnapshot!: number | null;
 
   @ApiProperty({ example: 2, description: 'Cantidad vendida' })
   @Column({ type: 'integer', nullable: false })
   quantity!: number;
 
-  @ApiProperty({ example: 50.0, description: 'Subtotal original previo al descuento (unitPrice * quantity)' })
-  @Column({ name: 'original_subtotal', type: 'numeric', precision: 10, scale: 2, default: 0, nullable: false })
+  @ApiProperty({
+    example: 50.0,
+    description: 'Subtotal original previo al descuento (unitPrice * quantity)',
+  })
+  @Column({
+    name: 'original_subtotal',
+    type: 'numeric',
+    precision: 10,
+    scale: 2,
+    default: 0,
+    nullable: false,
+  })
   originalSubtotal!: number;
 
-  @ApiProperty({ example: 5.0, description: 'Monto del descuento prorrateado a esta línea' })
-  @Column({ name: 'discount_amount', type: 'numeric', precision: 10, scale: 2, default: 0, nullable: false })
+  @ApiProperty({
+    example: 5.0,
+    description: 'Monto del descuento prorrateado a esta línea',
+  })
+  @Column({
+    name: 'discount_amount',
+    type: 'numeric',
+    precision: 10,
+    scale: 2,
+    default: 0,
+    nullable: false,
+  })
   discountAmount!: number;
 
-  @ApiProperty({ example: 45.0, description: 'Subtotal congelado final después de descuento' })
+  @ApiProperty({
+    example: 45.0,
+    description: 'Subtotal congelado final después de descuento',
+  })
   @Column({ type: 'numeric', precision: 10, scale: 2, nullable: false })
   subtotal!: number;
 
@@ -95,15 +142,37 @@ export class SaleDetail {
   })
   taxClassification!: TaxClassification;
 
-  @ApiProperty({ example: 39.82, description: 'Base imponible para esta línea' })
-  @Column({ name: 'taxable_base', type: 'numeric', precision: 10, scale: 2, default: 0, nullable: false })
+  @ApiProperty({
+    example: 39.82,
+    description: 'Base imponible para esta línea',
+  })
+  @Column({
+    name: 'taxable_base',
+    type: 'numeric',
+    precision: 10,
+    scale: 2,
+    default: 0,
+    nullable: false,
+  })
   taxableBase!: number;
 
-  @ApiProperty({ example: 5.18, description: 'Monto de IVA 13/113 asignado a esta línea' })
-  @Column({ name: 'tax_included', type: 'numeric', precision: 10, scale: 2, default: 0, nullable: false })
+  @ApiProperty({
+    example: 5.18,
+    description: 'Monto de IVA 13/113 asignado a esta línea',
+  })
+  @Column({
+    name: 'tax_included',
+    type: 'numeric',
+    precision: 10,
+    scale: 2,
+    default: 0,
+    nullable: false,
+  })
   taxIncluded!: number;
 
-  @ApiPropertyOptional({ example: 'Cliente solicita revisión adicional de cabezal térmico' })
+  @ApiPropertyOptional({
+    example: 'Cliente solicita revisión adicional de cabezal térmico',
+  })
   @Column({ type: 'text', nullable: true })
   notes!: string | null;
 

@@ -51,7 +51,8 @@ describe('ContentMediaService', () => {
     sizeBytes: mockProcessed.sizeBytes,
     widthPx: mockProcessed.widthPx,
     heightPx: mockProcessed.heightPx,
-    publicUrl: 'http://localhost:3000/uploads/content/assets/mock-uuid-1234.png',
+    publicUrl:
+      'http://localhost:3000/uploads/content/assets/mock-uuid-1234.png',
     checksumSha256: mockProcessed.checksumSha256,
     createdAt: new Date(),
     deletedAt: null,
@@ -108,8 +109,8 @@ describe('ContentMediaService', () => {
     service = module.get<ContentMediaService>(ContentMediaService);
     repository = module.get(getRepositoryToken(ContentMediaAsset));
     storagePort = module.get(MEDIA_STORAGE_PORT);
-    processingService = module.get(MediaProcessingService) as any;
-    referenceChecker = module.get(AssetReferenceCheckerService) as any;
+    processingService = module.get(MediaProcessingService);
+    referenceChecker = module.get(AssetReferenceCheckerService);
   });
 
   describe('Flujo Exitoso de Subida', () => {
@@ -124,7 +125,10 @@ describe('ContentMediaService', () => {
       const result = await service.uploadAsset(mockFile);
 
       expect(processingService.process).toHaveBeenCalledTimes(1);
-      expect(processingService.process).toHaveBeenCalledWith(mockFile, undefined);
+      expect(processingService.process).toHaveBeenCalledWith(
+        mockFile,
+        undefined,
+      );
 
       expect(storagePort.upload).toHaveBeenCalledTimes(1);
       expect(storagePort.upload).toHaveBeenCalledWith(
@@ -149,7 +153,9 @@ describe('ContentMediaService', () => {
 
   describe('Estrategia de Compensación (Rollback)', () => {
     it('debe ejecutar storagePort.delete exactamente una vez y relanzar el error si repository.save falla', async () => {
-      const dbError = new Error('Database connection timeout or constraint error');
+      const dbError = new Error(
+        'Database connection timeout or constraint error',
+      );
 
       processingService.process.mockResolvedValue(mockProcessed);
       storagePort.upload.mockResolvedValue({

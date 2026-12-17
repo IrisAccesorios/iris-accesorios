@@ -1127,7 +1127,9 @@ describe('InventoryService', () => {
         id: 'inv-iris-1',
         productName: 'Anillo Iris',
       });
-      inventoryDetailRepository.findByInventoryId.mockResolvedValue([irisDetail]);
+      inventoryDetailRepository.findByInventoryId.mockResolvedValue([
+        irisDetail,
+      ]);
 
       const details = await service.findDetails('inv-iris-1');
       expect(details).toHaveLength(1);

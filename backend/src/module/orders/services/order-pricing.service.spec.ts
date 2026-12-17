@@ -240,7 +240,14 @@ describe('OrderPricingService', () => {
     });
 
     it('debe rechazar telefono invalido con INVALID_CONTACT_PHONE y details.field contact.phone', async () => {
-      const invalidPhones = ['0000', '01234567', '+50471234567', '7123-4567', '7123456', '712345678'];
+      const invalidPhones = [
+        '0000',
+        '01234567',
+        '+50471234567',
+        '7123-4567',
+        '7123456',
+        '712345678',
+      ];
       for (const phone of invalidPhones) {
         const dto = {
           ...validCheckoutDto,
@@ -552,17 +559,25 @@ describe('OrderPricingService', () => {
 
       // 1 ms antes del inicio: inactivo
       const tBefore = new Date('2026-11-21T11:59:59.999Z');
-      expect(service.calculateItemPrice(product, 1, tBefore).effectivePrice).toBe(100);
+      expect(
+        service.calculateItemPrice(product, 1, tBefore).effectivePrice,
+      ).toBe(100);
 
       // Exactamente en el inicio: activo
-      expect(service.calculateItemPrice(product, 1, startsAt).effectivePrice).toBe(80);
+      expect(
+        service.calculateItemPrice(product, 1, startsAt).effectivePrice,
+      ).toBe(80);
 
       // Exactamente en el fin: activo
-      expect(service.calculateItemPrice(product, 1, endsAt).effectivePrice).toBe(80);
+      expect(
+        service.calculateItemPrice(product, 1, endsAt).effectivePrice,
+      ).toBe(80);
 
       // 1 ms después del fin: inactivo
       const tAfter = new Date('2026-11-21T18:00:00.001Z');
-      expect(service.calculateItemPrice(product, 1, tAfter).effectivePrice).toBe(100);
+      expect(
+        service.calculateItemPrice(product, 1, tAfter).effectivePrice,
+      ).toBe(100);
     });
   });
 
@@ -573,7 +588,8 @@ describe('OrderPricingService', () => {
     }): OrderPricingService => {
       const configMock = {
         get: jest.fn((key: string) => {
-          if (key === 'WOMPI_ENABLED') return env.wompiEnabled ? 'true' : 'false';
+          if (key === 'WOMPI_ENABLED')
+            return env.wompiEnabled ? 'true' : 'false';
           if (key === 'ECOMMERCE_PAY_AT_STORE_ENABLED') {
             return env.payAtStoreEnabled ? 'true' : 'false';
           }
@@ -640,7 +656,9 @@ describe('OrderPricingService', () => {
         city: 'San Salvador',
         addressLine: 'Colonia Escalón #10',
       },
-      items: [{ productId: 'prod-uuid-1', variantId: 'var-uuid-1', quantity: 1 }],
+      items: [
+        { productId: 'prod-uuid-1', variantId: 'var-uuid-1', quantity: 1 },
+      ],
     });
 
     const basePickupDto = (
@@ -658,7 +676,9 @@ describe('OrderPricingService', () => {
         deliveryType: DeliveryType.STORE_PICKUP,
         branchId,
       },
-      items: [{ productId: 'prod-uuid-1', variantId: 'var-uuid-1', quantity: 1 }],
+      items: [
+        { productId: 'prod-uuid-1', variantId: 'var-uuid-1', quantity: 1 },
+      ],
     });
 
     it('expone WOMPI en HOME_DELIVERY cuando WOMPI_ENABLED=true y excluye CARD siempre', async () => {
@@ -668,7 +688,9 @@ describe('OrderPricingService', () => {
       });
       mockActiveVariant({ salePrice: 25.0 });
 
-      const res = await pricing.checkoutPreview(baseHomeDto(PaymentMethod.WOMPI));
+      const res = await pricing.checkoutPreview(
+        baseHomeDto(PaymentMethod.WOMPI),
+      );
 
       expect(res.success).toBe(true);
       expect(res.data.currency).toBe('USD');
@@ -811,12 +833,12 @@ describe('OrderPricingService', () => {
       expect(zeroPreview.data.currency).toBe('USD');
       expect(zeroPreview.data.total).toBe('0.00');
       expect(zeroPreview.data.wompiEligible).toBe(false);
-      expect(zeroPreview.data.availablePaymentMethods).toEqual(['PAY_AT_STORE']);
+      expect(zeroPreview.data.availablePaymentMethods).toEqual([
+        'PAY_AT_STORE',
+      ]);
 
       await expect(
-        pricing.checkoutPreview(
-          basePickupDto('branch-1', PaymentMethod.WOMPI),
-        ),
+        pricing.checkoutPreview(basePickupDto('branch-1', PaymentMethod.WOMPI)),
       ).rejects.toThrow(UnprocessableEntityException);
 
       mockActiveVariant({ salePrice: 0.01 });

@@ -66,7 +66,13 @@ describe('WompiObservabilityService & Recuperación Operativa (BE-WOMPI-36)', ()
       manager: {
         find: jest.fn().mockImplementation(async (cls: any) => {
           if (cls === PaymentAttempt) {
-            return [{ id: 'att-unk-1', status: PaymentAttemptStatus.UNKNOWN, createdAt: oldDate }];
+            return [
+              {
+                id: 'att-unk-1',
+                status: PaymentAttemptStatus.UNKNOWN,
+                createdAt: oldDate,
+              },
+            ];
           }
           if (cls === PaymentWebhookEvent) {
             return Array.from({ length: 55 }, (_, i) => ({
@@ -76,7 +82,13 @@ describe('WompiObservabilityService & Recuperación Operativa (BE-WOMPI-36)', ()
             }));
           }
           if (cls === PaymentReceipt) {
-            return [{ id: 'rec-fail-1', status: PaymentReceiptStatus.FAILED, createdAt: oldDate }];
+            return [
+              {
+                id: 'rec-fail-1',
+                status: PaymentReceiptStatus.FAILED,
+                createdAt: oldDate,
+              },
+            ];
           }
           return [];
         }),
@@ -128,7 +140,12 @@ describe('WompiObservabilityService & Recuperación Operativa (BE-WOMPI-36)', ()
       obs,
     );
 
-    const payment = { id: 'pay-1', amount: '44.00', currency: 'USD', status: PaymentStatus.PENDING };
+    const payment = {
+      id: 'pay-1',
+      amount: '44.00',
+      currency: 'USD',
+      status: PaymentStatus.PENDING,
+    };
     await expect(
       verifier.verifyTransaction({
         transactionId: 'tx-mismatch',
@@ -145,7 +162,9 @@ describe('WompiObservabilityService & Recuperación Operativa (BE-WOMPI-36)', ()
 
     expect(payment.status).toBe(PaymentStatus.PENDING);
     expect(obs.getMetricsSnapshot().discrepancyAlerts).toBe(1);
-    expect(obs.getMetricsSnapshot().recentAlerts).toContain('[ALERT_DISCREPANCY_AMOUNT]');
+    expect(obs.getMetricsSnapshot().recentAlerts).toContain(
+      '[ALERT_DISCREPANCY_AMOUNT]',
+    );
     expect(errorSpy).toHaveBeenCalled();
   });
 });

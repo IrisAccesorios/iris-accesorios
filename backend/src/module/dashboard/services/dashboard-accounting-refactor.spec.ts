@@ -234,9 +234,21 @@ describe('Dashboard Accounting Refactor & Consistency Acceptance Tests', () => {
         groupBy: jest.fn().mockReturnThis(),
         orderBy: jest.fn().mockReturnThis(),
         getRawMany: jest.fn().mockResolvedValue([
-          { timeBucket: '2026-10-01 00:00:00', revenue: '120.50', salesCount: '2' },
-          { timeBucket: '2026-10-02 00:00:00', revenue: '230.50', salesCount: '3' },
-          { timeBucket: '2026-10-03 00:00:00', revenue: '149.00', salesCount: '1' },
+          {
+            timeBucket: '2026-10-01 00:00:00',
+            revenue: '120.50',
+            salesCount: '2',
+          },
+          {
+            timeBucket: '2026-10-02 00:00:00',
+            revenue: '230.50',
+            salesCount: '3',
+          },
+          {
+            timeBucket: '2026-10-03 00:00:00',
+            revenue: '149.00',
+            salesCount: '1',
+          },
         ]),
       };
 
@@ -244,7 +256,9 @@ describe('Dashboard Accounting Refactor & Consistency Acceptance Tests', () => {
         createQueryBuilder: jest.fn().mockReturnValue(mockQueryBuilder),
       });
 
-      const timeSeriesRepo = new SalesOverTimeRepository(mockDataSource as DataSource);
+      const timeSeriesRepo = new SalesOverTimeRepository(
+        mockDataSource as DataSource,
+      );
       const timeSeriesResult = await timeSeriesRepo.getSalesOverTime({
         startUtc: new Date('2026-10-01T06:00:00.000Z'),
         endUtcExclusive: new Date('2026-10-04T06:00:00.000Z'),

@@ -26,7 +26,11 @@ describe('Politica Central de Autorizacion y Seguridad EQP02 (BE-EQP02-06)', () 
   beforeEach(() => {
     reflector = new Reflector();
     authorizationService = new AuthorizationService();
-    permissionsGuard = new PermissionsGuard(reflector, undefined, authorizationService);
+    permissionsGuard = new PermissionsGuard(
+      reflector,
+      undefined,
+      authorizationService,
+    );
     rolesGuard = new RolesGuard(reflector);
 
     mockUserRepository = {
@@ -45,21 +49,31 @@ describe('Politica Central de Autorizacion y Seguridad EQP02 (BE-EQP02-06)', () 
 
   const createMockContext = (
     user?: any,
-    handlerMetadata?: { permissions?: string[]; modules?: string[]; roles?: string[] },
-    classMetadata?: { permissions?: string[]; modules?: string[]; roles?: string[] },
+    handlerMetadata?: {
+      permissions?: string[];
+      modules?: string[];
+      roles?: string[];
+    },
+    classMetadata?: {
+      permissions?: string[];
+      modules?: string[];
+      roles?: string[];
+    },
   ): ExecutionContext => {
-    jest.spyOn(reflector, 'getAllAndOverride').mockImplementation((key: string) => {
-      if (key === PERMISSIONS_KEY) {
-        return handlerMetadata?.permissions ?? classMetadata?.permissions;
-      }
-      if (key === REQUIRE_MODULE_KEY) {
-        return handlerMetadata?.modules ?? classMetadata?.modules;
-      }
-      if (key === ROLES_KEY) {
-        return handlerMetadata?.roles ?? classMetadata?.roles;
-      }
-      return undefined;
-    });
+    jest
+      .spyOn(reflector, 'getAllAndOverride')
+      .mockImplementation((key: string) => {
+        if (key === PERMISSIONS_KEY) {
+          return handlerMetadata?.permissions ?? classMetadata?.permissions;
+        }
+        if (key === REQUIRE_MODULE_KEY) {
+          return handlerMetadata?.modules ?? classMetadata?.modules;
+        }
+        if (key === ROLES_KEY) {
+          return handlerMetadata?.roles ?? classMetadata?.roles;
+        }
+        return undefined;
+      });
 
     return {
       getHandler: () => ({}),
@@ -92,15 +106,20 @@ describe('Politica Central de Autorizacion y Seguridad EQP02 (BE-EQP02-06)', () 
       });
 
       // Acceso concedido a Dashboard y Proveedores
-      const ctxDash = createMockContext(user, { permissions: ['dashboard:read'] });
+      const ctxDash = createMockContext(user, {
+        permissions: ['dashboard:read'],
+      });
       expect(await permissionsGuard.canActivate(ctxDash)).toBe(true);
 
-      const ctxSuppliers = createMockContext(user, { permissions: ['suppliers:create'] });
+      const ctxSuppliers = createMockContext(user, {
+        permissions: ['suppliers:create'],
+      });
       expect(await permissionsGuard.canActivate(ctxSuppliers)).toBe(true);
 
       // Bloqueo con 403 en los otros 9 modulos
       const otherModules = MODULE_DEFINITIONS.filter(
-        (m) => m.code !== ModuleCode.DASHBOARD && m.code !== ModuleCode.SUPPLIERS,
+        (m) =>
+          m.code !== ModuleCode.DASHBOARD && m.code !== ModuleCode.SUPPLIERS,
       );
 
       expect(otherModules).toHaveLength(9);
@@ -138,7 +157,9 @@ describe('Politica Central de Autorizacion y Seguridad EQP02 (BE-EQP02-06)', () 
         tokenVersion: 1,
       });
 
-      const ctxProtected = createMockContext(user, { permissions: ['dashboard:read'] });
+      const ctxProtected = createMockContext(user, {
+        permissions: ['dashboard:read'],
+      });
       await expect(permissionsGuard.canActivate(ctxProtected)).rejects.toThrow(
         ForbiddenException,
       );
@@ -177,7 +198,9 @@ describe('Politica Central de Autorizacion y Seguridad EQP02 (BE-EQP02-06)', () 
       });
 
       for (const mod of MODULE_DEFINITIONS) {
-        const ctx = createMockContext(adminUser, { permissions: [mod.atomicPermissions[0]] });
+        const ctx = createMockContext(adminUser, {
+          permissions: [mod.atomicPermissions[0]],
+        });
         expect(await permissionsGuard.canActivate(ctx)).toBe(true);
       }
     });
@@ -204,8 +227,12 @@ describe('Politica Central de Autorizacion y Seguridad EQP02 (BE-EQP02-06)', () 
 
       const userFromJwt = await jwtStrategy.validate(spoofedJwt);
 
-      const ctxAdminOnly = createMockContext(userFromJwt, { roles: ['ADMIN', 'SUPERADMIN'] });
-      expect(() => rolesGuard.canActivate(ctxAdminOnly)).toThrow(ForbiddenException);
+      const ctxAdminOnly = createMockContext(userFromJwt, {
+        roles: ['ADMIN', 'SUPERADMIN'],
+      });
+      expect(() => rolesGuard.canActivate(ctxAdminOnly)).toThrow(
+        ForbiddenException,
+      );
     });
   });
 
@@ -278,8 +305,12 @@ describe('Politica Central de Autorizacion y Seguridad EQP02 (BE-EQP02-06)', () 
       expect(await permissionsGuard.canActivate(ctxRead)).toBe(true);
 
       // Bloqueado en operacion sensible que requiere @Roles('ADMIN', 'SUPERADMIN')
-      const ctxSensitive = createMockContext(user, { roles: ['ADMIN', 'SUPERADMIN'] });
-      expect(() => rolesGuard.canActivate(ctxSensitive)).toThrow(ForbiddenException);
+      const ctxSensitive = createMockContext(user, {
+        roles: ['ADMIN', 'SUPERADMIN'],
+      });
+      expect(() => rolesGuard.canActivate(ctxSensitive)).toThrow(
+        ForbiddenException,
+      );
     });
 
     it('evalua metadata a nivel de handler con precedencia sobre la clase', async () => {

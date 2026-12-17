@@ -130,7 +130,9 @@ export class AboutUsBlockDto {
       draftImageAsset: AboutUsMediaDto.fromEntity(block.draftImageAsset),
       publishedText: block.publishedText ?? null,
       publishedImageAssetId: block.publishedImageAssetId ?? null,
-      publishedImageAsset: AboutUsMediaDto.fromEntity(block.publishedImageAsset),
+      publishedImageAsset: AboutUsMediaDto.fromEntity(
+        block.publishedImageAsset,
+      ),
       updatedAt: block.updatedAt,
     };
   }
@@ -171,7 +173,8 @@ export class AboutUsPageResponseDto {
 
   @ApiProperty({
     type: () => [AboutUsBlockDto],
-    description: 'Lista de los 3 bloques de contenido (HISTORY, MISSION, VISION)',
+    description:
+      'Lista de los 3 bloques de contenido (HISTORY, MISSION, VISION)',
   })
   blocks!: AboutUsBlockDto[];
 

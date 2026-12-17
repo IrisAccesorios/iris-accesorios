@@ -146,7 +146,8 @@ export class HttpWompiProvider implements WompiProvider {
   public async getTransaction(
     transactionId: string,
   ): Promise<WompiTransactionDetails> {
-    const cleanId = typeof transactionId === 'string' ? transactionId.trim() : '';
+    const cleanId =
+      typeof transactionId === 'string' ? transactionId.trim() : '';
     if (!cleanId) {
       throw new WompiApiError(
         WompiApiErrorCode.WOMPI_BAD_REQUEST,
@@ -174,12 +175,16 @@ export class HttpWompiProvider implements WompiProvider {
       cardBrand: null,
       processedAt: new Date(res.fechaTransaccion),
       isSandbox: !res.esReal,
-      failureReason: status === 'APPROVED' ? null : res.mensajeError ?? res.resultadoTransaccion,
+      failureReason:
+        status === 'APPROVED'
+          ? null
+          : (res.mensajeError ?? res.resultadoTransaccion),
     };
   }
 
   public async getReceipt(transactionId: string): Promise<WompiReceiptFile> {
-    const cleanId = typeof transactionId === 'string' ? transactionId.trim() : '';
+    const cleanId =
+      typeof transactionId === 'string' ? transactionId.trim() : '';
     if (!cleanId) {
       throw new WompiApiError(
         WompiApiErrorCode.WOMPI_BAD_REQUEST,

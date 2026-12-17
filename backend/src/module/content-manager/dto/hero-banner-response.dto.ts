@@ -55,7 +55,10 @@ export class HeroBannerResponseDto {
   })
   imageAssetId!: string;
 
-  @ApiProperty({ nullable: true, description: 'Asset móvil propio, si fue configurado' })
+  @ApiProperty({
+    nullable: true,
+    description: 'Asset móvil propio, si fue configurado',
+  })
   mobileImageAssetId!: string | null;
 
   @ApiProperty({ description: 'URL de la imagen desktop' })
@@ -100,7 +103,8 @@ export class HeroBannerResponseDto {
   @ApiProperty({
     type: () => HeroBannerMediaDto,
     nullable: true,
-    description: 'Detalle público de la imagen asociada (omitiendo storageKey y rutas internas)',
+    description:
+      'Detalle público de la imagen asociada (omitiendo storageKey y rutas internas)',
   })
   image!: HeroBannerMediaDto | null;
 
@@ -116,8 +120,11 @@ export class HeroBannerResponseDto {
     dto.id = banner.id;
     dto.imageAssetId = banner.imageAssetId;
     dto.mobileImageAssetId = banner.mobileImageAssetId ?? null;
-    dto.desktopImageUrl = UrlUtil.resolveImageUrl(banner.imageAsset?.publicUrl) ?? '';
-    dto.mobileImageUrl = UrlUtil.resolveImageUrl(banner.mobileImageAsset?.publicUrl) || dto.desktopImageUrl;
+    dto.desktopImageUrl =
+      UrlUtil.resolveImageUrl(banner.imageAsset?.publicUrl) ?? '';
+    dto.mobileImageUrl =
+      UrlUtil.resolveImageUrl(banner.mobileImageAsset?.publicUrl) ||
+      dto.desktopImageUrl;
     dto.link = banner.link ?? null;
     dto.position = banner.position;
     dto.isActive = banner.isActive;

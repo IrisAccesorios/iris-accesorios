@@ -15,9 +15,13 @@ import { NotificationStatus } from '../enums/notification-status.enum';
 
 @Entity('notifications')
 @Index('IDX_notifications_user_created', ['userId', 'createdAt'])
-@Index('IDX_notifications_user_read_created', ['userId', 'isRead', 'createdAt'], {
-  where: '"deleted_at" IS NULL',
-})
+@Index(
+  'IDX_notifications_user_read_created',
+  ['userId', 'isRead', 'createdAt'],
+  {
+    where: '"deleted_at" IS NULL',
+  },
+)
 @Index('IDX_notifications_module', ['module'])
 @Index('IDX_notifications_priority', ['priority'])
 @Index('IDX_notifications_status', ['status'])
@@ -78,10 +82,20 @@ export class NotificationEntity {
   @Column({ name: 'reference_id', type: 'uuid', nullable: true })
   referenceId?: string | null;
 
-  @Column({ name: 'reference_type', type: 'varchar', length: 80, nullable: true })
+  @Column({
+    name: 'reference_type',
+    type: 'varchar',
+    length: 80,
+    nullable: true,
+  })
   referenceType?: string | null;
 
-  @Column({ name: 'idempotency_key', type: 'varchar', length: 140, nullable: true })
+  @Column({
+    name: 'idempotency_key',
+    type: 'varchar',
+    length: 140,
+    nullable: true,
+  })
   idempotencyKey?: string | null;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })

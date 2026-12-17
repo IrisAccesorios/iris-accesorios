@@ -153,9 +153,9 @@ describe('OrdersService - Actualización de estado de pedidos', () => {
         changedById: 'admin-uuid-1',
         notes: 'Despacho iniciado',
       });
-      expect(mockEventsPublisher.publishOrderStatusChanged).toHaveBeenCalledTimes(
-        1,
-      );
+      expect(
+        mockEventsPublisher.publishOrderStatusChanged,
+      ).toHaveBeenCalledTimes(1);
     });
 
     it('CAJERO: debe actualizar orden PICKUP de READY_FOR_PICKUP a DELIVERED en su sucursal', async () => {
@@ -261,7 +261,10 @@ describe('OrdersService - Actualización de estado de pedidos', () => {
 
       const result = await service.updateStatus(
         'ord-uuid-4',
-        { status: OrderStatus.CANCELLED, notes: 'Cliente solicitó cancelación' },
+        {
+          status: OrderStatus.CANCELLED,
+          notes: 'Cliente solicitó cancelación',
+        },
         clientActor,
       );
 

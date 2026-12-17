@@ -44,14 +44,22 @@ describe('WompiLinkExpirationService (BE-WOMPI-28)', () => {
     };
 
     const attemptRepo: any = {
-      transitionStatus: jest.fn().mockImplementation(async (_id: string, input: any) => {
-        attempt.status = input.toStatus;
-        return attempt;
-      }),
+      transitionStatus: jest
+        .fn()
+        .mockImplementation(async (_id: string, input: any) => {
+          attempt.status = input.toStatus;
+          return attempt;
+        }),
     };
     const wompiHttp: any = {
-      getEnlacePago: jest.fn().mockResolvedValue({ idEnlace: 9001, estaActivo: true }),
-      disableEnlacePago: jest.fn().mockResolvedValue({ idEnlace: 9001, estaActivo: false, desactivado: true }),
+      getEnlacePago: jest
+        .fn()
+        .mockResolvedValue({ idEnlace: 9001, estaActivo: true }),
+      disableEnlacePago: jest.fn().mockResolvedValue({
+        idEnlace: 9001,
+        estaActivo: false,
+        desactivado: true,
+      }),
     };
     const verifier: any = {
       verifyTransaction: jest.fn(),
@@ -70,7 +78,9 @@ describe('WompiLinkExpirationService (BE-WOMPI-28)', () => {
       },
     };
     const inventoryCoordinator: any = {
-      releaseOrderReservations: jest.fn().mockResolvedValue({ releasedCount: 1 }),
+      releaseOrderReservations: jest
+        .fn()
+        .mockResolvedValue({ releasedCount: 1 }),
       handleLateWompiApproval: jest.fn().mockResolvedValue({
         incidentRecorded: true,
         stockOversold: false,
@@ -143,9 +153,13 @@ describe('WompiLinkExpirationService (BE-WOMPI-28)', () => {
 
     expect(res.outcome).toBe('RECOVERED_APPROVED');
     expect(res.reservationsReleased).toBe(false);
-    expect(finalizationPort.finalizeFromGatewayNotification).toHaveBeenCalledTimes(1);
+    expect(
+      finalizationPort.finalizeFromGatewayNotification,
+    ).toHaveBeenCalledTimes(1);
     expect(wompiHttp.disableEnlacePago).not.toHaveBeenCalled();
-    expect(inventoryCoordinator.releaseOrderReservations).not.toHaveBeenCalled();
+    expect(
+      inventoryCoordinator.releaseOrderReservations,
+    ).not.toHaveBeenCalled();
     expect(attemptRepo.transitionStatus).not.toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ toStatus: PaymentAttemptStatus.EXPIRED }),
@@ -153,14 +167,22 @@ describe('WompiLinkExpirationService (BE-WOMPI-28)', () => {
   });
 
   it('ante fallo de transporte al conciliar o desactivar, pasa a UNKNOWN sin liberar stock ni marcar EXPIRED/DISABLED', async () => {
-    const { service, attemptRepo, wompiHttp, inventoryCoordinator } = makeDeps();
+    const { service, attemptRepo, wompiHttp, inventoryCoordinator } =
+      makeDeps();
 
-    wompiHttp.getEnlacePago.mockResolvedValueOnce({ idEnlace: 9001, estaActivo: true });
+    wompiHttp.getEnlacePago.mockResolvedValueOnce({
+      idEnlace: 9001,
+      estaActivo: true,
+    });
     wompiHttp.disableEnlacePago.mockRejectedValueOnce(
-      new WompiApiError(WompiApiErrorCode.WOMPI_TIMEOUT, 'Timeout PUT /desactivar', {
-        retryable: true,
-        ambiguous: true,
-      }),
+      new WompiApiError(
+        WompiApiErrorCode.WOMPI_TIMEOUT,
+        'Timeout PUT /desactivar',
+        {
+          retryable: true,
+          ambiguous: true,
+        },
+      ),
     );
 
     const res = await service.expireOrDeactivateAttempt('att-exp-1', {
@@ -169,7 +191,9 @@ describe('WompiLinkExpirationService (BE-WOMPI-28)', () => {
 
     expect(res.outcome).toBe('UNCERTAIN_TRANSPORT_ERROR');
     expect(res.reservationsReleased).toBe(false);
-    expect(inventoryCoordinator.releaseOrderReservations).not.toHaveBeenCalled();
+    expect(
+      inventoryCoordinator.releaseOrderReservations,
+    ).not.toHaveBeenCalled();
     expect(attemptRepo.transitionStatus).toHaveBeenCalledWith(
       'att-exp-1',
       expect.objectContaining({ toStatus: PaymentAttemptStatus.UNKNOWN }),
@@ -177,7 +201,8 @@ describe('WompiLinkExpirationService (BE-WOMPI-28)', () => {
   });
 
   it('tras desactivación exitosa sin cobro, marca EXPIRED/DISABLED y libera reservas de forma segura', async () => {
-    const { service, attemptRepo, wompiHttp, inventoryCoordinator } = makeDeps();
+    const { service, attemptRepo, wompiHttp, inventoryCoordinator } =
+      makeDeps();
 
     const res = await service.expireOrDeactivateAttempt('att-exp-1', {
       targetStatus: PaymentAttemptStatus.EXPIRED,
@@ -229,7 +254,11 @@ describe('WompiLinkExpirationService (BE-WOMPI-28)', () => {
 
     expect(res.outcome).toBe('LATE_PAYMENT_INCIDENT');
     expect(res.reservationsReleased).toBe(false);
-    expect(inventoryCoordinator.handleLateWompiApproval).toHaveBeenCalledTimes(1);
-    expect(finalizationPort.finalizeFromGatewayNotification).not.toHaveBeenCalled();
+    expect(inventoryCoordinator.handleLateWompiApproval).toHaveBeenCalledTimes(
+      1,
+    );
+    expect(
+      finalizationPort.finalizeFromGatewayNotification,
+    ).not.toHaveBeenCalled();
   });
 });

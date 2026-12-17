@@ -28,7 +28,9 @@ export class RolesGuard implements CanActivate {
 
     // 401 Unauthorized cuando la peticion no incluye usuario autenticado
     if (!user) {
-      throw new UnauthorizedException('Acceso no autorizado: Usuario no autenticado');
+      throw new UnauthorizedException(
+        'Acceso no autorizado: Usuario no autenticado',
+      );
     }
 
     assertPasswordChangeNotPending(context, user);
@@ -42,13 +44,9 @@ export class RolesGuard implements CanActivate {
         ? [String(user.rol).trim().toUpperCase()]
         : [];
 
-    const normalizedRequired = requiredRoles.map((r) =>
-      r.trim().toUpperCase(),
-    );
+    const normalizedRequired = requiredRoles.map((r) => r.trim().toUpperCase());
 
-    const hasRole = normalizedRequired.some((role) =>
-      userRoles.includes(role),
-    );
+    const hasRole = normalizedRequired.some((role) => userRoles.includes(role));
 
     if (!hasRole) {
       throw new ForbiddenException(

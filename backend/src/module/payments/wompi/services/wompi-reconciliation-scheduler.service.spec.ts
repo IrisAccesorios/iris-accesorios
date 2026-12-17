@@ -13,14 +13,16 @@ describe('WompiReconciliationSchedulerService (BE-WOMPI-27)', () => {
   const makeDeps = () => {
     const attemptRepo: any = {
       findPendingReconciliationBatch: jest.fn().mockResolvedValue([]),
-      transitionStatus: jest.fn().mockImplementation(async (_id: string, input: any) => ({
-        id: _id,
-        status: input.toStatus,
-        externalLinkId: input.externalLinkId ?? '9001',
-        merchantReference: 'IRIS-ORD1-ABCD',
-        environment: PaymentAttemptEnvironment.SANDBOX,
-        expiresAt: new Date('2026-12-15T22:00:00.000Z'),
-      })),
+      transitionStatus: jest
+        .fn()
+        .mockImplementation(async (_id: string, input: any) => ({
+          id: _id,
+          status: input.toStatus,
+          externalLinkId: input.externalLinkId ?? '9001',
+          merchantReference: 'IRIS-ORD1-ABCD',
+          environment: PaymentAttemptEnvironment.SANDBOX,
+          expiresAt: new Date('2026-12-15T22:00:00.000Z'),
+        })),
       scheduleReconciliationRetry: jest.fn().mockResolvedValue({}),
     };
 
@@ -47,7 +49,12 @@ describe('WompiReconciliationSchedulerService (BE-WOMPI-27)', () => {
       manager: {
         findOne: jest.fn().mockImplementation(async (cls: any) => {
           if (cls === Payment) {
-            return { id: 'pay-1', orderId: 'ord-1', amount: '44.00', currency: 'USD' };
+            return {
+              id: 'pay-1',
+              orderId: 'ord-1',
+              amount: '44.00',
+              currency: 'USD',
+            };
           }
           if (cls === Order) {
             return { id: 'ord-1', totalAmount: '44.00' };
@@ -89,7 +96,8 @@ describe('WompiReconciliationSchedulerService (BE-WOMPI-27)', () => {
   });
 
   it('recupera y finaliza idempotentemente un pago aprobado cuyo webhook se perdió', async () => {
-    const { scheduler, attemptRepo, wompiHttp, verifier, finalizationPort } = makeDeps();
+    const { scheduler, attemptRepo, wompiHttp, verifier, finalizationPort } =
+      makeDeps();
 
     attemptRepo.findPendingReconciliationBatch.mockResolvedValueOnce([
       {
@@ -125,7 +133,9 @@ describe('WompiReconciliationSchedulerService (BE-WOMPI-27)', () => {
     const result = await scheduler.runReconciliationCycle({ now });
 
     expect(result.recoveredApprovedCount).toBe(1);
-    expect(finalizationPort.finalizeFromGatewayNotification).toHaveBeenCalledWith(
+    expect(
+      finalizationPort.finalizeFromGatewayNotification,
+    ).toHaveBeenCalledWith(
       expect.objectContaining({
         orderId: 'ord-1',
         transactionId: 'tx-recovered-1',
@@ -143,10 +153,12 @@ describe('WompiReconciliationSchedulerService (BE-WOMPI-27)', () => {
       releaseLock = r;
     });
 
-    deps1.attemptRepo.findPendingReconciliationBatch.mockImplementationOnce(async () => {
-      await hold;
-      return [];
-    });
+    deps1.attemptRepo.findPendingReconciliationBatch.mockImplementationOnce(
+      async () => {
+        await hold;
+        return [];
+      },
+    );
     // Instancia 2 recibe locked=false del advisory lock
     deps2.dataSource.query.mockResolvedValueOnce([{ locked: false }]);
 
@@ -156,7 +168,9 @@ describe('WompiReconciliationSchedulerService (BE-WOMPI-27)', () => {
     const res1 = await p1;
 
     expect(res2.skippedDueToLock).toBe(true);
-    expect(deps2.attemptRepo.findPendingReconciliationBatch).not.toHaveBeenCalled();
+    expect(
+      deps2.attemptRepo.findPendingReconciliationBatch,
+    ).not.toHaveBeenCalled();
     expect(res1.skippedDueToLock).toBe(false);
   });
 
@@ -250,7 +264,10 @@ describe('WompiReconciliationSchedulerService (BE-WOMPI-27)', () => {
       ])
       .mockResolvedValueOnce([]);
 
-    wompiHttp.getEnlacePago.mockResolvedValueOnce({ idEnlace: 777, estaActivo: true });
+    wompiHttp.getEnlacePago.mockResolvedValueOnce({
+      idEnlace: 777,
+      estaActivo: true,
+    });
 
     const result = await scheduler.runReconciliationCycle({ now });
 

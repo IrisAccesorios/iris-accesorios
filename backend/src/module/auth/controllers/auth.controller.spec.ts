@@ -105,10 +105,10 @@ describe('AuthController', () => {
       expect(authService.issueRefreshToken).toHaveBeenCalledWith(mockUser.id);
 
       const firstAccessUser = { ...mockUser, mustChangePassword: true };
-      const firstLogin = await controller.login(
-        { user: firstAccessUser },
-        { email: 'juan@example.com', password: 'TempPassword1!' } as any,
-      );
+      const firstLogin = await controller.login({ user: firstAccessUser }, {
+        email: 'juan@example.com',
+        password: 'TempPassword1!',
+      } as any);
       expect(firstLogin.mustChangePassword).toBe(true);
       expect(firstLogin.user.mustChangePassword).toBe(true);
       expect((firstLogin.user as any).passwordHash).toBeUndefined();
@@ -301,10 +301,13 @@ describe('AuthController', () => {
         id: 'emp-uuid-1',
         roles: [{ id: 'r-emp', name: 'EMPLEADO' }],
       };
-      const empLogin = await controller.login({ user: empUser }, {
-        username: 'emp',
-        password: '123',
-      } as any);
+      const empLogin = await controller.login(
+        { user: empUser },
+        {
+          username: 'emp',
+          password: '123',
+        },
+      );
       expect(empLogin.user.branchId).toBe(branchId);
       expect(empLogin.user.branchIds).toEqual([branchId]);
       expect(empLogin.user.branch).toEqual({
@@ -318,10 +321,13 @@ describe('AuthController', () => {
         id: 'adm-uuid-1',
         roles: [{ id: 'r-adm', name: 'ADMIN' }],
       };
-      const adminLogin = await controller.login({ user: adminUser }, {
-        username: 'admin',
-        password: '123',
-      } as any);
+      const adminLogin = await controller.login(
+        { user: adminUser },
+        {
+          username: 'admin',
+          password: '123',
+        },
+      );
       expect(adminLogin.user.branchId).toBeUndefined();
       expect(adminLogin.user.branchIds).toBeUndefined();
 

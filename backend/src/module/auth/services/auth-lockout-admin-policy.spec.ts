@@ -54,7 +54,7 @@ describe('BE-EQP02-09: Lockout Policy & Admin Exemption Spec', () => {
       passwordResetTokens: [],
       addresses: [],
       ...overrides,
-    } as User);
+    }) as User;
 
   beforeEach(async () => {
     mockUserRepository = {
@@ -109,13 +109,19 @@ describe('BE-EQP02-09: Lockout Policy & Admin Exemption Spec', () => {
         },
         {
           provide: ConfigService,
-          useValue: { get: jest.fn((key: string) => (key === 'JWT_SECRET' ? 'test-secret' : null)) },
+          useValue: {
+            get: jest.fn((key: string) =>
+              key === 'JWT_SECRET' ? 'test-secret' : null,
+            ),
+          },
         },
         {
           provide: HashService,
           useValue: {
             hashPassword: jest.fn().mockResolvedValue('new-hash'),
-            comparePassword: jest.fn().mockImplementation((p, h) => bcrypt.compare(p, h)),
+            comparePassword: jest
+              .fn()
+              .mockImplementation((p, h) => bcrypt.compare(p, h)),
           },
         },
       ],
@@ -147,7 +153,9 @@ describe('BE-EQP02-09: Lockout Policy & Admin Exemption Spec', () => {
       expect(employee.isBlocked).toBe(false);
 
       // Intento 3 fallido: umbral alcanzado
-      await expect(authService.handleFailedLogin(employee)).rejects.toThrow(HttpException);
+      await expect(authService.handleFailedLogin(employee)).rejects.toThrow(
+        HttpException,
+      );
       expect(employee.failedLoginAttempts).toBe(3);
       expect(employee.isBlocked).toBe(true);
       expect(employee.lockedUntil).toBeInstanceOf(Date);
@@ -169,13 +177,15 @@ describe('BE-EQP02-09: Lockout Policy & Admin Exemption Spec', () => {
       });
 
       // Intento con password correcto pero cuenta bloqueada
-      await expect(localStrategy.validate(lockedEmployee.email, validPassword)).rejects.toThrow(
-        HttpException,
-      );
+      await expect(
+        localStrategy.validate(lockedEmployee.email, validPassword),
+      ).rejects.toThrow(HttpException);
 
       // Desbloqueo administrativo ejecutado por ADMIN
       mockUserRepository.findOne.mockResolvedValue(lockedEmployee);
-      const unlocked = await usersService.unlockUser!(lockedEmployee.id, { id: 'admin-id' });
+      const unlocked = await usersService.unlockUser!(lockedEmployee.id, {
+        id: 'admin-id',
+      });
       expect(unlocked.isBlocked).toBe(false);
       expect(unlocked.failedLoginAttempts).toBe(0);
       expect(unlocked.lockedUntil).toBeNull();
@@ -188,7 +198,10 @@ describe('BE-EQP02-09: Lockout Policy & Admin Exemption Spec', () => {
         getOne: jest.fn().mockResolvedValue(unlocked),
       });
 
-      const authenticated = await localStrategy.validate(unlocked.email, validPassword);
+      const authenticated = await localStrategy.validate(
+        unlocked.email,
+        validPassword,
+      );
       expect(authenticated.id).toBe(unlocked.id);
     });
   });
@@ -227,7 +240,10 @@ describe('BE-EQP02-09: Lockout Policy & Admin Exemption Spec', () => {
         getOne: jest.fn().mockResolvedValue(superAdmin),
       });
 
-      const user = await localStrategy.validate(superAdmin.email, validPassword);
+      const user = await localStrategy.validate(
+        superAdmin.email,
+        validPassword,
+      );
       expect(user).toBeDefined();
 
       await authService.handleSuccessfulLogin(superAdmin);
@@ -243,7 +259,9 @@ describe('BE-EQP02-09: Lockout Policy & Admin Exemption Spec', () => {
         isBlocked: true,
       });
 
-      expect(() => authService.checkAccountStatus(manuallyBlockedAdmin)).toThrow(HttpException);
+      expect(() =>
+        authService.checkAccountStatus(manuallyBlockedAdmin),
+      ).toThrow(HttpException);
       try {
         authService.checkAccountStatus(manuallyBlockedAdmin);
       } catch (err: any) {
@@ -257,7 +275,9 @@ describe('BE-EQP02-09: Lockout Policy & Admin Exemption Spec', () => {
         isActive: false,
       });
 
-      expect(() => authService.checkAccountStatus(inactiveAdmin)).toThrow(UnauthorizedException);
+      expect(() => authService.checkAccountStatus(inactiveAdmin)).toThrow(
+        UnauthorizedException,
+      );
     });
 
     it('un administrador bloqueado manualmente es rechazado en validación JwtStrategy', async () => {
@@ -269,7 +289,10 @@ describe('BE-EQP02-09: Lockout Policy & Admin Exemption Spec', () => {
       mockUserRepository.findOne.mockResolvedValue(blockedAdmin);
 
       await expect(
-        jwtStrategy.validate({ sub: blockedAdmin.id, tokenVersion: blockedAdmin.tokenVersion }),
+        jwtStrategy.validate({
+          sub: blockedAdmin.id,
+          tokenVersion: blockedAdmin.tokenVersion,
+        }),
       ).rejects.toThrow(UnauthorizedException);
     });
   });
@@ -319,9 +342,9 @@ describe('BE-EQP02-09: Lockout Policy & Admin Exemption Spec', () => {
         getOne: jest.fn().mockResolvedValue(null),
       });
 
-      await expect(localStrategy.validate('nonexistent@company.com', 'wrongpass')).rejects.toThrow(
-        new UnauthorizedException('Credenciales inválidas'),
-      );
+      await expect(
+        localStrategy.validate('nonexistent@company.com', 'wrongpass'),
+      ).rejects.toThrow(new UnauthorizedException('Credenciales inválidas'));
     });
 
     it('rate limiting en login rechaza con HTTP 429 tras exceder el límite permitido', () => {

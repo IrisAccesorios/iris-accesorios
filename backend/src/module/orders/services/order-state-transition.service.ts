@@ -13,7 +13,10 @@ import { Payment } from '../../payments/entities/payment.entity';
 import { PaymentMethod } from '../../payments/enums/payment-method.enum';
 import { PaymentStatus } from '../../payments/enums/payment-status.enum';
 import { OrderStatusHistory } from '../entities/order-status-history.entity';
-import { OrderStateMachineService, OrderSideEffect } from './order-state-machine.service';
+import {
+  OrderStateMachineService,
+  OrderSideEffect,
+} from './order-state-machine.service';
 import { OrderCancellationCoordinatorService } from './order-cancellation-coordinator.service';
 import { OrderInventoryCoordinatorService } from './order-inventory-coordinator.service';
 import { OrderOutboxService } from './order-outbox.service';
@@ -206,7 +209,8 @@ export class OrderStateTransitionService {
           success: false,
           error: {
             code: 'FORBIDDEN_CUSTOMER_MISMATCH',
-            message: 'No está autorizado para modificar pedidos de otro cliente',
+            message:
+              'No está autorizado para modificar pedidos de otro cliente',
           },
         });
       }
@@ -230,9 +234,7 @@ export class OrderStateTransitionService {
     const { status: newStatus, notes } = updateStatusDto;
 
     const actorId =
-      actor?.id ||
-      actor?.userId ||
-      (typeof actor === 'string' ? actor : null);
+      actor?.id || actor?.userId || (typeof actor === 'string' ? actor : null);
     const actorRole = this.resolveActorRole(actor);
     const actorBranchId = actor?.branchId || actor?.assignedBranchId || null;
     const oldStatus = order.status;
@@ -334,7 +336,9 @@ export class OrderStateTransitionService {
       if (hasDeliveredItems) {
         const isPartialQuantity = updateStatusDto.deliveredItems!.some(
           (dItem) => {
-            const matching = order.items?.find((i) => i.id === dItem.orderItemId);
+            const matching = order.items?.find(
+              (i) => i.id === dItem.orderItemId,
+            );
             return matching && dItem.quantity < matching.quantity;
           },
         );
@@ -458,4 +462,3 @@ export class OrderStateTransitionService {
     return { order, oldStatus, correlationId, isNoOp: false };
   }
 }
-

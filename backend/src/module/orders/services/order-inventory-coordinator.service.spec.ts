@@ -486,8 +486,12 @@ describe('OrderInventoryCoordinatorService', () => {
       });
 
       const [r1, r2] = await Promise.all([
-        runSerialized(() => service.consumeOrderReservations('ord-wmp-app', makeTx())),
-        runSerialized(() => service.consumeOrderReservations('ord-wmp-app', makeTx())),
+        runSerialized(() =>
+          service.consumeOrderReservations('ord-wmp-app', makeTx()),
+        ),
+        runSerialized(() =>
+          service.consumeOrderReservations('ord-wmp-app', makeTx()),
+        ),
       ]);
 
       expect(r1.consumedCount + r2.consumedCount).toBe(1);
@@ -548,10 +552,15 @@ describe('OrderInventoryCoordinatorService', () => {
           getOne: jest.fn().mockResolvedValue(inv),
         }),
         create: jest.fn().mockImplementation((_cls: any, d: any) => d),
-        save: jest.fn().mockImplementation((_cls: any, d: any) => Promise.resolve(d)),
+        save: jest
+          .fn()
+          .mockImplementation((_cls: any, d: any) => Promise.resolve(d)),
       };
 
-      const released = await service.releaseOrderReservations('ord-rel-1', mockTxRelease);
+      const released = await service.releaseOrderReservations(
+        'ord-rel-1',
+        mockTxRelease,
+      );
       expect(released.releasedCount).toBe(1);
       expect(inv.reserved).toBe(0);
       expect(inv.stock).toBe(5);
@@ -603,7 +612,9 @@ describe('OrderInventoryCoordinatorService', () => {
       expect(order.status).toBe(OrderStatus.CANCELLED);
       expect(savedHistory).toHaveLength(1);
       expect(savedHistory[0].notes).toContain('INCIDENCIA_FINANCIERA');
-      expect(WOMPI_OUTBOX_EVENTS.PAYMENT_WOMPI_LATE_INCIDENT).toBe('payment.wompi.late_incident');
+      expect(WOMPI_OUTBOX_EVENTS.PAYMENT_WOMPI_LATE_INCIDENT).toBe(
+        'payment.wompi.late_incident',
+      );
     });
   });
 });

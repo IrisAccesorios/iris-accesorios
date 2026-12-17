@@ -78,7 +78,11 @@ describe('WompiRetryService & WompiRetryController (BE-WOMPI-30)', () => {
       sku: 'SKU-1',
       stock: overrides?.detailStock ?? 5,
     };
-    const inventory: any = { id: 'inv-1', stock: overrides?.detailStock ?? 5, reserved: 0 };
+    const inventory: any = {
+      id: 'inv-1',
+      stock: overrides?.detailStock ?? 5,
+      reserved: 0,
+    };
 
     let lockChain = Promise.resolve();
     const dataSource: any = {
@@ -139,14 +143,17 @@ describe('WompiRetryService & WompiRetryController (BE-WOMPI-30)', () => {
       resolveConfiguredEnvironment: jest
         .fn()
         .mockReturnValue(PaymentAttemptEnvironment.SANDBOX),
-      transitionStatus: jest.fn().mockImplementation(async (id: string, input: any) => {
-        const found = attempts.find((a) => a.id === id);
-        if (found) found.status = input.toStatus;
-        return found ?? { id, status: input.toStatus };
-      }),
+      transitionStatus: jest
+        .fn()
+        .mockImplementation(async (id: string, input: any) => {
+          const found = attempts.find((a) => a.id === id);
+          if (found) found.status = input.toStatus;
+          return found ?? { id, status: input.toStatus };
+        }),
       createAttempt: jest.fn().mockImplementation(async (input: any) => {
         const nextNum =
-          attempts.reduce((max, a) => Math.max(max, a.attemptNumber ?? 0), 0) + 1;
+          attempts.reduce((max, a) => Math.max(max, a.attemptNumber ?? 0), 0) +
+          1;
         const created = {
           id: `att-${nextNum}`,
           paymentId: input.paymentId,
@@ -162,10 +169,14 @@ describe('WompiRetryService & WompiRetryController (BE-WOMPI-30)', () => {
     };
 
     const wompiHttp: any = {
-      getEnlacePago: jest.fn().mockResolvedValue({ idEnlace: 9001, estaActivo: true }),
-      disableEnlacePago: jest
+      getEnlacePago: jest
         .fn()
-        .mockResolvedValue({ idEnlace: 9001, estaActivo: false, desactivado: true }),
+        .mockResolvedValue({ idEnlace: 9001, estaActivo: true }),
+      disableEnlacePago: jest.fn().mockResolvedValue({
+        idEnlace: 9001,
+        estaActivo: false,
+        desactivado: true,
+      }),
     };
     const verifier: any = {
       verifyTransaction: jest.fn(),
@@ -174,15 +185,17 @@ describe('WompiRetryService & WompiRetryController (BE-WOMPI-30)', () => {
       getTimings: jest.fn().mockReturnValue({ reservationTtlMinutes: 15 }),
     };
     const linkInitiation: any = {
-      initiateLinkForAttempt: jest.fn().mockImplementation(async (inp: any) => ({
-        paymentAttemptId: inp.paymentAttemptId,
-        paymentAttemptStatus: PaymentAttemptStatus.ACTIVE,
-        externalLinkId: '9002',
-        paymentUrl: 'https://checkout.wompi.sv/l/9002',
-        paymentLinkExpiresAt: inp.reservationExpiresAt.toISOString(),
-        pendingExternalSync: false,
-        definitiveFailure: false,
-      })),
+      initiateLinkForAttempt: jest
+        .fn()
+        .mockImplementation(async (inp: any) => ({
+          paymentAttemptId: inp.paymentAttemptId,
+          paymentAttemptStatus: PaymentAttemptStatus.ACTIVE,
+          externalLinkId: '9002',
+          paymentUrl: 'https://checkout.wompi.sv/l/9002',
+          paymentLinkExpiresAt: inp.reservationExpiresAt.toISOString(),
+          pendingExternalSync: false,
+          definitiveFailure: false,
+        })),
     };
     const pricingService: any = {
       checkoutPreview: jest.fn().mockResolvedValue({
@@ -190,10 +203,16 @@ describe('WompiRetryService & WompiRetryController (BE-WOMPI-30)', () => {
       }),
     };
     const finalizationPort: any = {
-      finalizeFromGatewayNotification: jest.fn().mockImplementation(async () => {
-        payment.status = PaymentStatus.APPROVED;
-        return { orderId: 'ord-1', paymentId: 'pay-1', paymentStatus: PaymentStatus.APPROVED };
-      }),
+      finalizeFromGatewayNotification: jest
+        .fn()
+        .mockImplementation(async () => {
+          payment.status = PaymentStatus.APPROVED;
+          return {
+            orderId: 'ord-1',
+            paymentId: 'pay-1',
+            paymentStatus: PaymentStatus.APPROVED,
+          };
+        }),
     };
 
     const service = new WompiRetryService(
@@ -224,7 +243,8 @@ describe('WompiRetryService & WompiRetryController (BE-WOMPI-30)', () => {
   };
 
   it('desactiva el enlace previo e incrementa attemptNumber conservando historial, y es idempotente ante reenvío con misma Idempotency-Key', async () => {
-    const { service, controller, attempts, wompiHttp, linkInitiation } = makeDeps();
+    const { service, controller, attempts, wompiHttp, linkInitiation } =
+      makeDeps();
 
     const r1 = await controller.retry(
       'ORD2026001',
@@ -261,7 +281,9 @@ describe('WompiRetryService & WompiRetryController (BE-WOMPI-30)', () => {
         now,
       }),
     ).rejects.toThrow(ConflictException);
-    expect(approvedDeps.linkInitiation.initiateLinkForAttempt).not.toHaveBeenCalled();
+    expect(
+      approvedDeps.linkInitiation.initiateLinkForAttempt,
+    ).not.toHaveBeenCalled();
 
     const incidentDeps = makeDeps({
       histories: [{ notes: 'INCIDENCIA_FINANCIERA [LATE_PAYMENT]: revision' }],
@@ -274,7 +296,9 @@ describe('WompiRetryService & WompiRetryController (BE-WOMPI-30)', () => {
         now,
       }),
     ).rejects.toThrow(ConflictException);
-    expect(incidentDeps.linkInitiation.initiateLinkForAttempt).not.toHaveBeenCalled();
+    expect(
+      incidentDeps.linkInitiation.initiateLinkForAttempt,
+    ).not.toHaveBeenCalled();
   });
 
   it('si el enlace previo ya fue pagado en Wompi aunque local seguía PENDING, finaliza y no crea nuevo enlace; si es UNKNOWN bloquea reintento', async () => {
@@ -304,8 +328,12 @@ describe('WompiRetryService & WompiRetryController (BE-WOMPI-30)', () => {
     });
     expect(recoveredRes.outcome).toBe('RECOVERED_APPROVED');
     expect(recoveredRes.paymentStatus).toBe(PaymentStatus.APPROVED);
-    expect(paidExternally.finalizationPort.finalizeFromGatewayNotification).toHaveBeenCalledTimes(1);
-    expect(paidExternally.linkInitiation.initiateLinkForAttempt).not.toHaveBeenCalled();
+    expect(
+      paidExternally.finalizationPort.finalizeFromGatewayNotification,
+    ).toHaveBeenCalledTimes(1);
+    expect(
+      paidExternally.linkInitiation.initiateLinkForAttempt,
+    ).not.toHaveBeenCalled();
 
     // Caso intento previo en UNKNOWN
     const unknownDeps = makeDeps({
@@ -327,12 +355,20 @@ describe('WompiRetryService & WompiRetryController (BE-WOMPI-30)', () => {
     });
     expect(unknownRes.outcome).toBe('BLOCKED_UNKNOWN');
     expect(unknownRes.paymentUrl).toBeNull();
-    expect(unknownDeps.linkInitiation.initiateLinkForAttempt).not.toHaveBeenCalled();
+    expect(
+      unknownDeps.linkInitiation.initiateLinkForAttempt,
+    ).not.toHaveBeenCalled();
   });
 
   it('cuando la reserva expiró: exige nueva orden si cambió precio, rechaza si no hay stock y recrea reserva si hay disponibilidad', async () => {
     const expiredPriceChanged = makeDeps({
-      reservations: [{ id: 'res-old', status: ReservationStatus.EXPIRED, expiresAt: pastExpiry }],
+      reservations: [
+        {
+          id: 'res-old',
+          status: ReservationStatus.EXPIRED,
+          expiresAt: pastExpiry,
+        },
+      ],
       previewTotal: '50.00',
     });
     await expect(
@@ -343,10 +379,18 @@ describe('WompiRetryService & WompiRetryController (BE-WOMPI-30)', () => {
         now,
       }),
     ).rejects.toThrow(ConflictException);
-    expect(expiredPriceChanged.linkInitiation.initiateLinkForAttempt).not.toHaveBeenCalled();
+    expect(
+      expiredPriceChanged.linkInitiation.initiateLinkForAttempt,
+    ).not.toHaveBeenCalled();
 
     const expiredNoStock = makeDeps({
-      reservations: [{ id: 'res-old', status: ReservationStatus.EXPIRED, expiresAt: pastExpiry }],
+      reservations: [
+        {
+          id: 'res-old',
+          status: ReservationStatus.EXPIRED,
+          expiresAt: pastExpiry,
+        },
+      ],
       detailStock: 0,
     });
     await expect(
@@ -357,10 +401,18 @@ describe('WompiRetryService & WompiRetryController (BE-WOMPI-30)', () => {
         now,
       }),
     ).rejects.toThrow(ConflictException);
-    expect(expiredNoStock.linkInitiation.initiateLinkForAttempt).not.toHaveBeenCalled();
+    expect(
+      expiredNoStock.linkInitiation.initiateLinkForAttempt,
+    ).not.toHaveBeenCalled();
 
     const expiredWithStock = makeDeps({
-      reservations: [{ id: 'res-old', status: ReservationStatus.EXPIRED, expiresAt: pastExpiry }],
+      reservations: [
+        {
+          id: 'res-old',
+          status: ReservationStatus.EXPIRED,
+          expiresAt: pastExpiry,
+        },
+      ],
       detailStock: 5,
     });
     const okRes = await expiredWithStock.service.retryPayment({
@@ -371,16 +423,22 @@ describe('WompiRetryService & WompiRetryController (BE-WOMPI-30)', () => {
     });
     expect(okRes.outcome).toBe('NEW_LINK_CREATED');
     expect(expiredWithStock.reservations).toHaveLength(2);
-    expect(expiredWithStock.reservations[1].status).toBe(ReservationStatus.ACTIVE);
+    expect(expiredWithStock.reservations[1].status).toBe(
+      ReservationStatus.ACTIVE,
+    );
   });
 
   it('ante caída de red verificando enlace previo, pasa a UNKNOWN sin crear segundo enlace; y serializa reintentos simultáneos', async () => {
     const netFailDeps = makeDeps();
     netFailDeps.wompiHttp.getEnlacePago.mockRejectedValueOnce(
-      new WompiApiError(WompiApiErrorCode.WOMPI_TIMEOUT, 'Timeout GET /EnlacePago', {
-        retryable: true,
-        ambiguous: true,
-      }),
+      new WompiApiError(
+        WompiApiErrorCode.WOMPI_TIMEOUT,
+        'Timeout GET /EnlacePago',
+        {
+          retryable: true,
+          ambiguous: true,
+        },
+      ),
     );
 
     const netRes = await netFailDeps.service.retryPayment({
@@ -391,6 +449,8 @@ describe('WompiRetryService & WompiRetryController (BE-WOMPI-30)', () => {
     });
     expect(netRes.outcome).toBe('BLOCKED_UNKNOWN');
     expect(netRes.attemptStatus).toBe(PaymentAttemptStatus.UNKNOWN);
-    expect(netFailDeps.linkInitiation.initiateLinkForAttempt).not.toHaveBeenCalled();
+    expect(
+      netFailDeps.linkInitiation.initiateLinkForAttempt,
+    ).not.toHaveBeenCalled();
   });
 });

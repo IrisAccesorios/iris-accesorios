@@ -65,7 +65,11 @@ describe('CreateUserDto', () => {
   });
 
   it('rechaza email inválido, vacío o mayor a 150 caracteres', async () => {
-    const invalidEmails = ['   ', 'no-es-correo', `${'a'.repeat(140)}@empresa.com`];
+    const invalidEmails = [
+      '   ',
+      'no-es-correo',
+      `${'a'.repeat(140)}@empresa.com`,
+    ];
     for (const email of invalidEmails) {
       await expect(
         validationPipe.transform(buildValidPayload({ email }), {
@@ -77,7 +81,13 @@ describe('CreateUserDto', () => {
   });
 
   it('rechaza username vacío, con patrón inválido, menor a 3 o mayor a 50 caracteres', async () => {
-    const invalidUsernames = ['   ', 'ab', 'a'.repeat(51), 'ana@gtz', 'ana gtz'];
+    const invalidUsernames = [
+      '   ',
+      'ab',
+      'a'.repeat(51),
+      'ana@gtz',
+      'ana gtz',
+    ];
     for (const username of invalidUsernames) {
       await expect(
         validationPipe.transform(buildValidPayload({ username }), {
@@ -134,7 +144,12 @@ describe('CreateUserDto', () => {
   });
 
   it('acepta modulePermissions omitido, [] o códigos canónicos y rechaza etiquetas UI', async () => {
-    for (const modulePermissions of [undefined, [], ['dashboard'], ['dashboard', 'pos']]) {
+    for (const modulePermissions of [
+      undefined,
+      [],
+      ['dashboard'],
+      ['dashboard', 'pos'],
+    ]) {
       const payload = buildValidPayload(
         modulePermissions === undefined ? {} : { modulePermissions },
       );
@@ -143,7 +158,11 @@ describe('CreateUserDto', () => {
       expect(errors).toHaveLength(0);
     }
 
-    for (const invalidModules of [['Dashboard'], ['Ventas (POS)'], ['usuarios']]) {
+    for (const invalidModules of [
+      ['Dashboard'],
+      ['Ventas (POS)'],
+      ['usuarios'],
+    ]) {
       await expect(
         validationPipe.transform(
           buildValidPayload({ modulePermissions: invalidModules }),
@@ -164,10 +183,10 @@ describe('CreateUserDto', () => {
 
   it('BE-FIX/EQP01-06: rechaza modulePermissions null, normaliza espacios antes de deduplicar y alinea AssignRolesDto', async () => {
     await expect(
-      validationPipe.transform(
-        buildValidPayload({ modulePermissions: null }),
-        { type: 'body', metatype: CreateUserDto },
-      ),
+      validationPipe.transform(buildValidPayload({ modulePermissions: null }), {
+        type: 'body',
+        metatype: CreateUserDto,
+      }),
     ).rejects.toThrow(BadRequestException);
 
     const normalizedCreate = (await validationPipe.transform(

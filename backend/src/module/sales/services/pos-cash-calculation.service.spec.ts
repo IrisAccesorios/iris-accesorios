@@ -129,7 +129,13 @@ describe('PosCashCalculationService - Motor de Cálculo Monetario en Efectivo', 
     );
 
     const tax100 = taxService.calculate(
-      [{ unitPrice: 25, quantity: 1, taxClassification: TaxClassification.TAXABLE }],
+      [
+        {
+          unitPrice: 25,
+          quantity: 1,
+          taxClassification: TaxClassification.TAXABLE,
+        },
+      ],
       100,
     );
     expect(tax100.summary.total).toBe(0);

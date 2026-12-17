@@ -43,10 +43,9 @@ describe('Notifications Pagination & Bounds Unit Tests', () => {
         id: `notif-${i + 1}`,
       })) as NotificationEntity[];
 
-      (notificationsRepository.findAllPaginated as jest.Mock).mockResolvedValue([
-        mockItems,
-        45,
-      ]);
+      (notificationsRepository.findAllPaginated as jest.Mock).mockResolvedValue(
+        [mockItems, 45],
+      );
 
       const query: GetNotificationsQueryDto = { page: 1, limit: 20 } as any;
       const result = await service.findAll(mockUserId, query);
@@ -63,10 +62,9 @@ describe('Notifications Pagination & Bounds Unit Tests', () => {
         id: `notif-${i + 21}`,
       })) as NotificationEntity[];
 
-      (notificationsRepository.findAllPaginated as jest.Mock).mockResolvedValue([
-        mockItems,
-        45,
-      ]);
+      (notificationsRepository.findAllPaginated as jest.Mock).mockResolvedValue(
+        [mockItems, 45],
+      );
 
       const query: GetNotificationsQueryDto = { page: 2, limit: 20 } as any;
       const result = await service.findAll(mockUserId, query);
@@ -82,10 +80,9 @@ describe('Notifications Pagination & Bounds Unit Tests', () => {
         id: `notif-${i + 41}`,
       })) as NotificationEntity[];
 
-      (notificationsRepository.findAllPaginated as jest.Mock).mockResolvedValue([
-        mockItems,
-        45,
-      ]);
+      (notificationsRepository.findAllPaginated as jest.Mock).mockResolvedValue(
+        [mockItems, 45],
+      );
 
       const query: GetNotificationsQueryDto = { page: 3, limit: 20 } as any;
       const result = await service.findAll(mockUserId, query);
@@ -97,10 +94,9 @@ describe('Notifications Pagination & Bounds Unit Tests', () => {
     });
 
     it('Subtask 5: should return items: [] when page > totalPages, keeping metadata coherent', async () => {
-      (notificationsRepository.findAllPaginated as jest.Mock).mockResolvedValue([
-        [],
-        45,
-      ]);
+      (notificationsRepository.findAllPaginated as jest.Mock).mockResolvedValue(
+        [[], 45],
+      );
 
       const query: GetNotificationsQueryDto = { page: 99, limit: 20 } as any;
       const result = await service.findAll(mockUserId, query);
@@ -115,10 +111,9 @@ describe('Notifications Pagination & Bounds Unit Tests', () => {
 
   describe('2. Empty Collection Handling (Subtask 6, 7, 17)', () => {
     it('Subtask 17: should return 200 structure with items: [] and meta.total = 0, totalPages = 0 when collection is empty', async () => {
-      (notificationsRepository.findAllPaginated as jest.Mock).mockResolvedValue([
-        [],
-        0,
-      ]);
+      (notificationsRepository.findAllPaginated as jest.Mock).mockResolvedValue(
+        [[], 0],
+      );
 
       const query: GetNotificationsQueryDto = { page: 1, limit: 20 } as any;
       const result = await service.findAll(mockUserId, query);

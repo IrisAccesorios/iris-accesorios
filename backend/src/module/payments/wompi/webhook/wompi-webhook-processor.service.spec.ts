@@ -86,8 +86,18 @@ describe('WompiWebhookProcessorService (BE-WOMPI-23)', () => {
     expect(resA.processedCount).toBe(1);
     expect(resB.processedCount).toBe(1);
     expect(handler.handleEvent).toHaveBeenCalledTimes(2);
-    expect(repo.markProcessed).toHaveBeenCalledWith('evt-r1', 'replica-A', undefined, now);
-    expect(repo.markProcessed).toHaveBeenCalledWith('evt-r2', 'replica-B', undefined, now);
+    expect(repo.markProcessed).toHaveBeenCalledWith(
+      'evt-r1',
+      'replica-A',
+      undefined,
+      now,
+    );
+    expect(repo.markProcessed).toHaveBeenCalledWith(
+      'evt-r2',
+      'replica-B',
+      undefined,
+      now,
+    );
   });
 
   it('clasifica 429 y 5xx como fallos recuperables (RETRYABLE con backoff exponencial) sin aprobar pagos', async () => {
@@ -96,18 +106,26 @@ describe('WompiWebhookProcessorService (BE-WOMPI-23)', () => {
       handleEvent: jest
         .fn()
         .mockRejectedValueOnce(
-          new WompiApiError(WompiApiErrorCode.WOMPI_RATE_LIMITED, '429 Too Many Requests', {
-            httpStatus: 429,
-            retryable: true,
-            ambiguous: false,
-          }),
+          new WompiApiError(
+            WompiApiErrorCode.WOMPI_RATE_LIMITED,
+            '429 Too Many Requests',
+            {
+              httpStatus: 429,
+              retryable: true,
+              ambiguous: false,
+            },
+          ),
         )
         .mockRejectedValueOnce(
-          new WompiApiError(WompiApiErrorCode.WOMPI_SERVER_ERROR, '502 Bad Gateway', {
-            httpStatus: 502,
-            retryable: true,
-            ambiguous: true,
-          }),
+          new WompiApiError(
+            WompiApiErrorCode.WOMPI_SERVER_ERROR,
+            '502 Bad Gateway',
+            {
+              httpStatus: 502,
+              retryable: true,
+              ambiguous: true,
+            },
+          ),
         ),
     };
 
@@ -115,7 +133,11 @@ describe('WompiWebhookProcessorService (BE-WOMPI-23)', () => {
       .mockResolvedValueOnce([{ id: 'evt-429', attemptCount: 0 }] as any)
       .mockResolvedValueOnce([{ id: 'evt-502', attemptCount: 1 }] as any);
 
-    const processor = new WompiWebhookProcessorService(repo, undefined, handler);
+    const processor = new WompiWebhookProcessorService(
+      repo,
+      undefined,
+      handler,
+    );
 
     const r1 = await processor.processDueEventsBatch({
       workerId: 'worker-retry',
@@ -159,11 +181,15 @@ describe('WompiWebhookProcessorService (BE-WOMPI-23)', () => {
       handleEvent: jest
         .fn()
         .mockRejectedValueOnce(
-          new WompiApiError(WompiApiErrorCode.WOMPI_SERVER_ERROR, '503 Unavailable', {
-            httpStatus: 503,
-            retryable: true,
-            ambiguous: true,
-          }),
+          new WompiApiError(
+            WompiApiErrorCode.WOMPI_SERVER_ERROR,
+            '503 Unavailable',
+            {
+              httpStatus: 503,
+              retryable: true,
+              ambiguous: true,
+            },
+          ),
         )
         .mockRejectedValueOnce(
           new PaymentWebhookValidationError('Payload corrupto definitivo'),
@@ -178,7 +204,11 @@ describe('WompiWebhookProcessorService (BE-WOMPI-23)', () => {
         { id: 'evt-def', attemptCount: 0, transactionId: 'TX-DEF' },
       ] as any);
 
-    const processor = new WompiWebhookProcessorService(repo, undefined, handler);
+    const processor = new WompiWebhookProcessorService(
+      repo,
+      undefined,
+      handler,
+    );
 
     const resExhausted = await processor.processDueEventsBatch({
       workerId: 'worker-exh',

@@ -62,10 +62,7 @@ describe('Aislamiento E2E y script de limpieza controlada', () => {
         }),
       };
 
-      const summary = await runE2ECleanup(
-        mockDb,
-        parseCleanupArgs([]),
-      );
+      const summary = await runE2ECleanup(mockDb, parseCleanupArgs([]));
 
       expect(summary.mode).toBe('dry-run');
       expect(summary.counts.products).toBe(2);

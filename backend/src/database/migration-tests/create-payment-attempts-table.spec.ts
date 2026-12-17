@@ -3,7 +3,6 @@ import { PaymentAttempt } from '../../module/payments/entities/payment-attempt.e
 import { Payment } from '../../module/payments/entities/payment.entity';
 import { CreatePaymentAttemptsTable1795900001000 } from '../migrations/1795900001000-CreatePaymentAttemptsTable';
 
-// eslint-disable-next-line @typescript-eslint/no-require-imports
 const migrationSafety = require('../../../scripts/migration-safety.cjs');
 
 describe('CreatePaymentAttemptsTable1795900001000 (BE-WOMPI-07)', () => {
@@ -57,13 +56,21 @@ describe('CreatePaymentAttemptsTable1795900001000 (BE-WOMPI-07)', () => {
     expect(fullUpSql).toContain('public.payment_provider_enum');
     expect(fullUpSql).toContain('public.payment_attempt_environment_enum');
     expect(fullUpSql).toContain('public.payment_attempt_status_enum');
-    expect(fullUpSql).toContain('CREATE TABLE IF NOT EXISTS "public"."payment_attempts"');
-    expect(fullUpSql).toContain('REFERENCES "public"."payments"("id") ON DELETE RESTRICT');
+    expect(fullUpSql).toContain(
+      'CREATE TABLE IF NOT EXISTS "public"."payment_attempts"',
+    );
+    expect(fullUpSql).toContain(
+      'REFERENCES "public"."payments"("id") ON DELETE RESTRICT',
+    );
     expect(fullUpSql).toContain('UQ_payment_attempts_merchant_reference');
     expect(fullUpSql).toContain('UQ_payment_attempts_payment_attempt_number');
-    expect(fullUpSql).toContain('UQ_payment_attempts_provider_env_external_link');
+    expect(fullUpSql).toContain(
+      'UQ_payment_attempts_provider_env_external_link',
+    );
     expect(fullUpSql).toContain('UQ_payment_attempts_provider_transaction');
-    expect(fullUpSql).toContain('UQ_payment_attempts_single_chargeable_per_payment');
+    expect(fullUpSql).toContain(
+      'UQ_payment_attempts_single_chargeable_per_payment',
+    );
     expect(fullUpSql).toContain('IDX_payment_attempts_status_expires_at');
     expect(fullUpSql).toContain('IDX_payment_attempts_status_next_reconcile');
     expect(fullUpSql).not.toContain('pos_payment_method_enum');
@@ -83,11 +90,21 @@ describe('CreatePaymentAttemptsTable1795900001000 (BE-WOMPI-07)', () => {
     await migration.down(runner);
     const fullDownSql = executedSql.join('\n');
 
-    expect(fullDownSql).toContain('DROP TABLE IF EXISTS "public"."payment_attempts"');
-    expect(fullDownSql).toContain('DROP TYPE IF EXISTS "public"."payment_attempt_status_enum"');
-    expect(fullDownSql).toContain('DROP TYPE IF EXISTS "public"."payment_attempt_environment_enum"');
-    expect(fullDownSql).toContain('DROP TYPE IF EXISTS "public"."payment_provider_enum"');
-    expect(fullDownSql).not.toContain('DROP TABLE IF EXISTS "public"."payments"');
+    expect(fullDownSql).toContain(
+      'DROP TABLE IF EXISTS "public"."payment_attempts"',
+    );
+    expect(fullDownSql).toContain(
+      'DROP TYPE IF EXISTS "public"."payment_attempt_status_enum"',
+    );
+    expect(fullDownSql).toContain(
+      'DROP TYPE IF EXISTS "public"."payment_attempt_environment_enum"',
+    );
+    expect(fullDownSql).toContain(
+      'DROP TYPE IF EXISTS "public"."payment_provider_enum"',
+    );
+    expect(fullDownSql).not.toContain(
+      'DROP TABLE IF EXISTS "public"."payments"',
+    );
     expect(fullDownSql).not.toContain('sale_payments');
   });
 

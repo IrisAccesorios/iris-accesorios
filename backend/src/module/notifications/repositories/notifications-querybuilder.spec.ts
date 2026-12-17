@@ -36,7 +36,9 @@ describe('NotificationsRepository QueryBuilder, Dynamic Filters & Whitelist Spec
       ],
     }).compile();
 
-    repository = moduleRef.get<NotificationsRepository>(NotificationsRepository);
+    repository = moduleRef.get<NotificationsRepository>(
+      NotificationsRepository,
+    );
     jest.clearAllMocks();
     mockTypeOrmRepository.createQueryBuilder.mockReturnValue(mockQueryBuilder);
     mockQueryBuilder.where.mockReturnThis();
@@ -58,10 +60,15 @@ describe('NotificationsRepository QueryBuilder, Dynamic Filters & Whitelist Spec
         query,
       });
 
-      expect(mockQueryBuilder.where).toHaveBeenCalledWith('n.user_id = :userId', {
-        userId: 'user-uuid-123',
-      });
-      expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith('n.deleted_at IS NULL');
+      expect(mockQueryBuilder.where).toHaveBeenCalledWith(
+        'n.user_id = :userId',
+        {
+          userId: 'user-uuid-123',
+        },
+      );
+      expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith(
+        'n.deleted_at IS NULL',
+      );
 
       // Verify andWhere was called with Brackets and parameterized binding
       expect(mockQueryBuilder.andWhere).toHaveBeenCalled();
@@ -78,12 +85,8 @@ describe('NotificationsRepository QueryBuilder, Dynamic Filters & Whitelist Spec
 
   describe('Subtarea 16: Ordenamiento Seguro por Whitelist', () => {
     it('debe aceptar columnas permitidas en la whitelist (createdAt, priority, status, module)', async () => {
-      const allowedColumns: ('createdAt' | 'priority' | 'status' | 'module')[] = [
-        'createdAt',
-        'priority',
-        'status',
-        'module',
-      ];
+      const allowedColumns: ('createdAt' | 'priority' | 'status' | 'module')[] =
+        ['createdAt', 'priority', 'status', 'module'];
 
       for (const sortBy of allowedColumns) {
         jest.clearAllMocks();
@@ -107,7 +110,10 @@ describe('NotificationsRepository QueryBuilder, Dynamic Filters & Whitelist Spec
           module: 'n.module',
         };
 
-        expect(mockQueryBuilder.orderBy).toHaveBeenCalledWith(sortColumnMap[sortBy], 'ASC');
+        expect(mockQueryBuilder.orderBy).toHaveBeenCalledWith(
+          sortColumnMap[sortBy],
+          'ASC',
+        );
       }
     });
 

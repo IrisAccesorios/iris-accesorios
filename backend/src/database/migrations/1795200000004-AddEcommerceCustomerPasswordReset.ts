@@ -4,7 +4,9 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
 export class AddEcommerceCustomerPasswordReset1795200000004 implements MigrationInterface {
   name = 'AddEcommerceCustomerPasswordReset1795200000004';
   public async up(queryRunner: QueryRunner): Promise<void> {
-    await queryRunner.query(`ALTER TABLE "customers" ADD COLUMN IF NOT EXISTS "credential_version" integer NOT NULL DEFAULT 0`);
+    await queryRunner.query(
+      `ALTER TABLE "customers" ADD COLUMN IF NOT EXISTS "credential_version" integer NOT NULL DEFAULT 0`,
+    );
     await queryRunner.query(`
       DO $$ BEGIN
         IF NOT EXISTS (
@@ -66,11 +68,21 @@ export class AddEcommerceCustomerPasswordReset1795200000004 implements Migration
         END IF;
       END $$;
     `);
-    await queryRunner.query(`CREATE INDEX IF NOT EXISTS "idx_customer_reset_customer_created" ON "customer_password_reset_challenges" ("customer_id", "created_at")`);
-    await queryRunner.query(`CREATE INDEX IF NOT EXISTS "idx_customer_reset_customer_sent" ON "customer_password_reset_challenges" ("customer_id", "last_sent_at" DESC)`);
-    await queryRunner.query(`CREATE INDEX IF NOT EXISTS "idx_customer_reset_expiration" ON "customer_password_reset_challenges" ("expires_at")`);
-    await queryRunner.query(`CREATE UNIQUE INDEX IF NOT EXISTS "uq_customer_reset_grant_hash" ON "customer_password_reset_challenges" ("reset_grant_hash") WHERE "reset_grant_hash" IS NOT NULL`);
-    await queryRunner.query(`CREATE UNIQUE INDEX IF NOT EXISTS "uq_customer_one_open_reset" ON "customer_password_reset_challenges" ("customer_id") WHERE "revoked_at" IS NULL AND "consumed_at" IS NULL`);
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "idx_customer_reset_customer_created" ON "customer_password_reset_challenges" ("customer_id", "created_at")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "idx_customer_reset_customer_sent" ON "customer_password_reset_challenges" ("customer_id", "last_sent_at" DESC)`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "idx_customer_reset_expiration" ON "customer_password_reset_challenges" ("expires_at")`,
+    );
+    await queryRunner.query(
+      `CREATE UNIQUE INDEX IF NOT EXISTS "uq_customer_reset_grant_hash" ON "customer_password_reset_challenges" ("reset_grant_hash") WHERE "reset_grant_hash" IS NOT NULL`,
+    );
+    await queryRunner.query(
+      `CREATE UNIQUE INDEX IF NOT EXISTS "uq_customer_one_open_reset" ON "customer_password_reset_challenges" ("customer_id") WHERE "revoked_at" IS NULL AND "consumed_at" IS NULL`,
+    );
     await queryRunner.query(`CREATE TABLE IF NOT EXISTS "customer_password_reset_rate_limits" (
       "scope_key" varchar(64) NOT NULL,
       "endpoint" varchar(12) NOT NULL,
@@ -90,12 +102,14 @@ export class AddEcommerceCustomerPasswordReset1795200000004 implements Migration
         END IF;
       END $$;
     `);
-    await queryRunner.query(`CREATE INDEX IF NOT EXISTS "idx_customer_reset_rate_expiration" ON "customer_password_reset_rate_limits" ("expires_at")`);
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "idx_customer_reset_rate_expiration" ON "customer_password_reset_rate_limits" ("expires_at")`,
+    );
   }
   public async down(_queryRunner: QueryRunner): Promise<void> {
     throw new Error(
       'Reversión automática bloqueada: borraría registros de recuperación del ecommerce. ' +
-      'Prepare una migración inversa revisada y un respaldo antes de revertir.',
+        'Prepare una migración inversa revisada y un respaldo antes de revertir.',
     );
   }
 }

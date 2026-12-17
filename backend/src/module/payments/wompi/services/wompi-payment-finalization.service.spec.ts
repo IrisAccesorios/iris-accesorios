@@ -68,7 +68,12 @@ describe('WompiPaymentFinalizationService (BE-WOMPI-25)', () => {
       transactionId: null,
     };
     const reservations: any[] = [
-      { id: 'res-1', orderId: 'ord-1', status: ReservationStatus.ACTIVE, quantity: 2 },
+      {
+        id: 'res-1',
+        orderId: 'ord-1',
+        status: ReservationStatus.ACTIVE,
+        quantity: 2,
+      },
     ];
 
     let lockChain = Promise.resolve();
@@ -93,7 +98,9 @@ describe('WompiPaymentFinalizationService (BE-WOMPI-25)', () => {
               if (cls === InventoryReservation) return reservations;
               return [];
             }),
-            save: jest.fn().mockImplementation(async (_cls: any, entity: any) => entity),
+            save: jest
+              .fn()
+              .mockImplementation(async (_cls: any, entity: any) => entity),
           };
           return await cb(tx);
         } finally {
@@ -115,10 +122,12 @@ describe('WompiPaymentFinalizationService (BE-WOMPI-25)', () => {
     };
 
     const stateTransitionService: any = {
-      processOrderStateTransition: jest.fn().mockImplementation(async (ord: any, dto: any) => {
-        ord.status = dto.status;
-        return { order: ord, oldStatus: OrderStatus.NEW, isNoOp: false };
-      }),
+      processOrderStateTransition: jest
+        .fn()
+        .mockImplementation(async (ord: any, dto: any) => {
+          ord.status = dto.status;
+          return { order: ord, oldStatus: OrderStatus.NEW, isNoOp: false };
+        }),
     };
 
     const outboxService: any = {
@@ -179,12 +188,19 @@ describe('WompiPaymentFinalizationService (BE-WOMPI-25)', () => {
       }),
     ]);
 
-    expect([r1.alreadyFinalized, r2.alreadyFinalized].sort()).toEqual([false, true]);
+    expect([r1.alreadyFinalized, r2.alreadyFinalized].sort()).toEqual([
+      false,
+      true,
+    ]);
     expect(r1.stockCommitted || r2.stockCommitted).toBe(true);
     expect(payment.status).toBe(PaymentStatus.APPROVED);
     expect(order.status).toBe(OrderStatus.PENDING);
-    expect(inventoryCoordinator.consumeOrderReservations).toHaveBeenCalledTimes(1);
-    expect(stateTransitionService.processOrderStateTransition).toHaveBeenCalledTimes(1);
+    expect(inventoryCoordinator.consumeOrderReservations).toHaveBeenCalledTimes(
+      1,
+    );
+    expect(
+      stateTransitionService.processOrderStateTransition,
+    ).toHaveBeenCalledTimes(1);
     expect(outboxService.enqueue).toHaveBeenCalledTimes(1);
     expect(outboxService.enqueue).toHaveBeenCalledWith(
       expect.anything(),
@@ -234,7 +250,9 @@ describe('WompiPaymentFinalizationService (BE-WOMPI-25)', () => {
 
   it('propaga error para rollback completo si falla consumo de reservas o Outbox', async () => {
     const { service, outboxService } = makeMocks();
-    outboxService.enqueue.mockRejectedValueOnce(new Error('Outbox write failed'));
+    outboxService.enqueue.mockRejectedValueOnce(
+      new Error('Outbox write failed'),
+    );
 
     await expect(
       service.finalizeVerifiedPayment({
@@ -265,9 +283,15 @@ describe('WompiPaymentFinalizationService (BE-WOMPI-25)', () => {
     });
 
     expect(result.stockCommitted).toBe(false);
-    expect(inventoryCoordinator.handleLateWompiApproval).toHaveBeenCalledTimes(1);
-    expect(inventoryCoordinator.consumeOrderReservations).not.toHaveBeenCalled();
-    expect(stateTransitionService.processOrderStateTransition).not.toHaveBeenCalled();
+    expect(inventoryCoordinator.handleLateWompiApproval).toHaveBeenCalledTimes(
+      1,
+    );
+    expect(
+      inventoryCoordinator.consumeOrderReservations,
+    ).not.toHaveBeenCalled();
+    expect(
+      stateTransitionService.processOrderStateTransition,
+    ).not.toHaveBeenCalled();
   });
 
   it('respeta modalidad PICKUP y HOME_DELIVERY al transicionar la orden', async () => {
@@ -281,7 +305,9 @@ describe('WompiPaymentFinalizationService (BE-WOMPI-25)', () => {
       evidence: baseEvidence,
     });
 
-    expect(stateTransitionService.processOrderStateTransition).toHaveBeenCalledWith(
+    expect(
+      stateTransitionService.processOrderStateTransition,
+    ).toHaveBeenCalledWith(
       expect.objectContaining({ deliveryMethod: DeliveryMethod.PICKUP }),
       expect.objectContaining({ status: OrderStatus.PENDING }),
       expect.anything(),
@@ -325,7 +351,12 @@ describe('WompiPaymentFinalizationService (BE-WOMPI-25)', () => {
         expiresAt: new Date('2026-12-15T22:00:00.000Z'),
       };
       const reservations: any[] = [
-        { id: 'res-m1', orderId: 'ord-m1', status: ReservationStatus.ACTIVE, quantity: 1 },
+        {
+          id: 'res-m1',
+          orderId: 'ord-m1',
+          status: ReservationStatus.ACTIVE,
+          quantity: 1,
+        },
       ];
 
       const dataSource: any = {
@@ -365,10 +396,12 @@ describe('WompiPaymentFinalizationService (BE-WOMPI-25)', () => {
           }),
         } as any,
         {
-          processOrderStateTransition: jest.fn().mockImplementation(async (o: any, dto: any) => {
-            o.status = dto.status;
-            return { order: o, oldStatus: OrderStatus.NEW, isNoOp: false };
-          }),
+          processOrderStateTransition: jest
+            .fn()
+            .mockImplementation(async (o: any, dto: any) => {
+              o.status = dto.status;
+              return { order: o, oldStatus: OrderStatus.NEW, isNoOp: false };
+            }),
         } as any,
         outboxService,
       );
@@ -400,10 +433,26 @@ describe('WompiPaymentFinalizationService (BE-WOMPI-25)', () => {
     });
 
     it('en CheckoutSource.CART elimina/descuenta solo lo del snapshot y conserva ítems añadidos después; en BUY_NOW no altera el carrito', async () => {
-      const cartItemPurchasedPartial: any = { id: 'ci-1', variantId: 'var-1', quantity: 5 };
-      const cartItemPurchasedExact: any = { id: 'ci-2', variantId: 'var-2', quantity: 1 };
-      const cartItemAddedLater: any = { id: 'ci-3', variantId: 'var-extra', quantity: 2 };
-      const cartItems = [cartItemPurchasedPartial, cartItemPurchasedExact, cartItemAddedLater];
+      const cartItemPurchasedPartial: any = {
+        id: 'ci-1',
+        variantId: 'var-1',
+        quantity: 5,
+      };
+      const cartItemPurchasedExact: any = {
+        id: 'ci-2',
+        variantId: 'var-2',
+        quantity: 1,
+      };
+      const cartItemAddedLater: any = {
+        id: 'ci-3',
+        variantId: 'var-extra',
+        quantity: 2,
+      };
+      const cartItems = [
+        cartItemPurchasedPartial,
+        cartItemPurchasedExact,
+        cartItemAddedLater,
+      ];
 
       const idempRecord: any = {
         id: 'idemp-1',
@@ -445,11 +494,18 @@ describe('WompiPaymentFinalizationService (BE-WOMPI-25)', () => {
         expiresAt: new Date('2026-12-15T22:00:00.000Z'),
       };
       const reservations: any[] = [
-        { id: 'res-c1', orderId: 'ord-cart-1', status: ReservationStatus.ACTIVE, quantity: 3 },
+        {
+          id: 'res-c1',
+          orderId: 'ord-cart-1',
+          status: ReservationStatus.ACTIVE,
+          quantity: 3,
+        },
       ];
 
       const deleteMock = jest.fn().mockResolvedValue({ affected: 1 });
-      const saveMock = jest.fn().mockImplementation(async (_cls: any, e: any) => e);
+      const saveMock = jest
+        .fn()
+        .mockImplementation(async (_cls: any, e: any) => e);
 
       const dataSource: any = {
         transaction: jest.fn(async (cb: any) =>
@@ -479,9 +535,20 @@ describe('WompiPaymentFinalizationService (BE-WOMPI-25)', () => {
         {} as any,
         {} as any,
         { getExpectedEstaProductivo: () => false } as any,
-        { consumeOrderReservations: jest.fn().mockResolvedValue({ consumedCount: 1 }) } as any,
-        { processOrderStateTransition: jest.fn().mockResolvedValue({ isNoOp: false }) } as any,
-        { enqueue: jest.fn(), processPendingEvents: jest.fn().mockResolvedValue(undefined) } as any,
+        {
+          consumeOrderReservations: jest
+            .fn()
+            .mockResolvedValue({ consumedCount: 1 }),
+        } as any,
+        {
+          processOrderStateTransition: jest
+            .fn()
+            .mockResolvedValue({ isNoOp: false }),
+        } as any,
+        {
+          enqueue: jest.fn(),
+          processPendingEvents: jest.fn().mockResolvedValue(undefined),
+        } as any,
       );
 
       await service.finalizeVerifiedPayment({

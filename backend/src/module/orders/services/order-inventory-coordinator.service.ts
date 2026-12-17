@@ -269,7 +269,10 @@ export class OrderInventoryCoordinatorService {
             quantity: res.quantity,
           }));
 
-        if (lockTargets.length > 0 && typeof tx.createQueryBuilder === 'function') {
+        if (
+          lockTargets.length > 0 &&
+          typeof tx.createQueryBuilder === 'function'
+        ) {
           const locked = await acquireCanonicalInventoryLocks(tx, lockTargets);
           lockedInventories = locked.inventories;
           lockedDetails = locked.details;
@@ -586,7 +589,7 @@ export class OrderInventoryCoordinatorService {
           productId: targetProductId,
           currentStock,
           minStock,
-          eventType: TECHNICAL_NOTIFICATION_EVENTS.INVENTORY_OUT_OF_STOCK as any,
+          eventType: TECHNICAL_NOTIFICATION_EVENTS.INVENTORY_OUT_OF_STOCK,
         }),
       );
     } else if (currentStock <= minStock) {
@@ -596,10 +599,9 @@ export class OrderInventoryCoordinatorService {
           productId: targetProductId,
           currentStock,
           minStock,
-          eventType: TECHNICAL_NOTIFICATION_EVENTS.INVENTORY_LOW_STOCK as any,
+          eventType: TECHNICAL_NOTIFICATION_EVENTS.INVENTORY_LOW_STOCK,
         }),
       );
     }
   }
 }
-

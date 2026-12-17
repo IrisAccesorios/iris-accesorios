@@ -61,7 +61,8 @@ describe('OrdersService', () => {
         statusBefore: null,
         statusAfter: OrderStatus.NEW,
         changedById: null,
-        notes: 'Creación de orden por cliente diego.cliente@empresa.com con tel 7123-4567',
+        notes:
+          'Creación de orden por cliente diego.cliente@empresa.com con tel 7123-4567',
         correlationId: mockCorrelationId,
         changedAt: new Date('2026-10-29T10:00:00Z'),
       },
@@ -193,7 +194,10 @@ describe('OrdersService', () => {
       });
 
       const staffActor = { id: 'bodega-1', role: 'BODEGA' };
-      const result = await service.getAuditHistory(mockCorrelationId, staffActor);
+      const result = await service.getAuditHistory(
+        mockCorrelationId,
+        staffActor,
+      );
 
       expect(mockHistoryRepo.findOne).toHaveBeenCalledWith({
         where: { correlationId: mockCorrelationId },
@@ -207,7 +211,10 @@ describe('OrdersService', () => {
       mockOrderRepo.findOne.mockResolvedValueOnce({ ...baseOrder });
 
       const customerActor = { id: mockCustomerId, role: 'CLIENTE' };
-      const result = await service.getAuditHistory(mockOrderNumber, customerActor);
+      const result = await service.getAuditHistory(
+        mockOrderNumber,
+        customerActor,
+      );
 
       expect(result.history[0].changedById).toBeNull();
       expect(result.history[0].notes).toContain('d***e@empresa.com');
@@ -371,4 +378,3 @@ describe('PiiMaskingUtil', () => {
     expect(masked).toContain('****-****-****-1234');
   });
 });
-

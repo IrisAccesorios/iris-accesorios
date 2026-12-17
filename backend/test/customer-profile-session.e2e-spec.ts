@@ -96,7 +96,7 @@ describe('Customer Profile & Session Flow (e2e)', () => {
       getRepositoryToken(ContentLegalDocument),
     );
 
-    let termsDoc = await legalDocRepo.findOne({
+    const termsDoc = await legalDocRepo.findOne({
       where: { type: LegalDocumentType.TERMS },
     });
     if (!termsDoc) {
@@ -127,7 +127,7 @@ describe('Customer Profile & Session Flow (e2e)', () => {
       await legalDocRepo.save(termsDoc);
     }
 
-    let privacyDoc = await legalDocRepo.findOne({
+    const privacyDoc = await legalDocRepo.findOne({
       where: { type: LegalDocumentType.PRIVACY },
     });
     if (!privacyDoc) {

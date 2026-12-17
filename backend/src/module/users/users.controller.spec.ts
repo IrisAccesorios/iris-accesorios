@@ -113,10 +113,16 @@ describe('UsersController', () => {
     });
 
     it('contrato HTTP 201 con ResponseInterceptor, Cache-Control: no-store y cero fugas en otros endpoints', async () => {
-      const rolesMetadata = Reflect.getMetadata(ROLES_KEY, UsersController.prototype.create);
+      const rolesMetadata = Reflect.getMetadata(
+        ROLES_KEY,
+        UsersController.prototype.create,
+      );
       expect(rolesMetadata).toEqual(['ADMIN', 'SUPERADMIN']);
 
-      const guardsMetadata = Reflect.getMetadata('__guards__', UsersController.prototype.create);
+      const guardsMetadata = Reflect.getMetadata(
+        '__guards__',
+        UsersController.prototype.create,
+      );
       expect(guardsMetadata).toEqual([JwtAuthGuard, RolesGuard]);
 
       const mockRolesService = {
@@ -142,7 +148,9 @@ describe('UsersController', () => {
         temporaryPassword: 'Temp#Password9876',
       });
       service.findAll.mockResolvedValue({
-        users: [{ ...mockSavedUser, temporaryPassword: 'leak-attempt-password' }],
+        users: [
+          { ...mockSavedUser, temporaryPassword: 'leak-attempt-password' },
+        ],
         meta: { total: 1, page: 1, limit: 10, totalPages: 1 },
       });
       service.findOne.mockResolvedValue({
@@ -244,7 +252,9 @@ describe('UsersController', () => {
         expect(dupUserRes.body.error.code).toBe('USERNAME_ALREADY_EXISTS');
 
         service.create.mockRejectedValueOnce(
-          new NotFoundException('Uno o más roles especificados no fueron encontrados'),
+          new NotFoundException(
+            'Uno o más roles especificados no fueron encontrados',
+          ),
         );
         await request(app.getHttpServer())
           .post('/api/v1/users')
@@ -269,7 +279,13 @@ describe('UsersController', () => {
           .get('/api/v1/roles')
           .expect(200);
 
-        for (const res of [getListRes, getOneRes, profileRes, patchRes, rolesRes]) {
+        for (const res of [
+          getListRes,
+          getOneRes,
+          profileRes,
+          patchRes,
+          rolesRes,
+        ]) {
           const serialized = JSON.stringify(res.body);
           expect(serialized).not.toContain('temporaryPassword');
           expect(serialized).not.toContain('passwordHash');
@@ -298,7 +314,9 @@ describe('UsersController', () => {
           .patch(`/api/v1/users/${userUuid}/unlock-and-reset-password`)
           .expect(200);
         expect(unlockResetRes.headers['cache-control']).toBe('no-store');
-        expect(unlockResetRes.body.data.temporaryPassword).toBe('UnlockReset#Pass22');
+        expect(unlockResetRes.body.data.temporaryPassword).toBe(
+          'UnlockReset#Pass22',
+        );
         expect(unlockResetRes.body.data.data.passwordHash).toBeUndefined();
 
         service.unlockUser.mockResolvedValueOnce({
@@ -321,7 +339,10 @@ describe('UsersController', () => {
           .expect(400);
 
         service.unlockUser.mockRejectedValueOnce(
-          new ConflictException({ code: 'USER_INACTIVE', message: 'Cuenta inactiva' }),
+          new ConflictException({
+            code: 'USER_INACTIVE',
+            message: 'Cuenta inactiva',
+          }),
         );
         const inactiveUnlockRes = await request(app.getHttpServer())
           .patch(`/api/v1/users/${userUuid}/unlock`)
@@ -359,7 +380,9 @@ describe('UsersController', () => {
     });
 
     it('debe propagar ForbiddenException si el actor no tiene privilegios para asignar roles administrativos', async () => {
-      service.create.mockRejectedValue(new ForbiddenException('Operación denegada'));
+      service.create.mockRejectedValue(
+        new ForbiddenException('Operación denegada'),
+      );
 
       const mockReq = { user: { id: 'ordinary-id', roles: ['EMPLEADO'] } };
 
@@ -370,7 +393,9 @@ describe('UsersController', () => {
 
     it('debe propagar NotFoundException si los roles especificados no existen', async () => {
       service.create.mockRejectedValue(
-        new NotFoundException('Uno o más roles especificados no fueron encontrados'),
+        new NotFoundException(
+          'Uno o más roles especificados no fueron encontrados',
+        ),
       );
 
       const mockReq = { user: { id: 'admin-id', roles: ['ADMIN'] } };
@@ -517,7 +542,9 @@ describe('UsersController', () => {
               failedLoginAttempts: 0,
               lockedUntil: null,
               passwordHash: '$2b$10$hidden',
-              roles: [{ id: roleUuid, name: 'EMPLEADO', description: 'Empleado' }],
+              roles: [
+                { id: roleUuid, name: 'EMPLEADO', description: 'Empleado' },
+              ],
               modulePermissions: ['pos', 'orders'],
             },
           ],
@@ -528,7 +555,10 @@ describe('UsersController', () => {
           .get(`/api/v1/users?search=ana&roleId=${roleUuid}&page=1&limit=10`)
           .expect(200);
         expect(Array.isArray(listRes.body.data.data)).toBe(true);
-        expect(listRes.body.data.data[0].modulePermissions).toEqual(['pos', 'orders']);
+        expect(listRes.body.data.data[0].modulePermissions).toEqual([
+          'pos',
+          'orders',
+        ]);
         expect(listRes.body.data.meta).toEqual({
           total: 1,
           page: 1,
@@ -563,7 +593,9 @@ describe('UsersController', () => {
         expect(detailRes.body.data.data.permissions).toEqual(['users.read']);
         expect(JSON.stringify(detailRes.body)).not.toContain('passwordHash');
 
-        service.findOne.mockRejectedValueOnce(new NotFoundException('Usuario no encontrado'));
+        service.findOne.mockRejectedValueOnce(
+          new NotFoundException('Usuario no encontrado'),
+        );
         await request(app.getHttpServer())
           .get(`/api/v1/users/${userUuid}`)
           .expect(404);
@@ -575,7 +607,9 @@ describe('UsersController', () => {
         expect(delRes.text).toBe('');
 
         service.remove.mockRejectedValueOnce(
-          new ConflictException('No se puede eliminar al último SUPERADMIN activo'),
+          new ConflictException(
+            'No se puede eliminar al último SUPERADMIN activo',
+          ),
         );
         await request(app.getHttpServer())
           .delete(`/api/v1/users/${userUuid}`)
@@ -591,7 +625,9 @@ describe('UsersController', () => {
     const roleUuid = 'a2b16384-c113-49cd-b5d6-8c4d5865dec1';
 
     const buildGuardedUsersApp = async () => {
-      const { AuthorizationService } = require('../auth/services/authorization.service');
+      const {
+        AuthorizationService,
+      } = require('../auth/services/authorization.service');
       const { UnauthorizedException } = require('@nestjs/common');
       const authService = new AuthorizationService();
 
@@ -622,7 +658,10 @@ describe('UsersController', () => {
               roles: parsed.roles,
               modulePermissions: parsed.modulePermissions || [],
               permissions: Array.from(
-                authService.resolvePermissions(parsed.roles, parsed.modulePermissions),
+                authService.resolvePermissions(
+                  parsed.roles,
+                  parsed.modulePermissions,
+                ),
               ),
               isActive: parsed.isActive !== false,
               mustChangePassword: false,
@@ -679,7 +718,11 @@ describe('UsersController', () => {
           .get('/api/v1/users/module-permissions/catalog')
           .set(
             'x-test-actor',
-            JSON.stringify({ id: 'emp-pos', roles: ['EMPLEADO'], modulePermissions: ['pos'] }),
+            JSON.stringify({
+              id: 'emp-pos',
+              roles: ['EMPLEADO'],
+              modulePermissions: ['pos'],
+            }),
           )
           .expect(403);
 
@@ -691,7 +734,11 @@ describe('UsersController', () => {
           .get('/api/v1/users/module-permissions/catalog')
           .set(
             'x-test-actor',
-            JSON.stringify({ id: 'inactive-1', roles: ['ADMIN'], isActive: false }),
+            JSON.stringify({
+              id: 'inactive-1',
+              roles: ['ADMIN'],
+              isActive: false,
+            }),
           )
           .expect(401);
       } finally {
@@ -771,7 +818,11 @@ describe('UsersController', () => {
           .patch(`/api/v1/users/${userUuid}`)
           .set(
             'x-test-actor',
-            JSON.stringify({ id: 'admin-1', roles: ['ADMIN'], modulePermissions: [] }),
+            JSON.stringify({
+              id: 'admin-1',
+              roles: ['ADMIN'],
+              modulePermissions: [],
+            }),
           )
           .send({ firstName: 'Intento' })
           .expect(403);

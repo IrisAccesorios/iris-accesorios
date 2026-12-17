@@ -30,7 +30,10 @@ export class CreateNewProductPurchaseDto {
   @IsDateString()
   purchaseDate!: string;
 
-  @ApiProperty({ example: 'Camisa Oxford', description: 'Nombre comercial del producto' })
+  @ApiProperty({
+    example: 'Camisa Oxford',
+    description: 'Nombre comercial del producto',
+  })
   @IsString()
   @MinLength(2)
   @MaxLength(200)
@@ -58,7 +61,8 @@ export class CreateNewProductPurchaseDto {
   gender?: ProductGender | null;
 
   @ApiPropertyOptional({
-    description: 'Contexto de catálogo (a: indumentaria, b: joyería, c: general)',
+    description:
+      'Contexto de catálogo (a: indumentaria, b: joyería, c: general)',
     example: 'a',
   })
   @IsOptional()

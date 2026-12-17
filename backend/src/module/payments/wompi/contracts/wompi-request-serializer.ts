@@ -140,7 +140,9 @@ export function serializeWompiCreateLinkRequest(
     inputRecord.identificadorEnlaceComercio,
     'identificadorEnlaceComercio',
   );
-  const monto = Number(assertPositiveFiniteNumber(inputRecord.monto, 'monto').toFixed(2));
+  const monto = Number(
+    assertPositiveFiniteNumber(inputRecord.monto, 'monto').toFixed(2),
+  );
   const nombreProducto = assertNonEmptyString(
     inputRecord.nombreProducto,
     'nombreProducto',
@@ -177,9 +179,12 @@ export function serializeWompiCreateLinkRequest(
   }
 
   const formaPago: WompiFormaPagoRequest = {
-    permitirTarjetaCreditoDebido: formaPagoRecord.permitirTarjetaCreditoDebido as boolean,
-    permitirPagoConPuntoAgricola: formaPagoRecord.permitirPagoConPuntoAgricola as boolean,
-    permitirPagoEnCuotasAgricola: formaPagoRecord.permitirPagoEnCuotasAgricola as boolean,
+    permitirTarjetaCreditoDebido:
+      formaPagoRecord.permitirTarjetaCreditoDebido as boolean,
+    permitirPagoConPuntoAgricola:
+      formaPagoRecord.permitirPagoConPuntoAgricola as boolean,
+    permitirPagoEnCuotasAgricola:
+      formaPagoRecord.permitirPagoEnCuotasAgricola as boolean,
     permitirPagoEnBitcoin: formaPagoRecord.permitirPagoEnBitcoin as boolean,
     permitePagoQuickPay: formaPagoRecord.permitePagoQuickPay as boolean,
   };
@@ -249,7 +254,12 @@ export function serializeWompiCreateLinkRequest(
     assertAllowedKeys(rec, CONFIGURACION_ALLOWED_KEYS, 'configuracion');
     configuracion = {
       ...(rec.urlRedirect !== undefined
-        ? { urlRedirect: assertOptionalString(rec.urlRedirect, 'configuracion.urlRedirect') }
+        ? {
+            urlRedirect: assertOptionalString(
+              rec.urlRedirect,
+              'configuracion.urlRedirect',
+            ),
+          }
         : {}),
       ...(rec.esMontoEditable !== undefined
         ? {
@@ -284,7 +294,12 @@ export function serializeWompiCreateLinkRequest(
           }
         : {}),
       ...(rec.urlWebhook !== undefined
-        ? { urlWebhook: assertOptionalString(rec.urlWebhook, 'configuracion.urlWebhook') }
+        ? {
+            urlWebhook: assertOptionalString(
+              rec.urlWebhook,
+              'configuracion.urlWebhook',
+            ),
+          }
         : {}),
       ...(rec.notificarTransaccionCliente !== undefined
         ? {
@@ -314,7 +329,12 @@ export function serializeWompiCreateLinkRequest(
     assertAllowedKeys(rec, VIGENCIA_ALLOWED_KEYS, 'vigencia');
     vigencia = {
       ...(rec.fechaInicio !== undefined
-        ? { fechaInicio: assertOptionalString(rec.fechaInicio, 'vigencia.fechaInicio') }
+        ? {
+            fechaInicio: assertOptionalString(
+              rec.fechaInicio,
+              'vigencia.fechaInicio',
+            ),
+          }
         : {}),
       ...(rec.fechaFin !== undefined
         ? { fechaFin: assertOptionalString(rec.fechaFin, 'vigencia.fechaFin') }

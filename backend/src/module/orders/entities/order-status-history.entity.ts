@@ -48,7 +48,12 @@ export class OrderStatusHistory {
   notes!: string | null;
 
   // Identificador de correlación transaccional
-  @Column({ type: 'varchar', length: 100, name: 'correlation_id', nullable: true })
+  @Column({
+    type: 'varchar',
+    length: 100,
+    name: 'correlation_id',
+    nullable: true,
+  })
   correlationId!: string | null;
 
   // Fecha y hora del cambio de estado

@@ -68,8 +68,12 @@ export type WompiOutboxEventRecord =
 
 export const WOMPI_OUTBOX_CONSUMERS_MAP = Object.freeze({
   [WOMPI_OUTBOX_EVENTS.ORDER_STATUS_CHANGED]: {
-    consumers: ['OrderEventsPublisherService', 'OrderStatusNotificationListener'],
-    triggerCondition: 'Transición atómica NEW -> PENDING o NEW -> CANCELLED tras commit.',
+    consumers: [
+      'OrderEventsPublisherService',
+      'OrderStatusNotificationListener',
+    ],
+    triggerCondition:
+      'Transición atómica NEW -> PENDING o NEW -> CANCELLED tras commit.',
     idempotencyRule: 'order_id + previous_status -> new_status',
   },
   [WOMPI_OUTBOX_EVENTS.PAYMENT_WOMPI_APPROVED]: {
@@ -78,11 +82,15 @@ export const WOMPI_OUTBOX_CONSUMERS_MAP = Object.freeze({
       'CartCheckoutCleanupHandler',
       'CustomerOrderConfirmationNotification',
     ],
-    triggerCondition: 'Pago WOMPI confirmado con evidencia bancaria verificada tras commit.',
+    triggerCondition:
+      'Pago WOMPI confirmado con evidencia bancaria verificada tras commit.',
     idempotencyRule: 'payment.wompi.approved:<paymentId>:<transactionId>',
   },
   [WOMPI_OUTBOX_EVENTS.PAYMENT_WOMPI_LATE_INCIDENT]: {
-    consumers: ['WompiReceiptRecoveryWorker', 'OperationsLatePaymentAlertHandler'],
+    consumers: [
+      'WompiReceiptRecoveryWorker',
+      'OperationsLatePaymentAlertHandler',
+    ],
     triggerCondition:
       'Evidencia APPROVED recibida sobre orden CANCELLED o sin existencias disponibles tras commit.',
     idempotencyRule: 'payment.wompi.late_incident:<orderId>:<transactionId>',

@@ -19,8 +19,16 @@ describe('PosTaxCalculationService - Motor de Cálculo Financiero y Tributario',
   it('debe calcular exactamente el caso de negocio: $28.00 + $18.00 con 15% desc => Total $39.10, IVA incluido $4.50, Base $34.60', () => {
     // NOTA: El valor de $44.18 correspondía a la premisa descartada de recargar un 13% de IVA adicional sobre precios finales de catálogo.
     const lines: TaxCalculationLineInput[] = [
-      { unitPrice: 28.0, quantity: 1, taxClassification: TaxClassification.TAXABLE },
-      { unitPrice: 18.0, quantity: 1, taxClassification: TaxClassification.TAXABLE },
+      {
+        unitPrice: 28.0,
+        quantity: 1,
+        taxClassification: TaxClassification.TAXABLE,
+      },
+      {
+        unitPrice: 18.0,
+        quantity: 1,
+        taxClassification: TaxClassification.TAXABLE,
+      },
     ];
 
     const result = taxService.calculate(lines, 15);
@@ -34,8 +42,14 @@ describe('PosTaxCalculationService - Motor de Cálculo Financiero y Tributario',
     expect(result.summary.nonSubjectAmount).toBe(0.0);
 
     // Verificación de consistencia entre resumen y suma de líneas
-    const sumLineSubtotals = result.lines.reduce((acc, curr) => acc + curr.subtotal, 0);
-    const sumLineTaxes = result.lines.reduce((acc, curr) => acc + curr.taxIncluded, 0);
+    const sumLineSubtotals = result.lines.reduce(
+      (acc, curr) => acc + curr.subtotal,
+      0,
+    );
+    const sumLineTaxes = result.lines.reduce(
+      (acc, curr) => acc + curr.taxIncluded,
+      0,
+    );
 
     expect(Number(sumLineSubtotals.toFixed(2))).toBe(result.summary.total);
     expect(Number(sumLineTaxes.toFixed(2))).toBe(result.summary.taxIncluded);
@@ -43,7 +57,11 @@ describe('PosTaxCalculationService - Motor de Cálculo Financiero y Tributario',
 
   it('debe calcular correctamente totales sin descuento (0%)', () => {
     const lines: TaxCalculationLineInput[] = [
-      { unitPrice: 100.0, quantity: 2, taxClassification: TaxClassification.TAXABLE },
+      {
+        unitPrice: 100.0,
+        quantity: 2,
+        taxClassification: TaxClassification.TAXABLE,
+      },
     ];
 
     const result = taxService.calculate(lines, 0);
@@ -57,7 +75,11 @@ describe('PosTaxCalculationService - Motor de Cálculo Financiero y Tributario',
 
   it('debe probar descuentos del 10%, 15% y 20% manteniendo exactitud monetaria', () => {
     const lines: TaxCalculationLineInput[] = [
-      { unitPrice: 50.0, quantity: 2, taxClassification: TaxClassification.TAXABLE },
+      {
+        unitPrice: 50.0,
+        quantity: 2,
+        taxClassification: TaxClassification.TAXABLE,
+      },
     ]; // Subtotal: 100.00
 
     const res10 = taxService.calculate(lines, 10);
@@ -75,8 +97,16 @@ describe('PosTaxCalculationService - Motor de Cálculo Financiero y Tributario',
 
   it('debe calcular correctamente carritos mixtos (PRODUCT + SERVICE)', () => {
     const lines: TaxCalculationLineInput[] = [
-      { unitPrice: 40.0, quantity: 1, taxClassification: TaxClassification.TAXABLE }, // Producto
-      { unitPrice: 15.0, quantity: 1, taxClassification: TaxClassification.TAXABLE }, // Servicio
+      {
+        unitPrice: 40.0,
+        quantity: 1,
+        taxClassification: TaxClassification.TAXABLE,
+      }, // Producto
+      {
+        unitPrice: 15.0,
+        quantity: 1,
+        taxClassification: TaxClassification.TAXABLE,
+      }, // Servicio
     ];
 
     const result = taxService.calculate(lines, 10);
@@ -90,9 +120,21 @@ describe('PosTaxCalculationService - Motor de Cálculo Financiero y Tributario',
 
   it('no debe aplicar fórmula de IVA 13/113 a ítems EXEMPT o NON_SUBJECT', () => {
     const lines: TaxCalculationLineInput[] = [
-      { unitPrice: 100.0, quantity: 1, taxClassification: TaxClassification.TAXABLE },
-      { unitPrice: 50.0, quantity: 1, taxClassification: TaxClassification.EXEMPT },
-      { unitPrice: 20.0, quantity: 1, taxClassification: TaxClassification.NON_SUBJECT },
+      {
+        unitPrice: 100.0,
+        quantity: 1,
+        taxClassification: TaxClassification.TAXABLE,
+      },
+      {
+        unitPrice: 50.0,
+        quantity: 1,
+        taxClassification: TaxClassification.EXEMPT,
+      },
+      {
+        unitPrice: 20.0,
+        quantity: 1,
+        taxClassification: TaxClassification.NON_SUBJECT,
+      },
     ];
 
     const result = taxService.calculate(lines, 0);
@@ -132,9 +174,21 @@ describe('PosTaxCalculationService - Motor de Cálculo Financiero y Tributario',
 
   it('debe distribuir descuento por mayor resto preservando exentos y no sujetos', () => {
     const lines: TaxCalculationLineInput[] = [
-      { unitPrice: 10.01, quantity: 1, taxClassification: TaxClassification.TAXABLE },
-      { unitPrice: 10.01, quantity: 1, taxClassification: TaxClassification.EXEMPT },
-      { unitPrice: 10.01, quantity: 1, taxClassification: TaxClassification.NON_SUBJECT },
+      {
+        unitPrice: 10.01,
+        quantity: 1,
+        taxClassification: TaxClassification.TAXABLE,
+      },
+      {
+        unitPrice: 10.01,
+        quantity: 1,
+        taxClassification: TaxClassification.EXEMPT,
+      },
+      {
+        unitPrice: 10.01,
+        quantity: 1,
+        taxClassification: TaxClassification.NON_SUBJECT,
+      },
     ];
 
     const result = taxService.calculate(lines, 10);
@@ -149,7 +203,13 @@ describe('PosTaxCalculationService - Motor de Cálculo Financiero y Tributario',
 
   it('calcula IVA incluido y base imponible exactos para total 17.50 sin descuento', () => {
     const result = taxService.calculate(
-      [{ unitPrice: 17.5, quantity: 1, taxClassification: TaxClassification.TAXABLE }],
+      [
+        {
+          unitPrice: 17.5,
+          quantity: 1,
+          taxClassification: TaxClassification.TAXABLE,
+        },
+      ],
       0,
     );
 

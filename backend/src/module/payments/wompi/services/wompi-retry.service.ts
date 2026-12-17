@@ -306,7 +306,8 @@ export class WompiRetryService {
             latestAttempt.id,
             {
               toStatus: PaymentAttemptStatus.DISABLED,
-              failureReason: 'Enlace reemplazado por reintento autorizado del cliente',
+              failureReason:
+                'Enlace reemplazado por reintento autorizado del cliente',
               expectedEnvironment: latestAttempt.environment,
             },
           );
@@ -352,7 +353,8 @@ export class WompiRetryService {
     const ttlMinutes =
       this.wompiConfig.getTimings().reservationTtlMinutes ?? 15;
     const newExpiresAt = new Date(utcNow.getTime() + ttlMinutes * 60 * 1000);
-    const environment = this.paymentAttemptRepository.resolveConfiguredEnvironment();
+    const environment =
+      this.paymentAttemptRepository.resolveConfiguredEnvironment();
     const newMerchantReference = `IRIS-${order.orderNumber}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
 
     const newAttempt = await this.dataSource.transaction(
@@ -466,7 +468,11 @@ export class WompiRetryService {
       transactionId: txId,
       source: PaymentTransitionOrigin.RECONCILIATION_VERIFIED_VIA_API,
       order: { id: order.id, totalAmount: order.totalAmount },
-      payment: { id: payment.id, amount: payment.amount, currency: payment.currency },
+      payment: {
+        id: payment.id,
+        amount: payment.amount,
+        currency: payment.currency,
+      },
       paymentAttempt: {
         id: attempt.id,
         externalLinkId: attempt.externalLinkId,
@@ -474,7 +480,11 @@ export class WompiRetryService {
       },
     });
 
-    if (verification.approved && verification.evidence && this.finalizationPort) {
+    if (
+      verification.approved &&
+      verification.evidence &&
+      this.finalizationPort
+    ) {
       await this.finalizationPort.finalizeFromGatewayNotification({
         orderId: order.id,
         linkId: attempt.externalLinkId,
@@ -522,7 +532,10 @@ export class WompiRetryService {
       });
     }
 
-    if (this.orderPricingService && typeof this.orderPricingService.checkoutPreview === 'function') {
+    if (
+      this.orderPricingService &&
+      typeof this.orderPricingService.checkoutPreview === 'function'
+    ) {
       const preview = await this.orderPricingService.checkoutPreview(
         {
           source: CheckoutSource.BUY_NOW,
@@ -541,7 +554,8 @@ export class WompiRetryService {
       );
 
       const currentCents = Math.round(
-        Number(preview?.data?.total ?? preview?.total ?? order.totalAmount) * 100,
+        Number(preview?.data?.total ?? preview?.total ?? order.totalAmount) *
+          100,
       );
       const orderCents = Math.round(Number(order.totalAmount) * 100);
       if (currentCents !== orderCents) {
@@ -613,7 +627,8 @@ export class WompiRetryService {
         });
       }
 
-      inventory.reserved = Number(inventory.reserved || 0) + Number(item.quantity);
+      inventory.reserved =
+        Number(inventory.reserved || 0) + Number(item.quantity);
       await tx.save(Inventory, inventory);
 
       const newRes = tx.create(InventoryReservation, {
@@ -684,7 +699,10 @@ export class WompiRetryService {
 
   private extractTransactionId(linkDetails: any): string | null {
     if (!linkDetails || typeof linkDetails !== 'object') return null;
-    if (typeof linkDetails.idTransaccion === 'string' && linkDetails.idTransaccion.trim()) {
+    if (
+      typeof linkDetails.idTransaccion === 'string' &&
+      linkDetails.idTransaccion.trim()
+    ) {
       return linkDetails.idTransaccion.trim();
     }
     if (

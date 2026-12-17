@@ -41,14 +41,14 @@ import { PaymentAttemptEnvironment } from '../enums/payment-attempt-environment.
 )
 @Index('UQ_payment_attempts_single_chargeable_per_payment', ['paymentId'], {
   unique: true,
-  where: '"status" IN (\'CREATING\', \'ACTIVE\', \'UNKNOWN\')',
+  where: "\"status\" IN ('CREATING', 'ACTIVE', 'UNKNOWN')",
 })
 @Index('IDX_payment_attempts_status_expires_at', ['status', 'expiresAt'])
 @Index(
   'IDX_payment_attempts_status_next_reconcile',
   ['status', 'nextReconcileAt'],
   {
-    where: '"status" IN (\'CREATING\', \'ACTIVE\', \'UNKNOWN\')',
+    where: "\"status\" IN ('CREATING', 'ACTIVE', 'UNKNOWN')",
   },
 )
 @Check('CHK_payment_attempts_attempt_number_positive', '"attempt_number" >= 1')

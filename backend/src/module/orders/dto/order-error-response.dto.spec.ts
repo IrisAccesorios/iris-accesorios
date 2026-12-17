@@ -14,7 +14,9 @@ describe('OrderErrorResponseDto', () => {
       expect(snapshot.error.message).toBeDefined();
       expect(snapshot.error.details.items).toBeInstanceOf(Array);
       expect(snapshot.error.details.items[0]).toHaveProperty('productId');
-      expect(snapshot.error.details.items[0]).toHaveProperty('requestedQuantity');
+      expect(snapshot.error.details.items[0]).toHaveProperty(
+        'requestedQuantity',
+      );
       expect(snapshot.error.details.items[0]).toHaveProperty('availableStock');
       expect(snapshot.timestamp).toBeDefined();
     });
@@ -86,4 +88,3 @@ describe('OrderErrorResponseDto', () => {
     });
   });
 });
-

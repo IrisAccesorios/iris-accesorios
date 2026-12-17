@@ -68,7 +68,9 @@ export class CreateServiceDto {
   validatePublication(file?: Express.Multer.File): void {
     if (this.status === ContentServiceStatus.PUBLISHED) {
       const hasTitle = Boolean(this.title && this.title.trim());
-      const hasDescription = Boolean(this.description && this.description.trim());
+      const hasDescription = Boolean(
+        this.description && this.description.trim(),
+      );
       const hasImage = Boolean(file && file.buffer && file.buffer.length > 0);
 
       if (!hasTitle || !hasDescription || !hasImage) {

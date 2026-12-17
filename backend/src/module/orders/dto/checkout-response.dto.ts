@@ -161,7 +161,8 @@ export class CheckoutResponseDto {
     ) {
       try {
         const validated = validateWompiPaymentUrl(d.paymentUrl);
-        const effectiveExpiry = d.paymentLinkExpiresAt ?? d.expiresAt ?? d.reservationExpiresAt;
+        const effectiveExpiry =
+          d.paymentLinkExpiresAt ?? d.expiresAt ?? d.reservationExpiresAt;
         const notExpired =
           !effectiveExpiry || new Date(effectiveExpiry).getTime() > Date.now();
         if (notExpired) {

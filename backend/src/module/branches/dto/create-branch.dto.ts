@@ -1,5 +1,15 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsBoolean, IsInt, IsNotEmpty, IsOptional, IsString, Length, Matches, MaxLength, Min } from 'class-validator';
+import {
+  IsBoolean,
+  IsInt,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  Length,
+  Matches,
+  MaxLength,
+  Min,
+} from 'class-validator';
 import { Transform, Type } from 'class-transformer';
 
 const parseBoolean = ({ value }: { value: unknown }) => {
@@ -13,7 +23,9 @@ export class CreateBranchDto {
   @IsString()
   @IsNotEmpty()
   @Length(2, 50)
-  @Matches(/^[A-Za-z0-9_-]+$/, { message: 'code solo admite letras, números, guiones y guion bajo' })
+  @Matches(/^[A-Za-z0-9_-]+$/, {
+    message: 'code solo admite letras, números, guiones y guion bajo',
+  })
   code!: string;
 
   @ApiProperty({ example: 'Sucursal San Miguel Centro' })

@@ -269,7 +269,8 @@ export class WompiLinkBuilderService {
       }
     }
 
-    const startUtc = now instanceof Date && !Number.isNaN(now.getTime()) ? now : new Date();
+    const startUtc =
+      now instanceof Date && !Number.isNaN(now.getTime()) ? now : new Date();
     if (attemptExpiresAt.getTime() <= startUtc.getTime()) {
       throw new WompiApiError(
         WompiApiErrorCode.WOMPI_BAD_REQUEST,

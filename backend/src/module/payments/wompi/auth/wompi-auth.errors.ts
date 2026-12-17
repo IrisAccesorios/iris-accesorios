@@ -65,6 +65,9 @@ export function sanitizeOAuthText(
     /(client_secret|access_token|refresh_token)=([^&\s]+)/gi,
     '$1=[REDACTED]',
   );
-  sanitized = sanitized.replace(/Bearer\s+[A-Za-z0-9\-._~+/]+=*/gi, 'Bearer [REDACTED]');
+  sanitized = sanitized.replace(
+    /Bearer\s+[A-Za-z0-9\-._~+/]+=*/gi,
+    'Bearer [REDACTED]',
+  );
   return sanitized;
 }

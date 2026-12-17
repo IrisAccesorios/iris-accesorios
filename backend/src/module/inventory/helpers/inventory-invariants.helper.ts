@@ -294,4 +294,3 @@ export async function assertDatabaseInventoryInvariants(
 
   return assertInventoryInvariants(target, throwOnError);
 }
-

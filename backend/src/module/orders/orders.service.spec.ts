@@ -276,7 +276,16 @@ describe('OrdersService - Orquestación Atómica de Checkout e Idempotencia Rigu
     };
 
     it('debe rechazar checkout si contact.phone es inválido sin iniciar transacción ni persistir', async () => {
-      const invalidPhones = ['0000', '01234567', '+50471234567', '7123-4567', '7123456', '712345678', 'texto', ''];
+      const invalidPhones = [
+        '0000',
+        '01234567',
+        '+50471234567',
+        '7123-4567',
+        '7123456',
+        '712345678',
+        'texto',
+        '',
+      ];
       for (const phone of invalidPhones) {
         const dto = {
           ...baseDto,
@@ -288,7 +297,9 @@ describe('OrdersService - Orquestación Atómica de Checkout e Idempotencia Rigu
 
         try {
           await service.checkout(dto, undefined, validKey);
-          fail(`Debería haber lanzado BadRequestException para el teléfono: ${phone}`);
+          fail(
+            `Debería haber lanzado BadRequestException para el teléfono: ${phone}`,
+          );
         } catch (error: any) {
           expect(error).toBeInstanceOf(BadRequestException);
           const res = error.getResponse();
@@ -337,30 +348,44 @@ describe('OrdersService - Orquestación Atómica de Checkout e Idempotencia Rigu
             if (entity === Product) {
               return {
                 findOne: jest.fn().mockResolvedValue(mockProduct),
-                save: jest.fn().mockImplementation((p: any) => Promise.resolve(p)),
+                save: jest
+                  .fn()
+                  .mockImplementation((p: any) => Promise.resolve(p)),
               };
             }
             if (entity === Inventory) {
               return {
-                findOne: jest.fn().mockResolvedValue({ id: 'inv-1', stock: 10, reserved: 0 }),
-                save: jest.fn().mockImplementation((i: any) => Promise.resolve(i)),
+                findOne: jest
+                  .fn()
+                  .mockResolvedValue({ id: 'inv-1', stock: 10, reserved: 0 }),
+                save: jest
+                  .fn()
+                  .mockImplementation((i: any) => Promise.resolve(i)),
               };
             }
             if (entity === InventoryMovement) {
               return {
                 create: jest.fn().mockImplementation((m: any) => m),
-                save: jest.fn().mockImplementation((m: any) => Promise.resolve(m)),
+                save: jest
+                  .fn()
+                  .mockImplementation((m: any) => Promise.resolve(m)),
               };
             }
             if (entity === InventoryReservation) {
               return {
-                create: jest.fn().mockImplementation((r: any) => ({ ...r, id: 'res-1' })),
-                save: jest.fn().mockImplementation((r: any) => Promise.resolve(r)),
+                create: jest
+                  .fn()
+                  .mockImplementation((r: any) => ({ ...r, id: 'res-1' })),
+                save: jest
+                  .fn()
+                  .mockImplementation((r: any) => Promise.resolve(r)),
               };
             }
             return {
               findOne: jest.fn().mockResolvedValue(null),
-              save: jest.fn().mockImplementation((x: any) => Promise.resolve(x)),
+              save: jest
+                .fn()
+                .mockImplementation((x: any) => Promise.resolve(x)),
             };
           }),
           findOne: jest.fn().mockImplementation((entity: any, opts: any) => {
@@ -381,7 +406,12 @@ describe('OrdersService - Orquestación Atómica de Checkout e Idempotencia Rigu
                   id: 'inv-1',
                   stock: 10,
                   unitCost: 5.0,
-                  inventory: { id: 'inv-1', stock: 10, reserved: 0, unitCost: 5.0 },
+                  inventory: {
+                    id: 'inv-1',
+                    stock: 10,
+                    reserved: 0,
+                    unitCost: 5.0,
+                  },
                 },
               });
             }
@@ -398,14 +428,22 @@ describe('OrdersService - Orquestación Atómica de Checkout e Idempotencia Rigu
             execute: jest.fn().mockResolvedValue(true),
             setLock: jest.fn().mockReturnThis(),
             where: jest.fn().mockReturnThis(),
-            getOne: jest.fn().mockResolvedValue({ id: 'inv-1', stock: 10, reserved: 0, unitCost: 5.0 }),
+            getOne: jest.fn().mockResolvedValue({
+              id: 'inv-1',
+              stock: 10,
+              reserved: 0,
+              unitCost: 5.0,
+            }),
           }),
           save: jest.fn().mockImplementation((entity: any, obj?: any) => {
             const target = obj !== undefined ? obj : entity;
             if (target && target.orderNumber) {
               savedOrder = target;
             }
-            if (entity === GuestCustomer || (target && target.email && target.name && !target.orderNumber)) {
+            if (
+              entity === GuestCustomer ||
+              (target && target.email && target.name && !target.orderNumber)
+            ) {
               savedGuest = target;
             }
             return Promise.resolve(target);
@@ -452,7 +490,9 @@ describe('OrdersService - Orquestación Atómica de Checkout e Idempotencia Rigu
         fail('checkoutPreview debería haber rechazado');
       } catch (err: any) {
         expect(err).toBeInstanceOf(BadRequestException);
-        expect(err.getResponse().code).toBe(OrderErrorCode.INVALID_CONTACT_PHONE);
+        expect(err.getResponse().code).toBe(
+          OrderErrorCode.INVALID_CONTACT_PHONE,
+        );
         expect(err.getResponse().details).toEqual({ field: 'contact.phone' });
       }
 
@@ -461,7 +501,9 @@ describe('OrdersService - Orquestación Atómica de Checkout e Idempotencia Rigu
         fail('checkout debería haber rechazado');
       } catch (err: any) {
         expect(err).toBeInstanceOf(BadRequestException);
-        expect(err.getResponse().code).toBe(OrderErrorCode.INVALID_CONTACT_PHONE);
+        expect(err.getResponse().code).toBe(
+          OrderErrorCode.INVALID_CONTACT_PHONE,
+        );
         expect(err.getResponse().details).toEqual({ field: 'contact.phone' });
       }
     });
@@ -567,7 +609,7 @@ describe('OrdersService - Orquestación Atómica de Checkout e Idempotencia Rigu
                     id: 'inv-1',
                     inventoryId: 'inv-1',
                     stock: 10,
-                    unitCost: 15.00,
+                    unitCost: 15.0,
                     inventory: mockInventory,
                   },
                 });
@@ -596,10 +638,12 @@ describe('OrdersService - Orquestación Atómica de Checkout e Idempotencia Rigu
       expect(result).toBeDefined();
       expect(result.success).toBe(true);
       expect(createdCheckoutOrders).toHaveLength(1);
-      expect(createdCheckoutOrders[0]).toEqual(expect.objectContaining({
-        channel: 'ONLINE',
-        contactSnapshot: expect.objectContaining({ webCheckout: true }),
-      }));
+      expect(createdCheckoutOrders[0]).toEqual(
+        expect.objectContaining({
+          channel: 'ONLINE',
+          contactSnapshot: expect.objectContaining({ webCheckout: true }),
+        }),
+      );
 
       // Verificación de incremento de métricas
       expect(mockUser.totalOrders).toBe(3);
@@ -1084,15 +1128,27 @@ describe('OrdersService - Orquestación Atómica de Checkout e Idempotencia Rigu
 
       it('rechaza con CARD_DATA_NOT_ALLOWED cualquier payload con card, pan, cvv o simulateSuccess sin tocar BD', async () => {
         for (const forbidden of [
-          { card: { cardLastFour: '4242', cardBrand: 'Visa', simulateSuccess: true } },
+          {
+            card: {
+              cardLastFour: '4242',
+              cardBrand: 'Visa',
+              simulateSuccess: true,
+            },
+          },
           { pan: '4242424242424242' },
           { cvv: '123' },
           { simulateSuccess: false },
         ]) {
           await expect(
-            service.checkout({ ...baseWompiDto, ...forbidden }, undefined, validKey),
+            service.checkout(
+              { ...baseWompiDto, ...forbidden },
+              undefined,
+              validKey,
+            ),
           ).rejects.toMatchObject({
-            response: expect.objectContaining({ code: 'CARD_DATA_NOT_ALLOWED' }),
+            response: expect.objectContaining({
+              code: 'CARD_DATA_NOT_ALLOWED',
+            }),
           });
         }
         expect(mockOrderRepo.manager.transaction).not.toHaveBeenCalled();
@@ -1122,7 +1178,11 @@ describe('OrdersService - Orquestación Atómica de Checkout e Idempotencia Rigu
         });
 
         await expect(
-          service.findOneByOrderNumber('GST12345', undefined, 'token-incorrecto'),
+          service.findOneByOrderNumber(
+            'GST12345',
+            undefined,
+            'token-incorrecto',
+          ),
         ).rejects.toMatchObject({
           response: expect.objectContaining({
             error: expect.objectContaining({ code: 'ORDER_FORBIDDEN' }),
@@ -1141,7 +1201,8 @@ describe('OrdersService - Orquestación Atómica de Checkout e Idempotencia Rigu
             if (key === 'WOMPI_ENV') return 'test';
             if (key === 'WOMPI_CLIENT_ID') return 'client-id-unit-xyz';
             if (key === 'WOMPI_CLIENT_SECRET') return 'client-secret-unit-xyz';
-            if (key === 'WOMPI_WEBHOOK_SECRET') return 'webhook-secret-unit-xyz';
+            if (key === 'WOMPI_WEBHOOK_SECRET')
+              return 'webhook-secret-unit-xyz';
             if (key === 'WOMPI_WEBHOOK_URL') {
               return 'https://api.iris.sv/api/v1/payments/wompi/webhook';
             }
@@ -1164,7 +1225,10 @@ describe('OrdersService - Orquestación Atómica de Checkout e Idempotencia Rigu
         } as unknown as ConfigService;
 
         const wompiConfig = new WompiConfigService(configMock);
-        const policy = new EcommercePaymentMethodPolicy(configMock, wompiConfig);
+        const policy = new EcommercePaymentMethodPolicy(
+          configMock,
+          wompiConfig,
+        );
         const attemptRepoMock = {
           resolveConfiguredEnvironment: jest
             .fn()
@@ -1188,13 +1252,13 @@ describe('OrdersService - Orquestación Atómica de Checkout e Idempotencia Rigu
         };
 
         const wompiService = new OrdersService(
-          mockOrderRepo as any,
-          mockUserRepo as any,
-          mockGuestCustomerRepo as any,
-          mockBranchRepo as any,
-          mockProductRepo as any,
-          mockVariantConfigRepo as any,
-          mockIdempotencyRepo as any,
+          mockOrderRepo,
+          mockUserRepo,
+          mockGuestCustomerRepo,
+          mockBranchRepo,
+          mockProductRepo,
+          mockVariantConfigRepo,
+          mockIdempotencyRepo,
           eventsPublisherMock as any,
           undefined,
           undefined,
@@ -1210,7 +1274,12 @@ describe('OrdersService - Orquestación Atómica de Checkout e Idempotencia Rigu
           wompiConfig,
         );
 
-        return { wompiService, attemptRepoMock, outboxMock, eventsPublisherMock };
+        return {
+          wompiService,
+          attemptRepoMock,
+          outboxMock,
+          eventsPublisherMock,
+        };
       };
 
       it('crea atómicamente Order (NEW), Payment (WOMPI/PENDING), reservas activas y PaymentAttempt (CREATING) sin descuento físico, Kardex, métricas ni vaciado de carrito, cerrando tx antes de HTTP', async () => {
@@ -1319,20 +1388,22 @@ describe('OrdersService - Orquestación Atómica de Checkout e Idempotencia Rigu
               create: jest.fn().mockImplementation((_cls: any, data: any) => ({
                 ...data,
               })),
-              save: jest.fn().mockImplementation(async (cls: any, entity: any) => {
-                const persisted = {
-                  id:
-                    entity.id ||
-                    (cls === Order
-                      ? 'ord-wompi-1'
-                      : cls === Payment
-                        ? 'pay-wompi-1'
-                        : 'ent-1'),
-                  ...entity,
-                };
-                savedEntities.push({ cls, entity: persisted });
-                return persisted;
-              }),
+              save: jest
+                .fn()
+                .mockImplementation(async (cls: any, entity: any) => {
+                  const persisted = {
+                    id:
+                      entity.id ||
+                      (cls === Order
+                        ? 'ord-wompi-1'
+                        : cls === Payment
+                          ? 'pay-wompi-1'
+                          : 'ent-1'),
+                    ...entity,
+                  };
+                  savedEntities.push({ cls, entity: persisted });
+                  return persisted;
+                }),
               update: jest.fn().mockResolvedValue({ affected: 1 }),
               delete: jest.fn().mockImplementation(async (cls: any) => {
                 deletedEntities.push(cls);

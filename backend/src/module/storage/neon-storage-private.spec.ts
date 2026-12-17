@@ -41,15 +41,19 @@ describe('NeonStorageService & UploadsMiddleware - Aislamiento Privado (BE-WOMPI
     };
 
     await middleware(
-      { method: 'GET', path: '/private/wompi-receipts/sandbox/wompi/tx-1.pdf', header: () => undefined } as any,
+      {
+        method: 'GET',
+        path: '/private/wompi-receipts/sandbox/wompi/tx-1.pdf',
+        header: () => undefined,
+      } as any,
       res,
       jest.fn(),
     );
     expect(res.status).toHaveBeenCalledWith(403);
 
-    expect(() => storage.normalizeKey('private/wompi-receipts/tx-1.pdf')).toThrow(
-      ForbiddenException,
-    );
+    expect(() =>
+      storage.normalizeKey('private/wompi-receipts/tx-1.pdf'),
+    ).toThrow(ForbiddenException);
     expect(() => storage.normalizePrivateKey('products/img.png')).toThrow(
       ForbiddenException,
     );
@@ -61,7 +65,10 @@ describe('NeonStorageService & UploadsMiddleware - Aislamiento Privado (BE-WOMPI
   it('sube comprobante privado sin ACL pública, con Content-Type validado y verifica SHA-256 tras descarga', async () => {
     const { storage, sendMock } = makeStorage();
     const pdfBytes = Buffer.from('%PDF-1.4\nPrivateReceipt\n%%EOF', 'utf8');
-    const expectedSha = crypto.createHash('sha256').update(pdfBytes).digest('hex');
+    const expectedSha = crypto
+      .createHash('sha256')
+      .update(pdfBytes)
+      .digest('hex');
 
     const uploaded = await storage.uploadPrivate(
       pdfBytes,
@@ -69,7 +76,9 @@ describe('NeonStorageService & UploadsMiddleware - Aislamiento Privado (BE-WOMPI
       'application/pdf',
     );
 
-    expect(uploaded.storageKey).toBe('private/wompi-receipts/test/wompi/tx-100.pdf');
+    expect(uploaded.storageKey).toBe(
+      'private/wompi-receipts/test/wompi/tx-100.pdf',
+    );
     expect(uploaded.sha256).toBe(expectedSha);
 
     const putInput = sendMock.mock.calls[0][0].input;

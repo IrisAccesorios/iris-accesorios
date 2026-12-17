@@ -27,7 +27,12 @@ export class ContentLogoConfig {
   })
   singletonKey!: number;
 
-  @Column({ name: 'placement', type: 'varchar', length: 20, default: 'store_header' })
+  @Column({
+    name: 'placement',
+    type: 'varchar',
+    length: 20,
+    default: 'store_header',
+  })
   placement!: string;
 
   @Column({

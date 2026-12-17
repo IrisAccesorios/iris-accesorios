@@ -80,9 +80,7 @@ export class CategoriesService {
     const category = this.categoryRepository.create({
       nombre,
       descripcion:
-          dto.descripcion != null
-          ? dto.descripcion.trim() || null
-          : null,
+        dto.descripcion != null ? dto.descripcion.trim() || null : null,
     });
 
     try {

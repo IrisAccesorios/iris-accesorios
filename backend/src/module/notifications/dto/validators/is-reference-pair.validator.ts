@@ -16,8 +16,14 @@ export function IsReferencePair(validationOptions?: ValidationOptions) {
           const obj = args.object as any;
           const refId = obj.referenceId;
           const refType = obj.referenceType;
-          const hasId = refId !== undefined && refId !== null && String(refId).trim() !== '';
-          const hasType = refType !== undefined && refType !== null && String(refType).trim() !== '';
+          const hasId =
+            refId !== undefined &&
+            refId !== null &&
+            String(refId).trim() !== '';
+          const hasType =
+            refType !== undefined &&
+            refType !== null &&
+            String(refType).trim() !== '';
           return (hasId && hasType) || (!hasId && !hasType);
         },
         defaultMessage() {

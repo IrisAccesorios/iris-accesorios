@@ -25,12 +25,16 @@ export class CreateNotificationDto {
   @Length(2, 50, { message: 'module debe tener entre 2 y 50 caracteres' })
   module!: string;
 
-  @ApiProperty({ description: 'Tipo de evento en UPPER_SNAKE_CASE', example: 'ORDER_STATUS_CHANGED' })
+  @ApiProperty({
+    description: 'Tipo de evento en UPPER_SNAKE_CASE',
+    example: 'ORDER_STATUS_CHANGED',
+  })
   @IsString({ message: 'type debe ser una cadena de texto' })
   @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @Length(2, 80, { message: 'type debe tener entre 2 y 80 caracteres' })
   @Matches(/^[A-Z0-9]+(_[A-Z0-9]+)*$/, {
-    message: 'type debe estar en formato UPPER_SNAKE_CASE (ej. ORDER_STATUS_CHANGED)',
+    message:
+      'type debe estar en formato UPPER_SNAKE_CASE (ej. ORDER_STATUS_CHANGED)',
   })
   type!: string;
 
@@ -50,7 +54,9 @@ export class CreateNotificationDto {
     enum: NotificationPriority,
     default: NotificationPriority.MEDIUM,
   })
-  @IsEnum(NotificationPriority, { message: 'priority debe ser un enum válido (HIGH, MEDIUM, LOW)' })
+  @IsEnum(NotificationPriority, {
+    message: 'priority debe ser un enum válido (HIGH, MEDIUM, LOW)',
+  })
   @IsOptional()
   priority?: NotificationPriority = NotificationPriority.MEDIUM;
 
@@ -58,25 +64,40 @@ export class CreateNotificationDto {
     enum: NotificationStatus,
     default: NotificationStatus.NEW,
   })
-  @IsEnum(NotificationStatus, { message: 'status debe ser un enum válido (NEW, IN_REVIEW, RESOLVED)' })
+  @IsEnum(NotificationStatus, {
+    message: 'status debe ser un enum válido (NEW, IN_REVIEW, RESOLVED)',
+  })
   @IsOptional()
   status?: NotificationStatus = NotificationStatus.NEW;
 
   @ApiPropertyOptional({ description: 'UUID de entidad de referencia' })
   @IsOptional()
   @IsUUID('4', { message: 'referenceId debe ser un UUID v4 válido' })
-  @IsReferencePair({ message: 'referenceId y referenceType deben estar ambos presentes o ambos ausentes' })
+  @IsReferencePair({
+    message:
+      'referenceId y referenceType deben estar ambos presentes o ambos ausentes',
+  })
   referenceId?: string;
 
-  @ApiPropertyOptional({ description: 'Tipo de entidad de referencia (ej. Order, Product)' })
+  @ApiPropertyOptional({
+    description: 'Tipo de entidad de referencia (ej. Order, Product)',
+  })
   @IsOptional()
   @IsString({ message: 'referenceType debe ser una cadena de texto' })
   @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
-  @Length(2, 80, { message: 'referenceType debe tener entre 2 y 80 caracteres' })
-  @IsReferencePair({ message: 'referenceId y referenceType deben estar ambos presentes o ambos ausentes' })
+  @Length(2, 80, {
+    message: 'referenceType debe tener entre 2 y 80 caracteres',
+  })
+  @IsReferencePair({
+    message:
+      'referenceId y referenceType deben estar ambos presentes o ambos ausentes',
+  })
   referenceType?: string;
 
-  @ApiPropertyOptional({ description: 'Clave estable por evento y tipo para impedir duplicados por destinatario' })
+  @ApiPropertyOptional({
+    description:
+      'Clave estable por evento y tipo para impedir duplicados por destinatario',
+  })
   @IsOptional()
   @IsString()
   @Length(1, 140)

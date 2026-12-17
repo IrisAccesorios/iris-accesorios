@@ -7,7 +7,11 @@ import { NeonStorageService } from '../../storage/neon-storage.service';
 export class S3MediaStorageAdapter implements MediaStoragePort {
   constructor(private readonly storage: NeonStorageService) {}
 
-  async upload(buffer: Buffer, key: string, mimeType: string): Promise<{ publicUrl: string }> {
+  async upload(
+    buffer: Buffer,
+    key: string,
+    mimeType: string,
+  ): Promise<{ publicUrl: string }> {
     const publicUrl = await this.storage.upload(buffer, key, mimeType);
     return { publicUrl };
   }

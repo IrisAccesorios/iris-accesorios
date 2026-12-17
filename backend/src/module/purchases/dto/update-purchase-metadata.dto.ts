@@ -75,7 +75,10 @@ export class UpdatePurchaseVariantDto {
   @Min(0)
   unitCost?: number;
 
-  @ApiPropertyOptional({ example: false, description: 'Operación explícita para retirar la variante' })
+  @ApiPropertyOptional({
+    example: false,
+    description: 'Operación explícita para retirar la variante',
+  })
   @IsOptional()
   @IsBoolean()
   remove?: boolean;
@@ -138,7 +141,10 @@ export class UpdatePurchaseMetadataDto {
   @Type(() => UpdatePurchaseVariantDto)
   variants?: UpdatePurchaseVariantDto[];
 
-  @ApiPropertyOptional({ type: [String], description: 'UUIDs de items a retirar explícitamente' })
+  @ApiPropertyOptional({
+    type: [String],
+    description: 'UUIDs de items a retirar explícitamente',
+  })
   @IsOptional()
   @IsArray()
   @IsUUID('4', { each: true })

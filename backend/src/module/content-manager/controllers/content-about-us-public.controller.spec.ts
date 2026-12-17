@@ -55,9 +55,7 @@ describe('ContentAboutUsPublicController (*.spec.ts)', () => {
 
     const module: TestingModule = await Test.createTestingModule({
       controllers: [ContentAboutUsPublicController],
-      providers: [
-        { provide: ContentAboutUsAdminService, useValue: service },
-      ],
+      providers: [{ provide: ContentAboutUsAdminService, useValue: service }],
     }).compile();
 
     controller = module.get<ContentAboutUsPublicController>(

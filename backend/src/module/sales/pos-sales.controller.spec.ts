@@ -135,7 +135,10 @@ describe('PosSalesController', () => {
         ],
       };
 
-      const mockUser = { id: 'user-uuid-1', permissions: ['pos.sales.create', 'pos.discounts.apply'] };
+      const mockUser = {
+        id: 'user-uuid-1',
+        permissions: ['pos.sales.create', 'pos.discounts.apply'],
+      };
       const result = await controller.create(dto, mockUser);
 
       expect(result).toEqual({ data: mockSaleResponse });
@@ -161,8 +164,16 @@ describe('PosSalesController', () => {
         ],
       };
 
-      const mockUser = { id: 'user-uuid-1', permissions: ['pos.sales.create', 'pos.checkout.execute'] };
-      const result = await controller.checkout(dto, undefined, undefined, mockUser);
+      const mockUser = {
+        id: 'user-uuid-1',
+        permissions: ['pos.sales.create', 'pos.checkout.execute'],
+      };
+      const result = await controller.checkout(
+        dto,
+        undefined,
+        undefined,
+        mockUser,
+      );
 
       expect(result).toEqual({ data: mockCheckoutResponse });
       expect(service.processCheckout).toHaveBeenCalledWith(

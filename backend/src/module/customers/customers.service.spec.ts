@@ -79,14 +79,19 @@ describe('CustomersService - getMyProfile', () => {
     configService = {
       get: jest.fn().mockImplementation((key: string) => {
         if (key === 'NODE_ENV') return 'production';
-        if (key === 'JWT_REFRESH_SECRET') return 'test_refresh_secret_32_bytes_long';
+        if (key === 'JWT_REFRESH_SECRET')
+          return 'test_refresh_secret_32_bytes_long';
         if (key === 'JWT_SECRET') return 'test_jwt_secret_32_bytes_long';
         return undefined;
       }),
     };
 
     jwtService = {
-      signAsync: jest.fn().mockImplementation(async (payload) => `signed_jwt_${payload.jti || 'token'}`),
+      signAsync: jest
+        .fn()
+        .mockImplementation(
+          async (payload) => `signed_jwt_${payload.jti || 'token'}`,
+        ),
       decode: jest.fn().mockReturnValue(null),
     };
 
@@ -1055,22 +1060,36 @@ describe('CustomersService - getMyProfile', () => {
 
     beforeEach(() => {
       mockFavoritesService = {
-        handleCustomerDeletion: jest.fn().mockResolvedValue({ deletedFavoritesCount: 5 }),
+        handleCustomerDeletion: jest
+          .fn()
+          .mockResolvedValue({ deletedFavoritesCount: 5 }),
       };
       (service as any).favoritesService = mockFavoritesService;
-      customerRepository.softDelete = jest.fn().mockResolvedValue({ affected: 1 });
+      customerRepository.softDelete = jest
+        .fn()
+        .mockResolvedValue({ affected: 1 });
       customerRepository.restore = jest.fn().mockResolvedValue({ affected: 1 });
       sessionRepository.delete = jest.fn().mockResolvedValue({ affected: 2 });
     });
 
     it('04 & 05. deleteCustomer: realiza soft-delete del cliente y purga sus favoritos efímeros preservando pedidos', async () => {
-      customerRepository.findOne.mockResolvedValue({ ...mockCustomer, isActive: true, deletedAt: null });
+      customerRepository.findOne.mockResolvedValue({
+        ...mockCustomer,
+        isActive: true,
+        deletedAt: null,
+      });
 
       const result = await service.deleteCustomer(mockCustomer.id);
 
-      expect(customerRepository.softDelete).toHaveBeenCalledWith(mockCustomer.id);
-      expect(sessionRepository.delete).toHaveBeenCalledWith({ customerId: mockCustomer.id });
-      expect(mockFavoritesService.handleCustomerDeletion).toHaveBeenCalledWith(mockCustomer.id);
+      expect(customerRepository.softDelete).toHaveBeenCalledWith(
+        mockCustomer.id,
+      );
+      expect(sessionRepository.delete).toHaveBeenCalledWith({
+        customerId: mockCustomer.id,
+      });
+      expect(mockFavoritesService.handleCustomerDeletion).toHaveBeenCalledWith(
+        mockCustomer.id,
+      );
       expect(result.success).toBe(true);
       expect(result.deletedFavoritesCount).toBe(5);
     });
@@ -1078,11 +1097,17 @@ describe('CustomersService - getMyProfile', () => {
     it('09. deleteCustomer: lanza NotFoundException si el cliente no existe o ya está en soft-delete', async () => {
       customerRepository.findOne.mockResolvedValue(null);
 
-      await expect(service.deleteCustomer('non-existent-cust')).rejects.toThrow(NotFoundException);
+      await expect(service.deleteCustomer('non-existent-cust')).rejects.toThrow(
+        NotFoundException,
+      );
     });
 
     it('07. restoreCustomer: restaura la cuenta de cliente reactivando isActive con lista de favoritos limpia', async () => {
-      const softDeletedCust = { ...mockCustomer, isActive: false, deletedAt: new Date() };
+      const softDeletedCust = {
+        ...mockCustomer,
+        isActive: false,
+        deletedAt: new Date(),
+      };
       customerRepository.findOne.mockResolvedValue(softDeletedCust);
       customerRepository.save.mockImplementation(async (cust) => cust);
 
@@ -1120,7 +1145,10 @@ describe('CustomersService - getMyProfile', () => {
           }
           if (entity === EcommerceAuthSession) {
             return {
-              create: jest.fn().mockImplementation((data: any) => ({ ...data, id: 'session-' + Math.random() })),
+              create: jest.fn().mockImplementation((data: any) => ({
+                ...data,
+                id: 'session-' + Math.random(),
+              })),
               save: jest.fn().mockImplementation(async (session: any) => {
                 savedSessions.push(session);
                 return session;
@@ -1132,11 +1160,19 @@ describe('CustomersService - getMyProfile', () => {
       };
 
       sessionRepository.manager = {
-        transaction: jest.fn().mockImplementation(async (cb: any) => cb(mockManager)),
+        transaction: jest
+          .fn()
+          .mockImplementation(async (cb: any) => cb(mockManager)),
       };
 
-      const sessionLong = await service.issueRefreshToken(mockCustomer.id, true);
-      const sessionShort = await service.issueRefreshToken(mockCustomer.id, false);
+      const sessionLong = await service.issueRefreshToken(
+        mockCustomer.id,
+        true,
+      );
+      const sessionShort = await service.issueRefreshToken(
+        mockCustomer.id,
+        false,
+      );
 
       expect(savedSessions).toHaveLength(2);
 
@@ -1155,7 +1191,9 @@ describe('CustomersService - getMyProfile', () => {
       expect(sessionLong.rawToken).not.toBe(sessionShort.rawToken);
       expect(savedSessions[0].refreshTokenHash).not.toBe(sessionLong.rawToken);
       expect(savedSessions[1].refreshTokenHash).not.toBe(sessionShort.rawToken);
-      expect(savedSessions[0].refreshTokenHash).not.toBe(savedSessions[1].refreshTokenHash);
+      expect(savedSessions[0].refreshTokenHash).not.toBe(
+        savedSessions[1].refreshTokenHash,
+      );
     });
 
     it('debe persistir rememberMe = false en el registro automático (register)', async () => {
@@ -1166,17 +1204,24 @@ describe('CustomersService - getMyProfile', () => {
         create: jest.fn().mockImplementation((entityClass: any, data: any) => {
           return { ...data, id: 'created-' + Math.random() };
         }),
-        save: jest.fn().mockImplementation(async (entityClass: any, entityObj?: any) => {
-          const item = entityObj !== undefined ? entityObj : entityClass;
-          if (entityClass === EcommerceAuthSession || item?.refreshTokenHash) {
-            savedSessions.push(item);
-          }
-          return item;
-        }),
+        save: jest
+          .fn()
+          .mockImplementation(async (entityClass: any, entityObj?: any) => {
+            const item = entityObj !== undefined ? entityObj : entityClass;
+            if (
+              entityClass === EcommerceAuthSession ||
+              item?.refreshTokenHash
+            ) {
+              savedSessions.push(item);
+            }
+            return item;
+          }),
       };
 
       customerRepository.manager = {
-        transaction: jest.fn().mockImplementation(async (cb: any) => cb(mockTx)),
+        transaction: jest
+          .fn()
+          .mockImplementation(async (cb: any) => cb(mockTx)),
       };
       customerRepository.findOne = jest.fn().mockResolvedValue(null);
       customerRepository.createQueryBuilder = jest.fn().mockReturnValue({
@@ -1228,7 +1273,9 @@ describe('CustomersService - getMyProfile', () => {
       };
 
       sessionRepository.manager = {
-        transaction: jest.fn().mockImplementation(async (cb: any) => cb(mockManager)),
+        transaction: jest
+          .fn()
+          .mockImplementation(async (cb: any) => cb(mockManager)),
       };
 
       await expect(
@@ -1254,7 +1301,9 @@ describe('CustomersService - getMyProfile', () => {
             }
             if (entity === Customer) {
               return {
-                findOne: jest.fn().mockResolvedValue({ ...mockCustomer, isActive: true }),
+                findOne: jest
+                  .fn()
+                  .mockResolvedValue({ ...mockCustomer, isActive: true }),
               };
             }
             return {};
@@ -1262,7 +1311,9 @@ describe('CustomersService - getMyProfile', () => {
         };
 
         sessionRepository.manager = {
-          transaction: jest.fn().mockImplementation(async (cb: any) => cb(mockManagerRevoked)),
+          transaction: jest
+            .fn()
+            .mockImplementation(async (cb: any) => cb(mockManagerRevoked)),
         };
 
         await expect(
@@ -1285,7 +1336,9 @@ describe('CustomersService - getMyProfile', () => {
             }
             if (entity === Customer) {
               return {
-                findOne: jest.fn().mockResolvedValue({ ...mockCustomer, isActive: false }),
+                findOne: jest
+                  .fn()
+                  .mockResolvedValue({ ...mockCustomer, isActive: false }),
               };
             }
             return {};
@@ -1293,7 +1346,9 @@ describe('CustomersService - getMyProfile', () => {
         };
 
         sessionRepository.manager = {
-          transaction: jest.fn().mockImplementation(async (cb: any) => cb(mockManagerInactive)),
+          transaction: jest
+            .fn()
+            .mockImplementation(async (cb: any) => cb(mockManagerInactive)),
         };
 
         await expect(
@@ -1316,7 +1371,9 @@ describe('CustomersService - getMyProfile', () => {
             }
             if (entity === Customer) {
               return {
-                findOne: jest.fn().mockResolvedValue({ ...mockCustomer, isActive: true }),
+                findOne: jest
+                  .fn()
+                  .mockResolvedValue({ ...mockCustomer, isActive: true }),
               };
             }
             return {};
@@ -1324,7 +1381,9 @@ describe('CustomersService - getMyProfile', () => {
         };
 
         sessionRepository.manager = {
-          transaction: jest.fn().mockImplementation(async (cb: any) => cb(mockManagerExpired)),
+          transaction: jest
+            .fn()
+            .mockImplementation(async (cb: any) => cb(mockManagerExpired)),
         };
 
         await expect(
@@ -1368,14 +1427,18 @@ describe('CustomersService - getMyProfile', () => {
           }
           if (entity === Customer) {
             return {
-              findOne: jest.fn().mockResolvedValue({ ...mockCustomer, isActive: true }),
+              findOne: jest
+                .fn()
+                .mockResolvedValue({ ...mockCustomer, isActive: true }),
             };
           }
           return {};
         }),
       };
       sessionRepository.manager = {
-        transaction: jest.fn().mockImplementation(async (cb: any) => cb(mockTx)),
+        transaction: jest
+          .fn()
+          .mockImplementation(async (cb: any) => cb(mockTx)),
       };
 
       jest.advanceTimersByTime(2 * 3600 * 1000);
@@ -1385,7 +1448,10 @@ describe('CustomersService - getMyProfile', () => {
       expect(rotated.cookieMaxAge).toBeUndefined();
       expect(session.rememberMe).toBe(false);
 
-      const cookieOpts = buildRefreshTokenCookieOptions(rotated.cookieMaxAge, true);
+      const cookieOpts = buildRefreshTokenCookieOptions(
+        rotated.cookieMaxAge,
+        true,
+      );
       expect(cookieOpts.maxAge).toBeUndefined();
       expect(cookieOpts.expires).toBeUndefined();
       expect(cookieOpts.httpOnly).toBe(true);
@@ -1414,14 +1480,18 @@ describe('CustomersService - getMyProfile', () => {
           }
           if (entity === Customer) {
             return {
-              findOne: jest.fn().mockResolvedValue({ ...mockCustomer, isActive: true }),
+              findOne: jest
+                .fn()
+                .mockResolvedValue({ ...mockCustomer, isActive: true }),
             };
           }
           return {};
         }),
       };
       sessionRepository.manager = {
-        transaction: jest.fn().mockImplementation(async (cb: any) => cb(mockTx)),
+        transaction: jest
+          .fn()
+          .mockImplementation(async (cb: any) => cb(mockTx)),
       };
 
       // Avanzar 10 segundos
@@ -1429,7 +1499,10 @@ describe('CustomersService - getMyProfile', () => {
       const rotated1 = await service.rotateRefreshToken('token_initial_true');
       expect(rotated1.cookieMaxAge).toBe(86400 - 10); // 86390s
 
-      const cookieOpts1 = buildRefreshTokenCookieOptions(rotated1.cookieMaxAge, true);
+      const cookieOpts1 = buildRefreshTokenCookieOptions(
+        rotated1.cookieMaxAge,
+        true,
+      );
       expect(cookieOpts1.maxAge).toBe(86390 * 1000);
 
       // Avanzar 1 hora adicional (3610s en total desde baseTime)
@@ -1437,7 +1510,10 @@ describe('CustomersService - getMyProfile', () => {
       const rotated2 = await service.rotateRefreshToken(rotated1.rawToken);
       expect(rotated2.cookieMaxAge).toBe(86400 - 3610); // 82790s
 
-      const cookieOpts2 = buildRefreshTokenCookieOptions(rotated2.cookieMaxAge, true);
+      const cookieOpts2 = buildRefreshTokenCookieOptions(
+        rotated2.cookieMaxAge,
+        true,
+      );
       expect(cookieOpts2.maxAge).toBe(82790 * 1000);
     });
 
@@ -1462,14 +1538,18 @@ describe('CustomersService - getMyProfile', () => {
           }
           if (entity === Customer) {
             return {
-              findOne: jest.fn().mockResolvedValue({ ...mockCustomer, isActive: true }),
+              findOne: jest
+                .fn()
+                .mockResolvedValue({ ...mockCustomer, isActive: true }),
             };
           }
           return {};
         }),
       };
       sessionRepository.manager = {
-        transaction: jest.fn().mockImplementation(async (cb: any) => cb(mockTx)),
+        transaction: jest
+          .fn()
+          .mockImplementation(async (cb: any) => cb(mockTx)),
       };
 
       jest.advanceTimersByTime(1800 * 1000); // 30 min después del registro
@@ -1478,7 +1558,10 @@ describe('CustomersService - getMyProfile', () => {
       expect(rotated.cookieMaxAge).toBeUndefined();
       expect(session.rememberMe).toBe(false);
 
-      const cookieOpts = buildRefreshTokenCookieOptions(rotated.cookieMaxAge, false);
+      const cookieOpts = buildRefreshTokenCookieOptions(
+        rotated.cookieMaxAge,
+        false,
+      );
       expect(cookieOpts.maxAge).toBeUndefined();
       expect(cookieOpts.expires).toBeUndefined();
     });
@@ -1512,8 +1595,10 @@ describe('CustomersService - getMyProfile', () => {
           if (entity === EcommerceAuthSession) {
             return {
               findOne: jest.fn().mockImplementation(async (query: any) => {
-                if (query.where?.refreshTokenHash === sessionA.refreshTokenHash) return sessionA;
-                if (query.where?.refreshTokenHash === sessionB.refreshTokenHash) return sessionB;
+                if (query.where?.refreshTokenHash === sessionA.refreshTokenHash)
+                  return sessionA;
+                if (query.where?.refreshTokenHash === sessionB.refreshTokenHash)
+                  return sessionB;
                 if (query.where?.id === sessionA.id) return sessionA;
                 if (query.where?.id === sessionB.id) return sessionB;
                 return null;
@@ -1523,14 +1608,18 @@ describe('CustomersService - getMyProfile', () => {
           }
           if (entity === Customer) {
             return {
-              findOne: jest.fn().mockResolvedValue({ ...mockCustomer, isActive: true }),
+              findOne: jest
+                .fn()
+                .mockResolvedValue({ ...mockCustomer, isActive: true }),
             };
           }
           return {};
         }),
       };
       sessionRepository.manager = {
-        transaction: jest.fn().mockImplementation(async (cb: any) => cb(mockTx)),
+        transaction: jest
+          .fn()
+          .mockImplementation(async (cb: any) => cb(mockTx)),
       };
 
       // 1. Avanzar 1000s y rotar sesión A (rememberMe: true)
@@ -1581,14 +1670,18 @@ describe('CustomersService - getMyProfile', () => {
           }
           if (entity === Customer) {
             return {
-              findOne: jest.fn().mockResolvedValue({ ...mockCustomer, isActive: true }),
+              findOne: jest
+                .fn()
+                .mockResolvedValue({ ...mockCustomer, isActive: true }),
             };
           }
           return {};
         }),
       };
       sessionRepository.manager = {
-        transaction: jest.fn().mockImplementation(async (cb: any) => cb(mockTx)),
+        transaction: jest
+          .fn()
+          .mockImplementation(async (cb: any) => cb(mockTx)),
       };
 
       // Justo antes (5 segundos antes de expiresAt): exitoso con remainingSeconds = 5
@@ -1600,7 +1693,9 @@ describe('CustomersService - getMyProfile', () => {
       jest.setSystemTime(expiresAt);
       await expect(service.rotateRefreshToken('token_limit')).rejects.toThrow(
         expect.objectContaining({
-          response: expect.objectContaining({ code: 'SESSION_EXPIRED_OR_REVOKED' }),
+          response: expect.objectContaining({
+            code: 'SESSION_EXPIRED_OR_REVOKED',
+          }),
         }),
       );
 
@@ -1608,7 +1703,9 @@ describe('CustomersService - getMyProfile', () => {
       jest.setSystemTime(new Date(expiresAt.getTime() + 5000));
       await expect(service.rotateRefreshToken('token_limit')).rejects.toThrow(
         expect.objectContaining({
-          response: expect.objectContaining({ code: 'SESSION_EXPIRED_OR_REVOKED' }),
+          response: expect.objectContaining({
+            code: 'SESSION_EXPIRED_OR_REVOKED',
+          }),
         }),
       );
     });
@@ -1624,11 +1721,17 @@ describe('CustomersService - getMyProfile', () => {
         }),
       };
       sessionRepository.manager = {
-        transaction: jest.fn().mockImplementation(async (cb: any) => cb(mockTxMissing)),
+        transaction: jest
+          .fn()
+          .mockImplementation(async (cb: any) => cb(mockTxMissing)),
       };
-      await expect(service.rotateRefreshToken('non_existent_token')).rejects.toThrow(
+      await expect(
+        service.rotateRefreshToken('non_existent_token'),
+      ).rejects.toThrow(
         expect.objectContaining({
-          response: expect.objectContaining({ code: 'SESSION_EXPIRED_OR_REVOKED' }),
+          response: expect.objectContaining({
+            code: 'SESSION_EXPIRED_OR_REVOKED',
+          }),
         }),
       );
 
@@ -1648,18 +1751,24 @@ describe('CustomersService - getMyProfile', () => {
           }
           if (entity === Customer) {
             return {
-              findOne: jest.fn().mockResolvedValue({ ...mockCustomer, isActive: true }),
+              findOne: jest
+                .fn()
+                .mockResolvedValue({ ...mockCustomer, isActive: true }),
             };
           }
           return {};
         }),
       };
       sessionRepository.manager = {
-        transaction: jest.fn().mockImplementation(async (cb: any) => cb(mockTxRevoked)),
+        transaction: jest
+          .fn()
+          .mockImplementation(async (cb: any) => cb(mockTxRevoked)),
       };
       await expect(service.rotateRefreshToken('revoked_token')).rejects.toThrow(
         expect.objectContaining({
-          response: expect.objectContaining({ code: 'SESSION_EXPIRED_OR_REVOKED' }),
+          response: expect.objectContaining({
+            code: 'SESSION_EXPIRED_OR_REVOKED',
+          }),
         }),
       );
 
@@ -1691,14 +1800,19 @@ describe('CustomersService - getMyProfile', () => {
         }),
       };
       sessionRepository.manager = {
-        transaction: jest.fn().mockImplementation(async (cb: any) => cb(mockTxVerMismatch)),
+        transaction: jest
+          .fn()
+          .mockImplementation(async (cb: any) => cb(mockTxVerMismatch)),
       };
-      await expect(service.rotateRefreshToken('ver_mismatch_token')).rejects.toThrow(
+      await expect(
+        service.rotateRefreshToken('ver_mismatch_token'),
+      ).rejects.toThrow(
         expect.objectContaining({
-          response: expect.objectContaining({ code: 'SESSION_EXPIRED_OR_REVOKED' }),
+          response: expect.objectContaining({
+            code: 'SESSION_EXPIRED_OR_REVOKED',
+          }),
         }),
       );
     });
   });
-
 });

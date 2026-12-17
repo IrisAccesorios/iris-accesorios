@@ -17,7 +17,10 @@ import { ReadAllNotificationsResponseDto } from '../dto/read-all-notifications-r
 import { NotificationDetailResponseDto } from '../dto/notification-detail-response.dto';
 import { UnreadCountResponseDto } from '../dto/unread-count-response.dto';
 import { NotificationEntity } from '../entities/notification.entity';
-import { NotificationResponseDto, PaginationMetaDto } from '../dto/notification-response.dto';
+import {
+  NotificationResponseDto,
+  PaginationMetaDto,
+} from '../dto/notification-response.dto';
 import { User } from '../../users/entities/user.entity';
 import { NotificationPriority } from '../enums/notification-priority.enum';
 import { NotificationStatus } from '../enums/notification-status.enum';
@@ -35,7 +38,9 @@ export class NotificationsService implements NotificationPublisher {
     private readonly userRepository: Repository<User>,
   ) {}
 
-  private mapToResponseDto(entity: NotificationEntity): NotificationResponseDto {
+  private mapToResponseDto(
+    entity: NotificationEntity,
+  ): NotificationResponseDto {
     return {
       id: entity.id,
       type: entity.type as any,
@@ -50,7 +55,7 @@ export class NotificationsService implements NotificationPublisher {
       referenceId: entity.referenceId || null,
       referenceType: entity.referenceType || null,
       module: entity.module,
-    } as NotificationResponseDto;
+    };
   }
 
   async publish(
@@ -85,7 +90,9 @@ export class NotificationsService implements NotificationPublisher {
     const targetUser = await userRepo.findOne({ where: { id: dto.userId } });
 
     if (!targetUser) {
-      throw new NotFoundException(`Usuario destinatario con ID ${dto.userId} no existe`);
+      throw new NotFoundException(
+        `Usuario destinatario con ID ${dto.userId} no existe`,
+      );
     }
 
     const notificationToCreate: Partial<NotificationEntity> = {
@@ -156,7 +163,8 @@ export class NotificationsService implements NotificationPublisher {
     };
     unreadCount: number;
   }> {
-    const isAdmin = this.isAdminUser(permissions, roles) || isPrivileged === true;
+    const isAdmin =
+      this.isAdminUser(permissions, roles) || isPrivileged === true;
     let allowedModules: string[] | null | undefined = undefined;
     if (
       modulePermissions !== undefined ||
@@ -172,18 +180,23 @@ export class NotificationsService implements NotificationPublisher {
       });
     }
 
-    const [items, totalItems] = await this.notificationsRepository.findAllPaginated({
-      userId,
-      query,
-      isAdmin,
-      allowedModules,
-    });
+    const [items, totalItems] =
+      await this.notificationsRepository.findAllPaginated({
+        userId,
+        query,
+        isAdmin,
+        allowedModules,
+      });
 
-    const unreadCount = await this.notificationsRepository.countUnread(userId, allowedModules);
+    const unreadCount = await this.notificationsRepository.countUnread(
+      userId,
+      allowedModules,
+    );
 
     const itemsPerPage = query.limit;
     const currentPage = query.page;
-    const totalPages = totalItems > 0 ? Math.ceil(totalItems / itemsPerPage) : 0;
+    const totalPages =
+      totalItems > 0 ? Math.ceil(totalItems / itemsPerPage) : 0;
 
     return {
       items,
@@ -212,7 +225,7 @@ export class NotificationsService implements NotificationPublisher {
     const unreadQuery: GetNotificationsQueryDto = {
       ...query,
       isRead: false,
-    } as GetNotificationsQueryDto;
+    };
 
     return await this.findAll(
       userId,
@@ -232,7 +245,8 @@ export class NotificationsService implements NotificationPublisher {
     modulePermissions?: Array<string | any>,
     isPrivileged?: boolean,
   ): Promise<NotificationDetailResponseDto> {
-    const isAdmin = this.isAdminUser(permissions, roles) || isPrivileged === true;
+    const isAdmin =
+      this.isAdminUser(permissions, roles) || isPrivileged === true;
     let allowedModules: string[] | null | undefined = undefined;
     if (
       modulePermissions !== undefined ||
@@ -256,7 +270,9 @@ export class NotificationsService implements NotificationPublisher {
     );
 
     if (!notification) {
-      this.logger.warn(`[FindOne] Anti-enumeration 404: id:${id} no encontrado para userId:${userId}`);
+      this.logger.warn(
+        `[FindOne] Anti-enumeration 404: id:${id} no encontrado para userId:${userId}`,
+      );
       throw new NotFoundException('Notificación no encontrada');
     }
 
@@ -300,7 +316,10 @@ export class NotificationsService implements NotificationPublisher {
       });
     }
 
-    const count = await this.notificationsRepository.countUnread(userId, allowedModules);
+    const count = await this.notificationsRepository.countUnread(
+      userId,
+      allowedModules,
+    );
     return {
       count,
       success: true,
@@ -319,7 +338,8 @@ export class NotificationsService implements NotificationPublisher {
     modulePermissions?: Array<string | any>,
     isPrivileged?: boolean,
   ): Promise<NotificationEntity> {
-    const isAdmin = this.isAdminUser(permissions, roles) || isPrivileged === true;
+    const isAdmin =
+      this.isAdminUser(permissions, roles) || isPrivileged === true;
     let allowedModules: string[] | null | undefined = undefined;
     if (
       modulePermissions !== undefined ||
@@ -343,11 +363,15 @@ export class NotificationsService implements NotificationPublisher {
     );
 
     if (!updated) {
-      this.logger.warn(`[MarkAsRead] Anti-enumeration 404: id:${id} no encontrado para userId:${userId}`);
+      this.logger.warn(
+        `[MarkAsRead] Anti-enumeration 404: id:${id} no encontrado para userId:${userId}`,
+      );
       throw new NotFoundException('Notificación no encontrada');
     }
 
-    this.logger.log(`[MarkAsRead] Notificación id:${id} marcada como leída por userId:${userId}`);
+    this.logger.log(
+      `[MarkAsRead] Notificación id:${id} marcada como leída por userId:${userId}`,
+    );
     return updated;
   }
 
@@ -360,7 +384,8 @@ export class NotificationsService implements NotificationPublisher {
     modulePermissions?: Array<string | any>,
     isPrivileged?: boolean,
   ): Promise<BatchUpdateResultDto> {
-    const isAdmin = this.isAdminUser(permissions, roles) || isPrivileged === true;
+    const isAdmin =
+      this.isAdminUser(permissions, roles) || isPrivileged === true;
     let allowedModules: string[] | null | undefined = undefined;
     if (
       modulePermissions !== undefined ||
@@ -376,13 +401,14 @@ export class NotificationsService implements NotificationPublisher {
       });
     }
 
-    const result = await this.notificationsRepository.markBatchAsReadTransactional(
-      userId,
-      dto.notificationIds,
-      entityManager,
-      allowedModules,
-      isAdmin,
-    );
+    const result =
+      await this.notificationsRepository.markBatchAsReadTransactional(
+        userId,
+        dto.notificationIds,
+        entityManager,
+        allowedModules,
+        isAdmin,
+      );
 
     this.logger.log(
       `[MarkBatchAsRead] Audit: userId:${userId} requestedCount:${result.requestedCount} updatedCount:${result.updatedCount} alreadyReadCount:${result.alreadyReadCount}`,
@@ -404,7 +430,8 @@ export class NotificationsService implements NotificationPublisher {
     modulePermissions?: Array<string | any>,
     isPrivileged?: boolean,
   ): Promise<ReadAllNotificationsResponseDto> {
-    const isAdmin = this.isAdminUser(permissions, roles) || isPrivileged === true;
+    const isAdmin =
+      this.isAdminUser(permissions, roles) || isPrivileged === true;
     let allowedModules: string[] | null | undefined = undefined;
     if (
       modulePermissions !== undefined ||
@@ -426,7 +453,10 @@ export class NotificationsService implements NotificationPublisher {
       allowedModules,
       isAdmin,
     );
-    const unreadCount = await this.notificationsRepository.countUnread(userId, allowedModules);
+    const unreadCount = await this.notificationsRepository.countUnread(
+      userId,
+      allowedModules,
+    );
 
     this.logger.log(
       `[MarkAllAsRead] Audit: userId:${userId} updatedCount:${updatedCount} unreadCount:${unreadCount}`,
@@ -446,7 +476,8 @@ export class NotificationsService implements NotificationPublisher {
     modulePermissions?: Array<string | any>,
     isPrivileged?: boolean,
   ): Promise<void> {
-    const isAdmin = this.isAdminUser(permissions, roles) || isPrivileged === true;
+    const isAdmin =
+      this.isAdminUser(permissions, roles) || isPrivileged === true;
     let allowedModules: string[] | null | undefined = undefined;
     if (
       modulePermissions !== undefined ||
@@ -470,10 +501,14 @@ export class NotificationsService implements NotificationPublisher {
     );
 
     if (!success) {
-      this.logger.warn(`[SoftDelete] Anti-enumeration 404: id:${id} no encontrado para userId:${userId}`);
+      this.logger.warn(
+        `[SoftDelete] Anti-enumeration 404: id:${id} no encontrado para userId:${userId}`,
+      );
       throw new NotFoundException('Notificación no encontrada');
     }
 
-    this.logger.log(`[SoftDelete] Audit: userId:${userId} notificationId:${id} SOFT_DELETE`);
+    this.logger.log(
+      `[SoftDelete] Audit: userId:${userId} notificationId:${id} SOFT_DELETE`,
+    );
   }
 }

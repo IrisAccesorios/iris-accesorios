@@ -11,10 +11,7 @@ import { MediaProcessingService } from './media-processing.service';
 import { AssetReferenceCheckerService } from './asset-reference-checker.service';
 import { AuditService } from './audit.service';
 import { MEDIA_STORAGE_PORT } from '../constants/content-manager.constants';
-import {
-  AboutUsBlockType,
-  AboutUsPageStatus,
-} from '../enums/about-us.enum';
+import { AboutUsBlockType, AboutUsPageStatus } from '../enums/about-us.enum';
 import { ContentAboutUsPage } from '../entities/content-about-us-page.entity';
 import { ContentAboutUsBlock } from '../entities/content-about-us-block.entity';
 import { ContentMediaAsset } from '../entities/content-media-asset.entity';
@@ -52,7 +49,8 @@ describe('ContentAboutUsAdminService (*.spec.ts)', () => {
   const mockPublishedAsset: Partial<ContentMediaAsset> = {
     id: 'pub-asset-uuid-1',
     storageKey: 'content/about-us/published-history.webp',
-    publicUrl: 'https://cdn.example.com/content/about-us/published-history.webp',
+    publicUrl:
+      'https://cdn.example.com/content/about-us/published-history.webp',
     originalName: 'historia-published.jpg',
     mimeType: 'image/webp',
     widthPx: 1200,
@@ -101,16 +99,15 @@ describe('ContentAboutUsAdminService (*.spec.ts)', () => {
   const createMockPage = (
     status = AboutUsPageStatus.DRAFT,
     publishedAt: Date | null = null,
-  ): ContentAboutUsPage =>
-    ({
-      id: 'page-singleton-1',
-      singletonKey: 1,
-      status,
-      publishedAt,
-      createdAt: new Date('2026-09-24T10:00:00.000Z'),
-      updatedAt: new Date('2026-09-24T10:00:00.000Z'),
-      blocks: createMockBlocks(),
-    }) as ContentAboutUsPage;
+  ): ContentAboutUsPage => ({
+    id: 'page-singleton-1',
+    singletonKey: 1,
+    status,
+    publishedAt,
+    createdAt: new Date('2026-09-24T10:00:00.000Z'),
+    updatedAt: new Date('2026-09-24T10:00:00.000Z'),
+    blocks: createMockBlocks(),
+  });
 
   const createFullyValidPublishablePage = (): ContentAboutUsPage => ({
     id: 'page-singleton-1',
@@ -126,10 +123,16 @@ describe('ContentAboutUsAdminService (*.spec.ts)', () => {
         type: AboutUsBlockType.HISTORY,
         draftText: 'Historia de la empresa desde 2010.',
         draftImageAssetId: 'draft-asset-historia',
-        draftImageAsset: { ...mockDraftAsset, id: 'draft-asset-historia' } as ContentMediaAsset,
+        draftImageAsset: {
+          ...mockDraftAsset,
+          id: 'draft-asset-historia',
+        } as ContentMediaAsset,
         publishedText: 'Historia previa publicada',
         publishedImageAssetId: 'old-pub-asset-historia',
-        publishedImageAsset: { ...mockPublishedAsset, id: 'old-pub-asset-historia' } as ContentMediaAsset,
+        publishedImageAsset: {
+          ...mockPublishedAsset,
+          id: 'old-pub-asset-historia',
+        } as ContentMediaAsset,
         updatedAt: new Date('2026-09-24T10:00:00.000Z'),
       } as ContentAboutUsBlock,
       {
@@ -138,7 +141,10 @@ describe('ContentAboutUsAdminService (*.spec.ts)', () => {
         type: AboutUsBlockType.MISSION,
         draftText: 'Nuestra misión es transformar empresas.',
         draftImageAssetId: 'draft-asset-mision',
-        draftImageAsset: { ...mockDraftAsset, id: 'draft-asset-mision' } as ContentMediaAsset,
+        draftImageAsset: {
+          ...mockDraftAsset,
+          id: 'draft-asset-mision',
+        } as ContentMediaAsset,
         publishedText: null,
         publishedImageAssetId: null,
         publishedImageAsset: null,
@@ -150,14 +156,17 @@ describe('ContentAboutUsAdminService (*.spec.ts)', () => {
         type: AboutUsBlockType.VISION,
         draftText: 'Nuestra visión es ser líderes globales.',
         draftImageAssetId: 'draft-asset-vision',
-        draftImageAsset: { ...mockDraftAsset, id: 'draft-asset-vision' } as ContentMediaAsset,
+        draftImageAsset: {
+          ...mockDraftAsset,
+          id: 'draft-asset-vision',
+        } as ContentMediaAsset,
         publishedText: null,
         publishedImageAssetId: null,
         publishedImageAsset: null,
         updatedAt: new Date('2026-09-24T10:00:00.000Z'),
       } as ContentAboutUsBlock,
     ],
-  } as ContentAboutUsPage);
+  });
 
   beforeEach(async () => {
     mockQueryBuilder = {
@@ -180,7 +189,9 @@ describe('ContentAboutUsAdminService (*.spec.ts)', () => {
           .mockImplementation((_entity, data) =>
             Promise.resolve({ ...data, id: data.id || 'new-uuid-saved' }),
           ),
-        findOne: jest.fn().mockResolvedValue({ id: 'active-asset-id', deletedAt: null }),
+        findOne: jest
+          .fn()
+          .mockResolvedValue({ id: 'active-asset-id', deletedAt: null }),
         createQueryBuilder: jest.fn().mockReturnValue(mockQueryBuilder),
       },
     } as unknown as jest.Mocked<QueryRunner>;
@@ -189,12 +200,14 @@ describe('ContentAboutUsAdminService (*.spec.ts)', () => {
       createQueryRunner: jest.fn().mockReturnValue(queryRunner),
       getRepository: jest.fn().mockReturnValue({
         find: jest.fn().mockResolvedValue([]),
-        findOne: jest.fn().mockResolvedValue(
-          createMockPage(
-            AboutUsPageStatus.PUBLISHED,
-            new Date('2026-09-24T12:00:00.000Z'),
+        findOne: jest
+          .fn()
+          .mockResolvedValue(
+            createMockPage(
+              AboutUsPageStatus.PUBLISHED,
+              new Date('2026-09-24T12:00:00.000Z'),
+            ),
           ),
-        ),
       }),
     } as unknown as jest.Mocked<DataSource>;
 
@@ -207,7 +220,8 @@ describe('ContentAboutUsAdminService (*.spec.ts)', () => {
       process: jest.fn().mockResolvedValue({
         buffer: Buffer.from('processed-img-buffer'),
         storageKey: 'content/about-us/new-processed-image.webp',
-        publicUrl: 'https://cdn.example.com/content/about-us/new-processed-image.webp',
+        publicUrl:
+          'https://cdn.example.com/content/about-us/new-processed-image.webp',
         originalName: 'nueva-imagen.png',
         mimeType: 'image/webp',
         extension: '.webp',
@@ -220,7 +234,8 @@ describe('ContentAboutUsAdminService (*.spec.ts)', () => {
 
     storagePort = {
       upload: jest.fn().mockResolvedValue({
-        publicUrl: 'https://cdn.example.com/content/about-us/new-processed-image.webp',
+        publicUrl:
+          'https://cdn.example.com/content/about-us/new-processed-image.webp',
         storageKey: 'content/about-us/new-processed-image.webp',
       }),
       delete: jest.fn().mockResolvedValue(undefined),
@@ -664,4 +679,3 @@ describe('ContentAboutUsAdminService (*.spec.ts)', () => {
     });
   });
 });
-

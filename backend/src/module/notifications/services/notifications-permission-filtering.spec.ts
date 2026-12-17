@@ -103,7 +103,11 @@ describe('BE-EQP02-08: Notifications & Counters Permission Filtering Spec', () =
           if (params.userId && !params.isAdmin) {
             list = list.filter((n) => n.userId === params.userId);
           }
-          if (!params.isAdmin && params.allowedModules !== undefined && params.allowedModules !== null) {
+          if (
+            !params.isAdmin &&
+            params.allowedModules !== undefined &&
+            params.allowedModules !== null
+          ) {
             if (params.allowedModules.length === 0) {
               return [[], 0];
             }
@@ -114,10 +118,14 @@ describe('BE-EQP02-08: Notifications & Counters Permission Filtering Spec', () =
               }
               list = list.filter((n) => n.module === reqMod);
             } else {
-              list = list.filter((n) => params.allowedModules!.includes(n.module));
+              list = list.filter((n) =>
+                params.allowedModules!.includes(n.module),
+              );
             }
           } else if (params.query.module) {
-            list = list.filter((n) => n.module === params.query.module!.trim().toUpperCase());
+            list = list.filter(
+              (n) => n.module === params.query.module!.trim().toUpperCase(),
+            );
           }
 
           if (typeof params.query.isRead === 'boolean') {
@@ -131,16 +139,18 @@ describe('BE-EQP02-08: Notifications & Counters Permission Filtering Spec', () =
         },
       ),
 
-      countUnread: jest.fn(async (userId: string, allowedModules?: string[] | null) => {
-        let list = mockNotifications.filter(
-          (n) => n.userId === userId && !n.isRead && !n.deletedAt,
-        );
-        if (allowedModules !== undefined && allowedModules !== null) {
-          if (allowedModules.length === 0) return 0;
-          list = list.filter((n) => allowedModules.includes(n.module));
-        }
-        return list.length;
-      }),
+      countUnread: jest.fn(
+        async (userId: string, allowedModules?: string[] | null) => {
+          let list = mockNotifications.filter(
+            (n) => n.userId === userId && !n.isRead && !n.deletedAt,
+          );
+          if (allowedModules !== undefined && allowedModules !== null) {
+            if (allowedModules.length === 0) return 0;
+            list = list.filter((n) => allowedModules.includes(n.module));
+          }
+          return list.length;
+        },
+      ),
 
       findById: jest.fn(
         async (
@@ -150,11 +160,21 @@ describe('BE-EQP02-08: Notifications & Counters Permission Filtering Spec', () =
           allowedModules?: string[] | null,
         ) => {
           const item = mockNotifications.find(
-            (n) => n.id === id && (!userId || isAdmin || n.userId === userId) && !n.deletedAt,
+            (n) =>
+              n.id === id &&
+              (!userId || isAdmin || n.userId === userId) &&
+              !n.deletedAt,
           );
           if (!item) return null;
-          if (!isAdmin && allowedModules !== undefined && allowedModules !== null) {
-            if (allowedModules.length === 0 || !allowedModules.includes(item.module)) {
+          if (
+            !isAdmin &&
+            allowedModules !== undefined &&
+            allowedModules !== null
+          ) {
+            if (
+              allowedModules.length === 0 ||
+              !allowedModules.includes(item.module)
+            ) {
               return null;
             }
           }
@@ -169,7 +189,12 @@ describe('BE-EQP02-08: Notifications & Counters Permission Filtering Spec', () =
           isAdmin?: boolean,
           allowedModules?: string[] | null,
         ) => {
-          const item = await mockRepo.findById(id, userId, isAdmin, allowedModules);
+          const item = await mockRepo.findById(
+            id,
+            userId,
+            isAdmin,
+            allowedModules,
+          );
           if (!item) return null;
           item.isRead = true;
           item.readAt = new Date();
@@ -230,7 +255,12 @@ describe('BE-EQP02-08: Notifications & Counters Permission Filtering Spec', () =
           allowedModules?: string[] | null,
           isAdmin?: boolean,
         ) => {
-          if (!isAdmin && allowedModules !== undefined && allowedModules !== null && allowedModules.length === 0) {
+          if (
+            !isAdmin &&
+            allowedModules !== undefined &&
+            allowedModules !== null &&
+            allowedModules.length === 0
+          ) {
             return 0;
           }
           let affected = 0;
@@ -261,7 +291,12 @@ describe('BE-EQP02-08: Notifications & Counters Permission Filtering Spec', () =
           isAdmin?: boolean,
           allowedModules?: string[] | null,
         ) => {
-          const item = await mockRepo.findById(id, userId, isAdmin, allowedModules);
+          const item = await mockRepo.findById(
+            id,
+            userId,
+            isAdmin,
+            allowedModules,
+          );
           if (!item) return false;
           item.deletedAt = new Date();
           return true;
@@ -301,8 +336,12 @@ describe('BE-EQP02-08: Notifications & Counters Permission Filtering Spec', () =
       .compile();
 
     service = moduleRef.get<NotificationsService>(NotificationsService);
-    repository = moduleRef.get<NotificationsRepository>(NotificationsRepository);
-    controller = moduleRef.get<NotificationsController>(NotificationsController);
+    repository = moduleRef.get<NotificationsRepository>(
+      NotificationsRepository,
+    );
+    controller = moduleRef.get<NotificationsController>(
+      NotificationsController,
+    );
   });
 
   describe('Escenario 1: Usuario con módulo orders', () => {
@@ -314,7 +353,10 @@ describe('BE-EQP02-08: Notifications & Counters Permission Filtering Spec', () =
         isPrivileged: false,
       };
 
-      const result = await controller.findAll(user, new GetNotificationsQueryDto());
+      const result = await controller.findAll(
+        user,
+        new GetNotificationsQueryDto(),
+      );
       expect(result.items.length).toBe(2);
       expect(result.items.every((n) => n.module === 'ORDERS')).toBe(true);
       expect(result.unreadCount).toBe(1);
@@ -333,7 +375,10 @@ describe('BE-EQP02-08: Notifications & Counters Permission Filtering Spec', () =
         isPrivileged: false,
       };
 
-      const result = await controller.findAll(user, new GetNotificationsQueryDto());
+      const result = await controller.findAll(
+        user,
+        new GetNotificationsQueryDto(),
+      );
       expect(result.items.length).toBe(3);
       expect(result.items.some((n) => n.module === 'ORDERS')).toBe(true);
       expect(result.items.some((n) => n.module === 'INVENTORY')).toBe(true);
@@ -351,7 +396,10 @@ describe('BE-EQP02-08: Notifications & Counters Permission Filtering Spec', () =
         isPrivileged: false,
       };
 
-      const result = await controller.findAll(user, new GetNotificationsQueryDto());
+      const result = await controller.findAll(
+        user,
+        new GetNotificationsQueryDto(),
+      );
       expect(result.items.length).toBe(0);
       expect(result.meta.total).toBe(0);
       expect(result.unreadCount).toBe(0);
@@ -372,17 +420,17 @@ describe('BE-EQP02-08: Notifications & Counters Permission Filtering Spec', () =
 
       const inventoryNotifId = '00000000-0000-4000-8000-000000000002';
 
-      await expect(controller.findOne(userWithOrdersOnly, inventoryNotifId)).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(
+        controller.findOne(userWithOrdersOnly, inventoryNotifId),
+      ).rejects.toThrow(NotFoundException);
 
-      await expect(controller.markAsRead(userWithOrdersOnly, inventoryNotifId)).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(
+        controller.markAsRead(userWithOrdersOnly, inventoryNotifId),
+      ).rejects.toThrow(NotFoundException);
 
-      await expect(controller.remove(userWithOrdersOnly, inventoryNotifId)).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(
+        controller.remove(userWithOrdersOnly, inventoryNotifId),
+      ).rejects.toThrow(NotFoundException);
     });
   });
 
@@ -420,9 +468,9 @@ describe('BE-EQP02-08: Notifications & Counters Permission Filtering Spec', () =
         ],
       };
 
-      await expect(controller.markBatchAsRead(userWithOrdersOnly, dto)).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(
+        controller.markBatchAsRead(userWithOrdersOnly, dto),
+      ).rejects.toThrow(NotFoundException);
     });
   });
 
@@ -435,13 +483,13 @@ describe('BE-EQP02-08: Notifications & Counters Permission Filtering Spec', () =
         isPrivileged: false,
       };
 
-      await expect(controller.getPendingOrdersKpi(userWithoutOrders)).rejects.toThrow(
-        ForbiddenException,
-      );
+      await expect(
+        controller.getPendingOrdersKpi(userWithoutOrders),
+      ).rejects.toThrow(ForbiddenException);
 
-      await expect(controller.getOutOfStockProductsKpi(userWithoutOrders)).rejects.toThrow(
-        ForbiddenException,
-      );
+      await expect(
+        controller.getOutOfStockProductsKpi(userWithoutOrders),
+      ).rejects.toThrow(ForbiddenException);
     });
 
     it('retorna 200 OK si el usuario posee el módulo asignado', async () => {
@@ -455,7 +503,8 @@ describe('BE-EQP02-08: Notifications & Counters Permission Filtering Spec', () =
       const ordersKpi = await controller.getPendingOrdersKpi(userWithOrders);
       expect(ordersKpi).toEqual({ count: 5 });
 
-      const stockKpi = await controller.getOutOfStockProductsKpi(userWithOrders);
+      const stockKpi =
+        await controller.getOutOfStockProductsKpi(userWithOrders);
       expect(stockKpi).toEqual({ count: 3 });
     });
 
@@ -477,14 +526,27 @@ describe('BE-EQP02-08: Notifications & Counters Permission Filtering Spec', () =
 
   describe('Resolución de Módulos & Bypass Admin en Helper', () => {
     it('resolveUserAllowedNotificationModules retorna null para ADMIN / SUPERADMIN', () => {
-      expect(resolveUserAllowedNotificationModules({ roles: ['ADMIN'] })).toBeNull();
-      expect(resolveUserAllowedNotificationModules({ roles: ['SUPERADMIN'] })).toBeNull();
-      expect(resolveUserAllowedNotificationModules({ isPrivileged: true })).toBeNull();
+      expect(
+        resolveUserAllowedNotificationModules({ roles: ['ADMIN'] }),
+      ).toBeNull();
+      expect(
+        resolveUserAllowedNotificationModules({ roles: ['SUPERADMIN'] }),
+      ).toBeNull();
+      expect(
+        resolveUserAllowedNotificationModules({ isPrivileged: true }),
+      ).toBeNull();
     });
 
     it('resolveUserAllowedNotificationModules retorna [] cuando no hay módulos asignados', () => {
-      expect(resolveUserAllowedNotificationModules({ roles: ['EMPLEADO'], modulePermissions: [] })).toEqual([]);
-      expect(resolveUserAllowedNotificationModules({ roles: ['EMPLEADO'] })).toEqual([]);
+      expect(
+        resolveUserAllowedNotificationModules({
+          roles: ['EMPLEADO'],
+          modulePermissions: [],
+        }),
+      ).toEqual([]);
+      expect(
+        resolveUserAllowedNotificationModules({ roles: ['EMPLEADO'] }),
+      ).toEqual([]);
       expect(resolveUserAllowedNotificationModules(null)).toEqual([]);
     });
 

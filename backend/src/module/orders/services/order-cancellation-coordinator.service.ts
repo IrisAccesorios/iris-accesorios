@@ -29,14 +29,22 @@ import { canCancelOrder } from '../helpers/can-cancel-order.helper';
 
 export interface CancellationResult {
   order: Order;
-  compensationStrategy: 'PHYSICAL_STOCK_RESTORE' | 'LOGICAL_RESERVATION_RELEASE';
+  compensationStrategy:
+    | 'PHYSICAL_STOCK_RESTORE'
+    | 'LOGICAL_RESERVATION_RELEASE';
   restoredItemsCount: number;
   releasedReservationsCount: number;
   paymentUpdatedStatus: PaymentStatus | null;
   refundReference?: string | null;
   refundIdempotencyKey?: string | null;
   refundFailedReason?: string | null;
-  financialStatus: 'UNPAID' | 'PAID' | 'REFUND_PENDING' | 'REFUNDED' | 'REFUND_FAILED' | 'VOIDED';
+  financialStatus:
+    | 'UNPAID'
+    | 'PAID'
+    | 'REFUND_PENDING'
+    | 'REFUNDED'
+    | 'REFUND_FAILED'
+    | 'VOIDED';
   correlationId: string;
 }
 
@@ -211,7 +219,7 @@ export class OrderCancellationCoordinatorService {
         (order as any).paymentMethod === PaymentMethod.WOMPI) &&
       payment?.status !== PaymentStatus.APPROVED;
 
-    let strategy: 'PHYSICAL_STOCK_RESTORE' | 'LOGICAL_RESERVATION_RELEASE' =
+    const strategy: 'PHYSICAL_STOCK_RESTORE' | 'LOGICAL_RESERVATION_RELEASE' =
       isPayAtStore || isUnpaidWompi
         ? 'LOGICAL_RESERVATION_RELEASE'
         : 'PHYSICAL_STOCK_RESTORE';
@@ -279,7 +287,8 @@ export class OrderCancellationCoordinatorService {
           await tx.save(Payment, payment);
         } else {
           payment.status = PaymentStatus.CANCELLED;
-          payment.externalReference = payment.externalReference || activeCorrelationId;
+          payment.externalReference =
+            payment.externalReference || activeCorrelationId;
           paymentUpdatedStatus = PaymentStatus.CANCELLED;
           await tx.save(Payment, payment);
         }
@@ -536,21 +545,38 @@ export class OrderCancellationCoordinatorService {
       roles.push(actor.rol);
     }
     if (actor.role) {
-      roles.push(typeof actor.role === 'string' ? actor.role : actor.role?.name || '');
+      roles.push(
+        typeof actor.role === 'string' ? actor.role : actor.role?.name || '',
+      );
     }
 
     const norm = roles.map((r) => r.toUpperCase());
     if (norm.some((r) => r === 'CLIENTE' || r === 'CUSTOMER')) return 'CLIENTE';
-    if (norm.some((r) => r === 'ADMIN' || r === 'SUPERADMIN' || r === 'ADMINISTRADOR')) return 'ADMIN';
-    if (norm.some((r) => r === 'CAJERO' || r === 'CASHIER' || r === 'VENDEDOR')) return 'CAJERO';
-    if (norm.some((r) => r === 'BODEGA' || r === 'WAREHOUSE' || r === 'EMPLEADO')) return 'BODEGA';
+    if (
+      norm.some(
+        (r) => r === 'ADMIN' || r === 'SUPERADMIN' || r === 'ADMINISTRADOR',
+      )
+    )
+      return 'ADMIN';
+    if (norm.some((r) => r === 'CAJERO' || r === 'CASHIER' || r === 'VENDEDOR'))
+      return 'CAJERO';
+    if (
+      norm.some((r) => r === 'BODEGA' || r === 'WAREHOUSE' || r === 'EMPLEADO')
+    )
+      return 'BODEGA';
 
     return 'OTHER';
   }
 
   private mapPaymentToFinancialStatus(
     payment: Payment | null,
-  ): 'UNPAID' | 'PAID' | 'REFUND_PENDING' | 'REFUNDED' | 'REFUND_FAILED' | 'VOIDED' {
+  ):
+    | 'UNPAID'
+    | 'PAID'
+    | 'REFUND_PENDING'
+    | 'REFUNDED'
+    | 'REFUND_FAILED'
+    | 'VOIDED' {
     if (!payment) return 'UNPAID';
     switch (payment.status) {
       case PaymentStatus.APPROVED:

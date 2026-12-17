@@ -12,9 +12,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  * - Invariante `READY` en base de datos (`CHK_payment_receipts_ready_requires_file`).
  * - Índice parcial `IDX_payment_receipts_pending_recovery` para cola de recuperación.
  */
-export class CreatePaymentReceiptsTable1795900002000
-  implements MigrationInterface
-{
+export class CreatePaymentReceiptsTable1795900002000 implements MigrationInterface {
   name = 'CreatePaymentReceiptsTable1795900002000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {

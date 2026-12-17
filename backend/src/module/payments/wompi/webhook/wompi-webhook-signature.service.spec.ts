@@ -39,8 +39,14 @@ describe('WompiWebhookSignatureService (BE-WOMPI-22)', () => {
 
   it('rechaza si el rawBody fue alterado por un solo espacio o salto de línea usando la firma original', () => {
     const service = makeService(WompiEnvironment.TEST, sandboxSecret);
-    const originalBody = Buffer.from('{"IdTransaccion":"TX-100","Monto":44.00}', 'utf8');
-    const alteredBody = Buffer.from('{"IdTransaccion": "TX-100","Monto":44.00}', 'utf8');
+    const originalBody = Buffer.from(
+      '{"IdTransaccion":"TX-100","Monto":44.00}',
+      'utf8',
+    );
+    const alteredBody = Buffer.from(
+      '{"IdTransaccion": "TX-100","Monto":44.00}',
+      'utf8',
+    );
     const validHash = crypto
       .createHmac('sha256', sandboxSecret)
       .update(originalBody)

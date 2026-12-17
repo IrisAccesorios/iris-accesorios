@@ -2,7 +2,6 @@ import { getMetadataArgsStorage, QueryRunner } from 'typeorm';
 import { PaymentWebhookEvent } from '../../module/payments/entities/payment-webhook-event.entity';
 import { CreatePaymentWebhookEventsTable1795900003000 } from '../migrations/1795900003000-CreatePaymentWebhookEventsTable';
 
-// eslint-disable-next-line @typescript-eslint/no-require-imports
 const migrationSafety = require('../../../scripts/migration-safety.cjs');
 
 describe('CreatePaymentWebhookEventsTable1795900003000 (BE-WOMPI-09)', () => {

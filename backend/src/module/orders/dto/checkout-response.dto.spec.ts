@@ -153,7 +153,9 @@ describe('CheckoutResponseDto (BE-WOMPI-19)', () => {
       CHECKOUT_WOMPI_ACTIVE_REGISTERED_FIXTURE.data.guestOrderAccessToken,
     ).toBeUndefined();
 
-    expect(CHECKOUT_WOMPI_PENDING_SYNC_GUEST_FIXTURE.data.paymentUrl).toBeNull();
+    expect(
+      CHECKOUT_WOMPI_PENDING_SYNC_GUEST_FIXTURE.data.paymentUrl,
+    ).toBeNull();
     expect(
       CHECKOUT_WOMPI_PENDING_SYNC_GUEST_FIXTURE.data.pendingExternalSync,
     ).toBe(true);

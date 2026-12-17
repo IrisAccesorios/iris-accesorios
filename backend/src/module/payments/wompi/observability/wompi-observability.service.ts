@@ -242,7 +242,8 @@ export class WompiObservabilityService {
 
     if (
       failedReceipts.length > 0 ||
-      (pendingReceipts.length > 0 && oldestPendingReceiptAgeMs >= receiptThreshold)
+      (pendingReceipts.length > 0 &&
+        oldestPendingReceiptAgeMs >= receiptThreshold)
     ) {
       const code = '[ALERT_RECEIPT_RECOVERY_NEEDED]';
       alerts.push(code);

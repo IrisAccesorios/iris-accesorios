@@ -13,7 +13,9 @@ import { NotificationEntity } from '../entities/notification.entity';
 
 describe('Transactional Batch Mark As Read (PATCH /read) Unit Tests', () => {
   let service: NotificationsService;
-  let mockNotificationsRepository: jest.Mocked<Partial<NotificationsRepository>>;
+  let mockNotificationsRepository: jest.Mocked<
+    Partial<NotificationsRepository>
+  >;
 
   const userAId = '550e8400-e29b-41d4-a716-446655440001';
   const userBId = '550e8400-e29b-41d4-a716-446655440002';
@@ -225,7 +227,9 @@ describe('Transactional Batch Mark As Read (PATCH /read) Unit Tests', () => {
         });
       }
 
-      const dto = plainToInstance(MarkNotificationsAsReadDto, { notificationIds: batch100Ids });
+      const dto = plainToInstance(MarkNotificationsAsReadDto, {
+        notificationIds: batch100Ids,
+      });
       const errors = await validate(dto);
       expect(errors.length).toBe(0); // DTO validation passes for exactly 100 elements
 
@@ -242,7 +246,9 @@ describe('Transactional Batch Mark As Read (PATCH /read) Unit Tests', () => {
         batch101Ids.push(id);
       }
 
-      const dto = plainToInstance(MarkNotificationsAsReadDto, { notificationIds: batch101Ids });
+      const dto = plainToInstance(MarkNotificationsAsReadDto, {
+        notificationIds: batch101Ids,
+      });
       const errors = await validate(dto);
 
       expect(errors.length).toBeGreaterThan(0);
@@ -283,7 +289,8 @@ describe('Transactional Batch Mark As Read (PATCH /read) Unit Tests', () => {
     });
 
     it('3. Verificación post-rollback de unread count: count remains unchanged after transaction failure', async () => {
-      const initialCount = (await service.getUnreadCount(userAId)).data.unreadCount;
+      const initialCount = (await service.getUnreadCount(userAId)).data
+        .unreadCount;
       expect(initialCount).toBe(2);
 
       const dto: MarkNotificationsAsReadDto = {
@@ -294,7 +301,8 @@ describe('Transactional Batch Mark As Read (PATCH /read) Unit Tests', () => {
         NotFoundException,
       );
 
-      const countAfterRollback = (await service.getUnreadCount(userAId)).data.unreadCount;
+      const countAfterRollback = (await service.getUnreadCount(userAId)).data
+        .unreadCount;
       expect(countAfterRollback).toBe(initialCount);
     });
   });

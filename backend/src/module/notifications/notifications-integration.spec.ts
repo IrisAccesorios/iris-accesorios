@@ -15,7 +15,10 @@ class ConsumerModuleOrdersService {
     private readonly notificationPublisher: NotificationPublisher,
   ) {}
 
-  async dispatchOrder(orderId: string, userId: string): Promise<NotificationResponseDto> {
+  async dispatchOrder(
+    orderId: string,
+    userId: string,
+  ): Promise<NotificationResponseDto> {
     return await this.notificationPublisher.publish({
       userId,
       module: 'ORDERS',
@@ -64,7 +67,9 @@ describe('Consumer Module Integration Test (DI NotificationPublisher)', () => {
       ],
     }).compile();
 
-    ordersService = moduleRef.get<ConsumerModuleOrdersService>(ConsumerModuleOrdersService);
+    ordersService = moduleRef.get<ConsumerModuleOrdersService>(
+      ConsumerModuleOrdersService,
+    );
   });
 
   it('Consumer module should inject NOTIFICATION_PUBLISHER and publish notification without direct DB dependency', async () => {

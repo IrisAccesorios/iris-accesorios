@@ -24,7 +24,10 @@ import { PermissionsController } from '../../permissions/permissions.controller'
 import { AdminContentController } from '../../content-manager/controllers/admin-content.controller';
 import { HeroBannerAdminController } from '../../content-manager/controllers/hero-banner-admin.controller';
 import { ModuleCode } from '../../users/enums/module-code.enum';
-import { PERMISSIONS_KEY, REQUIRE_ANY_PERMISSION_KEY } from '../decorators/permissions.decorator';
+import {
+  PERMISSIONS_KEY,
+  REQUIRE_ANY_PERMISSION_KEY,
+} from '../decorators/permissions.decorator';
 import { ROLES_KEY } from '../decorators/roles.decorator';
 import { CustomerJwtAuthGuard } from '../../customers/guards/customer-jwt-auth.guard';
 
@@ -43,21 +46,33 @@ describe('Auditoría y Cobertura de Controladores en los 11 Módulos (BE-EQP02-0
 
   const createMockContext = (
     user?: any,
-    handlerMetadata?: { permissions?: string[]; anyPermissions?: string[]; roles?: string[] },
-    classMetadata?: { permissions?: string[]; anyPermissions?: string[]; roles?: string[] },
+    handlerMetadata?: {
+      permissions?: string[];
+      anyPermissions?: string[];
+      roles?: string[];
+    },
+    classMetadata?: {
+      permissions?: string[];
+      anyPermissions?: string[];
+      roles?: string[];
+    },
   ): ExecutionContext => {
-    jest.spyOn(reflector, 'getAllAndOverride').mockImplementation((key: string) => {
-      if (key === PERMISSIONS_KEY) {
-        return handlerMetadata?.permissions ?? classMetadata?.permissions;
-      }
-      if (key === REQUIRE_ANY_PERMISSION_KEY) {
-        return handlerMetadata?.anyPermissions ?? classMetadata?.anyPermissions;
-      }
-      if (key === ROLES_KEY) {
-        return handlerMetadata?.roles ?? classMetadata?.roles;
-      }
-      return undefined;
-    });
+    jest
+      .spyOn(reflector, 'getAllAndOverride')
+      .mockImplementation((key: string) => {
+        if (key === PERMISSIONS_KEY) {
+          return handlerMetadata?.permissions ?? classMetadata?.permissions;
+        }
+        if (key === REQUIRE_ANY_PERMISSION_KEY) {
+          return (
+            handlerMetadata?.anyPermissions ?? classMetadata?.anyPermissions
+          );
+        }
+        if (key === ROLES_KEY) {
+          return handlerMetadata?.roles ?? classMetadata?.roles;
+        }
+        return undefined;
+      });
 
     return {
       getHandler: () => ({}),
@@ -91,7 +106,8 @@ describe('Auditoría y Cobertura de Controladores en los 11 Módulos (BE-EQP02-0
 
     it('todos los controladores administrativos poseen guard de autenticación y permisos configurado', () => {
       for (const ctrl of adminControllers) {
-        const classGuards = reflector.get<any[]>('__guards__', ctrl.target) || [];
+        const classGuards =
+          reflector.get<any[]>('__guards__', ctrl.target) || [];
         const hasGuardOnClass = classGuards.length > 0;
 
         // Si el guard no está en la clase, cada método debe tener guards aplicados
@@ -101,8 +117,10 @@ describe('Auditoría y Cobertura de Controladores en los 11 Módulos (BE-EQP02-0
         );
 
         for (const method of methodNames) {
-          const methodGuards = reflector.get<any[]>('__guards__', prototype[method]) || [];
-          const protectedByClassOrMethod = hasGuardOnClass || methodGuards.length > 0;
+          const methodGuards =
+            reflector.get<any[]>('__guards__', prototype[method]) || [];
+          const protectedByClassOrMethod =
+            hasGuardOnClass || methodGuards.length > 0;
           expect(protectedByClassOrMethod).toBe(true);
         }
       }
@@ -155,14 +173,20 @@ describe('Auditoría y Cobertura de Controladores en los 11 Módulos (BE-EQP02-0
         userId: 'u-suppliers',
         roles: ['EMPLEADO'],
         modulePermissions: [ModuleCode.SUPPLIERS],
-        permissions: Array.from(authService.resolvePermissions(['EMPLEADO'], [ModuleCode.SUPPLIERS])),
+        permissions: Array.from(
+          authService.resolvePermissions(['EMPLEADO'], [ModuleCode.SUPPLIERS]),
+        ),
       };
 
       // Acceso concedido a proveedores
-      const ctxSuppliers = createMockContext(suppliersUser, { permissions: ['suppliers:read'] });
+      const ctxSuppliers = createMockContext(suppliersUser, {
+        permissions: ['suppliers:read'],
+      });
       expect(await permissionsGuard.canActivate(ctxSuppliers)).toBe(true);
 
-      const ctxSuppliersCreate = createMockContext(suppliersUser, { permissions: ['suppliers:create'] });
+      const ctxSuppliersCreate = createMockContext(suppliersUser, {
+        permissions: ['suppliers:create'],
+      });
       expect(await permissionsGuard.canActivate(ctxSuppliersCreate)).toBe(true);
 
       // Bloqueo 403 en los otros 10 módulos
@@ -181,7 +205,9 @@ describe('Auditoría y Cobertura de Controladores en los 11 Módulos (BE-EQP02-0
 
       for (const reqPerm of forbiddenEndpoints) {
         const ctx = createMockContext(suppliersUser, { permissions: reqPerm });
-        await expect(permissionsGuard.canActivate(ctx)).rejects.toThrow(ForbiddenException);
+        await expect(permissionsGuard.canActivate(ctx)).rejects.toThrow(
+          ForbiddenException,
+        );
       }
     });
 
@@ -190,17 +216,29 @@ describe('Auditoría y Cobertura de Controladores en los 11 Módulos (BE-EQP02-0
         userId: 'u-dash',
         roles: ['EMPLEADO'],
         modulePermissions: [ModuleCode.DASHBOARD],
-        permissions: Array.from(authService.resolvePermissions(['EMPLEADO'], [ModuleCode.DASHBOARD])),
+        permissions: Array.from(
+          authService.resolvePermissions(['EMPLEADO'], [ModuleCode.DASHBOARD]),
+        ),
       };
 
-      const ctxDash = createMockContext(dashboardUser, { permissions: ['dashboard:read'] });
+      const ctxDash = createMockContext(dashboardUser, {
+        permissions: ['dashboard:read'],
+      });
       expect(await permissionsGuard.canActivate(ctxDash)).toBe(true);
 
-      const ctxInv = createMockContext(dashboardUser, { permissions: ['inventory:read'] });
-      await expect(permissionsGuard.canActivate(ctxInv)).rejects.toThrow(ForbiddenException);
+      const ctxInv = createMockContext(dashboardUser, {
+        permissions: ['inventory:read'],
+      });
+      await expect(permissionsGuard.canActivate(ctxInv)).rejects.toThrow(
+        ForbiddenException,
+      );
 
-      const ctxPurchases = createMockContext(dashboardUser, { permissions: ['purchases:read'] });
-      await expect(permissionsGuard.canActivate(ctxPurchases)).rejects.toThrow(ForbiddenException);
+      const ctxPurchases = createMockContext(dashboardUser, {
+        permissions: ['purchases:read'],
+      });
+      await expect(permissionsGuard.canActivate(ctxPurchases)).rejects.toThrow(
+        ForbiddenException,
+      );
     });
   });
 
@@ -210,31 +248,45 @@ describe('Auditoría y Cobertura de Controladores en los 11 Módulos (BE-EQP02-0
         userId: 'u-pos',
         roles: ['VENDEDOR'],
         modulePermissions: [ModuleCode.POS],
-        permissions: Array.from(authService.resolvePermissions(['VENDEDOR'], [ModuleCode.POS])),
+        permissions: Array.from(
+          authService.resolvePermissions(['VENDEDOR'], [ModuleCode.POS]),
+        ),
       };
 
       const salesUser = {
         userId: 'u-sales',
         roles: ['VENDEDOR'],
         modulePermissions: [ModuleCode.SALES],
-        permissions: Array.from(authService.resolvePermissions(['VENDEDOR'], [ModuleCode.SALES])),
+        permissions: Array.from(
+          authService.resolvePermissions(['VENDEDOR'], [ModuleCode.SALES]),
+        ),
       };
 
       // Endpoint compartido POS / Ventas con RequireAnyPermission('sales:create', 'pos:checkout')
-      const ctxPos = createMockContext(posUser, { anyPermissions: ['sales:create', 'pos:checkout'] });
+      const ctxPos = createMockContext(posUser, {
+        anyPermissions: ['sales:create', 'pos:checkout'],
+      });
       expect(await permissionsGuard.canActivate(ctxPos)).toBe(true);
 
-      const ctxSales = createMockContext(salesUser, { anyPermissions: ['sales:create', 'pos:checkout'] });
+      const ctxSales = createMockContext(salesUser, {
+        anyPermissions: ['sales:create', 'pos:checkout'],
+      });
       expect(await permissionsGuard.canActivate(ctxSales)).toBe(true);
 
       const otherUser = {
         userId: 'u-other',
         roles: ['EMPLEADO'],
         modulePermissions: [ModuleCode.INVENTORY],
-        permissions: Array.from(authService.resolvePermissions(['EMPLEADO'], [ModuleCode.INVENTORY])),
+        permissions: Array.from(
+          authService.resolvePermissions(['EMPLEADO'], [ModuleCode.INVENTORY]),
+        ),
       };
-      const ctxOther = createMockContext(otherUser, { anyPermissions: ['sales:create', 'pos:checkout'] });
-      await expect(permissionsGuard.canActivate(ctxOther)).rejects.toThrow(ForbiddenException);
+      const ctxOther = createMockContext(otherUser, {
+        anyPermissions: ['sales:create', 'pos:checkout'],
+      });
+      await expect(permissionsGuard.canActivate(ctxOther)).rejects.toThrow(
+        ForbiddenException,
+      );
     });
 
     it('bloquea con 403 a usuarios con ventas/pos que intenten ejecutar reembolsos financieros sensibles', () => {
@@ -245,8 +297,12 @@ describe('Auditoría y Cobertura de Controladores en los 11 Módulos (BE-EQP02-0
         modulePermissions: [ModuleCode.POS, ModuleCode.SALES],
       };
 
-      const ctxRefund = createMockContext(posOperator, { roles: ['ADMIN', 'SUPERADMIN'] });
-      expect(() => rolesGuard.canActivate(ctxRefund)).toThrow(ForbiddenException);
+      const ctxRefund = createMockContext(posOperator, {
+        roles: ['ADMIN', 'SUPERADMIN'],
+      });
+      expect(() => rolesGuard.canActivate(ctxRefund)).toThrow(
+        ForbiddenException,
+      );
     });
 
     it('concede acceso total irrestricto a ADMIN y SUPERADMIN en cualquier endpoint', async () => {
@@ -257,39 +313,67 @@ describe('Auditoría y Cobertura de Controladores en los 11 Módulos (BE-EQP02-0
         permissions: [],
       };
 
-      const ctxSensitive = createMockContext(admin, { roles: ['ADMIN', 'SUPERADMIN'] });
+      const ctxSensitive = createMockContext(admin, {
+        roles: ['ADMIN', 'SUPERADMIN'],
+      });
       expect(rolesGuard.canActivate(ctxSensitive)).toBe(true);
 
-      const ctxDashboard = createMockContext(admin, { permissions: ['dashboard:read'] });
+      const ctxDashboard = createMockContext(admin, {
+        permissions: ['dashboard:read'],
+      });
       expect(await permissionsGuard.canActivate(ctxDashboard)).toBe(true);
 
-      const ctxInventory = createMockContext(admin, { permissions: ['inventory:adjust'] });
+      const ctxInventory = createMockContext(admin, {
+        permissions: ['inventory:adjust'],
+      });
       expect(await permissionsGuard.canActivate(ctxInventory)).toBe(true);
     });
   });
 
   describe('4. No Regresión en Rutas de Ecommerce y Catálogos Públicos', () => {
     it('las rutas /customers/me/* conservan CustomerJwtAuthGuard y no exigen permisos administrativos', () => {
-      const meGuards = reflector.get<any[]>('__guards__', CustomersController.prototype.getMyProfile);
+      const meGuards = reflector.get<any[]>(
+        '__guards__',
+        CustomersController.prototype.getMyProfile,
+      );
       expect(meGuards).toBeDefined();
-      expect(meGuards.some((g: any) => g === CustomerJwtAuthGuard || g.name === 'CustomerJwtAuthGuard')).toBe(true);
+      expect(
+        meGuards.some(
+          (g: any) =>
+            g === CustomerJwtAuthGuard || g.name === 'CustomerJwtAuthGuard',
+        ),
+      ).toBe(true);
 
-      const mePerms = reflector.get<string[]>(PERMISSIONS_KEY, CustomersController.prototype.getMyProfile);
+      const mePerms = reflector.get<string[]>(
+        PERMISSIONS_KEY,
+        CustomersController.prototype.getMyProfile,
+      );
       expect(mePerms).toBeUndefined();
     });
 
     it('las rutas públicas de sucursales no exigen guard de autenticación', () => {
-      const classGuards = reflector.get<any[]>('__guards__', BranchesController) || [];
-      const methodGuards = reflector.get<any[]>('__guards__', BranchesController.prototype.findAll) || [];
+      const classGuards =
+        reflector.get<any[]>('__guards__', BranchesController) || [];
+      const methodGuards =
+        reflector.get<any[]>(
+          '__guards__',
+          BranchesController.prototype.findAll,
+        ) || [];
       expect(classGuards.length).toBe(0);
       expect(methodGuards.length).toBe(0);
     });
 
     it('las rutas públicas de catálogo de productos no exigen permisos de administrador', () => {
-      const publicFindAllPerms = reflector.get<string[]>(PERMISSIONS_KEY, ProductsController.prototype.findAll);
+      const publicFindAllPerms = reflector.get<string[]>(
+        PERMISSIONS_KEY,
+        ProductsController.prototype.findAll,
+      );
       expect(publicFindAllPerms).toBeUndefined();
 
-      const publicFindOnePerms = reflector.get<string[]>(PERMISSIONS_KEY, ProductsController.prototype.findOne);
+      const publicFindOnePerms = reflector.get<string[]>(
+        PERMISSIONS_KEY,
+        ProductsController.prototype.findOne,
+      );
       expect(publicFindOnePerms).toBeUndefined();
     });
   });

@@ -167,11 +167,7 @@ describe('OrdersController', () => {
       };
       ordersService.updateStatus.mockResolvedValue(mockOrder);
 
-      const result = await controller.updateStatus(
-        'order-99',
-        updateDto,
-        req,
-      );
+      const result = await controller.updateStatus('order-99', updateDto, req);
       expect(ordersService.updateStatus).toHaveBeenCalledWith(
         'order-99',
         updateDto,
@@ -286,7 +282,11 @@ describe('OrdersController', () => {
       );
 
       await expect(
-        controller.findOneByOrderNumber('A7K29P4Q', { user: undefined }, 'wrong-token'),
+        controller.findOneByOrderNumber(
+          'A7K29P4Q',
+          { user: undefined },
+          'wrong-token',
+        ),
       ).rejects.toMatchObject({
         response: expect.objectContaining({ code: 'ORDER_FORBIDDEN' }),
       });

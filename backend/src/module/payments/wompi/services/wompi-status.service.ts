@@ -75,10 +75,10 @@ export class WompiStatusService {
   public verifyRedirectSignatureOrThrow(params: WompiRedirectParams): boolean {
     const hasAnyRedirectParam = Boolean(
       params.identificadorEnlaceComercio ||
-        params.idTransaccion ||
-        params.idEnlace ||
-        params.monto ||
-        params.hash,
+      params.idTransaccion ||
+      params.idEnlace ||
+      params.monto ||
+      params.hash,
     );
     if (!hasAnyRedirectParam) {
       return false;
@@ -90,7 +90,13 @@ export class WompiStatusService {
     const monto = params.monto?.trim() ?? '';
     const receivedHex = params.hash?.trim() ?? '';
 
-    if (!ref || !txId || !linkId || !monto || !SHA256_HEX_REGEX.test(receivedHex)) {
+    if (
+      !ref ||
+      !txId ||
+      !linkId ||
+      !monto ||
+      !SHA256_HEX_REGEX.test(receivedHex)
+    ) {
       throw new UnauthorizedException({
         code: 'INVALID_WOMPI_REDIRECT_SIGNATURE',
         message: 'Parámetros o firma hash de redirección Wompi inválidos.',

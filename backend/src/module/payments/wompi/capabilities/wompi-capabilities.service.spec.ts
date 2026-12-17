@@ -97,7 +97,15 @@ describe('WompiCapabilitiesService (BE-WOMPI-05)', () => {
               createQueryRunner: jest.fn(),
             },
           },
-          { provide: NeonStorageService, useValue: { upload: jest.fn(), getObject: jest.fn(), headObject: jest.fn(), getSignedDownloadUrl: jest.fn() } },
+          {
+            provide: NeonStorageService,
+            useValue: {
+              upload: jest.fn(),
+              getObject: jest.fn(),
+              headObject: jest.fn(),
+              getSignedDownloadUrl: jest.fn(),
+            },
+          },
         ],
         exports: [DataSource, NeonStorageService],
       })
@@ -198,7 +206,8 @@ describe('WompiCapabilitiesService (BE-WOMPI-05)', () => {
           WOMPI_ENV: 'production',
           WOMPI_CLIENT_ID: 'prod_client_id_iris',
           WOMPI_CLIENT_SECRET: 'prod_secret_iris_12345',
-          WOMPI_WEBHOOK_URL: 'https://api.iris.sv/api/v1/payments/wompi/webhook',
+          WOMPI_WEBHOOK_URL:
+            'https://api.iris.sv/api/v1/payments/wompi/webhook',
           WOMPI_REDIRECT_URL: 'https://iris.sv/checkout/resultado',
           WOMPI_RETURN_URL: 'https://iris.sv/checkout',
         },
@@ -297,9 +306,7 @@ describe('WompiCapabilitiesService (BE-WOMPI-05)', () => {
         WOMPI_ALLOW_QUICKPAY: 'false',
       });
 
-      await expect(
-        service.assertReadyForLinkCreation(),
-      ).rejects.toMatchObject({
+      await expect(service.assertReadyForLinkCreation()).rejects.toMatchObject({
         code: WompiCapabilitiesErrorCode.WOMPI_NO_PAYMENT_METHODS_ENABLED,
       });
     });

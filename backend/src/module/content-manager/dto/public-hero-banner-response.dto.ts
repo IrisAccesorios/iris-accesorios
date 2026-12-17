@@ -4,7 +4,8 @@ import { UrlUtil } from '../../../common/utils/url.util';
 
 export class PublicHeroBannerMediaDto {
   @ApiProperty({
-    description: 'URL pública de CDN para renderizar la imagen en el storefront',
+    description:
+      'URL pública de CDN para renderizar la imagen en el storefront',
     example: 'https://cdn.example.com/content/hero-banners/hero-promo.webp',
   })
   publicUrl!: string;
@@ -61,7 +62,9 @@ export class PublicHeroBannerResponseDto {
   @ApiProperty({ description: 'URL de banner para escritorio' })
   desktopImageUrl!: string;
 
-  @ApiProperty({ description: 'URL móvil; usa imagen de escritorio si no hay variante móvil' })
+  @ApiProperty({
+    description: 'URL móvil; usa imagen de escritorio si no hay variante móvil',
+  })
   mobileImageUrl!: string;
 
   /**
@@ -78,7 +81,8 @@ export class PublicHeroBannerResponseDto {
     const desktopRaw =
       banner.imageAsset?.publicUrl || (banner.imageAsset as any)?.url;
     const mobileRaw =
-      banner.mobileImageAsset?.publicUrl || (banner.mobileImageAsset as any)?.url;
+      banner.mobileImageAsset?.publicUrl ||
+      (banner.mobileImageAsset as any)?.url;
 
     dto.desktopImageUrl = UrlUtil.resolveImageUrl(desktopRaw) ?? '';
     dto.mobileImageUrl =

@@ -80,7 +80,10 @@ export class WompiReceiptWorkerService
   ) {}
 
   onApplicationBootstrap(): void {
-    if (this.outboxService && typeof this.outboxService.registerHandler === 'function') {
+    if (
+      this.outboxService &&
+      typeof this.outboxService.registerHandler === 'function'
+    ) {
       this.outboxService.registerHandler(
         WOMPI_OUTBOX_EVENTS.PAYMENT_WOMPI_APPROVED,
         async (event: OrderOutbox) => {
@@ -138,10 +141,11 @@ export class WompiReceiptWorkerService
   public async ensurePendingReceiptIdempotent(
     payload: PaymentWompiApprovedOutboxPayload,
   ): Promise<PaymentReceipt> {
-    const existing = await this.receiptRepository.findByProviderAndTransactionId(
-      PaymentProvider.WOMPI,
-      payload.transactionId,
-    );
+    const existing =
+      await this.receiptRepository.findByProviderAndTransactionId(
+        PaymentProvider.WOMPI,
+        payload.transactionId,
+      );
     if (existing) {
       return existing;
     }
@@ -160,10 +164,11 @@ export class WompiReceiptWorkerService
       });
     } catch (error) {
       if (error instanceof PaymentReceiptConflictError) {
-        const raced = await this.receiptRepository.findByProviderAndTransactionId(
-          PaymentProvider.WOMPI,
-          payload.transactionId,
-        );
+        const raced =
+          await this.receiptRepository.findByProviderAndTransactionId(
+            PaymentProvider.WOMPI,
+            payload.transactionId,
+          );
         if (raced) return raced;
       }
       throw error;
@@ -372,7 +377,11 @@ export class WompiReceiptWorkerService
         'SELECT pg_try_advisory_lock($1) AS locked',
         [this.hashLockKey(receiptId)],
       );
-      if (Array.isArray(rows) && rows[0] && typeof rows[0].locked === 'boolean') {
+      if (
+        Array.isArray(rows) &&
+        rows[0] &&
+        typeof rows[0].locked === 'boolean'
+      ) {
         return rows[0].locked;
       }
       return true;

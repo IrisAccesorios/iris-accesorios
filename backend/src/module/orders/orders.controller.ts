@@ -232,8 +232,7 @@ export class OrdersController {
   })
   @ApiResponse({
     status: 401,
-    description:
-      'Token de autenticación no provisto o inválido (UNAUTHORIZED)',
+    description: 'Token de autenticación no provisto o inválido (UNAUTHORIZED)',
   })
   @ApiResponse({
     status: 403,
@@ -263,7 +262,8 @@ export class OrdersController {
   @ApiResponse({ status: 404, description: 'Orden no encontrada' })
   @ApiResponse({
     status: 409,
-    description: 'El pedido no puede cancelarse en su estado actual (ORDER_CANNOT_BE_CANCELLED)',
+    description:
+      'El pedido no puede cancelarse en su estado actual (ORDER_CANNOT_BE_CANCELLED)',
   })
   cancelOrder(
     @Param('id') id: string,
@@ -333,7 +333,8 @@ export class OrdersController {
     if (!branchId) {
       throw new BadRequestException({
         code: 'BRANCH_ID_REQUIRED',
-        message: 'El identificador de la nueva sucursal (branchId) es requerido',
+        message:
+          'El identificador de la nueva sucursal (branchId) es requerido',
       });
     }
     return this.ordersService.changePickupBranch(id, branchId, req?.user);
@@ -387,7 +388,8 @@ export class OrdersController {
   @UseGuards(OptionalCustomerJwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({
-    summary: 'Consultar estado y metadatos seguros del comprobante oficial de pago',
+    summary:
+      'Consultar estado y metadatos seguros del comprobante oficial de pago',
     description:
       'Autorizado exclusivamente para el propietario de la orden o comprador invitado con X-Order-Access-Token válido. Nunca expone storageKey ni rutas internas S3.',
   })
@@ -398,10 +400,16 @@ export class OrdersController {
     type: OrderReceiptMetadataDto,
     description: 'Metadatos y estado del comprobante (PENDING, READY, FAILED)',
   })
-  @ApiResponse({ status: 401, description: 'Autenticación o token de invitado requerido/expirado' })
+  @ApiResponse({
+    status: 401,
+    description: 'Autenticación o token de invitado requerido/expirado',
+  })
   @ApiResponse({ status: 403, description: 'Acceso prohibido (anti-IDOR)' })
   @ApiResponse({ status: 404, description: 'Orden no encontrada' })
-  @ApiResponse({ status: 409, description: 'Comprobante no disponible o referencia inconsistente' })
+  @ApiResponse({
+    status: 409,
+    description: 'Comprobante no disponible o referencia inconsistente',
+  })
   async getOrderReceipt(
     @Param('id') id: string,
     @Req() req: any,
@@ -425,10 +433,16 @@ export class OrdersController {
   @ApiParam({ name: 'id', description: 'UUID v4 o orderNumber de la orden' })
   @ApiHeader({ name: 'X-Order-Access-Token', required: false })
   @ApiResponse({ status: 200, description: 'Archivo binario del comprobante' })
-  @ApiResponse({ status: 401, description: 'Autenticación o token de invitado requerido/expirado' })
+  @ApiResponse({
+    status: 401,
+    description: 'Autenticación o token de invitado requerido/expirado',
+  })
   @ApiResponse({ status: 403, description: 'Acceso prohibido (anti-IDOR)' })
   @ApiResponse({ status: 404, description: 'Orden o archivo no encontrado' })
-  @ApiResponse({ status: 409, description: 'Comprobante aún en PENDING o FAILED (RECEIPT_NOT_READY)' })
+  @ApiResponse({
+    status: 409,
+    description: 'Comprobante aún en PENDING o FAILED (RECEIPT_NOT_READY)',
+  })
   async downloadOrderReceipt(
     @Param('id') id: string,
     @Req() req: any,

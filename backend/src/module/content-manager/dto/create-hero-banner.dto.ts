@@ -15,14 +15,18 @@ import { IsValidBannerLink } from '../validators/is-valid-banner-link.validator'
 
 export class CreateHeroBannerDto {
   @ApiPropertyOptional({
-    description: 'UUID del asset multimedia previamente cargado en el CMS (opcional si se adjunta archivo)',
+    description:
+      'UUID del asset multimedia previamente cargado en el CMS (opcional si se adjunta archivo)',
     example: '550e8400-e29b-41d4-a716-446655440000',
   })
   @IsOptional()
   @IsUUID('4', { message: 'imageAssetId debe ser un UUID v4 válido.' })
   imageAssetId?: string;
 
-  @ApiPropertyOptional({ description: 'UUID de imagen móvil preexistente (si no se adjunta mobileFile)' })
+  @ApiPropertyOptional({
+    description:
+      'UUID de imagen móvil preexistente (si no se adjunta mobileFile)',
+  })
   @IsOptional()
   @IsUUID('4')
   mobileImageAssetId?: string;

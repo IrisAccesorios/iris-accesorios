@@ -1,4 +1,8 @@
-import { ForbiddenException, Logger, UnauthorizedException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Logger,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { validate } from 'class-validator';
 import { plainToInstance } from 'class-transformer';
 import * as crypto from 'crypto';
@@ -13,7 +17,10 @@ import { Payment } from '../entities/payment.entity';
 import { PaymentReceipt } from '../entities/payment-receipt.entity';
 import { PaymentReceiptStatus } from '../enums/payment-receipt-status.enum';
 import { WompiEnvironment } from './config/wompi-env.validators';
-import { sanitizeWompiLogPayload, sanitizeWompiLogString } from './http/wompi-log-sanitizer.util';
+import {
+  sanitizeWompiLogPayload,
+  sanitizeWompiLogString,
+} from './http/wompi-log-sanitizer.util';
 import { WompiWebhookController } from './controllers/wompi-webhook.controller';
 import { WompiOrderReceiptService } from './services/wompi-order-receipt.service';
 import { WompiReceiptRetrievalService } from './services/wompi-receipt-retrieval.service';
@@ -27,7 +34,10 @@ describe('BE-WOMPI-35: Pruebas Negativas de Seguridad Integral', () => {
 
   it('bloquea acceso cruzado IDOR entre cuentas autenticadas e invitados en status y receipt', async () => {
     const guestSecretA = 'guest-token-order-A';
-    const guestHashA = crypto.createHash('sha256').update(guestSecretA).digest('hex');
+    const guestHashA = crypto
+      .createHash('sha256')
+      .update(guestSecretA)
+      .digest('hex');
 
     const orderOwnedByA: any = {
       id: 'ord-A',
@@ -48,10 +58,20 @@ describe('BE-WOMPI-35: Pruebas Negativas de Seguridad Integral', () => {
           findOne: jest.fn().mockImplementation(async (cls: any) => {
             if (cls === Order) return ord;
             if (cls === Payment) {
-              return { id: 'pay-1', orderId: ord.id, status: PaymentStatus.APPROVED, amount: '10.00' };
+              return {
+                id: 'pay-1',
+                orderId: ord.id,
+                status: PaymentStatus.APPROVED,
+                amount: '10.00',
+              };
             }
             if (cls === PaymentReceipt) {
-              return { id: 'rec-1', orderId: ord.id, paymentId: 'pay-1', status: PaymentReceiptStatus.READY };
+              return {
+                id: 'rec-1',
+                orderId: ord.id,
+                paymentId: 'pay-1',
+                status: PaymentReceiptStatus.READY,
+              };
             }
             return null;
           }),
@@ -80,7 +100,9 @@ describe('BE-WOMPI-35: Pruebas Negativas de Seguridad Integral', () => {
   it('rechaza URLs SSRF y esquemas http:// en recuperación de comprobantes Wompi', async () => {
     const wompiHttp: any = {
       getComprobanteTransaccion: jest.fn().mockResolvedValue({
-        content: Buffer.from(JSON.stringify({ urlComprobante: 'http://127.0.0.1:8080/internal' })),
+        content: Buffer.from(
+          JSON.stringify({ urlComprobante: 'http://127.0.0.1:8080/internal' }),
+        ),
         contentType: 'application/json',
         byteLength: 50,
       }),
@@ -110,7 +132,10 @@ describe('BE-WOMPI-35: Pruebas Negativas de Seguridad Integral', () => {
     const repo: any = { recordInboundEvent: jest.fn() };
     const controller = new WompiWebhookController(repo, sigService);
 
-    const invalidJsonOrTamperedRaw = Buffer.from('{bad-or-tampered-json', 'utf8');
+    const invalidJsonOrTamperedRaw = Buffer.from(
+      '{bad-or-tampered-json',
+      'utf8',
+    );
     const fakeHash = 'a'.repeat(64);
 
     await expect(
@@ -131,7 +156,11 @@ describe('BE-WOMPI-35: Pruebas Negativas de Seguridad Integral', () => {
     const maliciousPayload: any = {
       source: CheckoutSource.BUY_NOW,
       items: [{ variantId: 'var-1', quantity: 1 }],
-      contact: { fullName: 'Ana', email: 'ana@example.com', phone: '+50370001111' },
+      contact: {
+        fullName: 'Ana',
+        email: 'ana@example.com',
+        phone: '+50370001111',
+      },
       delivery: { deliveryType: DeliveryType.STORE_PICKUP, branchId: 'br-1' },
       paymentMethod: PaymentMethod.WOMPI,
       cardNumber: '4111111111111111',

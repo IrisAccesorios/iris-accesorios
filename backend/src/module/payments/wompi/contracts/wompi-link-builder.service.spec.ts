@@ -27,7 +27,8 @@ describe('WompiLinkBuilderService (BE-WOMPI-17)', () => {
     jest.clearAllMocks();
 
     mockWompiConfig.getIrisUrls.mockReturnValue({
-      webhookUrl: 'https://api.irisaccesorios.test/api/v1/payments/wompi/webhook',
+      webhookUrl:
+        'https://api.irisaccesorios.test/api/v1/payments/wompi/webhook',
       redirectUrl: 'https://shop.irisaccesorios.test/checkout/resultado',
       returnUrl: 'https://shop.irisaccesorios.test/checkout/resultado',
     });
@@ -99,7 +100,11 @@ describe('WompiLinkBuilderService (BE-WOMPI-17)', () => {
   it('rechaza cualquier discrepancia entre Order.totalAmount y Payment.amount o monto menor a $0.01 USD', async () => {
     await expect(
       service.buildCreateLinkRequest({
-        order: { orderNumber: 'ORD-DIFF', totalAmount: '44.00', totalCents: 4400 },
+        order: {
+          orderNumber: 'ORD-DIFF',
+          totalAmount: '44.00',
+          totalCents: 4400,
+        },
         payment: { amount: '43.99', currency: 'USD' },
         paymentAttempt: { merchantReference: 'IRIS-ORD-DIFF-1234', expiresAt },
         now,
@@ -135,13 +140,19 @@ describe('WompiLinkBuilderService (BE-WOMPI-17)', () => {
       now,
     });
 
-    expect(request.nombreProducto).toBe('Compra Iris Accesorios - Orden ORD-999');
+    expect(request.nombreProducto).toBe(
+      'Compra Iris Accesorios - Orden ORD-999',
+    );
     expect(request.nombreProducto).not.toMatch(/@|503|\d{8}-\d/);
   });
 
   it('serializa los 5 booleanos exactos de formaPago y falla seguro si ninguno está activo', async () => {
     mockCapabilitiesService.assertReadyForLinkCreation.mockResolvedValueOnce({
-      merchant: { idAplicativo: 'app-1', nombre: 'Iris', numeroCuentaMasked: null },
+      merchant: {
+        idAplicativo: 'app-1',
+        nombre: 'Iris',
+        numeroCuentaMasked: null,
+      },
       estaProductivo: false,
       formaPago: {
         permitirTarjetaCreditoDebido: false,

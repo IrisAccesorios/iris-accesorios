@@ -1,8 +1,6 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class PartialUniqueCustomerEmailDuiActive1795800000000
-  implements MigrationInterface
-{
+export class PartialUniqueCustomerEmailDuiActive1795800000000 implements MigrationInterface {
   name = 'PartialUniqueCustomerEmailDuiActive1795800000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {

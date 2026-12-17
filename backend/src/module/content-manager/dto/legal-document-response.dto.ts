@@ -21,7 +21,8 @@ export class LegalDocumentResponseDto {
 
   @ApiProperty({
     enum: LegalDocumentStatus,
-    description: 'Estado de publicación del documento legal (DRAFT o PUBLISHED)',
+    description:
+      'Estado de publicación del documento legal (DRAFT o PUBLISHED)',
     example: LegalDocumentStatus.DRAFT,
   })
   status!: LegalDocumentStatus;
@@ -33,7 +34,8 @@ export class LegalDocumentResponseDto {
   draftContent!: Record<string, any>;
 
   @ApiProperty({
-    description: 'Contenido JSON estructurado publicado (null si nunca se ha publicado)',
+    description:
+      'Contenido JSON estructurado publicado (null si nunca se ha publicado)',
     example: null,
     nullable: true,
   })

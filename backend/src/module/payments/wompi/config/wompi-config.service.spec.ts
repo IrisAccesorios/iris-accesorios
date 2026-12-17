@@ -130,7 +130,10 @@ describe('WompiConfigService & Fail-Safe Policy (BE-WOMPI-02)', () => {
         ECOMMERCE_PAY_AT_STORE_ENABLED: 'false',
       });
       const wompiConfig = new WompiConfigService(configService);
-      const policy = new EcommercePaymentMethodPolicy(configService, wompiConfig);
+      const policy = new EcommercePaymentMethodPolicy(
+        configService,
+        wompiConfig,
+      );
 
       expect(policy.isWompiEnabled()).toBe(false);
 
@@ -181,7 +184,10 @@ describe('WompiConfigService & Fail-Safe Policy (BE-WOMPI-02)', () => {
         WOMPI_RETURN_URL: 'http://localhost:5173/checkout',
       });
       const wompiConfig = new WompiConfigService(configService);
-      const policy = new EcommercePaymentMethodPolicy(configService, wompiConfig);
+      const policy = new EcommercePaymentMethodPolicy(
+        configService,
+        wompiConfig,
+      );
 
       expect(
         policy.assertAllowedForNewCheckout(

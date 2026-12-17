@@ -23,7 +23,8 @@ export class SupplierResponseDto {
   contactName?: string | null;
 
   @ApiPropertyOptional({
-    description: 'Teléfono de contacto formateado E.164 para El Salvador (+503)',
+    description:
+      'Teléfono de contacto formateado E.164 para El Salvador (+503)',
     example: '+50375943334',
     nullable: true,
   })

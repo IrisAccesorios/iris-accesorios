@@ -70,7 +70,10 @@ export function computeWompiWebhookDeduplicationKey(
       : Buffer.from(String(input.rawBody), 'utf8');
 
     if (rawBuffer.length > 0) {
-      const digest = crypto.createHash('sha256').update(rawBuffer).digest('hex');
+      const digest = crypto
+        .createHash('sha256')
+        .update(rawBuffer)
+        .digest('hex');
       return `raw:${digest}`;
     }
   }

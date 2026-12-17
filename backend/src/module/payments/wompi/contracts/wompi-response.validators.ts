@@ -21,10 +21,7 @@ function assertPlainObject(
   return payload as Record<string, unknown>;
 }
 
-function assertValidLinkId(
-  value: unknown,
-  context: string,
-): number | string {
+function assertValidLinkId(value: unknown, context: string): number | string {
   if (typeof value === 'number') {
     if (Number.isFinite(value) && value > 0) {
       return value;
@@ -199,7 +196,7 @@ export function validateWompiGetLinkResponse(
       typeof obj.fechaCreacion === 'string' ? obj.fechaCreacion : null,
     formaPago:
       obj.formaPago && typeof obj.formaPago === 'object'
-        ? (obj.formaPago as WompiGetLinkResponse['formaPago'])
+        ? obj.formaPago
         : undefined,
   };
 }
@@ -296,8 +293,7 @@ export function validateWompiTransactionResponse(
         : null,
     idAplicativo:
       typeof obj.idAplicativo === 'string' ? obj.idAplicativo.trim() : null,
-    formaPago:
-      typeof obj.formaPago === 'string' ? obj.formaPago.trim() : null,
+    formaPago: typeof obj.formaPago === 'string' ? obj.formaPago.trim() : null,
     mensajeError:
       typeof obj.mensajeError === 'string' ? obj.mensajeError.trim() : null,
   };
@@ -315,10 +311,7 @@ export function validateWompiAplicativoResponse(
     'aplicaPagoConBitcoin',
     'aplicaPagoConQuickPay',
   ] as const) {
-    if (
-      obj[boolField] !== undefined &&
-      typeof obj[boolField] !== 'boolean'
-    ) {
+    if (obj[boolField] !== undefined && typeof obj[boolField] !== 'boolean') {
       throw new WompiApiError(
         WompiApiErrorCode.WOMPI_INVALID_RESPONSE,
         `El campo '${boolField}' de GET /Aplicativo en Wompi debe ser booleano.`,
@@ -391,7 +384,9 @@ export function validateWompiAplicativoResponse(
     ...(obj.numeroCuenta !== undefined
       ? {
           numeroCuenta:
-            typeof obj.numeroCuenta === 'string' ? obj.numeroCuenta.trim() : null,
+            typeof obj.numeroCuenta === 'string'
+              ? obj.numeroCuenta.trim()
+              : null,
         }
       : {}),
     ...(obj.nombre !== undefined

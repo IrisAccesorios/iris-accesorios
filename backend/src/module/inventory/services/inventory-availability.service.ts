@@ -126,7 +126,9 @@ export class InventoryAvailabilityService {
 
     // 1. Validación de identificadores
     if (!productId || !isUUID(productId)) {
-      throw new BadRequestException('El productId proporcionado no es un UUID válido');
+      throw new BadRequestException(
+        'El productId proporcionado no es un UUID válido',
+      );
     }
     if (!variantId || !isUUID(variantId)) {
       throw new UnprocessableEntityException(
@@ -134,7 +136,9 @@ export class InventoryAvailabilityService {
       );
     }
     if (branchId && !isUUID(branchId)) {
-      throw new BadRequestException('El branchId proporcionado no es un UUID válido');
+      throw new BadRequestException(
+        'El branchId proporcionado no es un UUID válido',
+      );
     }
 
     const em = manager ?? this.dataSource.manager;
@@ -160,7 +164,8 @@ export class InventoryAvailabilityService {
     if (!product || product.deletedAt !== null) {
       throw new UnprocessableEntityException({
         code: 'PRODUCT_DELETED_OR_INACTIVE',
-        message: 'El producto asociado a la variante ha sido eliminado lógicamente',
+        message:
+          'El producto asociado a la variante ha sido eliminado lógicamente',
         details: { productId, variantId },
       });
     }
@@ -168,7 +173,8 @@ export class InventoryAvailabilityService {
     if (product.status !== ProductStatus.ACTIVE) {
       throw new UnprocessableEntityException({
         code: 'PRODUCT_NOT_ACTIVE',
-        message: 'El producto asociado a la variante no se encuentra en estado ACTIVE',
+        message:
+          'El producto asociado a la variante no se encuentra en estado ACTIVE',
         details: { productId, variantId, status: product.status },
       });
     }
@@ -179,7 +185,9 @@ export class InventoryAvailabilityService {
       const lockedDetail = await em
         .createQueryBuilder(InventoryDetail, 'd')
         .setLock('pessimistic_write')
-        .where('d.id = :detailId', { detailId: variantConfig.inventoryDetailId })
+        .where('d.id = :detailId', {
+          detailId: variantConfig.inventoryDetailId,
+        })
         .getOne();
 
       if (!lockedDetail) {
@@ -193,7 +201,8 @@ export class InventoryAvailabilityService {
     if (!detail) {
       throw new UnprocessableEntityException({
         code: 'INVENTORY_DETAIL_MISSING',
-        message: 'La variante no tiene asignado un registro de inventario físico válido',
+        message:
+          'La variante no tiene asignado un registro de inventario físico válido',
         details: { variantId },
       });
     }
@@ -238,9 +247,12 @@ export class InventoryAvailabilityService {
       .andWhere('res.expiresAt > :now', { now });
 
     if (branchId) {
-      reservationQb.andWhere('(res.branchId = :branchId OR res.branchId IS NULL)', {
-        branchId,
-      });
+      reservationQb.andWhere(
+        '(res.branchId = :branchId OR res.branchId IS NULL)',
+        {
+          branchId,
+        },
+      );
     }
 
     const rawReservations = await reservationQb.getRawOne();
@@ -436,11 +448,14 @@ export class InventoryAvailabilityService {
     dto: CreateStockReservationDto,
     manager?: EntityManager,
   ): Promise<InventoryReservation> {
-    const { orderId, orderItemId, productId, quantity, expiresAt, branchId } = dto;
+    const { orderId, orderItemId, productId, quantity, expiresAt, branchId } =
+      dto;
     const variantId = dto.productVariantId || dto.variantId;
 
     if (!quantity || quantity <= 0) {
-      throw new BadRequestException('La cantidad a reservar debe ser un entero positivo');
+      throw new BadRequestException(
+        'La cantidad a reservar debe ser un entero positivo',
+      );
     }
     if (!orderId || !isUUID(orderId)) {
       throw new BadRequestException('El orderId debe ser un UUID v4 válido');
@@ -523,7 +538,9 @@ export class InventoryAvailabilityService {
       // 5. Adquirir bloqueo pesimista ordenado sobre la tabla padre inventories y sincronizar contador
       let parentInventory: Inventory | null = null;
       try {
-        const invQb = tx.createQueryBuilder ? tx.createQueryBuilder(Inventory, 'inv') : null;
+        const invQb = tx.createQueryBuilder
+          ? tx.createQueryBuilder(Inventory, 'inv')
+          : null;
         if (invQb && typeof invQb.setLock === 'function') {
           parentInventory = await invQb
             .setLock('pessimistic_write')
@@ -851,11 +868,14 @@ export class InventoryAvailabilityService {
   }): Promise<ReservationExpirationResult> {
     const startTime = Date.now();
     const effectiveNow = options?.now ?? new Date();
-    const batchSize = options?.batchSize ?? RESERVATION_CONFIG.DEFAULT_BATCH_SIZE;
+    const batchSize =
+      options?.batchSize ?? RESERVATION_CONFIG.DEFAULT_BATCH_SIZE;
 
     const eventsToPublish: InventoryAvailabilityUpdatedEvent[] = [];
 
-    const runInTransaction = async (tx: EntityManager): Promise<ReservationExpirationResult> => {
+    const runInTransaction = async (
+      tx: EntityManager,
+    ): Promise<ReservationExpirationResult> => {
       // 1. Consulta por lotes con SELECT FOR UPDATE SKIP LOCKED
       const qb = tx
         .createQueryBuilder(InventoryReservation, 'res')
@@ -1235,4 +1255,3 @@ export class InventoryAvailabilityService {
 
 export const calculateAvailabilityStatus =
   InventoryAvailabilityService.calculateAvailabilityStatus;
-
