@@ -323,7 +323,7 @@ export default function HomeHero({
                       href={
                         bannerHref
                       }
-                      className="inline-flex h-10 w-fit items-center justify-center rounded bg-brand-primary px-5 text-sm font-semibold text-brand-text-claro transition hover:bg-brand-primary-hover"
+                      className="inline-flex h-9 w-fit items-center justify-center rounded bg-brand-primary/95 px-4 text-xs font-semibold text-brand-text-claro transition hover:bg-brand-primary-hover sm:h-10 sm:px-5 sm:text-sm"
                     >
                       {
                         activeBanner.ctaLabel

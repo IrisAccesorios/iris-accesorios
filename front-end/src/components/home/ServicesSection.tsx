@@ -120,7 +120,7 @@ export default function ServicesSection({
   return (
     <section
       aria-labelledby="home-services-title"
-      className="relative mx-auto flex w-full max-w-[1280px] flex-col justify-center overflow-hidden px-4 py-12 sm:px-6 lg:min-h-[calc(100svh-10rem)] lg:px-8 lg:py-7"
+      className="relative mx-auto flex w-full max-w-[1280px] flex-col justify-center overflow-hidden px-4 py-8 sm:px-6 lg:min-h-[560px] lg:px-8 lg:py-7"
     >
       <DecorativeDots className="right-2 top-20 hidden lg:grid" />
 

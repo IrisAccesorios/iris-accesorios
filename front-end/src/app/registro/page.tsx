@@ -296,7 +296,7 @@ function RegistrationForm({ draft }: { draft?: RegistrationDraft }) {
             </p>
           )}
 
-          <div className="mt-7 flex flex-wrap justify-end gap-3">
+          <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row sm:justify-end">
             <button
               type="button"
               onClick={() => {
@@ -305,7 +305,7 @@ function RegistrationForm({ draft }: { draft?: RegistrationDraft }) {
                 setStep(0);
                 setSubmitError("");
               }}
-              className={`${buttonClass} border border-brand-primary bg-white text-brand-primary hover:bg-brand-primary-soft`}
+              className={`${buttonClass} w-full border border-brand-primary bg-white text-brand-primary hover:bg-brand-primary-soft sm:w-auto`}
             >
               Modificar datos
             </button>
@@ -313,7 +313,7 @@ function RegistrationForm({ draft }: { draft?: RegistrationDraft }) {
               type="button"
               disabled={isSubmitting || !legal.ready}
               onClick={() => void handleSubmit(submitRegistration)()}
-              className={`${buttonClass} bg-brand-primary text-brand-text-claro shadow-sm hover:bg-brand-primary-hover`}
+              className={`${buttonClass} w-full bg-brand-primary text-brand-text-claro shadow-sm hover:bg-brand-primary-hover sm:w-auto`}
             >
               {isSubmitting ? "Creando cuenta..." : "Crear cuenta"}
             </button>

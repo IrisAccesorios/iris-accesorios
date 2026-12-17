@@ -155,7 +155,7 @@ export default function ProductCarousel({
         {products.map((product) => (
           <div
             key={product.id}
-            className="min-w-0 flex-[0_0_min(72vw,14.5rem)] snap-start max-lg:only:mx-auto max-lg:only:snap-center sm:flex-[0_0_14.5rem] lg:flex-[0_0_14rem] xl:flex-[0_0_14.5rem]"
+            className="min-w-0 flex-[0_0_100%] snap-start max-lg:only:mx-auto max-lg:only:snap-center sm:flex-[0_0_14.5rem] lg:flex-[0_0_14rem] xl:flex-[0_0_14.5rem]"
           >
             <ProductCard
               product={product}
