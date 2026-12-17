@@ -427,11 +427,15 @@ export class OrderStateTransitionService {
     }
     const auditReason = evidenceParts.join(' | ');
 
+    const isCustomerActor =
+      actor?.type === 'CUSTOMER' || actor?.role === 'CUSTOMER';
+    const historyChangedById = isCustomerActor ? null : actorId;
+
     const historyEntry = tx.create(OrderStatusHistory, {
       order,
       statusBefore: oldStatus,
       statusAfter: newStatus,
-      changedById: actorId,
+      changedById: historyChangedById,
       notes: maskSensitiveText(auditReason),
       correlationId,
     });

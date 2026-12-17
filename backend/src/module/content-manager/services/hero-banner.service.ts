@@ -141,14 +141,14 @@ export class HeroBannerService {
         }
       }
 
-      ((previousPositionsMap = activeBanners.map((b) => ({
+      previousPositionsMap = activeBanners.map((b) => ({
         id: b.id,
         position: b.position,
-      }))),
-        (newPositionsMap = dto.items.map((i) => ({
-          id: i.id,
-          position: i.position,
-        }))));
+      }));
+      newPositionsMap = dto.items.map((i) => ({
+        id: i.id,
+        position: i.position,
+      }));
 
       for (const item of dto.items) {
         await queryRunner.manager

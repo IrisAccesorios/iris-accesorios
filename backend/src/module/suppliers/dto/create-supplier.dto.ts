@@ -31,6 +31,7 @@ export const SV_PHONE_REGEX = /^(?:\+503[\s-]?)?[267]\d{3}[\s-]?\d{4}$/;
 export const SV_NRC_REGEX = /^(?:\d{1,7}-\d|\d{2,8})$/;
 export const SV_NIT_REGEX =
   /^(?:(?:\d{4}-\d{6}-\d{3}-\d|\d{14})|(?:\d{8}-\d|\d{9}))$/;
+// eslint-disable-next-line no-control-regex
 export const COMMERCIAL_NAME_REGEX = /^[^\u0000-\u001F\u007F]+$/;
 
 export function normalizeSalvadoranPhoneValue(raw: string): string {

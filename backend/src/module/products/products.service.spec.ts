@@ -1977,4 +1977,89 @@ describe('ProductsService', () => {
       );
     });
   });
+
+  describe('FE-04: DISCONTINUED y republicación de inventario', () => {
+    it('al descontinuar un producto via updateStatus debe liberar inventoryId = null', async () => {
+      const productWithInv = {
+        ...mockProduct,
+        id: 'prod-disc-1',
+        status: ProductStatus.ACTIVE,
+        inventoryId: 'inv-uuid-1',
+      };
+      createQueryBuilderMock.getOne.mockResolvedValueOnce(productWithInv);
+      createQueryBuilderMock.getOne.mockResolvedValueOnce({
+        ...productWithInv,
+        status: ProductStatus.DISCONTINUED,
+        inventoryId: null,
+        deletedAt: new Date(),
+      });
+      productRepositoryMock.update.mockResolvedValue({ affected: 1 } as any);
+
+      const res = await service.updateStatus('prod-disc-1', {
+        status: ProductStatus.DISCONTINUED,
+      });
+
+      expect(productRepositoryMock.update).toHaveBeenCalledWith(
+        { id: 'prod-disc-1' },
+        expect.objectContaining({
+          status: ProductStatus.DISCONTINUED,
+          inventoryId: null,
+        }),
+      );
+      expect(res.status).toBe(ProductStatus.DISCONTINUED);
+    });
+
+    it('al crear producto con un inventoryId que tenia un producto DISCONTINUED historico, libera inventoryId del descontinuado y permite republicar sin 409', async () => {
+      const invId = 'inv-repub-1';
+      queryRunnerMock.manager.findOne.mockImplementation(
+        async (entity: any) => {
+          if (entity === Inventory) {
+            return { id: invId, status: InventoryStatus.ACTIVE };
+          }
+          if (entity === InventoryDetail) {
+            return { id: 'det-1', inventoryId: invId, minStock: 1 };
+          }
+          return null;
+        },
+      );
+      queryRunnerMock.manager.find = jest
+        .fn()
+        .mockResolvedValue([{ id: 'det-1', inventoryId: invId, minStock: 1 }]);
+      createQueryBuilderMock.getOne.mockResolvedValue(null);
+      queryRunnerMock.manager.create.mockImplementation(
+        (_e: any, data: any) => ({
+          id: 'new-prod-1',
+          ...data,
+        }),
+      );
+      queryRunnerMock.manager.save.mockImplementation(async (e: any) => ({
+        id: 'new-prod-1',
+        ...e,
+      }));
+      jest.spyOn(service as any, 'findOneEntity').mockResolvedValue({
+        ...mockProduct,
+        id: 'new-prod-1',
+        inventoryId: invId,
+      } as any);
+
+      const created = await service.create({
+        commercialName: 'Republicado',
+        description: 'Desc',
+        salePrice: 20,
+        inventoryId: invId,
+      });
+
+      expect(queryRunnerMock.manager.update).toHaveBeenCalledWith(
+        Product,
+        expect.arrayContaining([
+          expect.objectContaining({
+            inventoryId: invId,
+            status: ProductStatus.DISCONTINUED,
+          }),
+        ]),
+        { inventoryId: null },
+      );
+      expect(created.id).toBe('new-prod-1');
+    });
+  });
 });

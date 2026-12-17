@@ -449,7 +449,7 @@ describe('WompiAuthService (BE-WOMPI-03)', () => {
           attempt += 1;
           if (attempt === 1) {
             expect(rawToken).toBe('tok_1');
-            throw { status: 401 };
+            throw Object.assign(new Error('Unauthorized'), { status: 401 });
           }
           expect(rawToken).toBe('tok_2');
           return 'ok_after_single_refresh';
@@ -461,7 +461,7 @@ describe('WompiAuthService (BE-WOMPI-03)', () => {
 
       // Caso 2: 401 consecutivo debe fallar en el segundo intento sin entrar en bucle infinito
       const consecutiveOp = jest.fn(async () => {
-        throw { status: 401 };
+        throw Object.assign(new Error('Unauthorized'), { status: 401 });
       });
 
       await expect(

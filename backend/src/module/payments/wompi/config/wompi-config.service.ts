@@ -242,11 +242,11 @@ export class WompiConfigService {
 
     const rawMaxInstallments = this.readEnv('WOMPI_MAX_INSTALLMENTS');
     let maxInstallments: number | null = null;
-    if (
-      rawMaxInstallments !== undefined &&
-      rawMaxInstallments !== null &&
-      String(rawMaxInstallments).trim() !== ''
-    ) {
+    const hasMaxInstallments =
+      typeof rawMaxInstallments === 'number' ||
+      (typeof rawMaxInstallments === 'string' &&
+        rawMaxInstallments.trim() !== '');
+    if (hasMaxInstallments) {
       const parsedInstallments = parseStrictEnvInteger(rawMaxInstallments, 0);
       if (
         typeof parsedInstallments !== 'number' ||

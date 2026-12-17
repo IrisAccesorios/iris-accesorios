@@ -111,8 +111,8 @@ export class AdminOrdersController {
   @Permissions('orders:read')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Obtener el detalle de una venta' })
-  findOne(@Param('orderNumber') orderNumber: string) {
-    return this.ordersService.findOneForAdmin(orderNumber);
+  findOne(@Param('orderNumber') orderNumber: string, @Req() req: any) {
+    return this.ordersService.findOneForAdmin(orderNumber, req?.user);
   }
 
   @Get(':identifier/audit-history')

@@ -8,6 +8,8 @@ import { DeliveryType } from '../enums/delivery-type.enum';
 import { Payment } from '../../payments/entities/payment.entity';
 import { Sale } from '../../sales/entities/sale.entity';
 import { Customer } from '../../customers/entities/customer.entity';
+import { Branch } from '../../branches/entities/branch.entity';
+import { User } from '../../users/entities/user.entity';
 import { PosItemType } from '../../sales/enums/pos-item-type.enum';
 import { FindAdminOrdersQueryDto } from '../dto/find-admin-orders-query.dto';
 
@@ -304,5 +306,112 @@ describe('FE-08: Consulta unificada de ventas (Ecommerce + POS) en findAllForAdm
     });
     const invalidErrors = await validate(invalidDto);
     expect(invalidErrors.length).toBeGreaterThan(0);
+  });
+
+  it('findOneForAdmin devuelve detalle unificado completo para una venta POS (Sale + items + pagos + sucursal + cajero)', async () => {
+    const mockSale: any = {
+      id: 'sale-pos-1',
+      saleNumber: 'POS-2026-0001',
+      status: 'COMPLETED',
+      paymentMethod: 'CASH',
+      dteType: '01',
+      subtotal: 20,
+      discountAmount: 0,
+      discountPercentage: 0,
+      taxAmount: 0,
+      totalAmount: 20,
+      branchId: 'branch-1',
+      createdById: 'cashier-1',
+      customerId: 'cust-pos-1',
+      createdAt: new Date('2026-12-01T10:00:00Z'),
+      details: [
+        {
+          id: 'det-1',
+          itemType: PosItemType.PRODUCT,
+          itemName: 'Aretes Sol',
+          sku: 'AR-SOL-1',
+          quantity: 1,
+          unitPrice: 20,
+          subtotal: 20,
+        },
+      ],
+      payments: [
+        {
+          id: 'sp-1',
+          paymentMethod: 'CASH',
+          amount: 20,
+          reference: null,
+          createdAt: new Date('2026-12-01T10:00:00Z'),
+        },
+      ],
+    };
+
+    const saleRepo = {
+      findOne: jest.fn().mockResolvedValue(mockSale),
+    };
+    const branchRepo = {
+      findOne: jest.fn().mockResolvedValue({
+        id: 'branch-1',
+        name: 'Sucursal Central',
+        code: 'CENTRAL',
+      }),
+    };
+    const userRepo = {
+      findOne: jest.fn().mockResolvedValue({
+        id: 'cashier-1',
+        username: 'cajero.1',
+        firstName: 'Carlos',
+        lastName: 'Pérez',
+      }),
+    };
+    const orderRepo: any = {
+      findOne: jest.fn().mockResolvedValue(null),
+      manager: {
+        getRepository: jest.fn((entity: any) => {
+          if (entity === Sale) return saleRepo;
+          if (entity === Branch) return branchRepo;
+          if (entity === User) return userRepo;
+          return { findOne: jest.fn().mockResolvedValue(null) };
+        }),
+      },
+    };
+    const customerRepo: any = {
+      findOne: jest.fn().mockResolvedValue({
+        id: 'cust-pos-1',
+        fullName: 'María López',
+        email: 'maria@test.local',
+        phone: '+50370001111',
+        dui: '01234567-8',
+        createdAt: new Date('2026-01-01T00:00:00Z'),
+      }),
+    };
+
+    const service = new OrdersService(
+      orderRepo,
+      customerRepo,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+    );
+
+    const result = await service.findOneForAdmin('POS-2026-0001');
+
+    expect(result.success).toBe(true);
+    expect(result.data.channel).toBe('POS');
+    expect((result.data as any).saleNumber).toBe('POS-2026-0001');
+    expect((result.data as any).branch).toEqual({
+      id: 'branch-1',
+      name: 'Sucursal Central',
+      code: 'CENTRAL',
+    });
+    expect((result.data as any).cashier).toEqual(
+      expect.objectContaining({ id: 'cashier-1', username: 'cajero.1' }),
+    );
+    expect((result.data as any).buyer.fullName).toBe('María López');
+    expect((result.data as any).payment.payments).toHaveLength(1);
+    expect((result.data as any).details).toHaveLength(1);
   });
 });

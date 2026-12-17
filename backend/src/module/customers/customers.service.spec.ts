@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import {
+  ConflictException,
   NotFoundException,
   UnauthorizedException,
   BadRequestException,
@@ -1108,13 +1109,34 @@ describe('CustomersService - getMyProfile', () => {
         isActive: false,
         deletedAt: new Date(),
       };
-      customerRepository.findOne.mockResolvedValue(softDeletedCust);
+      customerRepository.findOne
+        .mockResolvedValueOnce(softDeletedCust)
+        .mockResolvedValueOnce(null);
       customerRepository.save.mockImplementation(async (cust) => cust);
 
       const restored = await service.restoreCustomer(mockCustomer.id);
 
       expect(customerRepository.restore).toHaveBeenCalledWith(mockCustomer.id);
       expect(restored.isActive).toBe(true);
+    });
+
+    it('08. restoreCustomer: lanza ConflictException (409) si el email o dui ya fue reutilizado por otra cuenta activa', async () => {
+      const softDeletedCust = {
+        ...mockCustomer,
+        isActive: false,
+        deletedAt: new Date(),
+      };
+      customerRepository.findOne
+        .mockResolvedValueOnce(softDeletedCust)
+        .mockResolvedValueOnce({
+          id: 'other-active-cust',
+          email: mockCustomer.email,
+        });
+
+      await expect(service.restoreCustomer(mockCustomer.id)).rejects.toThrow(
+        ConflictException,
+      );
+      expect(customerRepository.restore).not.toHaveBeenCalled();
     });
 
     it('09. restoreCustomer: es idempotente si el cliente ya se encontraba activo', async () => {

@@ -260,7 +260,10 @@ describe('Notifications Security & Multi-Tenant Isolation Tests', () => {
   });
 
   describe('PermissionsGuard Enforcement', () => {
-    function createMockContext(handler: Function, userPayload?: any) {
+    function createMockContext(
+      handler: (...args: any[]) => unknown,
+      userPayload?: any,
+    ) {
       return {
         getHandler: () => handler,
         getClass: () => NotificationsController,

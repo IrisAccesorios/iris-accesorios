@@ -343,15 +343,21 @@ export class ProductsService {
           );
         }
 
-        // Compatibilidad con borrados anteriores: un producto eliminado podía
-        // conservar inventory_id y bloquear la restricción UNIQUE al reutilizar
-        // el inventario. Liberamos únicamente relaciones de filas eliminadas.
+        // Compatibilidad con borrados/descontinuados anteriores: un producto eliminado o
+        // DISCONTINUED podía conservar inventory_id y bloquear la restricción UNIQUE al
+        // republicar el inventario. Liberamos relaciones de filas eliminadas o descontinuadas.
         await queryRunner.manager.update(
           Product,
-          {
-            inventoryId,
-            deletedAt: Not(IsNull()),
-          },
+          [
+            {
+              inventoryId,
+              deletedAt: Not(IsNull()),
+            },
+            {
+              inventoryId,
+              status: ProductStatus.DISCONTINUED,
+            },
+          ],
           {
             inventoryId: null,
           },

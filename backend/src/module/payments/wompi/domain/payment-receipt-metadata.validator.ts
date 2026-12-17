@@ -106,8 +106,13 @@ export function validateReceiptStorageKey(rawKey: string): string {
     );
   }
 
+  const hasControlChars = [...trimmed].some((ch) => {
+    const code = ch.charCodeAt(0);
+    return code <= 0x1f || code === 0x7f;
+  });
   if (
-    /[\\\x00-\x1f\x7f?#]/.test(trimmed) ||
+    hasControlChars ||
+    /[\\?#]/.test(trimmed) ||
     /(X-Amz-Signature|X-Amz-Credential|Signature=|AWSAccessKeyId|Expires=)/i.test(
       trimmed,
     )

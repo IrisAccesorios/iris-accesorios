@@ -71,7 +71,12 @@ function extractSafeString(
     }
     return undefined;
   }
-  const trimmed = value.trim().replace(/[\x00-\x1f\x7f]/g, '');
+  const trimmed = [...value.trim()]
+    .filter((ch) => {
+      const code = ch.charCodeAt(0);
+      return code > 0x1f && code !== 0x7f;
+    })
+    .join('');
   if (!trimmed) return null;
   // Si es UUID estándar, preservar intacto sin someterlo a heurísticas PAN/teléfono.
   if (

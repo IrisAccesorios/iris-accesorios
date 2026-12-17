@@ -712,7 +712,9 @@ export class InventoryAvailabilityService {
               .where('det.id = :id', { id: res.inventoryDetailId })
               .getOne();
           }
-        } catch {}
+        } catch (err) {
+          void err;
+        }
       }
 
       // 3. Decrementar reserva en inventario padre de forma atómica y no negativa (reserved >= 0)

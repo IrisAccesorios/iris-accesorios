@@ -25,11 +25,11 @@ export class IsValidBannerLinkConstraint implements ValidatorConstraintInterface
       return false;
     }
 
-    if (
-      trimmed.includes('..') ||
-      trimmed.includes('\\') ||
-      /[\x00-\x1F\x7F]/.test(trimmed)
-    ) {
+    const hasControlChars = [...trimmed].some((ch) => {
+      const code = ch.charCodeAt(0);
+      return code <= 0x1f || code === 0x7f;
+    });
+    if (trimmed.includes('..') || trimmed.includes('\\') || hasControlChars) {
       return false;
     }
 

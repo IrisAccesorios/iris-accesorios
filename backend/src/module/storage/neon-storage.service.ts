@@ -49,10 +49,15 @@ export class NeonStorageService {
   /** Impide rutas arbitrarias y claves malformadas en URLs externas públicas (/uploads/*). */
   normalizeKey(key: string): string {
     const normalized = key.replace(/^\/+/, '');
+    const hasControlChars = [...normalized].some((ch) => {
+      const code = ch.charCodeAt(0);
+      return code <= 0x1f || code === 0x7f;
+    });
     if (
       !normalized ||
       normalized.length > 1024 ||
-      /[\\\x00-\x1f\x7f?#]/.test(normalized) ||
+      hasControlChars ||
+      /[\\?#]/.test(normalized) ||
       normalized
         .split('/')
         .some((part) => !part || part === '.' || part === '..')
@@ -72,10 +77,15 @@ export class NeonStorageService {
   /** Valida estrictamente rutas del espacio de nombres privado (comprobantes Wompi). */
   normalizePrivateKey(key: string): string {
     const normalized = String(key || '').replace(/^\/+/, '');
+    const hasControlChars = [...normalized].some((ch) => {
+      const code = ch.charCodeAt(0);
+      return code <= 0x1f || code === 0x7f;
+    });
     if (
       !normalized ||
       normalized.length > 512 ||
-      /[\\\x00-\x1f\x7f?#]/.test(normalized) ||
+      hasControlChars ||
+      /[\\?#]/.test(normalized) ||
       normalized
         .split('/')
         .some((part) => !part || part === '.' || part === '..')

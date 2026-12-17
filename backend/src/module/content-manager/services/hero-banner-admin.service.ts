@@ -544,7 +544,7 @@ export class HeroBannerAdminService implements OnModuleInit {
         }
       } catch (cleanupError) {
         this.logger.warn(
-          `Limpieza diferida de imagen móvil ${oldMobileAssetIdCandidate}: ${cleanupError}`,
+          `Limpieza diferida de imagen móvil ${String(oldMobileAssetIdCandidate)}: ${String(cleanupError)}`,
         );
       }
     }
@@ -634,7 +634,7 @@ export class HeroBannerAdminService implements OnModuleInit {
         }
       } catch (cleanupError) {
         this.logger.warn(
-          `Limpieza post-delete del asset ${assetIdCandidate}: ${cleanupError}`,
+          `Limpieza post-delete del asset ${String(assetIdCandidate)}: ${String(cleanupError)}`,
         );
       }
     }
@@ -648,7 +648,7 @@ export class HeroBannerAdminService implements OnModuleInit {
         }
       } catch (cleanupError) {
         this.logger.warn(
-          `Limpieza post-delete del asset móvil ${mobileAssetIdCandidate}: ${cleanupError}`,
+          `Limpieza post-delete del asset móvil ${String(mobileAssetIdCandidate)}: ${String(cleanupError)}`,
         );
       }
     }

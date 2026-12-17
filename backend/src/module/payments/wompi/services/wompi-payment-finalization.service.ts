@@ -229,7 +229,7 @@ export class WompiPaymentFinalizationService implements PaymentFinalizationPort 
     ) {
       throw new WompiDomainException(
         WompiDomainErrorCode.PAYMENT_APPROVAL_EVIDENCE_REQUIRED,
-        `Origen de finalización no autorizado (${evidence.source}). Prohibido finalizar desde redirect o navegador.`,
+        `Origen de finalización no autorizado (${String(evidence.source)}). Prohibido finalizar desde redirect o navegador.`,
       );
     }
 

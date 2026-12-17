@@ -305,15 +305,20 @@ export class OrderCancellationCoordinatorService {
     // 6. Mutación del estado y persistencia del historial con auditoría
     order.status = OrderStatus.CANCELLED;
 
-    const auditReason =
+    const baseReason =
       reason ||
       `Cancelación de pedido ejecutada por ${actorRole} [Estrategia: ${strategy}] [Estado Financiero: ${paymentUpdatedStatus || 'SIN_PAGO'}]`;
+    const auditReason =
+      actorRole === 'CLIENTE' && actorId
+        ? `${baseReason} [actor=CUSTOMER:${actorId}]`
+        : baseReason;
+    const historyChangedById = actorRole === 'CLIENTE' ? null : actorId;
 
     const historyEntry = tx.create(OrderStatusHistory, {
       order,
       statusBefore: oldStatus,
       statusAfter: OrderStatus.CANCELLED,
-      changedById: actorId,
+      changedById: historyChangedById,
       notes: maskSensitiveText(auditReason),
       correlationId: activeCorrelationId,
     });

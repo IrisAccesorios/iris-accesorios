@@ -12,7 +12,7 @@ import {
   forwardRef,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, IsNull, Repository, EntityManager } from 'typeorm';
+import { In, IsNull, Not, Repository, EntityManager } from 'typeorm';
 import * as bcrypt from 'bcrypt';
 import { Response } from 'express';
 import { Customer } from './entities/customer.entity';
@@ -1414,9 +1414,50 @@ export class CustomersService {
       return customer;
     }
 
-    await this.customerRepository.restore(customerId);
-    customer.isActive = true;
-    return await this.customerRepository.save(customer);
+    const conflictWhere: any[] = [];
+    if (customer.email) {
+      conflictWhere.push({
+        id: Not(customerId),
+        email: customer.email.trim().toLowerCase(),
+        deletedAt: IsNull(),
+      });
+    }
+    if (customer.dui) {
+      conflictWhere.push({
+        id: Not(customerId),
+        dui: customer.dui.trim(),
+        deletedAt: IsNull(),
+      });
+    }
+
+    if (conflictWhere.length > 0) {
+      const conflicting = await this.customerRepository.findOne({
+        where: conflictWhere,
+      });
+      if (conflicting) {
+        throw new ConflictException({
+          code: 'CUSTOMER_EMAIL_OR_DUI_ALREADY_IN_USE',
+          message:
+            'No es posible restaurar la cuenta porque el correo electrónico o DUI ya está en uso por otra cuenta activa.',
+        });
+      }
+    }
+
+    try {
+      await this.customerRepository.restore(customerId);
+      customer.deletedAt = null;
+      customer.isActive = true;
+      return await this.customerRepository.save(customer);
+    } catch (error: any) {
+      if (error?.code === '23505') {
+        throw new ConflictException({
+          code: 'CUSTOMER_EMAIL_OR_DUI_ALREADY_IN_USE',
+          message:
+            'No es posible restaurar la cuenta porque el correo electrónico o DUI ya está en uso por otra cuenta activa.',
+        });
+      }
+      throw error;
+    }
   }
 
   async deleteMyAccount(
@@ -1433,13 +1474,6 @@ export class CustomersService {
         message: 'La contraseña actual es obligatoria',
       });
     }
-
-    const nonTerminalOrderStatuses: OrderStatus[] = [
-      OrderStatus.NEW,
-      OrderStatus.PENDING,
-      OrderStatus.ON_ROUTE,
-      OrderStatus.READY_FOR_PICKUP,
-    ];
 
     const outcome = await this.customerRepository.manager.transaction(
       async (manager) => {
@@ -1467,22 +1501,6 @@ export class CustomersService {
           throw new UnauthorizedException({
             code: 'INVALID_PASSWORD',
             message: 'La contraseña actual es incorrecta',
-          });
-        }
-
-        const pendingOrdersCount = await manager.count(Order, {
-          where: {
-            customerId: customer.id,
-            status: In(nonTerminalOrderStatuses),
-          },
-        });
-
-        if (pendingOrdersCount > 0) {
-          throw new ConflictException({
-            code: 'CUSTOMER_HAS_PENDING_ORDERS',
-            message:
-              'No puedes eliminar tu cuenta mientras tengas pedidos pendientes o en curso',
-            details: { pendingOrdersCount },
           });
         }
 

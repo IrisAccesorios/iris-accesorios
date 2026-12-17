@@ -17,6 +17,7 @@ import { Repository, In, EntityManager, IsNull, Brackets } from 'typeorm';
 import * as crypto from 'crypto';
 import { Order } from './entities/order.entity';
 import { Sale } from '../sales/entities/sale.entity';
+import { User } from '../users/entities/user.entity';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { OrderItem } from './entities/order-item.entity';
 import { OrderStatus } from './enums/order-status.enum';
@@ -451,6 +452,7 @@ export class OrdersService {
     const posCustomers = posCustomerIds.length
       ? await this.customerRepository.find({
           where: { id: In(posCustomerIds) },
+          withDeleted: true,
         })
       : [];
     const posCustomerById = new Map(
@@ -503,6 +505,9 @@ export class OrdersService {
             (counts[OrderStatus.PENDING] || 0) +
             (counts[OrderStatus.READY_FOR_PICKUP] || 0),
           onRoute: counts[OrderStatus.ON_ROUTE] || 0,
+          totalSales: total,
+          ecommerceCount: ecommerceTotal,
+          posCount: posTotal,
         },
         meta: {
           page,
@@ -542,10 +547,107 @@ export class OrdersService {
     });
 
     if (!order) {
-      throw new NotFoundException({
-        code: 'ORDER_NOT_FOUND',
-        message: 'El pedido solicitado no existe',
-      });
+      const saleRepo = this.orderRepository.manager?.getRepository(Sale);
+      const saleWhere = this.isValidUuid(identifier)
+        ? [{ saleNumber: identifier }, { id: identifier }]
+        : [{ saleNumber: identifier }];
+
+      const sale =
+        saleRepo && typeof saleRepo.findOne === 'function'
+          ? await saleRepo.findOne({
+              where: saleWhere,
+              relations: ['details', 'payments'],
+            })
+          : null;
+
+      if (!sale) {
+        throw new NotFoundException({
+          code: 'ORDER_NOT_FOUND',
+          message: 'El pedido solicitado no existe',
+        });
+      }
+
+      const posCustomer = sale.customerId
+        ? await this.customerRepository.findOne({
+            where: { id: sale.customerId },
+            withDeleted: true,
+          })
+        : null;
+
+      const branchRepo = this.orderRepository.manager?.getRepository(Branch);
+      const posBranch =
+        sale.branchId && branchRepo && typeof branchRepo.findOne === 'function'
+          ? await branchRepo.findOne({ where: { id: sale.branchId } })
+          : null;
+
+      const userRepo = this.orderRepository.manager?.getRepository(User);
+      const cashier =
+        sale.createdById && userRepo && typeof userRepo.findOne === 'function'
+          ? await userRepo.findOne({
+              where: { id: sale.createdById },
+              withDeleted: true,
+            })
+          : null;
+
+      const unifiedItem = this.mapSaleToUnifiedAdminItem(
+        sale,
+        posCustomer ?? undefined,
+      );
+
+      return {
+        success: true,
+        data: {
+          ...unifiedItem,
+          saleNumber: sale.saleNumber,
+          subtotal:
+            Number(
+              (sale.details || [])
+                .reduce((sum, d) => sum + Number(d.subtotal || 0), 0)
+                .toFixed(2),
+            ) || Number(sale.totalAmount || 0),
+          discountAmount: sale.discountAmount,
+          discountPercentage: sale.discountPercentage,
+          taxAmount: 0,
+          totalAmount: sale.totalAmount,
+          dteType: sale.dteType ?? null,
+          branch: posBranch
+            ? {
+                id: posBranch.id,
+                name: posBranch.name,
+                code: posBranch.code,
+              }
+            : null,
+          cashier: cashier
+            ? {
+                id: cashier.id,
+                username: cashier.username,
+                firstName: cashier.firstName,
+                lastName: cashier.lastName,
+              }
+            : null,
+          buyer: {
+            fullName: posCustomer?.fullName || 'Cliente de mostrador',
+            email: posCustomer?.email || null,
+            phone: posCustomer?.phone || null,
+            dui: posCustomer?.dui || null,
+            registeredAt: posCustomer?.createdAt || null,
+          },
+          payment: {
+            method: sale.paymentMethod || null,
+            status: unifiedItem.paymentStatus,
+            amount: sale.totalAmount,
+            payments: (sale.payments || []).map((p) => ({
+              id: p.id,
+              paymentMethod: p.paymentMethod,
+              amount: p.amount,
+              authorizationCode: (p as any).authorizationCode ?? null,
+              createdAt: p.createdAt,
+            })),
+          },
+          details: sale.details || [],
+          statusHistory: [],
+        },
+      };
     }
 
     const payment = await this.orderRepository.manager
@@ -1051,7 +1153,7 @@ export class OrdersService {
       paymentMethod !== PaymentMethod.PAY_AT_STORE
     ) {
       throw new BadRequestException({
-        message: `El método de pago '${paymentMethod}' no está soportado para nuevas compras en Ecommerce.`,
+        message: `El método de pago '${String(paymentMethod)}' no está soportado para nuevas compras en Ecommerce.`,
         code: 'UNSUPPORTED_ECOMMERCE_PAYMENT_METHOD',
       });
     }
@@ -1529,7 +1631,19 @@ export class OrdersService {
             order.guestOrderAccessTokenHash = null;
             const userObj = await tx.findOne(Customer, {
               where: { id: customerId },
+              withDeleted: true,
+              lock: { mode: 'pessimistic_write' },
             });
+            if (
+              userObj &&
+              (userObj.isActive === false || Boolean(userObj.deletedAt))
+            ) {
+              throw new UnauthorizedException({
+                code: 'ACCOUNT_DISABLED',
+                message:
+                  'La cuenta del cliente se encuentra desactivada o eliminada.',
+              });
+            }
             order.customer = userObj!;
           } else {
             // Generar token de acceso seguro para la orden de invitado (Requerimientos 1 y 2)
@@ -3526,7 +3640,7 @@ export class OrdersService {
       paymentMethod !== PaymentMethod.PAY_AT_STORE
     ) {
       throw new BadRequestException({
-        message: `El método de pago '${paymentMethod}' no está soportado para nuevas compras en Ecommerce.`,
+        message: `El método de pago '${String(paymentMethod)}' no está soportado para nuevas compras en Ecommerce.`,
         code: 'UNSUPPORTED_ECOMMERCE_PAYMENT_METHOD',
       });
     }

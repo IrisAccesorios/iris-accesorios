@@ -398,13 +398,16 @@ describe('FE-06 — Auto-baja de cuenta de cliente Ecommerce', () => {
     expect(sessionsStore.every((s) => s.revokedAt === null)).toBe(true);
   });
 
-  it('rechaza con 409 CUSTOMER_HAS_PENDING_ORDERS si existen pedidos en curso (NEW, PENDING, ON_ROUTE, READY_FOR_PICKUP)', async () => {
+  it('permite la baja lógica (200 OK) aunque existan pedidos activos (NEW, PENDING, ON_ROUTE, READY_FOR_PICKUP) sin cancelarlos', async () => {
     for (const activeStatus of [
       OrderStatus.NEW,
       OrderStatus.PENDING,
       OrderStatus.ON_ROUTE,
       OrderStatus.READY_FOR_PICKUP,
     ]) {
+      customerState.isActive = true;
+      customerState.deletedAt = null;
+      sessionsStore = sessionsStore.map((s) => ({ ...s, revokedAt: null }));
       ordersStore = [
         {
           id: `ord-${activeStatus}`,
@@ -416,12 +419,15 @@ describe('FE-06 — Auto-baja de cuenta de cliente Ecommerce', () => {
       const res = await client()
         .delete('/api/v1/customers/me')
         .send({ currentPassword: rawPassword })
-        .expect(409);
+        .expect(200);
 
-      expect(res.body.code).toBe('CUSTOMER_HAS_PENDING_ORDERS');
-      expect(customerState.isActive).toBe(true);
-      expect(customerState.deletedAt).toBeNull();
-      expect(sessionsStore.every((s) => s.revokedAt === null)).toBe(true);
+      expect(res.body.data?.deletedAt ?? res.body.deletedAt).toBeDefined();
+      expect(customerState.isActive).toBe(false);
+      expect(customerState.deletedAt).toBeInstanceOf(Date);
+      expect(sessionsStore.every((s) => s.revokedAt instanceof Date)).toBe(
+        true,
+      );
+      expect(ordersStore[0].status).toBe(activeStatus);
     }
   });
 

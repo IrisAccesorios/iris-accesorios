@@ -428,12 +428,18 @@ export function validate(config: Record<string, unknown>) {
 
   const rawGrace = config.WOMPI_LINK_GRACE_MINUTES;
   const rawMargin = config.WOMPI_RECONCILIATION_MARGIN_MINUTES;
+  const rawGraceStr =
+    typeof rawGrace === 'string' || typeof rawGrace === 'number'
+      ? String(rawGrace).trim()
+      : '';
+  const rawMarginStr =
+    typeof rawMargin === 'string' || typeof rawMargin === 'number'
+      ? String(rawMargin).trim()
+      : '';
   if (
-    rawGrace !== undefined &&
-    String(rawGrace).trim() !== '' &&
-    rawMargin !== undefined &&
-    String(rawMargin).trim() !== '' &&
-    Number(rawGrace) !== Number(rawMargin)
+    rawGraceStr !== '' &&
+    rawMarginStr !== '' &&
+    Number(rawGraceStr) !== Number(rawMarginStr)
   ) {
     validationMessages.push(
       'WOMPI_LINK_GRACE_MINUTES y WOMPI_RECONCILIATION_MARGIN_MINUTES contienen valores contradictorios',
