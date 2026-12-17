@@ -44,6 +44,7 @@ import { OrderStatusHistorySubscriber } from './subscribers/order-status-history
 import { OrderPricingService } from './services/order-pricing.service';
 import { OrderInventoryCoordinatorService } from './services/order-inventory-coordinator.service';
 import { OrderStateTransitionService } from './services/order-state-transition.service';
+import { WompiWebhookOrderBridgeService } from './services/wompi-webhook-order-bridge.service';
 import { InventoryDetail } from '../inventory/entities/inventory-detail.entity';
 import {
   PAYMENT_FINALIZATION_PORT,
@@ -107,6 +108,7 @@ import {
     WompiReconciliationSchedulerService,
     WompiLinkExpirationService,
     WompiRetryService,
+    WompiWebhookOrderBridgeService,
     {
       provide: PAYMENT_FINALIZATION_PORT,
       useExisting: WompiPaymentFinalizationService,

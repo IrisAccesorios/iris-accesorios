@@ -2248,58 +2248,6 @@ export class OrdersService {
           },
         });
 
-        if (
-        paymentMethod === PaymentMethod.WOMPI &&
-        this.wompiLinkInitiationService &&
-        createdOrder &&
-        (result as any)?.data?.paymentAttemptId &&
-        (result as any)?.data?.paymentId
-      ) {
-        const linkResult =
-          await this.wompiLinkInitiationService.initiateLinkForAttempt({
-            order: {
-              id: createdOrder.id,
-              orderNumber: createdOrder.orderNumber,
-              totalAmount: createdOrder.totalAmount,
-            },
-            payment: {
-              id: (result as any).data.paymentId,
-              amount: createdOrder.totalAmount,
-              currency: 'USD',
-              status: PaymentStatus.PENDING,
-            },
-            paymentAttemptId: (result as any).data.paymentAttemptId,
-            reservationExpiresAt: (result as any).data.reservationExpiresAt
-              ? new Date((result as any).data.reservationExpiresAt)
-              : null,
-            onDefinitiveFailure: async (failedOrderId: string) => {
-              if (this.inventoryCoordinator) {
-                await this.inventoryCoordinator.releaseOrderReservations(
-                  failedOrderId,
-                  undefined,
-                  checkoutCorrelationId ?? undefined,
-                );
-              }
-            },
-          });
-
-        (result as any).data = CheckoutResponseDto.buildSafeResponse({
-          isGuest: !customerId,
-          data: {
-            ...(result as any).data,
-            attemptStatus: linkResult.paymentAttemptStatus,
-            paymentAttemptStatus: linkResult.paymentAttemptStatus,
-            paymentUrl: linkResult.paymentUrl,
-            expiresAt:
-              linkResult.paymentLinkExpiresAt ??
-              (result as any).data.expiresAt ??
-              (result as any).data.reservationExpiresAt,
-            paymentLinkExpiresAt: linkResult.paymentLinkExpiresAt,
-            pendingExternalSync: linkResult.pendingExternalSync,
-          },
-        }).data;
-      }
-
       if (normalizedIdempotencyKey) {
           if (typeof tx.update === 'function') {
             await tx.update(
@@ -2527,6 +2475,10 @@ export class OrdersService {
           },
         });
       }
+      this.logger.error(
+        `CHECKOUT_PERSISTENCE_ERROR: ${err instanceof Error ? err.message : String(err)}`,
+        err instanceof Error ? err.stack : undefined,
+      );
       throw new InternalServerErrorException({
         success: false,
         code: 'CHECKOUT_PERSISTENCE_ERROR',

@@ -143,6 +143,7 @@ describe('BE-ADM-NOT-10: E2E Integration Admin Orders -> Customer Notifications'
         email: `admin-e2e-${timestamp}@test.com`,
         passwordHash: 'hash_test_123',
         isActive: true,
+        mustChangePassword: false,
         tokenVersion: 0,
         roles: [adminRole],
       }),

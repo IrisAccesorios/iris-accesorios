@@ -64,8 +64,12 @@ export class WompiWebhookProcessorService
     private readonly configService?: ConfigService,
     @Optional()
     @Inject(WOMPI_WEBHOOK_EVENT_HANDLER)
-    private readonly eventHandler?: WompiWebhookEventHandler,
+    private eventHandler?: WompiWebhookEventHandler,
   ) {}
+
+  public setEventHandler(handler: WompiWebhookEventHandler): void {
+    this.eventHandler = handler;
+  }
 
   onApplicationBootstrap(): void {
     if (
