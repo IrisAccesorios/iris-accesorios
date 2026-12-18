@@ -10,6 +10,7 @@ import { ArrowLeft, MapPin, PackageCheck } from "lucide-react";
 import { getOrder, updateOrderStatus } from "@/features/pedidos/services/orders.service";
 import type { AdminOrderDetail, OrderStatus } from "@/features/pedidos/types/orders";
 import { getOrderStatusTransitions, statusColors, statusLabels as labels } from "@/features/pedidos/constants/order-status";
+import { deliveryLabel, getOrderDetailPresentation, isPos } from "@/features/pedidos/utils/orders-view";
 
 
 
@@ -24,8 +25,6 @@ const date = (value?: string | null) =>
         timeStyle: "short",
       }).format(new Date(value))
     : "No disponible";
-const deliveryLabel = (value?: string) =>
-  value === "HOME_DELIVERY" ? "Entrega a domicilio" : "Retiro en tienda";
 const paymentLabel = (value?: string | null) =>
   value === "CARD"
     ? "Pago con tarjeta"
@@ -67,10 +66,11 @@ export default function VentaDetailPage() {
   const deliveryType = order?.delivery?.deliveryType ?? order?.deliveryType;
   const paymentMethod = order?.payment?.method ?? order?.paymentMethod;
   const paymentStatus = order?.payment?.status ?? order?.paymentStatus;
+  const presentation = order ? getOrderDetailPresentation(order) : null;
   const nextStatuses = order
     ? getOrderStatusTransitions(order.status, deliveryType)
     : [];
-  const canSaveStatus = !saving && nextStatuses.includes(selectedStatus);
+  const canSaveStatus = !saving && !!order && !isPos(order) && nextStatuses.includes(selectedStatus);
 
   const requiresPaymentConfirmation =
     selectedStatus === "DELIVERED" &&
@@ -135,7 +135,9 @@ export default function VentaDetailPage() {
     );
 
   const address =
-    order.delivery?.deliveryType === "HOME_DELIVERY"
+    order.channel === "POS"
+      ? "No aplica para venta en tienda"
+      : order.delivery?.deliveryType === "HOME_DELIVERY"
       ? [
           order.delivery.addressLine,
           order.delivery.city,
@@ -158,9 +160,7 @@ export default function VentaDetailPage() {
         <ArrowLeft size={17} /> Regresar
       </Link>
       <div className="space-y-4">
-        <h1 className="erp-page-title">
-          Detalles del pedido #{order.orderNumber}
-        </h1>
+        <div className="flex flex-wrap items-center gap-3"><h1 className="erp-page-title">Detalles de {order.channel === "POS" ? "la venta" : "del pedido"} #{order.orderNumber}</h1><span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${order.channel === "POS" ? "bg-violet-100 text-violet-700" : "bg-blue-100 text-blue-700"}`}>{presentation?.channel}</span></div>
         <div className="flex flex-wrap gap-3">
           <select
             value={selectedStatus}
@@ -248,7 +248,7 @@ export default function VentaDetailPage() {
               />
               <Info
                 label="Método de envío"
-                value={deliveryLabel(order.delivery?.deliveryType)}
+                value={deliveryLabel(order.delivery?.deliveryType ?? order.deliveryType)}
               />
               <Info label="Total a pagar" value={money(order.totalAmount)} />
             </dl>
@@ -278,14 +278,14 @@ export default function VentaDetailPage() {
                 }
               />
             </dl>
-            <div className="mt-5 border-t border-blue-200 pt-4">
+            {presentation?.showLogistics && <div className="mt-5 border-t border-blue-200 pt-4">
               <p className="mb-1 flex items-center gap-2 text-xs font-semibold uppercase text-slate-500">
                 <MapPin size={14} /> Entrega
               </p>
               <p className="text-sm leading-6">
                 {address || "Sin dirección registrada"}
               </p>
-            </div>
+            </div>}
           </section>
         </aside>
 

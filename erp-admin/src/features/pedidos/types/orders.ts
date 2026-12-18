@@ -2,24 +2,28 @@ import type { PaginationMetadata } from "@/types/pagination.types";
 import type { LegalAcceptanceRecord } from "@/components/ui/LegalAcceptanceHistory";
 
 export type OrderStatus = "NEW" | "PENDING" | "ON_ROUTE" | "READY_FOR_PICKUP" | "DELIVERED" | "CANCELLED";
+export type OrderChannel = "ECOMMERCE" | "POS";
+export type OrderDeliveryType = "HOME_DELIVERY" | "STORE_PICKUP" | "IN_STORE";
 
 export interface AdminOrderListItem {
   id: string;
+  channel: OrderChannel;
   orderNumber: string;
   customerName: string;
   customerEmail: string | null;
   createdAt: string;
   total: string;
-  deliveryType: string;
+  deliveryType: OrderDeliveryType | string;
   status: OrderStatus;
   customerType: "REGISTERED" | "GUEST";
   paymentMethod: string | null;
   paymentStatus: string | null;
+  canCancel: boolean;
 }
 
 export interface AdminOrdersResponse {
   items: AdminOrderListItem[];
-  summary: { newOrders: number; inProcess: number; onRoute: number };
+  summary: { newOrders: number; inProcess: number; onRoute: number; totalSales?: number; ecommerceCount?: number; posCount?: number };
   meta: PaginationMetadata;
 }
 
@@ -38,7 +42,7 @@ export interface AdminOrderDetail extends AdminOrderListItem {
     registeredAt: string | null;
   };
   delivery?: {
-    deliveryType: string;
+    deliveryType: OrderDeliveryType | string;
     departmentName?: string | null;
     districtName?: string | null;
     city?: string | null;
@@ -59,4 +63,15 @@ export interface AdminOrderDetail extends AdminOrderListItem {
     color?: string | null;
     product: { commercialName: string; images?: Array<{ imageUrl: string; sortOrder: number }> } | null;
   }>;
+  details?: Array<{
+    id: string;
+    itemName?: string;
+    sku?: string | null;
+    quantity: number;
+    unitPrice: number;
+    subtotal: number;
+    itemType?: string;
+  }>;
+  branch?: { id: string; name: string; code: string } | null;
+  cashier?: { id: string; username?: string; firstName?: string; lastName?: string } | null;
 }
