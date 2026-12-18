@@ -10,6 +10,8 @@ export type OrderListItem = {
   status: OrderStatus;
   paymentMethod: PaymentMethod;
   deliveryType: DeliveryType;
+  canCancel?: boolean;
+  financialStatus?: string | null;
   total: number;
   itemsCount: number;
   items: OrderListItemArticle[];

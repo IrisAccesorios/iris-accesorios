@@ -734,16 +734,29 @@ export class OrdersService {
         );
     }
 
+    const safeOrder = { ...order } as any;
+    delete safeOrder.customer;
+    delete safeOrder.guestCustomer;
+    delete safeOrder.guestOrderAccessTokenHash;
+    safeOrder.statusHistory = (order.statusHistory || []).map((history) => ({
+      id: history.id,
+      statusBefore: history.statusBefore,
+      statusAfter: history.statusAfter,
+      changedById: history.changedById ?? null,
+      changedAt: history.changedAt,
+      notes: history.notes ?? null,
+      correlationId: history.correlationId ?? null,
+    }));
+
     return {
       success: true,
       data: {
-        ...order,
+        ...safeOrder,
         deliveryType:
           this.normalizeUnifiedDeliveryType(
             order.delivery?.deliveryType || order.deliveryMethod,
           ) ?? DeliveryType.HOME_DELIVERY,
         canCancel: canCancelOrder(order, actor ?? { role: 'ADMIN' }),
-        guestOrderAccessTokenHash: undefined,
         customerType: order.customerId ? 'REGISTERED' : 'GUEST',
         legalAcceptances,
         buyer: {

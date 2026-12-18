@@ -1,8 +1,10 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import useOrders from "@/hooks/orders/useOrders";
 import AccountPageHeader from "@/components/account/AccountPageHeader";
+import OrderCancellationAction from "@/features/orders/OrderCancellationAction";
 
 function getStatusLabel(status: string) {
   const labels: Record<string, string> = {
@@ -187,7 +189,11 @@ function ClockIcon({ className = "h-4 w-4" }: { className?: string }) {
 }
 
 export default function PedidosPage() {
-  const { orders, meta, isLoading, error, retry, setPage } = useOrders();
+  const { orders, meta, isLoading, error, retry, setPage, refreshOrders } = useOrders();
+  const [feedback, setFeedback] = useState<{
+    type: "success" | "error";
+    message: string;
+  } | null>(null);
 
   return (
     <main className="min-w-0">
@@ -195,6 +201,19 @@ export default function PedidosPage() {
         title="Pedidos"
         description="Consulta tus compras, revisa su estado y vuelve a visitar los productos que pediste."
       />
+
+      {feedback && (
+        <div
+          role={feedback.type === "error" ? "alert" : "status"}
+          className={`mb-5 rounded-xl border p-4 text-sm ${
+            feedback.type === "error"
+              ? "border-red-100 bg-red-50 text-red-700"
+              : "border-green-100 bg-green-50 text-green-700"
+          }`}
+        >
+          {feedback.message}
+        </div>
+      )}
 
       {/* LOADING */}
       {isLoading && (
@@ -406,6 +425,13 @@ export default function PedidosPage() {
                     {formatDate(order.createdAt)}
                   </div>
                 </div>
+
+                <OrderCancellationAction
+                  orderNumber={order.orderNumber}
+                  canCancel={order.canCancel}
+                  onRefresh={refreshOrders}
+                  onFeedback={(message, type) => setFeedback({ message, type })}
+                />
 
               </div>
             </article>

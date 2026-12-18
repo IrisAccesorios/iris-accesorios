@@ -480,4 +480,109 @@ describe('FE-08: Consulta unificada de ventas (Ecommerce + POS) en findAllForAdm
     expect((result.data as any).payment.payments).toHaveLength(1);
     expect((result.data as any).details).toHaveLength(1);
   });
+
+  it('mantiene el mismo instante entre listado y detalle y nunca expone credenciales del cliente', async () => {
+    const createdAt = new Date('2026-12-17T18:30:00.000Z');
+    const order = {
+      id: 'ord-secure-1',
+      orderNumber: 'ORDSEC01',
+      customerId: 'cust-secure-1',
+      customerName: 'Cliente Seguro',
+      customerEmail: 'cliente@example.com',
+      customerPhone: '+50370000000',
+      createdAt,
+      totalAmount: 25,
+      deliveryMethod: DeliveryMethod.HOME_DELIVERY,
+      delivery: { deliveryType: DeliveryType.HOME_DELIVERY },
+      status: OrderStatus.PENDING,
+      contactSnapshot: { legalAcceptances: [] },
+      items: [],
+      statusHistory: [
+        {
+          id: 'history-1',
+          statusBefore: OrderStatus.NEW,
+          statusAfter: OrderStatus.PENDING,
+          changedById: 'staff-1',
+          changedAt: createdAt,
+          notes: 'Cambio normal',
+          correlationId: 'corr-1',
+          changedBy: {
+            passwordHash: 'must-not-leak',
+            credentialVersion: 9,
+          },
+        },
+      ],
+      customer: {
+        id: 'cust-secure-1',
+        fullName: 'Cliente Seguro',
+        email: 'cliente@example.com',
+        passwordHash: 'must-not-leak',
+        credentialVersion: 12,
+        createdAt,
+      },
+      guestCustomer: null,
+    } as unknown as Order;
+
+    const orderListQb = createQueryBuilderMock([order], 1);
+    const statusCountQb = createQueryBuilderMock([]);
+    statusCountQb.getRawMany.mockResolvedValue([
+      { status: OrderStatus.PENDING, count: '1' },
+    ]);
+    const saleListQb = createQueryBuilderMock([]);
+    const paymentRepo = {
+      find: jest.fn().mockResolvedValue([]),
+      findOne: jest.fn().mockResolvedValue(null),
+    };
+    const saleRepo = {
+      createQueryBuilder: jest.fn().mockReturnValue(saleListQb),
+    };
+    const orderRepository: any = {
+      findOne: jest.fn().mockResolvedValue(order),
+      createQueryBuilder: jest
+        .fn()
+        .mockReturnValueOnce(orderListQb)
+        .mockReturnValueOnce(statusCountQb),
+      manager: {
+        getRepository: jest.fn((entity: any) => {
+          if (entity === Payment) return paymentRepo;
+          if (entity === Sale) return saleRepo;
+          return { findOne: jest.fn().mockResolvedValue(null) };
+        }),
+      },
+    };
+    const customerRepository: any = {
+      find: jest.fn().mockResolvedValue([]),
+    };
+
+    const service = new OrdersService(
+      orderRepository,
+      customerRepository,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+    );
+
+    const listing = await service.findAllForAdmin(
+      plainToInstance(FindAdminOrdersQueryDto, { channel: 'ECOMMERCE' }),
+    );
+    const detail = await service.findOneForAdmin('ORDSEC01', { role: 'ADMIN' });
+
+    expect(new Date(listing.data.items[0].createdAt).toISOString()).toBe(
+      detail.data.createdAt.toISOString(),
+    );
+    const serialized = JSON.stringify(detail);
+    expect(serialized).not.toContain('passwordHash');
+    expect(serialized).not.toContain('credentialVersion');
+    expect(detail.data.statusHistory[0]).toEqual({
+      id: 'history-1',
+      statusBefore: OrderStatus.NEW,
+      statusAfter: OrderStatus.PENDING,
+      changedById: 'staff-1',
+      changedAt: createdAt,
+      notes: 'Cambio normal',
+      correlationId: 'corr-1',
+    });
+  });
 });
