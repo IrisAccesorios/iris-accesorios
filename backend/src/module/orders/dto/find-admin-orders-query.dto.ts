@@ -6,6 +6,17 @@ import { OrderStatus } from '../enums/order-status.enum';
 export const ADMIN_ORDER_CHANNELS = ['ECOMMERCE', 'POS'] as const;
 export type AdminOrderChannel = (typeof ADMIN_ORDER_CHANNELS)[number];
 
+export const ADMIN_ORDER_DELIVERY_TYPES = [
+  'HOME_DELIVERY',
+  'STORE_PICKUP',
+  'PICKUP',
+  'IN_PERSON_PICKUP',
+  'IN_STORE',
+  'POS',
+] as const;
+export type AdminOrderDeliveryTypeFilter =
+  (typeof ADMIN_ORDER_DELIVERY_TYPES)[number];
+
 export const ADMIN_ORDER_QUERY_STATUSES = [
   ...Object.values(OrderStatus),
   'COMPLETED',
@@ -27,15 +38,19 @@ export class FindAdminOrdersQueryDto {
 
   @ApiPropertyOptional({
     description:
-      'Filtrar por tipo de entrega (HOME_DELIVERY, STORE_PICKUP, PICKUP, IN_PERSON_PICKUP, IN_STORE)',
+      'Filtrar por tipo de entrega (HOME_DELIVERY, STORE_PICKUP, PICKUP, IN_PERSON_PICKUP, IN_STORE, POS)',
+    enum: ADMIN_ORDER_DELIVERY_TYPES,
     example: 'HOME_DELIVERY',
   })
   @IsOptional()
   @Transform(({ value }) =>
     typeof value === 'string' ? value.trim().toUpperCase() : value,
   )
-  @IsString()
-  deliveryType?: string;
+  @IsIn(ADMIN_ORDER_DELIVERY_TYPES, {
+    message:
+      'El tipo de entrega debe ser HOME_DELIVERY, STORE_PICKUP, PICKUP, IN_PERSON_PICKUP, IN_STORE o POS',
+  })
+  deliveryType?: AdminOrderDeliveryTypeFilter;
 
   @ApiPropertyOptional({
     description:

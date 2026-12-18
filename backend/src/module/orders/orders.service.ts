@@ -298,6 +298,43 @@ export class OrdersService {
     }
   }
 
+  private applyAdminPosFilters(
+    saleBuilder: any,
+    filters: {
+      requestedStatus?: string;
+      search?: string;
+    },
+  ): void {
+    const { requestedStatus, search } = filters;
+
+    if (requestedStatus === OrderStatus.DELIVERED) {
+      saleBuilder.andWhere('UPPER(sale.status) IN (:...posStatuses)', {
+        posStatuses: ['COMPLETED', 'DELIVERED'],
+      });
+    } else if (requestedStatus === OrderStatus.CANCELLED) {
+      saleBuilder.andWhere('UPPER(sale.status) IN (:...posStatuses)', {
+        posStatuses: ['CANCELLED', 'VOIDED'],
+      });
+    }
+
+    if (search) {
+      saleBuilder.andWhere(
+        new Brackets((where) => {
+          where
+            .where('sale.saleNumber ILIKE :search', {
+              search: `%${search}%`,
+            })
+            .orWhere('posCustomer.fullName ILIKE :search', {
+              search: `%${search}%`,
+            })
+            .orWhere('posCustomer.email ILIKE :search', {
+              search: `%${search}%`,
+            });
+        }),
+      );
+    }
+  }
+
   private mapOrderToUnifiedAdminItem(
     order: Order,
     payment: Payment | undefined,
@@ -444,9 +481,11 @@ export class OrdersService {
 
     let sales: Sale[] = [];
     let posTotal = 0;
+    const saleRepo = includePos
+      ? this.orderRepository.manager.getRepository(Sale)
+      : null;
 
-    if (includePos) {
-      const saleRepo = this.orderRepository.manager.getRepository(Sale);
+    if (includePos && saleRepo) {
       const saleBuilder = saleRepo
         .createQueryBuilder('sale')
         .leftJoinAndSelect('sale.details', 'details')
@@ -456,32 +495,7 @@ export class OrdersService {
         .skip(fetchSkip)
         .take(fetchLimit);
 
-      if (requestedStatus === OrderStatus.DELIVERED) {
-        saleBuilder.andWhere('UPPER(sale.status) IN (:...posStatuses)', {
-          posStatuses: ['COMPLETED', 'DELIVERED'],
-        });
-      } else if (requestedStatus === OrderStatus.CANCELLED) {
-        saleBuilder.andWhere('UPPER(sale.status) IN (:...posStatuses)', {
-          posStatuses: ['CANCELLED', 'VOIDED'],
-        });
-      }
-
-      if (search) {
-        saleBuilder.andWhere(
-          new Brackets((where) => {
-            where
-              .where('sale.saleNumber ILIKE :search', {
-                search: `%${search}%`,
-              })
-              .orWhere('posCustomer.fullName ILIKE :search', {
-                search: `%${search}%`,
-              })
-              .orWhere('posCustomer.email ILIKE :search', {
-                search: `%${search}%`,
-              });
-          }),
-        );
-      }
+      this.applyAdminPosFilters(saleBuilder, { requestedStatus, search });
 
       [sales, posTotal] = await saleBuilder.getManyAndCount();
     }
@@ -538,7 +552,7 @@ export class OrdersService {
 
     const total = ecommerceTotal + posTotal;
 
-    const statusCounts = includeEcommerce
+    const ecommerceStatusRows = includeEcommerce
       ? await (() => {
           const statusBuilder = this.orderRepository
             .createQueryBuilder('order')
@@ -559,23 +573,74 @@ export class OrdersService {
           }>();
         })()
       : [];
-    const counts = Object.fromEntries(
-      statusCounts.map((row) => [row.status, Number(row.count)]),
-    );
+
+    const posStatusRows =
+      includePos && saleRepo
+        ? await (() => {
+            const posStatusBuilder = saleRepo
+              .createQueryBuilder('sale')
+              .leftJoin(
+                Customer,
+                'posCustomer',
+                'posCustomer.id = sale.customerId',
+              )
+              .where('sale.deletedAt IS NULL')
+              .select('UPPER(sale.status)', 'status')
+              .addSelect('COUNT(*)', 'count')
+              .groupBy('UPPER(sale.status)');
+
+            this.applyAdminPosFilters(posStatusBuilder, {
+              requestedStatus,
+              search,
+            });
+
+            return posStatusBuilder.getRawMany<{
+              status: string;
+              count: string;
+            }>();
+          })()
+        : [];
+
+    const unifiedStatusCounts: Record<OrderStatus, number> = {
+      [OrderStatus.NEW]: 0,
+      [OrderStatus.PENDING]: 0,
+      [OrderStatus.ON_ROUTE]: 0,
+      [OrderStatus.READY_FOR_PICKUP]: 0,
+      [OrderStatus.DELIVERED]: 0,
+      [OrderStatus.CANCELLED]: 0,
+    };
+
+    for (const row of ecommerceStatusRows) {
+      if (row.status in unifiedStatusCounts) {
+        unifiedStatusCounts[row.status] += Number(row.count || 0);
+      }
+    }
+
+    for (const row of posStatusRows) {
+      const mappedStatus = this.mapSaleStatusToUnifiedStatus(row.status);
+      if (mappedStatus in unifiedStatusCounts) {
+        unifiedStatusCounts[mappedStatus as OrderStatus] += Number(
+          row.count || 0,
+        );
+      }
+    }
 
     return {
       success: true,
       data: {
         items: paginatedItems,
         summary: {
-          newOrders: counts[OrderStatus.NEW] || 0,
+          newOrders: unifiedStatusCounts[OrderStatus.NEW],
           inProcess:
-            (counts[OrderStatus.PENDING] || 0) +
-            (counts[OrderStatus.READY_FOR_PICKUP] || 0),
-          onRoute: counts[OrderStatus.ON_ROUTE] || 0,
+            unifiedStatusCounts[OrderStatus.PENDING] +
+            unifiedStatusCounts[OrderStatus.READY_FOR_PICKUP],
+          onRoute: unifiedStatusCounts[OrderStatus.ON_ROUTE],
+          delivered: unifiedStatusCounts[OrderStatus.DELIVERED],
+          cancelled: unifiedStatusCounts[OrderStatus.CANCELLED],
           totalSales: total,
           ecommerceCount: ecommerceTotal,
           posCount: posTotal,
+          statusCounts: unifiedStatusCounts,
         },
         meta: {
           page,

@@ -42,6 +42,7 @@ describe('FE-08: Consulta unificada de ventas (Ecommerce + POS) en findAllForAdm
     payments?: Payment[];
     customers?: Customer[];
     statusCounts?: Array<{ status: OrderStatus; count: string }>;
+    posStatusCounts?: Array<{ status: string; count: string }>;
   }) => {
     const orderListQb = createQueryBuilderMock(
       options.orders ?? [],
@@ -54,13 +55,20 @@ describe('FE-08: Consulta unificada de ventas (Ecommerce + POS) en findAllForAdm
       options.sales ?? [],
       options.salesTotal,
     );
+    const posStatusCountQb = createQueryBuilderMock([]);
+    posStatusCountQb.getRawMany.mockResolvedValue(
+      options.posStatusCounts ?? [],
+    );
 
     const paymentRepo = {
       find: jest.fn().mockResolvedValue(options.payments ?? []),
     };
 
     const saleRepo = {
-      createQueryBuilder: jest.fn().mockReturnValue(saleListQb),
+      createQueryBuilder: jest
+        .fn()
+        .mockReturnValueOnce(saleListQb)
+        .mockReturnValueOnce(posStatusCountQb),
     };
 
     const orderRepository: any = {
@@ -269,6 +277,7 @@ describe('FE-08: Consulta unificada de ventas (Ecommerce + POS) en findAllForAdm
         sales: [sale],
         salesTotal: 1,
         statusCounts: [{ status: OrderStatus.NEW, count: '9' }],
+        posStatusCounts: [{ status: 'COMPLETED', count: '1' }],
       },
     );
 
@@ -283,9 +292,19 @@ describe('FE-08: Consulta unificada de ventas (Ecommerce + POS) en findAllForAdm
       newOrders: 0,
       inProcess: 0,
       onRoute: 0,
+      delivered: 1,
+      cancelled: 0,
       totalSales: 1,
       ecommerceCount: 0,
       posCount: 1,
+      statusCounts: {
+        [OrderStatus.NEW]: 0,
+        [OrderStatus.PENDING]: 0,
+        [OrderStatus.ON_ROUTE]: 0,
+        [OrderStatus.READY_FOR_PICKUP]: 0,
+        [OrderStatus.DELIVERED]: 1,
+        [OrderStatus.CANCELLED]: 0,
+      },
     });
   });
 
@@ -324,9 +343,19 @@ describe('FE-08: Consulta unificada de ventas (Ecommerce + POS) en findAllForAdm
       newOrders: 0,
       inProcess: 1,
       onRoute: 0,
+      delivered: 0,
+      cancelled: 0,
       totalSales: 1,
       ecommerceCount: 1,
       posCount: 0,
+      statusCounts: {
+        [OrderStatus.NEW]: 0,
+        [OrderStatus.PENDING]: 0,
+        [OrderStatus.ON_ROUTE]: 0,
+        [OrderStatus.READY_FOR_PICKUP]: 1,
+        [OrderStatus.DELIVERED]: 0,
+        [OrderStatus.CANCELLED]: 0,
+      },
     });
 
     expect(orderListQb.andWhere).toHaveBeenCalledWith(
@@ -372,6 +401,12 @@ describe('FE-08: Consulta unificada de ventas (Ecommerce + POS) en findAllForAdm
     });
     const invalidErrors = await validate(invalidDto);
     expect(invalidErrors.length).toBeGreaterThan(0);
+
+    const invalidDeliveryDto = plainToInstance(FindAdminOrdersQueryDto, {
+      deliveryType: 'DRONE_DELIVERY',
+    });
+    const invalidDeliveryErrors = await validate(invalidDeliveryDto);
+    expect(invalidDeliveryErrors.length).toBeGreaterThan(0);
   });
 
   it('findOneForAdmin devuelve detalle unificado completo para una venta POS (Sale + items + pagos + sucursal + cajero)', async () => {
