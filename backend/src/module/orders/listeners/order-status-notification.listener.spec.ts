@@ -179,4 +179,60 @@ describe('OrderStatusNotificationListener', () => {
       mockPublisher.publishOrderStatusChanged(customerEvent);
     });
   });
+
+  describe('FE-06: Comunicación post-baja por correo desacoplada del customer activo', () => {
+    it('envía correo de cambio de estado aunque el cliente esté dado de baja y createOrderStatusNotification devuelva null', async () => {
+      mockCustomerNotificationsService.createOrderStatusNotification.mockResolvedValue(
+        null,
+      );
+      const mockOrderRepo: any = {
+        findOne: jest.fn().mockResolvedValue({
+          id: 'order-post-baja-1',
+          orderNumber: 'PB123456',
+          customerEmail: 'deleted.buyer@example.com',
+          customerName: 'Sofía Baja',
+          guestCustomer: null,
+        }),
+      };
+      const mockMailService: any = {
+        sendOrderStatusEmail: jest.fn().mockResolvedValue({
+          sent: true,
+          provider: 'mock',
+        }),
+      };
+
+      const listenerWithMail = new OrderStatusNotificationListener(
+        mockPublisher as any,
+        mockCustomerNotificationsService as any,
+        undefined,
+        undefined,
+        mockOrderRepo,
+        mockMailService,
+      );
+
+      const event = new OrderStatusChangedEvent({
+        orderId: 'order-post-baja-1',
+        orderNumber: 'PB123456',
+        customerId: 'deleted-customer-uuid',
+        previousStatus: OrderStatus.PENDING,
+        newStatus: OrderStatus.ON_ROUTE,
+      });
+
+      await listenerWithMail.handleOrderStatusChanged(event);
+
+      expect(mockOrderRepo.findOne).toHaveBeenCalledWith({
+        where: { id: 'order-post-baja-1' },
+        relations: ['guestCustomer'],
+      });
+      expect(mockMailService.sendOrderStatusEmail).toHaveBeenCalledWith(
+        expect.objectContaining({
+          to: 'deleted.buyer@example.com',
+          orderNumber: 'PB123456',
+          newStatus: OrderStatus.ON_ROUTE,
+          previousStatus: OrderStatus.PENDING,
+          customerName: 'Sofía Baja',
+        }),
+      );
+    });
+  });
 });

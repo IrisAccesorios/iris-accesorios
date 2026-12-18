@@ -268,11 +268,8 @@ describe('FE-08: Consulta unificada de ventas (Ecommerce + POS) en findAllForAdm
       {
         sales: [sale],
         salesTotal: 1,
+        statusCounts: [{ status: OrderStatus.NEW, count: '9' }],
       },
-    );
-    // Con channel=POS, orderRepository.createQueryBuilder solo se llama para statusCounts
-    posOrderRepo.createQueryBuilder.mockImplementation(() =>
-      createQueryBuilderMock([]),
     );
 
     const posResult = await posService.findAllForAdmin(
@@ -281,6 +278,75 @@ describe('FE-08: Consulta unificada de ventas (Ecommerce + POS) en findAllForAdm
     expect(posResult.data.items).toHaveLength(1);
     expect(posResult.data.items[0].channel).toBe('POS');
     expect(posResult.data.items[0].customerName).toBe('Cliente de mostrador');
+    expect(posOrderRepo.createQueryBuilder).not.toHaveBeenCalled();
+    expect(posResult.data.summary).toEqual({
+      newOrders: 0,
+      inProcess: 0,
+      onRoute: 0,
+      totalSales: 1,
+      ecommerceCount: 0,
+      posCount: 1,
+    });
+  });
+
+  it('normaliza deliveryType PICKUP/IN_PERSON_PICKUP a STORE_PICKUP en salida y filtro SQL, y aplica filtros al summary', async () => {
+    const pickupOrder = {
+      id: 'ord-pickup',
+      orderNumber: 'ORD-PK-1',
+      customerId: null,
+      customerName: 'Lucía Gómez',
+      customerEmail: 'lucia@example.com',
+      createdAt: new Date('2026-12-12T10:00:00Z'),
+      totalAmount: 25,
+      deliveryMethod: DeliveryMethod.PICKUP,
+      delivery: null,
+      status: OrderStatus.READY_FOR_PICKUP,
+      contactSnapshot: { legalAcceptances: [] },
+      items: [],
+    } as unknown as Order;
+
+    const { service, orderListQb, statusCountQb } = buildService({
+      orders: [pickupOrder],
+      ordersTotal: 1,
+      statusCounts: [{ status: OrderStatus.READY_FOR_PICKUP, count: '1' }],
+    });
+
+    const result = await service.findAllForAdmin(
+      plainToInstance(FindAdminOrdersQueryDto, {
+        deliveryType: 'PICKUP',
+        search: 'ORD-PK',
+      }),
+    );
+
+    expect(result.data.items).toHaveLength(1);
+    expect(result.data.items[0].deliveryType).toBe(DeliveryType.STORE_PICKUP);
+    expect(result.data.summary).toEqual({
+      newOrders: 0,
+      inProcess: 1,
+      onRoute: 0,
+      totalSales: 1,
+      ecommerceCount: 1,
+      posCount: 0,
+    });
+
+    expect(orderListQb.andWhere).toHaveBeenCalledWith(
+      '(delivery.deliveryType = :deliveryType OR (delivery.id IS NULL AND order.deliveryMethod = :deliveryMethod))',
+      {
+        deliveryType: DeliveryType.STORE_PICKUP,
+        deliveryMethod: DeliveryMethod.PICKUP,
+      },
+    );
+    expect(statusCountQb.leftJoin).toHaveBeenCalledWith(
+      'order.delivery',
+      'delivery',
+    );
+    expect(statusCountQb.andWhere).toHaveBeenCalledWith(
+      '(delivery.deliveryType = :deliveryType OR (delivery.id IS NULL AND order.deliveryMethod = :deliveryMethod))',
+      {
+        deliveryType: DeliveryType.STORE_PICKUP,
+        deliveryMethod: DeliveryMethod.PICKUP,
+      },
+    );
   });
 
   it('filtra correctamente por deliveryType y status en FindAdminOrdersQueryDto', async () => {

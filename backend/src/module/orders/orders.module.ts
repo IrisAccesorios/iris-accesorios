@@ -9,6 +9,7 @@ import { OrdersService } from './orders.service';
 import { CustomerOrdersService } from './services/customer-orders.service';
 import { OrderEventsPublisherService } from './services/order-events-publisher.service';
 import { OrderStatusNotificationListener } from './listeners/order-status-notification.listener';
+import { OrderStatusMailService } from './services/order-status-mail.service';
 import { OrderOutboxService } from './services/order-outbox.service';
 
 import { Order } from './entities/order.entity';
@@ -96,6 +97,7 @@ import {
     CustomerOrdersService,
     OrderEventsPublisherService,
     OrderStatusNotificationListener,
+    OrderStatusMailService,
     OrderStatusAuthGuard,
     OrderStateMachineService,
     OrderCancellationCoordinatorService,
@@ -119,6 +121,7 @@ import {
     CustomerOrdersService,
     OrderEventsPublisherService,
     OrderStatusNotificationListener,
+    OrderStatusMailService,
     OrderStatusAuthGuard,
     OrderStateMachineService,
     OrderCancellationCoordinatorService,

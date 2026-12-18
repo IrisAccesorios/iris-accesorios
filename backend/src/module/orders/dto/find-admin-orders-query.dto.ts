@@ -27,7 +27,7 @@ export class FindAdminOrdersQueryDto {
 
   @ApiPropertyOptional({
     description:
-      'Filtrar por tipo de entrega (HOME_DELIVERY, PICKUP, IN_PERSON_PICKUP, IN_STORE)',
+      'Filtrar por tipo de entrega (HOME_DELIVERY, STORE_PICKUP, PICKUP, IN_PERSON_PICKUP, IN_STORE)',
     example: 'HOME_DELIVERY',
   })
   @IsOptional()

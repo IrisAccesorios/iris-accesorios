@@ -46,6 +46,8 @@ export class OrderStatusChangedEvent {
    * Estampa de tiempo (Timestamp) en la que se efectuó la transición.
    */
   readonly changedAt: Date;
+  readonly customerEmail?: string | null;
+  readonly customerName?: string | null;
 
   constructor(payload: {
     eventId?: string;
@@ -57,6 +59,8 @@ export class OrderStatusChangedEvent {
     newStatus: OrderStatus;
     changedById?: string | null;
     changedAt?: Date;
+    customerEmail?: string | null;
+    customerName?: string | null;
   }) {
     this.eventId = payload.eventId ?? crypto.randomUUID();
     this.correlationId = payload.correlationId ?? this.eventId;
@@ -67,5 +71,7 @@ export class OrderStatusChangedEvent {
     this.newStatus = payload.newStatus;
     this.changedById = payload.changedById ?? null;
     this.changedAt = payload.changedAt ?? new Date();
+    this.customerEmail = payload.customerEmail ?? null;
+    this.customerName = payload.customerName ?? null;
   }
 }

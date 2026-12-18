@@ -20,6 +20,8 @@ import {
 import { TECHNICAL_NOTIFICATION_EVENTS } from '../../notifications/constants/technical-events.constant';
 import { NotificationPriority } from '../../notifications/enums/notification-priority.enum';
 import { User } from '../../users/entities/user.entity';
+import { Order } from '../entities/order.entity';
+import { OrderStatusMailService } from '../services/order-status-mail.service';
 
 /**
  * Listener que escucha los eventos ORDER_STATUS_CHANGED e invoca
@@ -41,6 +43,11 @@ export class OrderStatusNotificationListener
     @InjectRepository(User)
     @Optional()
     private readonly userRepository?: Repository<User>,
+    @InjectRepository(Order)
+    @Optional()
+    private readonly orderRepository?: Repository<Order>,
+    @Optional()
+    private readonly orderStatusMailService?: OrderStatusMailService,
   ) {}
 
   onModuleInit() {
@@ -146,6 +153,14 @@ export class OrderStatusNotificationListener
       );
     }
 
+    // Comunicación transaccional por correo desacoplada del estado activo de Customer (FE-06: post-baja y guest)
+    if (
+      this.orderStatusMailService &&
+      event.previousStatus !== event.newStatus
+    ) {
+      await this.dispatchDecoupledStatusEmail(event);
+    }
+
     // Mapeo a notificaciones técnicas del ERP para la tabla notifications (tanto clientes autenticados como invitados)
     if (this.notificationPublisher) {
       let technicalType: string | null = null;
@@ -196,5 +211,60 @@ export class OrderStatusNotificationListener
     }
 
     return customerNotifSuccess;
+  }
+
+  private async dispatchDecoupledStatusEmail(
+    event: OrderStatusChangedEvent,
+  ): Promise<void> {
+    if (!this.orderStatusMailService) return;
+
+    let recipientEmail = event.customerEmail?.trim() || null;
+    let recipientName = event.customerName?.trim() || null;
+
+    if (
+      !recipientEmail &&
+      this.orderRepository &&
+      typeof this.orderRepository.findOne === 'function'
+    ) {
+      try {
+        const order = await this.orderRepository.findOne({
+          where: { id: event.orderId },
+          relations: ['guestCustomer'],
+        });
+        recipientEmail =
+          order?.customerEmail?.trim() ||
+          order?.guestCustomer?.email?.trim() ||
+          order?.contactSnapshot?.email?.trim() ||
+          null;
+        recipientName =
+          recipientName ||
+          order?.customerName?.trim() ||
+          order?.guestCustomer?.name?.trim() ||
+          null;
+      } catch (err: any) {
+        this.logger.warn(
+          `[OrderStatusNotificationListener] No se pudo consultar email de la orden orderId=${event.orderId}: ${err?.message || err}`,
+        );
+      }
+    }
+
+    if (!recipientEmail) {
+      return;
+    }
+
+    try {
+      await this.orderStatusMailService.sendOrderStatusEmail({
+        to: recipientEmail,
+        orderNumber: event.orderNumber,
+        newStatus: event.newStatus,
+        previousStatus: event.previousStatus,
+        customerName: recipientName,
+        correlationId: event.correlationId || event.eventId,
+      });
+    } catch (err: any) {
+      this.logger.error(
+        `[OrderStatusNotificationListener] Fallo al enviar correo de estado para orderNumber=${event.orderNumber}: ${err?.message || err}`,
+      );
+    }
   }
 }

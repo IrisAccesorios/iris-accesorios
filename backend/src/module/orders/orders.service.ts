@@ -225,6 +225,79 @@ export class OrdersService {
     return normalized;
   }
 
+  private normalizeUnifiedDeliveryType(
+    rawDeliveryType?: string | null,
+  ): 'HOME_DELIVERY' | 'STORE_PICKUP' | 'IN_STORE' | undefined {
+    if (!rawDeliveryType) return undefined;
+    const normalized = String(rawDeliveryType).trim().toUpperCase();
+    if (normalized === DeliveryType.HOME_DELIVERY) {
+      return DeliveryType.HOME_DELIVERY;
+    }
+    if (
+      normalized === DeliveryType.STORE_PICKUP ||
+      normalized === DeliveryMethod.PICKUP ||
+      normalized === 'IN_PERSON_PICKUP'
+    ) {
+      return DeliveryType.STORE_PICKUP;
+    }
+    if (normalized === 'IN_STORE' || normalized === 'POS') {
+      return 'IN_STORE';
+    }
+    return undefined;
+  }
+
+  private applyAdminEcommerceFilters(
+    builder: any,
+    filters: {
+      requestedStatus?: string;
+      requestedDeliveryType?: 'HOME_DELIVERY' | 'STORE_PICKUP' | 'IN_STORE';
+      search?: string;
+    },
+  ): void {
+    const { requestedStatus, requestedDeliveryType, search } = filters;
+
+    if (requestedStatus) {
+      builder.andWhere('order.status = :status', {
+        status: requestedStatus,
+      });
+    }
+
+    if (
+      requestedDeliveryType === DeliveryType.HOME_DELIVERY ||
+      requestedDeliveryType === DeliveryType.STORE_PICKUP
+    ) {
+      const deliveryMethod =
+        requestedDeliveryType === DeliveryType.STORE_PICKUP
+          ? DeliveryMethod.PICKUP
+          : DeliveryMethod.HOME_DELIVERY;
+
+      builder.andWhere(
+        '(delivery.deliveryType = :deliveryType OR (delivery.id IS NULL AND order.deliveryMethod = :deliveryMethod))',
+        {
+          deliveryType: requestedDeliveryType,
+          deliveryMethod,
+        },
+      );
+    }
+
+    if (search) {
+      builder.andWhere(
+        new Brackets((where) => {
+          where
+            .where('order.orderNumber ILIKE :search', {
+              search: `%${search}%`,
+            })
+            .orWhere('order.customerName ILIKE :search', {
+              search: `%${search}%`,
+            })
+            .orWhere('order.customerEmail ILIKE :search', {
+              search: `%${search}%`,
+            });
+        }),
+      );
+    }
+  }
+
   private mapOrderToUnifiedAdminItem(
     order: Order,
     payment: Payment | undefined,
@@ -243,7 +316,10 @@ export class OrdersService {
     return {
       id: order.id,
       channel: 'ECOMMERCE' as const,
-      deliveryType: order.delivery?.deliveryType || order.deliveryMethod,
+      deliveryType:
+        this.normalizeUnifiedDeliveryType(
+          order.delivery?.deliveryType || order.deliveryMethod,
+        ) ?? DeliveryType.HOME_DELIVERY,
       status: order.status,
       reference: order.orderNumber,
       orderNumber: order.orderNumber,
@@ -308,9 +384,10 @@ export class OrdersService {
     const requestedChannel = query.channel
       ? String(query.channel).trim().toUpperCase()
       : undefined;
-    const requestedDeliveryType = query.deliveryType
-      ? String(query.deliveryType).trim().toUpperCase()
-      : undefined;
+    const hasDeliveryTypeFilter = Boolean(query.deliveryType?.trim());
+    const requestedDeliveryType = this.normalizeUnifiedDeliveryType(
+      query.deliveryType,
+    );
     const requestedStatus = this.normalizeAdminOrderStatus(query.status);
     const search = query.search?.trim();
 
@@ -318,11 +395,11 @@ export class OrdersService {
       !requestedChannel || requestedChannel === 'ECOMMERCE';
     let includePos = !requestedChannel || requestedChannel === 'POS';
 
-    if (requestedDeliveryType) {
-      if (
-        requestedDeliveryType === 'IN_STORE' ||
-        requestedDeliveryType === 'POS'
-      ) {
+    if (hasDeliveryTypeFilter) {
+      if (!requestedDeliveryType) {
+        includeEcommerce = false;
+        includePos = false;
+      } else if (requestedDeliveryType === 'IN_STORE') {
         includeEcommerce = false;
       } else {
         includePos = false;
@@ -356,35 +433,11 @@ export class OrdersService {
         .skip(fetchSkip)
         .take(fetchLimit);
 
-      if (requestedStatus) {
-        builder.andWhere('order.status = :status', {
-          status: requestedStatus,
-        });
-      }
-
-      if (requestedDeliveryType) {
-        builder.andWhere(
-          '(delivery.deliveryType = :deliveryType OR (delivery.id IS NULL AND order.deliveryMethod = :deliveryType))',
-          { deliveryType: requestedDeliveryType },
-        );
-      }
-
-      if (search) {
-        builder.andWhere(
-          new Brackets((where) => {
-            where
-              .where('order.orderNumber ILIKE :search', {
-                search: `%${search}%`,
-              })
-              .orWhere('order.customerName ILIKE :search', {
-                search: `%${search}%`,
-              })
-              .orWhere('order.customerEmail ILIKE :search', {
-                search: `%${search}%`,
-              });
-          }),
-        );
-      }
+      this.applyAdminEcommerceFilters(builder, {
+        requestedStatus,
+        requestedDeliveryType,
+        search,
+      });
 
       [orders, ecommerceTotal] = await builder.getManyAndCount();
     }
@@ -485,12 +538,27 @@ export class OrdersService {
 
     const total = ecommerceTotal + posTotal;
 
-    const statusCounts = await this.orderRepository
-      .createQueryBuilder('order')
-      .select('order.status', 'status')
-      .addSelect('COUNT(*)', 'count')
-      .groupBy('order.status')
-      .getRawMany<{ status: OrderStatus; count: string }>();
+    const statusCounts = includeEcommerce
+      ? await (() => {
+          const statusBuilder = this.orderRepository
+            .createQueryBuilder('order')
+            .leftJoin('order.delivery', 'delivery')
+            .select('order.status', 'status')
+            .addSelect('COUNT(*)', 'count')
+            .groupBy('order.status');
+
+          this.applyAdminEcommerceFilters(statusBuilder, {
+            requestedStatus,
+            requestedDeliveryType,
+            search,
+          });
+
+          return statusBuilder.getRawMany<{
+            status: OrderStatus;
+            count: string;
+          }>();
+        })()
+      : [];
     const counts = Object.fromEntries(
       statusCounts.map((row) => [row.status, Number(row.count)]),
     );
@@ -670,6 +738,10 @@ export class OrdersService {
       success: true,
       data: {
         ...order,
+        deliveryType:
+          this.normalizeUnifiedDeliveryType(
+            order.delivery?.deliveryType || order.deliveryMethod,
+          ) ?? DeliveryType.HOME_DELIVERY,
         canCancel: canCancelOrder(order, actor ?? { role: 'ADMIN' }),
         guestOrderAccessTokenHash: undefined,
         customerType: order.customerId ? 'REGISTERED' : 'GUEST',
