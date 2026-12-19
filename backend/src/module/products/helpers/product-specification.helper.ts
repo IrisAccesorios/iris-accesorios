@@ -22,14 +22,22 @@ export class ProductSpecification {
     const now =
       referenceDate instanceof Date ? referenceDate : new Date(referenceDate);
 
-    if (discountStartsAt !== undefined && discountStartsAt !== null && discountStartsAt !== '') {
+    if (
+      discountStartsAt !== undefined &&
+      discountStartsAt !== null &&
+      discountStartsAt !== ''
+    ) {
       const startsAt = new Date(discountStartsAt);
       if (!isNaN(startsAt.getTime()) && startsAt > now) {
         return false;
       }
     }
 
-    if (discountEndsAt !== undefined && discountEndsAt !== null && discountEndsAt !== '') {
+    if (
+      discountEndsAt !== undefined &&
+      discountEndsAt !== null &&
+      discountEndsAt !== ''
+    ) {
       const endsAt = new Date(discountEndsAt);
       if (!isNaN(endsAt.getTime()) && endsAt < now) {
         return false;
@@ -55,7 +63,14 @@ export class ProductSpecification {
     const price = Number(salePrice ?? 0);
     const disc = Number(discount ?? 0);
 
-    if (!this.isDiscountActive(disc, discountStartsAt, discountEndsAt, referenceDate)) {
+    if (
+      !this.isDiscountActive(
+        disc,
+        discountStartsAt,
+        discountEndsAt,
+        referenceDate,
+      )
+    ) {
       return Number(price.toFixed(2));
     }
 
@@ -124,7 +139,8 @@ export class ProductSpecification {
       if (normColors && !normColors.includes(vColor)) return false;
       if (normMaterials && !normMaterials.includes(vMaterial)) return false;
       if (normColorBases && !normColorBases.includes(vColorBase)) return false;
-      if (normColorDetails && !normColorDetails.includes(vColorDetail)) return false;
+      if (normColorDetails && !normColorDetails.includes(vColorDetail))
+        return false;
       return true;
     });
   }

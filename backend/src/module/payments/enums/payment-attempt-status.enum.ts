@@ -1,0 +1,9 @@
+export enum PaymentAttemptStatus {
+  CREATING = 'CREATING',
+  ACTIVE = 'ACTIVE',
+  UNKNOWN = 'UNKNOWN',
+  APPROVED = 'APPROVED',
+  FAILED = 'FAILED',
+  EXPIRED = 'EXPIRED',
+  DISABLED = 'DISABLED',
+}

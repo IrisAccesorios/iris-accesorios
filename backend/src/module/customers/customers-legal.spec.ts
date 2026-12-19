@@ -179,7 +179,7 @@ describe('Ecommerce Customers Legal Integration (*.spec.ts)', () => {
       });
 
       const res = await authController.register(
-        mockRegisterDto as any,
+        mockRegisterDto,
         { ip: '127.0.0.1' } as any,
         'Mozilla/5.0',
         {} as any,
@@ -275,7 +275,9 @@ describe('Ecommerce Customers Legal Integration (*.spec.ts)', () => {
 
       expect(res.success).toBe(true);
       expect(res.data[0].documentType).toBe('TERMS');
-      expect(res.data[0].versionId).toBe('cf929a8e-9d5a-4686-9d28-526342a3ec79');
+      expect(res.data[0].versionId).toBe(
+        'cf929a8e-9d5a-4686-9d28-526342a3ec79',
+      );
       expect(res.data[0].acceptedAt).toBeDefined();
       expect(res.data[0].publishedAt).toBeDefined();
       expect(res.data[0].historicalContentAvailable).toBe(true);

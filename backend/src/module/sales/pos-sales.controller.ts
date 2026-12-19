@@ -43,11 +43,13 @@ export class PosSalesController {
   })
   @ApiResponse({
     status: 201,
-    description: 'Venta procesada exitosamente con snapshots inmutables y totales calculados',
+    description:
+      'Venta procesada exitosamente con snapshots inmutables y totales calculados',
   })
   @ApiResponse({
     status: 400,
-    description: 'Datos de entrada no válidos, malformados o porcentaje de descuento fuera de rango',
+    description:
+      'Datos de entrada no válidos, malformados o porcentaje de descuento fuera de rango',
   })
   @ApiResponse({
     status: 401,
@@ -55,7 +57,8 @@ export class PosSalesController {
   })
   @ApiResponse({
     status: 403,
-    description: 'Acceso denegado (falta de permiso para crear ventas o aplicar descuentos)',
+    description:
+      'Acceso denegado (falta de permiso para crear ventas o aplicar descuentos)',
   })
   @ApiResponse({
     status: 404,
@@ -67,7 +70,8 @@ export class PosSalesController {
   })
   @ApiResponse({
     status: 422,
-    description: 'Entidad no procesable (ej. cliente inactivo o servicio inactivo/descontinuado)',
+    description:
+      'Entidad no procesable (ej. cliente inactivo o servicio inactivo/descontinuado)',
   })
   async create(
     @Body() dto: CreatePosSaleDto,
@@ -76,12 +80,20 @@ export class PosSalesController {
     const userId = user?.id ?? user?.userId ?? undefined;
     const userRoles = user?.roles || (user?.rol ? [user.rol] : []);
     const isAdmin = userRoles.some(
-      (r: any) => r === 'ADMIN' || r === 'SUPERADMIN' || r?.name === 'ADMIN' || r?.name === 'SUPERADMIN',
+      (r: any) =>
+        r === 'ADMIN' ||
+        r === 'SUPERADMIN' ||
+        r?.name === 'ADMIN' ||
+        r?.name === 'SUPERADMIN',
     );
     const permissions: string[] = isAdmin
       ? Array.from(new Set([...(user?.permissions || []), '*']))
-      : (user?.permissions || []);
-    const sale = await this.posSalesService.createSale(dto, userId, permissions);
+      : user?.permissions || [];
+    const sale = await this.posSalesService.createSale(
+      dto,
+      userId,
+      permissions,
+    );
     return { data: sale };
   }
 
@@ -95,21 +107,25 @@ export class PosSalesController {
   @ApiHeader({
     name: 'Idempotency-Key',
     required: false,
-    description: 'Clave de idempotencia estándar para garantizar ejecución atómica del checkout POS',
+    description:
+      'Clave de idempotencia estándar para garantizar ejecución atómica del checkout POS',
   })
   @ApiHeader({
     name: 'X-Idempotency-Key',
     required: false,
-    description: 'Cabecera alternativa de idempotencia equivalente a Idempotency-Key',
+    description:
+      'Cabecera alternativa de idempotencia equivalente a Idempotency-Key',
   })
   @ApiResponse({
     status: 201,
-    description: 'Checkout procesado exitosamente con cálculo de cambio/vuelto y resumen fiscal',
+    description:
+      'Checkout procesado exitosamente con cálculo de cambio/vuelto y resumen fiscal',
     type: PosCheckoutResponseDto,
   })
   @ApiResponse({
     status: 400,
-    description: 'VALIDATION_ERROR: payload inválido, campos prohibidos, coerción rechazada o faltante de amountReceived en CASH',
+    description:
+      'VALIDATION_ERROR: payload inválido, campos prohibidos, coerción rechazada o faltante de amountReceived en CASH',
   })
   @ApiResponse({
     status: 401,
@@ -117,15 +133,18 @@ export class PosSalesController {
   })
   @ApiResponse({
     status: 403,
-    description: 'Acceso denegado (requiere sales:create o pos:checkout, y pos.discounts.apply para descuentos)',
+    description:
+      'Acceso denegado (requiere sales:create o pos:checkout, y pos.discounts.apply para descuentos)',
   })
   @ApiResponse({
     status: 409,
-    description: 'Conflicto por stock insuficiente o conflicto/procesamiento concurrente de Idempotency-Key',
+    description:
+      'Conflicto por stock insuficiente o conflicto/procesamiento concurrente de Idempotency-Key',
   })
   @ApiResponse({
     status: 422,
-    description: 'Entidad no procesable (INSUFFICIENT_PAYMENT con total definitivo, total <= 0 o cliente/servicio inactivo)',
+    description:
+      'Entidad no procesable (INSUFFICIENT_PAYMENT con total definitivo, total <= 0 o cliente/servicio inactivo)',
   })
   async checkout(
     @Body() dto: PosCheckoutDto,
@@ -153,11 +172,15 @@ export class PosSalesController {
     const userId = user?.id ?? user?.userId ?? undefined;
     const userRoles = user?.roles || (user?.rol ? [user.rol] : []);
     const isAdmin = userRoles.some(
-      (r: any) => r === 'ADMIN' || r === 'SUPERADMIN' || r?.name === 'ADMIN' || r?.name === 'SUPERADMIN',
+      (r: any) =>
+        r === 'ADMIN' ||
+        r === 'SUPERADMIN' ||
+        r?.name === 'ADMIN' ||
+        r?.name === 'SUPERADMIN',
     );
     const permissions: string[] = isAdmin
       ? Array.from(new Set([...(user?.permissions || []), '*']))
-      : (user?.permissions || []);
+      : user?.permissions || [];
     const checkoutResult = await this.posSalesService.processCheckout(
       dto,
       userId,

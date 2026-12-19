@@ -27,17 +27,22 @@ export class PosCheckoutResponseDto {
   @ApiPropertyOptional({
     example: 50.0,
     nullable: true,
-    description: 'Monto recibido entregado por el cliente en pagos CASH (null para CARD o TRANSFER)',
+    description:
+      'Monto recibido entregado por el cliente en pagos CASH (null para CARD o TRANSFER)',
   })
   amountReceived!: number | null;
 
   @ApiProperty({
     example: 10.9,
-    description: 'Vuelto entregado al cliente en pagos CASH (0 para CARD o TRANSFER)',
+    description:
+      'Vuelto entregado al cliente en pagos CASH (0 para CARD o TRANSFER)',
   })
   change!: number;
 
-  @ApiProperty({ type: PosOrderSummaryDto, description: 'Resumen consolidado financiero y fiscal' })
+  @ApiProperty({
+    type: PosOrderSummaryDto,
+    description: 'Resumen consolidado financiero y fiscal',
+  })
   summary!: PosOrderSummaryDto;
 
   @ApiProperty({ example: 46.0 })
@@ -76,11 +81,13 @@ export class PosCheckoutResponseDto {
     dto.saleNumber = sale.saleNumber;
     dto.branchId = sale.branchId ?? null;
     dto.customerId = sale.customerId ?? null;
-    dto.paymentMethod = (sale.paymentMethod as PosPaymentMethod) ?? PosPaymentMethod.CASH;
+    dto.paymentMethod =
+      (sale.paymentMethod as PosPaymentMethod) ?? PosPaymentMethod.CASH;
     dto.dteType = sale.dteType ?? '01';
     const resolvedCash = transientCash ?? {
       amountReceived:
-        dto.paymentMethod === PosPaymentMethod.CASH && sale.amountReceived != null
+        dto.paymentMethod === PosPaymentMethod.CASH &&
+        sale.amountReceived != null
           ? Number(sale.amountReceived)
           : null,
       change:
@@ -93,9 +100,7 @@ export class PosCheckoutResponseDto {
         ? resolvedCash.amountReceived
         : null;
     dto.change =
-      dto.paymentMethod === PosPaymentMethod.CASH
-        ? resolvedCash.change
-        : 0;
+      dto.paymentMethod === PosPaymentMethod.CASH ? resolvedCash.change : 0;
     dto.subtotalAmount = Number(sale.subtotalAmount ?? sale.totalAmount);
     dto.discountPercentage = Number(sale.discountPercentage ?? 0);
     dto.discountAmount = Number(sale.discountAmount ?? 0);
@@ -126,7 +131,9 @@ export class PosCheckoutResponseDto {
       sku: d.sku ?? null,
       unitPrice: Number(d.unitPrice),
       quantity: d.quantity,
-      originalSubtotal: Number(d.originalSubtotal ?? (Number(d.unitPrice) * d.quantity)),
+      originalSubtotal: Number(
+        d.originalSubtotal ?? Number(d.unitPrice) * d.quantity,
+      ),
       discountAmount: Number(d.discountAmount ?? 0),
       subtotal: Number(d.subtotal),
       taxClassification: d.taxClassification ?? TaxClassification.TAXABLE,

@@ -1,6 +1,7 @@
 import {
   Injectable,
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
@@ -12,6 +13,8 @@ import { OrderStatusHistory } from '../entities/order-status-history.entity';
 import { Payment } from '../../payments/entities/payment.entity';
 import { PaymentMethod } from '../../payments/enums/payment-method.enum';
 import { PaymentStatus } from '../../payments/enums/payment-status.enum';
+import { PaymentAttempt } from '../../payments/entities/payment-attempt.entity';
+import { PaymentAttemptStatus } from '../../payments/enums/payment-attempt-status.enum';
 import { InventoryReservation } from '../../inventory/entities/inventory-reservation.entity';
 import { ReservationStatus } from '../../inventory/enums/reservation-status.enum';
 import { Inventory } from '../../inventory/entities/inventory.entity';
@@ -22,17 +25,26 @@ import { MovementChannel } from '../../inventory/enums/movement-channel.enum';
 import { syncInventoryStockAndProduct } from '../../inventory/helpers/sync-inventory-stock.helper';
 import { Product } from '../../products/entities/product.entity';
 import { maskSensitiveText } from '../utils/pii-masking.util';
+import { canCancelOrder } from '../helpers/can-cancel-order.helper';
 
 export interface CancellationResult {
   order: Order;
-  compensationStrategy: 'PHYSICAL_STOCK_RESTORE' | 'LOGICAL_RESERVATION_RELEASE';
+  compensationStrategy:
+    | 'PHYSICAL_STOCK_RESTORE'
+    | 'LOGICAL_RESERVATION_RELEASE';
   restoredItemsCount: number;
   releasedReservationsCount: number;
   paymentUpdatedStatus: PaymentStatus | null;
   refundReference?: string | null;
   refundIdempotencyKey?: string | null;
   refundFailedReason?: string | null;
-  financialStatus: 'UNPAID' | 'PAID' | 'REFUND_PENDING' | 'REFUNDED' | 'REFUND_FAILED' | 'VOIDED';
+  financialStatus:
+    | 'UNPAID'
+    | 'PAID'
+    | 'REFUND_PENDING'
+    | 'REFUNDED'
+    | 'REFUND_FAILED'
+    | 'VOIDED';
   correlationId: string;
 }
 
@@ -63,12 +75,32 @@ export class OrderCancellationCoordinatorService {
         : Math.random().toString(36).substring(2, 15));
 
     const oldStatus = order.status;
+    const actorRole = this.resolveActorRole(actor);
+    const actorId = actor?.id ?? actor?.customerId ?? actor?.userId ?? null;
 
-    // 1. Idempotencia / No-Op: Si la orden ya está cancelada, no volver a compensar
+    if (actorRole === 'CLIENTE') {
+      if (
+        !actorId ||
+        !order.customerId ||
+        String(order.customerId) !== String(actorId)
+      ) {
+        throw new ForbiddenException({
+          success: false,
+          error: {
+            code: 'FORBIDDEN_RESOURCE_ACCESS',
+            message:
+              'No está autorizado para cancelar un pedido de otro cliente',
+          },
+        });
+      }
+    }
+
     if (oldStatus === OrderStatus.CANCELLED) {
       let existingPayment: Payment | null = null;
       if (typeof tx.findOne === 'function') {
-        existingPayment = await tx.findOne(Payment, { where: { orderId: order.id } });
+        existingPayment = await tx.findOne(Payment, {
+          where: { orderId: order.id },
+        });
       }
       return {
         order,
@@ -84,59 +116,34 @@ export class OrderCancellationCoordinatorService {
       };
     }
 
-    // 2. Bloqueo de cambios en estados terminales irreversibles
-    if (oldStatus === OrderStatus.DELIVERED) {
-      throw new BadRequestException({
+    const effectiveActor = actor ?? { role: 'ADMIN' };
+    const orderForRule =
+      order.status !== undefined
+        ? order
+        : ({ ...order, status: OrderStatus.PENDING } as Order);
+
+    if (!canCancelOrder(orderForRule, effectiveActor)) {
+      throw new ConflictException({
         success: false,
+        code: 'ORDER_CANNOT_BE_CANCELLED',
+        message:
+          oldStatus === OrderStatus.DELIVERED
+            ? 'No se permite cancelar un pedido en estado terminal (DELIVERED)'
+            : 'No es posible cancelar el pedido en su estado actual para este rol',
         error: {
-          code: 'INVALID_STATUS_TRANSITION',
+          code:
+            oldStatus === OrderStatus.DELIVERED
+              ? 'INVALID_STATUS_TRANSITION'
+              : 'ORDER_CANNOT_BE_CANCELLED',
           message:
-            'No se permite cancelar un pedido en estado terminal (DELIVERED)',
+            oldStatus === OrderStatus.DELIVERED
+              ? 'No se permite cancelar un pedido en estado terminal (DELIVERED)'
+              : 'No es posible cancelar el pedido en su estado actual para este rol',
           details: {
             currentStatus: oldStatus,
             requestedStatus: OrderStatus.CANCELLED,
+            canCancel: false,
           },
-        },
-      });
-    }
-
-    // 3. Resolución de rol y autorización de cancelación según estado de despacho
-    const actorRole = this.resolveActorRole(actor);
-    const actorId = actor?.id || actor?.userId || null;
-
-    if (actorRole === 'CLIENTE') {
-      if (order.customerId && actorId && order.customerId !== actorId) {
-        throw new ForbiddenException({
-          success: false,
-          error: {
-            code: 'FORBIDDEN_RESOURCE_ACCESS',
-            message: 'No está autorizado para cancelar un pedido de otro cliente',
-          },
-        });
-      }
-
-      if (
-        oldStatus !== OrderStatus.NEW &&
-        oldStatus !== OrderStatus.PENDING
-      ) {
-        throw new ForbiddenException({
-          success: false,
-          error: {
-            code: 'FORBIDDEN_ROLE_TRANSITION',
-            message:
-              'No es posible cancelar el pedido porque ya se encuentra en preparación avanzada o en ruta',
-          },
-        });
-      }
-    }
-
-    if (oldStatus === OrderStatus.ON_ROUTE && actorRole !== 'ADMIN') {
-      throw new ForbiddenException({
-        success: false,
-        error: {
-          code: 'FORBIDDEN_ROLE_TRANSITION',
-          message:
-            'Solo un administrador puede cancelar un pedido que ya fue despachado en ruta',
         },
       });
     }
@@ -147,14 +154,73 @@ export class OrderCancellationCoordinatorService {
       payment = await tx.findOne(Payment, { where: { orderId: order.id } });
     }
 
+    if (
+      payment?.paymentMethod === PaymentMethod.WOMPI &&
+      payment.id &&
+      typeof tx.find === 'function'
+    ) {
+      const attempts =
+        typeof tx.createQueryBuilder === 'function'
+          ? await tx
+              .createQueryBuilder(PaymentAttempt, 'pa')
+              .setLock('pessimistic_write')
+              .where('pa.paymentId = :paymentId', { paymentId: payment.id })
+              .orderBy('pa.attemptNumber', 'ASC')
+              .getMany()
+          : await tx.find(PaymentAttempt, {
+              where: { paymentId: payment.id },
+            });
+
+      const hasBlockedAttempt =
+        Array.isArray(attempts) &&
+        attempts.some(
+          (a) =>
+            a.status === PaymentAttemptStatus.UNKNOWN ||
+            a.status === PaymentAttemptStatus.APPROVED,
+        );
+      if (hasBlockedAttempt) {
+        throw new ConflictException({
+          success: false,
+          code: 'ORDER_CANCELLATION_BLOCKED_BY_PAYMENT',
+          message:
+            'No se puede cancelar el pedido mientras el cobro WOMPI permanezca aprobado, en estado UNKNOWN o bajo conciliación.',
+          error: {
+            code: 'ORDER_CANCELLATION_BLOCKED_BY_PAYMENT',
+            message:
+              'No se puede cancelar el pedido mientras el cobro WOMPI permanezca aprobado, en estado UNKNOWN o bajo conciliación.',
+          },
+        });
+      }
+
+      if (Array.isArray(attempts)) {
+        for (const attempt of attempts) {
+          if (
+            attempt.status === PaymentAttemptStatus.ACTIVE ||
+            attempt.status === PaymentAttemptStatus.CREATING
+          ) {
+            attempt.status = PaymentAttemptStatus.DISABLED;
+            attempt.failureReason =
+              'Cancelación de orden ejecutada sin cobro confirmado';
+            await tx.save(PaymentAttempt, attempt);
+          }
+        }
+      }
+    }
+
     const isPayAtStore =
       payment?.paymentMethod === PaymentMethod.PAY_AT_STORE ||
       order.payment?.paymentMethod === PaymentMethod.PAY_AT_STORE ||
       (order as any).paymentMethod === PaymentMethod.PAY_AT_STORE ||
       Boolean(order.paymentDeadline);
 
-    let strategy: 'PHYSICAL_STOCK_RESTORE' | 'LOGICAL_RESERVATION_RELEASE' =
-      isPayAtStore
+    const isUnpaidWompi =
+      (payment?.paymentMethod === PaymentMethod.WOMPI ||
+        order.payment?.paymentMethod === PaymentMethod.WOMPI ||
+        (order as any).paymentMethod === PaymentMethod.WOMPI) &&
+      payment?.status !== PaymentStatus.APPROVED;
+
+    const strategy: 'PHYSICAL_STOCK_RESTORE' | 'LOGICAL_RESERVATION_RELEASE' =
+      isPayAtStore || isUnpaidWompi
         ? 'LOGICAL_RESERVATION_RELEASE'
         : 'PHYSICAL_STOCK_RESTORE';
 
@@ -193,9 +259,6 @@ export class OrderCancellationCoordinatorService {
 
       if (payment) {
         if (payment.status === PaymentStatus.APPROVED) {
-          // BE-FIX-ORD-06: Desacoplamiento de stock físico y dinero.
-          // El stock se restauró físicamente en el paso anterior.
-          // El dinero no simula una devolución exitosa sin pasarela.
           const idempotencyKey =
             options?.refundIdempotencyKey ||
             payment.refundIdempotencyKey ||
@@ -204,31 +267,28 @@ export class OrderCancellationCoordinatorService {
           payment.status = PaymentStatus.REFUND_PENDING;
           payment.refundPendingAt = new Date();
           payment.refundIdempotencyKey = idempotencyKey;
+          payment.refundReference = null;
+          payment.refundedAt = null;
           payment.refundReason =
             reason ||
             `Solicitud de reembolso por cancelación de pedido ${order.orderNumber || order.id}`;
 
-          const simulation = options?.simulateGateway;
-          if (simulation === 'FAIL') {
+          if (options?.simulateGateway === 'FAIL') {
             payment.status = PaymentStatus.REFUND_FAILED;
             payment.refundFailedReason =
               'Pasarela externa rechazó el reembolso: Fondos insuficientes en cuenta de liquidación (Error 502)';
             paymentUpdatedStatus = PaymentStatus.REFUND_FAILED;
-          } else if (simulation === 'PENDING') {
-            payment.status = PaymentStatus.REFUND_PENDING;
-            paymentUpdatedStatus = PaymentStatus.REFUND_PENDING;
           } else {
-            payment.status = PaymentStatus.REFUNDED;
-            payment.refundReference = `gw_rf_${activeCorrelationId.substring(0, 8).toUpperCase()}`;
-            payment.refundedAt = new Date();
             payment.refundFailedReason = null;
-            paymentUpdatedStatus = PaymentStatus.REFUNDED;
+            paymentUpdatedStatus = PaymentStatus.REFUND_PENDING;
           }
-          payment.externalReference = payment.externalReference || activeCorrelationId;
+          payment.externalReference =
+            payment.externalReference || activeCorrelationId;
           await tx.save(Payment, payment);
         } else {
           payment.status = PaymentStatus.CANCELLED;
-          payment.externalReference = payment.externalReference || activeCorrelationId;
+          payment.externalReference =
+            payment.externalReference || activeCorrelationId;
           paymentUpdatedStatus = PaymentStatus.CANCELLED;
           await tx.save(Payment, payment);
         }
@@ -245,15 +305,20 @@ export class OrderCancellationCoordinatorService {
     // 6. Mutación del estado y persistencia del historial con auditoría
     order.status = OrderStatus.CANCELLED;
 
-    const auditReason =
+    const baseReason =
       reason ||
       `Cancelación de pedido ejecutada por ${actorRole} [Estrategia: ${strategy}] [Estado Financiero: ${paymentUpdatedStatus || 'SIN_PAGO'}]`;
+    const auditReason =
+      actorRole === 'CLIENTE' && actorId
+        ? `${baseReason} [actor=CUSTOMER:${actorId}]`
+        : baseReason;
+    const historyChangedById = actorRole === 'CLIENTE' ? null : actorId;
 
     const historyEntry = tx.create(OrderStatusHistory, {
       order,
       statusBefore: oldStatus,
       statusAfter: OrderStatus.CANCELLED,
-      changedById: actorId,
+      changedById: historyChangedById,
       notes: maskSensitiveText(auditReason),
       correlationId: activeCorrelationId,
     });
@@ -485,21 +550,38 @@ export class OrderCancellationCoordinatorService {
       roles.push(actor.rol);
     }
     if (actor.role) {
-      roles.push(typeof actor.role === 'string' ? actor.role : actor.role?.name || '');
+      roles.push(
+        typeof actor.role === 'string' ? actor.role : actor.role?.name || '',
+      );
     }
 
     const norm = roles.map((r) => r.toUpperCase());
     if (norm.some((r) => r === 'CLIENTE' || r === 'CUSTOMER')) return 'CLIENTE';
-    if (norm.some((r) => r === 'ADMIN' || r === 'SUPERADMIN' || r === 'ADMINISTRADOR')) return 'ADMIN';
-    if (norm.some((r) => r === 'CAJERO' || r === 'CASHIER' || r === 'VENDEDOR')) return 'CAJERO';
-    if (norm.some((r) => r === 'BODEGA' || r === 'WAREHOUSE' || r === 'EMPLEADO')) return 'BODEGA';
+    if (
+      norm.some(
+        (r) => r === 'ADMIN' || r === 'SUPERADMIN' || r === 'ADMINISTRADOR',
+      )
+    )
+      return 'ADMIN';
+    if (norm.some((r) => r === 'CAJERO' || r === 'CASHIER' || r === 'VENDEDOR'))
+      return 'CAJERO';
+    if (
+      norm.some((r) => r === 'BODEGA' || r === 'WAREHOUSE' || r === 'EMPLEADO')
+    )
+      return 'BODEGA';
 
     return 'OTHER';
   }
 
   private mapPaymentToFinancialStatus(
     payment: Payment | null,
-  ): 'UNPAID' | 'PAID' | 'REFUND_PENDING' | 'REFUNDED' | 'REFUND_FAILED' | 'VOIDED' {
+  ):
+    | 'UNPAID'
+    | 'PAID'
+    | 'REFUND_PENDING'
+    | 'REFUNDED'
+    | 'REFUND_FAILED'
+    | 'VOIDED' {
     if (!payment) return 'UNPAID';
     switch (payment.status) {
       case PaymentStatus.APPROVED:

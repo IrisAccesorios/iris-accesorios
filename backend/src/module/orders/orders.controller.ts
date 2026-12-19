@@ -10,7 +10,10 @@ import {
   BadRequestException,
   UseGuards,
   ParseUUIDPipe,
+  Optional,
+  Res,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import {
   ApiTags,
   ApiOperation,
@@ -23,21 +26,30 @@ import { OrdersService } from './orders.service';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { UpdateOrderStatusDto } from './dto/update-order-status.dto';
 import { CheckoutDto } from './dto/checkout.dto';
+import { CheckoutResponseDto } from './dto/checkout-response.dto';
 import { OptionalCustomerJwtAuthGuard } from '../customers/guards/optional-customer-jwt-auth.guard';
 import { OrderStatusAuthGuard } from './guards/order-status-auth.guard';
 import { OrderErrorResponseDto } from './dto/order-error-response.dto';
+import {
+  OrderReceiptMetadataDto,
+  WompiOrderReceiptService,
+} from '../payments/wompi/services/wompi-order-receipt.service';
 
 @ApiTags('orders')
 @Controller('orders')
 export class OrdersController {
-  constructor(private readonly ordersService: OrdersService) {}
+  constructor(
+    private readonly ordersService: OrdersService,
+    @Optional()
+    private readonly wompiOrderReceiptService?: WompiOrderReceiptService,
+  ) {}
 
   @UseGuards(OptionalCustomerJwtAuthGuard)
   @Post('checkout')
   @ApiOperation({
     summary: 'Procesar el checkout definitivo de una orden',
     description:
-      'Crea la orden de compra y el pago, consumiendo stock de forma atómica e idempotente. Soporta origen CART y BUY_NOW para usuarios autenticados o invitados.',
+      'Crea la orden de compra y el pago en estado inicial pendiente, reservando stock de forma atómica e idempotente. Soporta origen CART y BUY_NOW con PaymentMethod.WOMPI (sin datos de tarjeta/PAN/CVV) o PAY_AT_STORE según política. Para WOMPI devuelve paymentStatus=PENDING y entrega paymentUrl HTTPS únicamente cuando attemptStatus=ACTIVE; si attemptStatus es CREATING o UNKNOWN (pendingExternalSync=true), paymentUrl es null y Frontend debe consultar el estado real de la orden sin repetir POST /orders/checkout ni confiar en query params de redirección como confirmación final.',
   })
   @ApiHeader({
     name: 'Idempotency-Key',
@@ -52,25 +64,43 @@ export class OrdersController {
   })
   @ApiResponse({
     status: 201,
-    description: 'Orden y pago creados exitosamente',
+    type: CheckoutResponseDto,
+    description:
+      'Orden y pago creados exitosamente (paymentStatus=PENDING en WOMPI; paymentUrl solo en attemptStatus=ACTIVE)',
   })
   @ApiResponse({
     status: 400,
     type: OrderErrorResponseDto,
     description:
-      'Error por clave de idempotencia ausente/inválida, teléfono de contacto inválido (INVALID_CONTACT_PHONE) o formato de datos inválido',
+      'Error por clave de idempotencia ausente/inválida, datos de tarjeta prohibidos (CARD_DATA_NOT_ALLOWED), método histórico rechazado (HISTORICAL_PAYMENT_METHOD_DEPRECATED), teléfono inválido (INVALID_CONTACT_PHONE), datos de entrega incompletos o combinación inválida de pago y entrega',
+  })
+  @ApiResponse({
+    status: 401,
+    type: OrderErrorResponseDto,
+    description: 'No autorizado / token de acceso inválido',
+  })
+  @ApiResponse({
+    status: 403,
+    type: OrderErrorResponseDto,
+    description: 'Acceso prohibido al recurso o mismatch de cliente',
   })
   @ApiResponse({
     status: 409,
     type: OrderErrorResponseDto,
     description:
-      'Conflicto de inventario o concurrencia (STOCK_CONFLICT, PRICE_CHANGED, IDEMPOTENCY_KEY_REUSED)',
+      'Conflicto de inventario, enlace expirado o concurrencia (STOCK_CONFLICT, PRICE_CHANGED, IDEMPOTENCY_KEY_REUSED, PAYMENT_LINK_EXPIRED)',
   })
   @ApiResponse({
     status: 422,
     type: OrderErrorResponseDto,
     description:
       'Pago rechazado por la pasarela (PAYMENT_FAILED) o sucursal no habilitada para retiro',
+  })
+  @ApiResponse({
+    status: 503,
+    type: OrderErrorResponseDto,
+    description:
+      'Proveedor de pagos temporalmente no disponible (PAYMENT_PROVIDER_UNAVAILABLE); consultar estado del pedido o reintentar según política',
   })
   async checkout(
     @Body() checkoutDto: CheckoutDto,
@@ -202,8 +232,7 @@ export class OrdersController {
   })
   @ApiResponse({
     status: 401,
-    description:
-      'Token de autenticación no provisto o inválido (UNAUTHORIZED)',
+    description: 'Token de autenticación no provisto o inválido (UNAUTHORIZED)',
   })
   @ApiResponse({
     status: 403,
@@ -220,6 +249,28 @@ export class OrdersController {
     @Req() req?: any,
   ) {
     return this.ordersService.updateStatus(id, updateOrderStatusDto, req?.user);
+  }
+
+  @Post(':id/cancel')
+  @UseGuards(OrderStatusAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Cancelar una orden aplicando propiedad y regla canCancelOrder',
+  })
+  @ApiResponse({ status: 200, description: 'Orden cancelada exitosamente' })
+  @ApiResponse({ status: 403, description: 'Intento de cancelar orden ajena' })
+  @ApiResponse({ status: 404, description: 'Orden no encontrada' })
+  @ApiResponse({
+    status: 409,
+    description:
+      'El pedido no puede cancelarse en su estado actual (ORDER_CANNOT_BE_CANCELLED)',
+  })
+  cancelOrder(
+    @Param('id') id: string,
+    @Body('reason') reason?: string,
+    @Req() req?: any,
+  ) {
+    return this.ordersService.cancelOrder(id, req?.user, reason);
   }
 
   @Get(':id/composite-status')
@@ -282,7 +333,8 @@ export class OrdersController {
     if (!branchId) {
       throw new BadRequestException({
         code: 'BRANCH_ID_REQUIRED',
-        message: 'El identificador de la nueva sucursal (branchId) es requerido',
+        message:
+          'El identificador de la nueva sucursal (branchId) es requerido',
       });
     }
     return this.ordersService.changePickupBranch(id, branchId, req?.user);
@@ -330,5 +382,87 @@ export class OrdersController {
       req?.user,
       accessToken,
     );
+  }
+
+  @Get(':id/receipt')
+  @UseGuards(OptionalCustomerJwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      'Consultar estado y metadatos seguros del comprobante oficial de pago',
+    description:
+      'Autorizado exclusivamente para el propietario de la orden o comprador invitado con X-Order-Access-Token válido. Nunca expone storageKey ni rutas internas S3.',
+  })
+  @ApiParam({ name: 'id', description: 'UUID v4 o orderNumber de la orden' })
+  @ApiHeader({ name: 'X-Order-Access-Token', required: false })
+  @ApiResponse({
+    status: 200,
+    type: OrderReceiptMetadataDto,
+    description: 'Metadatos y estado del comprobante (PENDING, READY, FAILED)',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Autenticación o token de invitado requerido/expirado',
+  })
+  @ApiResponse({ status: 403, description: 'Acceso prohibido (anti-IDOR)' })
+  @ApiResponse({ status: 404, description: 'Orden no encontrada' })
+  @ApiResponse({
+    status: 409,
+    description: 'Comprobante no disponible o referencia inconsistente',
+  })
+  async getOrderReceipt(
+    @Param('id') id: string,
+    @Req() req: any,
+    @Headers('x-order-access-token') accessToken?: string,
+  ): Promise<OrderReceiptMetadataDto> {
+    return this.wompiOrderReceiptService!.getReceiptMetadata({
+      orderIdentifier: id,
+      user: req?.user ?? null,
+      guestAccessToken: accessToken ?? null,
+    });
+  }
+
+  @Get(':id/receipt/download')
+  @UseGuards(OptionalCustomerJwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Descargar comprobante oficial Wompi (solo cuando status=READY)',
+    description:
+      'Sirve el binario privado desde NeonStorageService con cabeceras anti-caché y Content-Disposition sanitizado. Rechaza con 409 si está PENDING o FAILED.',
+  })
+  @ApiParam({ name: 'id', description: 'UUID v4 o orderNumber de la orden' })
+  @ApiHeader({ name: 'X-Order-Access-Token', required: false })
+  @ApiResponse({ status: 200, description: 'Archivo binario del comprobante' })
+  @ApiResponse({
+    status: 401,
+    description: 'Autenticación o token de invitado requerido/expirado',
+  })
+  @ApiResponse({ status: 403, description: 'Acceso prohibido (anti-IDOR)' })
+  @ApiResponse({ status: 404, description: 'Orden o archivo no encontrado' })
+  @ApiResponse({
+    status: 409,
+    description: 'Comprobante aún en PENDING o FAILED (RECEIPT_NOT_READY)',
+  })
+  async downloadOrderReceipt(
+    @Param('id') id: string,
+    @Req() req: any,
+    @Res() res: Response,
+    @Headers('x-order-access-token') accessToken?: string,
+  ): Promise<void> {
+    const payload = await this.wompiOrderReceiptService!.downloadReceiptFile({
+      orderIdentifier: id,
+      user: req?.user ?? null,
+      guestAccessToken: accessToken ?? null,
+    });
+
+    res.setHeader('Content-Type', payload.contentType);
+    res.setHeader('Content-Disposition', payload.contentDisposition);
+    res.setHeader('Content-Length', String(payload.byteLength));
+    res.setHeader(
+      'Cache-Control',
+      'no-store, no-cache, must-revalidate, private',
+    );
+    res.setHeader('Pragma', 'no-cache');
+    res.status(200).send(payload.content);
   }
 }

@@ -29,7 +29,7 @@ describe('OrdersService - getCompositeStatus', () => {
 
     // Instancia de OrdersService pasando repositorios mockeados mínimos necesarios
     service = new OrdersService(
-      mockOrderRepository as any,
+      mockOrderRepository,
       {} as any, // orderItemRepository
       {} as any, // deliveryRepository
       {} as any, // guestCustomerRepository
@@ -66,7 +66,9 @@ describe('OrdersService - getCompositeStatus', () => {
     mockOrderRepository.findOne.mockResolvedValue(mockOrder);
     mockPaymentRepository.findOne.mockResolvedValue(mockPayment);
 
-    const result = await service.getCompositeStatus('a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11');
+    const result = await service.getCompositeStatus(
+      'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11',
+    );
 
     expect(result.orderId).toBe('a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11');
     expect(result.orderNumber).toBe('ORD-FAIL-888');
@@ -75,7 +77,9 @@ describe('OrdersService - getCompositeStatus', () => {
     expect(result.financialStatus).toBe('REFUND_FAILED');
     expect(result.requiresOperationalIntervention).toBe(true);
     expect(result.summary).toContain('reembolso financiero falló');
-    expect(result.payment?.refundFailedReason).toBe('Error 502 Bad Gateway procesador externo');
+    expect(result.payment?.refundFailedReason).toBe(
+      'Error 502 Bad Gateway procesador externo',
+    );
   });
 
   it('debe exponer estado compuesto limpio cuando el reembolso fue exitoso (REFUNDED)', async () => {
@@ -110,9 +114,8 @@ describe('OrdersService - getCompositeStatus', () => {
   it('debe lanzar NotFoundException si la orden no existe', async () => {
     mockOrderRepository.findOne.mockResolvedValue(null);
 
-    await expect(
-      service.getCompositeStatus('ORD-INEXISTENTE'),
-    ).rejects.toThrow(NotFoundException);
+    await expect(service.getCompositeStatus('ORD-INEXISTENTE')).rejects.toThrow(
+      NotFoundException,
+    );
   });
 });
-

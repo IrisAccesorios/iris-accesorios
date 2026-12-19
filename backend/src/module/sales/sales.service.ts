@@ -27,7 +27,10 @@ import { MovementType } from '../inventory/enums/movement-type.enum';
 import { MovementChannel } from '../inventory/enums/movement-channel.enum';
 import { InventoryStatus } from '../inventory/enums/inventory-status.enum';
 import { ServiceStatus } from '../services/enums/service-status.enum';
-import { PosCartLineValidator, PosCartLineInput } from '../products/validators/pos-cart-line.validator';
+import {
+  PosCartLineValidator,
+  PosCartLineInput,
+} from '../products/validators/pos-cart-line.validator';
 import { CreatePosSaleDto } from './dto/create-pos-sale.dto';
 import { PosCheckoutDto } from './dto/pos-checkout.dto';
 import { PosSaleResponseDto } from './dto/pos-sale-response.dto';
@@ -140,7 +143,9 @@ export class PosSalesService {
       .digest('hex');
   }
 
-  private normalizePosIdempotencyKey(idempotencyKey?: string): string | undefined {
+  private normalizePosIdempotencyKey(
+    idempotencyKey?: string,
+  ): string | undefined {
     if (idempotencyKey === undefined) {
       return undefined;
     }
@@ -176,7 +181,10 @@ export class PosSalesService {
       });
     }
 
-    const snapshot = existing.cartSnapshot as Record<string, any> | null | undefined;
+    const snapshot = existing.cartSnapshot as
+      | Record<string, any>
+      | null
+      | undefined;
     if (
       snapshot &&
       'actorId' in snapshot &&
@@ -226,7 +234,10 @@ export class PosSalesService {
       ) {
         const cashCalculator =
           this.posCashCalculationService ?? new PosCashCalculationService();
-        const transientCash = cashCalculator.calculate(total, dto.amountReceived);
+        const transientCash = cashCalculator.calculate(
+          total,
+          dto.amountReceived,
+        );
         cached.amountReceived = transientCash.amountReceived;
         cached.change = transientCash.change;
       } else {
@@ -287,9 +298,12 @@ export class PosSalesService {
     const requestHash = PosSalesService.buildPosRequestHash(dto, userId);
 
     if (cleanKey) {
-      const existing = await this.dataSource.manager.findOne(CheckoutIdempotency, {
-        where: { key: cleanKey },
-      });
+      const existing = await this.dataSource.manager.findOne(
+        CheckoutIdempotency,
+        {
+          where: { key: cleanKey },
+        },
+      );
 
       if (existing) {
         const replay = this.buildReplayResponse(
@@ -306,11 +320,15 @@ export class PosSalesService {
     }
 
     if (!items || items.length === 0) {
-      throw PosDomainException.invalidQuantity('El checkout debe contener al menos una línea de ítem');
+      throw PosDomainException.invalidQuantity(
+        'El checkout debe contener al menos una línea de ítem',
+      );
     }
 
     if (!Object.values(PosPaymentMethod).includes(paymentMethod)) {
-      throw PosDomainException.invalidQuantity(`Método de pago "${paymentMethod}" no soportado`);
+      throw PosDomainException.invalidQuantity(
+        `Método de pago "${paymentMethod}" no soportado`,
+      );
     }
 
     // Validar y resolver tipo DTE
@@ -354,20 +372,26 @@ export class PosSalesService {
         if (cleanKey) {
           const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
           try {
-            idempotencyRecord = queryRunner.manager.create(CheckoutIdempotency, {
-              key: cleanKey,
-              requestHash,
-              source: null,
-              customerId: customerId ?? null,
-              cartSnapshot: {
-                operation: 'POS_CHECKOUT',
-                actorId: userId ?? null,
-                branchId: branchId ?? null,
+            idempotencyRecord = queryRunner.manager.create(
+              CheckoutIdempotency,
+              {
+                key: cleanKey,
+                requestHash,
+                source: null,
+                customerId: customerId ?? null,
+                cartSnapshot: {
+                  operation: 'POS_CHECKOUT',
+                  actorId: userId ?? null,
+                  branchId: branchId ?? null,
+                },
+                status: CheckoutIdempotencyStatus.PROCESSING,
+                expiresAt,
               },
-              status: CheckoutIdempotencyStatus.PROCESSING,
-              expiresAt,
-            });
-            await queryRunner.manager.save(CheckoutIdempotency, idempotencyRecord);
+            );
+            await queryRunner.manager.save(
+              CheckoutIdempotency,
+              idempotencyRecord,
+            );
           } catch (err: any) {
             if (
               err?.code === '23505' ||
@@ -408,7 +432,9 @@ export class PosSalesService {
           });
 
           if (!customer) {
-            throw new NotFoundException(`Cliente con ID ${customerId} no encontrado`);
+            throw new NotFoundException(
+              `Cliente con ID ${customerId} no encontrado`,
+            );
           }
 
           if (!customer.isActive) {
@@ -421,8 +447,12 @@ export class PosSalesService {
         }
 
         // Clasificar ítems consolidados por tipo
-        const productItems = consolidatedItems.filter((i) => i.itemType === PosItemType.PRODUCT);
-        const serviceItems = consolidatedItems.filter((i) => i.itemType === PosItemType.SERVICE);
+        const productItems = consolidatedItems.filter(
+          (i) => i.itemType === PosItemType.PRODUCT,
+        );
+        const serviceItems = consolidatedItems.filter(
+          (i) => i.itemType === PosItemType.SERVICE,
+        );
 
         const preparedItems: PreparedItem[] = [];
         const inventoryMovementsToSave: {
@@ -443,13 +473,16 @@ export class PosSalesService {
             }
           }
 
-          const productLineInputs: PosCartLineInput[] = productItems.map((i) => ({
-            productId: i.productId!,
-            variantId: i.variantId,
-            quantity: i.quantity,
-          }));
+          const productLineInputs: PosCartLineInput[] = productItems.map(
+            (i) => ({
+              productId: i.productId!,
+              variantId: i.variantId,
+              quantity: i.quantity,
+            }),
+          );
 
-          const validationResult = await this.posCartLineValidator.validateLines(productLineInputs);
+          const validationResult =
+            await this.posCartLineValidator.validateLines(productLineInputs);
 
           // BE-FIX-INV-10: Resolver targets de bloqueo deterministas
           const lockTargets: InventoryLockTarget[] = [];
@@ -461,9 +494,17 @@ export class PosSalesService {
                   where: { id: item.variantId },
                 });
               }
-              if (!detail && typeof queryRunner.manager.createQueryBuilder === 'function') {
-                const qb = queryRunner.manager.createQueryBuilder(InventoryDetail, 'd');
-                detail = await qb.where('d.id = :id', { id: item.variantId }).getOne();
+              if (
+                !detail &&
+                typeof queryRunner.manager.createQueryBuilder === 'function'
+              ) {
+                const qb = queryRunner.manager.createQueryBuilder(
+                  InventoryDetail,
+                  'd',
+                );
+                detail = await qb
+                  .where('d.id = :id', { id: item.variantId })
+                  .getOne();
               }
               if (!detail) {
                 throw new NotFoundException(
@@ -485,9 +526,19 @@ export class PosSalesService {
                   where: { productId: item.productId },
                 });
               }
-              if (!inv && typeof queryRunner.manager.createQueryBuilder === 'function') {
-                const qb = queryRunner.manager.createQueryBuilder(Inventory, 'i');
-                inv = await qb.where('i.productId = :productId', { productId: item.productId }).getOne();
+              if (
+                !inv &&
+                typeof queryRunner.manager.createQueryBuilder === 'function'
+              ) {
+                const qb = queryRunner.manager.createQueryBuilder(
+                  Inventory,
+                  'i',
+                );
+                inv = await qb
+                  .where('i.productId = :productId', {
+                    productId: item.productId,
+                  })
+                  .getOne();
               }
               if (!inv) {
                 throw new NotFoundException(
@@ -541,7 +592,9 @@ export class PosSalesService {
               detail.stock = stockAfter;
               await queryRunner.manager.save(InventoryDetail, detail);
 
-              const inventory = lockedEntities.inventories.get(detail.inventoryId);
+              const inventory = lockedEntities.inventories.get(
+                detail.inventoryId,
+              );
               if (inventory) {
                 inventory.stock = Number(inventory.stock ?? 0) - item.quantity;
                 if (inventory.stock <= 0) {
@@ -550,7 +603,9 @@ export class PosSalesService {
                 await queryRunner.manager.save(Inventory, inventory);
               }
             } else {
-              const target = lockTargets.find((t) => t.productId === item.productId);
+              const target = lockTargets.find(
+                (t) => t.productId === item.productId,
+              );
               const inventory = target
                 ? lockedEntities.inventories.get(target.inventoryId)
                 : null;
@@ -561,9 +616,12 @@ export class PosSalesService {
                 );
               }
 
-              const costDetails = await queryRunner.manager.find(InventoryDetail, {
-                where: { inventoryId: inventory.id },
-              });
+              const costDetails = await queryRunner.manager.find(
+                InventoryDetail,
+                {
+                  where: { inventoryId: inventory.id },
+                },
+              );
               if (costDetails.length !== 1) {
                 throw new UnprocessableEntityException(
                   `No se puede identificar un costo unitario único para producto ${item.productId}`,
@@ -588,7 +646,11 @@ export class PosSalesService {
               await queryRunner.manager.save(Inventory, inventory);
             }
 
-            if (unitCostSnapshot === null || !Number.isFinite(unitCostSnapshot) || unitCostSnapshot < 0) {
+            if (
+              unitCostSnapshot === null ||
+              !Number.isFinite(unitCostSnapshot) ||
+              unitCostSnapshot < 0
+            ) {
               throw new UnprocessableEntityException(
                 `Costo unitario histórico no verificable para producto ${item.productId}`,
               );
@@ -618,218 +680,234 @@ export class PosSalesService {
           }
         }
 
-      // 5. Validar y resolver líneas de servicios desde BD (Excluidos de inventario)
-      for (const serviceItem of serviceItems) {
-        if (!serviceItem.serviceId) {
-          throw new UnprocessableEntityException(
-            'El serviceId es obligatorio para líneas de tipo SERVICE',
-          );
+        // 5. Validar y resolver líneas de servicios desde BD (Excluidos de inventario)
+        for (const serviceItem of serviceItems) {
+          if (!serviceItem.serviceId) {
+            throw new UnprocessableEntityException(
+              'El serviceId es obligatorio para líneas de tipo SERVICE',
+            );
+          }
+
+          if (
+            serviceItem.unitPrice === undefined ||
+            serviceItem.unitPrice === null ||
+            typeof serviceItem.unitPrice !== 'number' ||
+            isNaN(serviceItem.unitPrice) ||
+            serviceItem.unitPrice <= 0
+          ) {
+            throw new BadRequestException(
+              'El precio unitario (unitPrice) es obligatorio y debe ser numérico mayor a 0 para líneas de tipo SERVICE',
+            );
+          }
+
+          const priceParts = serviceItem.unitPrice.toString().split('.');
+          if (priceParts[1] && priceParts[1].length > 2) {
+            throw new BadRequestException(
+              'El precio unitario (unitPrice) de un servicio no puede tener más de 2 decimales',
+            );
+          }
+
+          const serviceEntity = await queryRunner.manager.findOne(PosService, {
+            where: { id: serviceItem.serviceId, deletedAt: IsNull() },
+          });
+
+          if (!serviceEntity) {
+            throw new NotFoundException(
+              `Servicio con ID ${serviceItem.serviceId} no encontrado o eliminado lógicamente`,
+            );
+          }
+
+          if (serviceEntity.status !== ServiceStatus.ACTIVE) {
+            throw new UnprocessableEntityException(
+              `El servicio "${serviceEntity.name}" se encuentra inactivo y no es vendible`,
+            );
+          }
+
+          const unitPrice = Number(serviceItem.unitPrice);
+          const rawNotes = serviceItem.notes ? serviceItem.notes.trim() : null;
+          const sanitizedNotes =
+            rawNotes && rawNotes.length > 0 ? rawNotes : null;
+
+          preparedItems.push({
+            itemType: PosItemType.SERVICE,
+            productId: null,
+            variantId: null,
+            serviceId: serviceEntity.id,
+            itemName: serviceEntity.name,
+            sku: null,
+            unitPrice,
+            unitCostSnapshot: null,
+            quantity: serviceItem.quantity,
+            taxClassification: TaxClassification.TAXABLE,
+            notes: sanitizedNotes,
+          });
         }
 
-        if (
-          serviceItem.unitPrice === undefined ||
-          serviceItem.unitPrice === null ||
-          typeof serviceItem.unitPrice !== 'number' ||
-          isNaN(serviceItem.unitPrice) ||
-          serviceItem.unitPrice <= 0
-        ) {
-          throw new BadRequestException(
-            'El precio unitario (unitPrice) es obligatorio y debe ser numérico mayor a 0 para líneas de tipo SERVICE',
-          );
-        }
-
-        const priceParts = serviceItem.unitPrice.toString().split('.');
-        if (priceParts[1] && priceParts[1].length > 2) {
-          throw new BadRequestException(
-            'El precio unitario (unitPrice) de un servicio no puede tener más de 2 decimales',
-          );
-        }
-
-        const serviceEntity = await queryRunner.manager.findOne(PosService, {
-          where: { id: serviceItem.serviceId, deletedAt: IsNull() },
-        });
-
-        if (!serviceEntity) {
-          throw new NotFoundException(
-            `Servicio con ID ${serviceItem.serviceId} no encontrado o eliminado lógicamente`,
-          );
-        }
-
-        if (serviceEntity.status !== ServiceStatus.ACTIVE) {
-          throw new UnprocessableEntityException(
-            `El servicio "${serviceEntity.name}" se encuentra inactivo y no es vendible`,
-          );
-        }
-
-        const unitPrice = Number(serviceItem.unitPrice);
-        const rawNotes = serviceItem.notes ? serviceItem.notes.trim() : null;
-        const sanitizedNotes = rawNotes && rawNotes.length > 0 ? rawNotes : null;
-
-        preparedItems.push({
-          itemType: PosItemType.SERVICE,
-          productId: null,
-          variantId: null,
-          serviceId: serviceEntity.id,
-          itemName: serviceEntity.name,
-          sku: null,
-          unitPrice,
-          unitCostSnapshot: null,
-          quantity: serviceItem.quantity,
-          taxClassification: TaxClassification.TAXABLE,
-          notes: sanitizedNotes,
-        });
-      }
-
-      // 6. Invocar motor tributario y financiero desacoplado
-      const taxLineInputs: TaxCalculationLineInput[] = preparedItems.map((pi) => ({
-        unitPrice: pi.unitPrice,
-        quantity: pi.quantity,
-        taxClassification: pi.taxClassification,
-      }));
-
-      const taxResult = this.posTaxCalculationService.calculate(
-        taxLineInputs,
-        discount,
-      );
-      const { summary, lines: calculatedLines } = taxResult;
-
-      if (summary.total <= 0) {
-        throw new UnprocessableEntityException({
-          code: 'INVALID_CHECKOUT_TOTAL',
-          message: 'El total a cobrar en checkout POS debe ser mayor a 0',
-        });
-      }
-
-      // 7. Validar monto recibido y calcular vuelto transitorio para CASH (sin persistir en BD)
-      const transientCash: { amountReceived: number | null; change: number } = {
-        amountReceived: null,
-        change: 0,
-      };
-
-      if (!skipCashCalculation && paymentMethod === PosPaymentMethod.CASH) {
-        const cashCalculator =
-          this.posCashCalculationService ?? new PosCashCalculationService();
-        const cashResult = cashCalculator.calculate(
-          summary.total,
-          amountReceived as number,
+        // 6. Invocar motor tributario y financiero desacoplado
+        const taxLineInputs: TaxCalculationLineInput[] = preparedItems.map(
+          (pi) => ({
+            unitPrice: pi.unitPrice,
+            quantity: pi.quantity,
+            taxClassification: pi.taxClassification,
+          }),
         );
-        transientCash.amountReceived = cashResult.amountReceived;
-        transientCash.change = cashResult.change;
-      }
 
-      // 8. Crear entidad Sale (persistencia neta: amountReceived=null, changeAmount=0)
-      const timestamp = Date.now();
-      const randomSuffix = Math.floor(Math.random() * 9000 + 1000);
-      const saleNumber = `SALE-${timestamp}-${randomSuffix}`;
+        const taxResult = this.posTaxCalculationService.calculate(
+          taxLineInputs,
+          discount,
+        );
+        const { summary, lines: calculatedLines } = taxResult;
 
-      const saleEntity = queryRunner.manager.create(Sale, {
-        saleNumber,
-        branchId: branchId ?? null,
-        customerId: activeCustomerId,
-        paymentMethod: paymentMethod ?? PosPaymentMethod.CASH,
-        dteType: selectedDteType,
-        amountReceived: null,
-        changeAmount: 0,
-        subtotalAmount: summary.subtotal,
-        discountPercentage: discount,
-        discountAmount: summary.discount,
-        taxableBase: summary.taxableBase,
-        taxIncluded: summary.taxIncluded,
-        exemptAmount: summary.exemptAmount,
-        nonSubjectAmount: summary.nonSubjectAmount,
-        totalAmount: summary.total,
-        status: 'COMPLETED',
-        createdById: userId ?? null,
-      });
+        if (summary.total <= 0) {
+          throw new UnprocessableEntityException({
+            code: 'INVALID_CHECKOUT_TOTAL',
+            message: 'El total a cobrar en checkout POS debe ser mayor a 0',
+          });
+        }
 
-      const savedSale = await queryRunner.manager.save(Sale, saleEntity);
+        // 7. Validar monto recibido y calcular vuelto transitorio para CASH (sin persistir en BD)
+        const transientCash: { amountReceived: number | null; change: number } =
+          {
+            amountReceived: null,
+            change: 0,
+          };
 
-      // 9. Crear entidades SaleDetail con snapshots inmutables y desglose fiscal
-      const detailEntities: SaleDetail[] = preparedItems.map((item, index) => {
-        const calcLine = calculatedLines[index];
-        return queryRunner.manager.create(SaleDetail, {
-          saleId: savedSale.id,
-          itemType: item.itemType,
-          productId: item.productId,
-          variantId: item.variantId,
-          serviceId: item.serviceId,
-          itemName: item.itemName,
-          sku: item.sku,
-          unitPrice: item.unitPrice,
-          quantity: item.quantity,
-          originalSubtotal: calcLine.originalSubtotal,
-          discountAmount: calcLine.discountAmount,
-          subtotal: calcLine.subtotal,
-          taxClassification: calcLine.taxClassification,
-          taxableBase: calcLine.taxableBase,
-          taxIncluded: calcLine.taxIncluded,
-          notes: item.notes,
-        });
-      });
+        if (!skipCashCalculation && paymentMethod === PosPaymentMethod.CASH) {
+          const cashCalculator =
+            this.posCashCalculationService ?? new PosCashCalculationService();
+          const cashResult = cashCalculator.calculate(
+            summary.total,
+            amountReceived as number,
+          );
+          transientCash.amountReceived = cashResult.amountReceived;
+          transientCash.change = cashResult.change;
+        }
 
-      const savedDetails = await queryRunner.manager.save(SaleDetail, detailEntities);
+        // 8. Crear entidad Sale (persistencia neta: amountReceived=null, changeAmount=0)
+        const timestamp = Date.now();
+        const randomSuffix = Math.floor(Math.random() * 9000 + 1000);
+        const saleNumber = `SALE-${timestamp}-${randomSuffix}`;
 
-      // 10. Persistencia atómica del pago neto en SalePayment (valores neutros de efectivo)
-      const paymentEntity = queryRunner.manager.create(SalePayment, {
-        saleId: savedSale.id,
-        paymentMethod,
-        amount: summary.total,
-        amountReceived: null,
-        changeAmount: 0,
-        referenceNumber: referenceNumber ?? null,
-        cardLastFour: cardLastFour ?? null,
-        cardBrand: cardBrand ?? null,
-        authCode: authCode ?? null,
-        status: 'COMPLETED',
-      });
-
-      const savedPayment = await queryRunner.manager.save(SalePayment, paymentEntity);
-
-      // 11. Registrar trazabilidad Kardex en InventoryMovement para líneas de PRODUCT
-      for (const mov of inventoryMovementsToSave) {
-        const movementEntity = queryRunner.manager.create(InventoryMovement, {
-          productId: mov.productId,
-          inventoryDetailId: mov.inventoryDetailId,
-          type: MovementType.OUT,
-          quantity: mov.quantity,
-          stockBefore: mov.stockBefore,
-          stockAfter: mov.stockAfter,
-          notes: `Venta POS ${savedSale.saleNumber}`,
-          referenceId: savedSale.id,
-          channel: MovementChannel.TIENDA_FISICA,
+        const saleEntity = queryRunner.manager.create(Sale, {
+          saleNumber,
+          branchId: branchId ?? null,
+          customerId: activeCustomerId,
+          paymentMethod: paymentMethod ?? PosPaymentMethod.CASH,
+          dteType: selectedDteType,
+          amountReceived: null,
+          changeAmount: 0,
+          subtotalAmount: summary.subtotal,
+          discountPercentage: discount,
+          discountAmount: summary.discount,
+          taxableBase: summary.taxableBase,
+          taxIncluded: summary.taxIncluded,
+          exemptAmount: summary.exemptAmount,
+          nonSubjectAmount: summary.nonSubjectAmount,
+          totalAmount: summary.total,
+          status: 'COMPLETED',
           createdById: userId ?? null,
         });
-        await queryRunner.manager.save(InventoryMovement, movementEntity);
-      }
 
-      savedSale.details = savedDetails;
-      savedSale.payments = [savedPayment];
-      const persistedSummaryResponse = PosCheckoutResponseDto.fromEntity(savedSale);
-      const checkoutResult = PosCheckoutResponseDto.fromEntity(
-        savedSale,
-        transientCash,
-      );
+        const savedSale = await queryRunner.manager.save(Sale, saleEntity);
 
-      if (idempotencyRecord) {
-        idempotencyRecord.status = CheckoutIdempotencyStatus.COMPLETED;
-        idempotencyRecord.response = this.sanitizeIdempotencyResponse(
-          persistedSummaryResponse,
+        // 9. Crear entidades SaleDetail con snapshots inmutables y desglose fiscal
+        const detailEntities: SaleDetail[] = preparedItems.map(
+          (item, index) => {
+            const calcLine = calculatedLines[index];
+            return queryRunner.manager.create(SaleDetail, {
+              saleId: savedSale.id,
+              itemType: item.itemType,
+              productId: item.productId,
+              variantId: item.variantId,
+              serviceId: item.serviceId,
+              itemName: item.itemName,
+              sku: item.sku,
+              unitPrice: item.unitPrice,
+              quantity: item.quantity,
+              originalSubtotal: calcLine.originalSubtotal,
+              discountAmount: calcLine.discountAmount,
+              subtotal: calcLine.subtotal,
+              taxClassification: calcLine.taxClassification,
+              taxableBase: calcLine.taxableBase,
+              taxIncluded: calcLine.taxIncluded,
+              notes: item.notes,
+            });
+          },
         );
-        await queryRunner.manager.save(CheckoutIdempotency, idempotencyRecord);
+
+        const savedDetails = await queryRunner.manager.save(
+          SaleDetail,
+          detailEntities,
+        );
+
+        // 10. Persistencia atómica del pago neto en SalePayment (valores neutros de efectivo)
+        const paymentEntity = queryRunner.manager.create(SalePayment, {
+          saleId: savedSale.id,
+          paymentMethod,
+          amount: summary.total,
+          amountReceived: null,
+          changeAmount: 0,
+          referenceNumber: referenceNumber ?? null,
+          cardLastFour: cardLastFour ?? null,
+          cardBrand: cardBrand ?? null,
+          authCode: authCode ?? null,
+          status: 'COMPLETED',
+        });
+
+        const savedPayment = await queryRunner.manager.save(
+          SalePayment,
+          paymentEntity,
+        );
+
+        // 11. Registrar trazabilidad Kardex en InventoryMovement para líneas de PRODUCT
+        for (const mov of inventoryMovementsToSave) {
+          const movementEntity = queryRunner.manager.create(InventoryMovement, {
+            productId: mov.productId,
+            inventoryDetailId: mov.inventoryDetailId,
+            type: MovementType.OUT,
+            quantity: mov.quantity,
+            stockBefore: mov.stockBefore,
+            stockAfter: mov.stockAfter,
+            notes: `Venta POS ${savedSale.saleNumber}`,
+            referenceId: savedSale.id,
+            channel: MovementChannel.TIENDA_FISICA,
+            createdById: userId ?? null,
+          });
+          await queryRunner.manager.save(InventoryMovement, movementEntity);
+        }
+
+        savedSale.details = savedDetails;
+        savedSale.payments = [savedPayment];
+        const persistedSummaryResponse =
+          PosCheckoutResponseDto.fromEntity(savedSale);
+        const checkoutResult = PosCheckoutResponseDto.fromEntity(
+          savedSale,
+          transientCash,
+        );
+
+        if (idempotencyRecord) {
+          idempotencyRecord.status = CheckoutIdempotencyStatus.COMPLETED;
+          idempotencyRecord.response = this.sanitizeIdempotencyResponse(
+            persistedSummaryResponse,
+          );
+          await queryRunner.manager.save(
+            CheckoutIdempotency,
+            idempotencyRecord,
+          );
+        }
+
+        await queryRunner.commitTransaction();
+
+        return checkoutResult;
+      } catch (error: any) {
+        await queryRunner.rollbackTransaction();
+        this.logger.error(
+          `Error al procesar checkout POS (${error?.name ?? 'Error'})`,
+        );
+        throw error;
+      } finally {
+        await queryRunner.release();
       }
-
-      await queryRunner.commitTransaction();
-
-      return checkoutResult;
-    } catch (error: any) {
-      await queryRunner.rollbackTransaction();
-      this.logger.error(
-        `Error al procesar checkout POS (${error?.name ?? 'Error'})`,
-      );
-      throw error;
-    } finally {
-      await queryRunner.release();
-    }
     });
   }
 

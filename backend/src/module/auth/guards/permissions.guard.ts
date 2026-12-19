@@ -47,24 +47,34 @@ export class PermissionsGuard implements CanActivate {
 
     const requiredPermissions =
       Array.isArray(rawPermissions) && rawPermissions.length > 0
-        ? rawPermissions.filter((p) => typeof p === 'string' && p.trim().length > 0)
+        ? rawPermissions.filter(
+            (p) => typeof p === 'string' && p.trim().length > 0,
+          )
         : [];
 
     const requiredModules =
       Array.isArray(rawModules) && rawModules.length > 0
-        ? rawModules.filter((m) => typeof m === 'string' && normalizeModuleCode(m) !== null)
+        ? rawModules.filter(
+            (m) => typeof m === 'string' && normalizeModuleCode(m) !== null,
+          )
         : [];
 
     const requiredAnyPermissions =
       Array.isArray(rawAnyPermissions) && rawAnyPermissions.length > 0
-        ? rawAnyPermissions.filter((p) => typeof p === 'string' && p.trim().length > 0)
+        ? rawAnyPermissions.filter(
+            (p) => typeof p === 'string' && p.trim().length > 0,
+          )
         : [];
 
     const hasRequiredPermissions = requiredPermissions.length > 0;
     const hasRequiredModules = requiredModules.length > 0;
     const hasRequiredAnyPermissions = requiredAnyPermissions.length > 0;
 
-    if (!hasRequiredPermissions && !hasRequiredModules && !hasRequiredAnyPermissions) {
+    if (
+      !hasRequiredPermissions &&
+      !hasRequiredModules &&
+      !hasRequiredAnyPermissions
+    ) {
       return true;
     }
 
@@ -73,7 +83,9 @@ export class PermissionsGuard implements CanActivate {
 
     // 401 Unauthorized cuando no existe usuario autenticado valido
     if (!user || (!user.userId && !user.id)) {
-      throw new UnauthorizedException('Acceso no autorizado: Usuario no autenticado');
+      throw new UnauthorizedException(
+        'Acceso no autorizado: Usuario no autenticado',
+      );
     }
 
     assertPasswordChangeNotPending(context, user);
@@ -100,10 +112,12 @@ export class PermissionsGuard implements CanActivate {
       userModules.length === 0 &&
       this.usersService
     ) {
-      const userDetail = await this.usersService.findOne(user.userId || user.id);
+      const userDetail = await this.usersService.findOne(
+        user.userId || user.id,
+      );
       if (userDetail) {
-        const detailRoles = (userDetail.roles || []).map(
-          (r: any) => (typeof r === 'string' ? r : r?.name || ''),
+        const detailRoles = (userDetail.roles || []).map((r: any) =>
+          typeof r === 'string' ? r : r?.name || '',
         );
         if (authService.isPrivilegedAdmin(detailRoles)) {
           return true;
@@ -117,6 +131,7 @@ export class PermissionsGuard implements CanActivate {
 
     const userContext = {
       userId: user.userId || user.id,
+      isActive: user.isActive,
       roles: userRoles,
       modulePermissions: userModules,
       permissions: userPermissions,
@@ -124,7 +139,7 @@ export class PermissionsGuard implements CanActivate {
     };
 
     if (hasRequiredModules) {
-      const canAccess = authService.hasAllModules(userContext, requiredModules!);
+      const canAccess = authService.hasAllModules(userContext, requiredModules);
       if (!canAccess) {
         throw new ForbiddenException(
           'Acceso denegado: No tienes permisos para acceder a este módulo',
@@ -133,10 +148,9 @@ export class PermissionsGuard implements CanActivate {
     }
 
     if (hasRequiredPermissions) {
-      // Comparacion exacta de permiso canonico: prohibe startsWith o conversiones ambiguas
       const canAccess = authService.hasAllPermissions(
         userContext,
-        requiredPermissions!,
+        requiredPermissions,
       );
       if (!canAccess) {
         throw new ForbiddenException(
@@ -146,11 +160,9 @@ export class PermissionsGuard implements CanActivate {
     }
 
     if (hasRequiredAnyPermissions) {
-      const userPermSet = new Set(
-        userPermissions.map((p: string) => p.toLowerCase().trim()),
-      );
-      const hasAny = requiredAnyPermissions.some((perm) =>
-        userPermSet.has(perm.toLowerCase().trim()),
+      const hasAny = authService.hasAnyPermission(
+        userContext,
+        requiredAnyPermissions,
       );
       if (!hasAny) {
         throw new ForbiddenException(

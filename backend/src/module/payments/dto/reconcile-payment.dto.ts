@@ -1,5 +1,11 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEnum, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
+import {
+  IsEnum,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  MaxLength,
+} from 'class-validator';
 
 export enum ReconciliationAction {
   RETRY_GATEWAY = 'RETRY_GATEWAY',
@@ -18,7 +24,8 @@ export class ReconcilePaymentDto {
   action!: ReconciliationAction;
 
   @ApiPropertyOptional({
-    description: 'Referencia bancaria o de pasarela externa comprobada por soporte',
+    description:
+      'Referencia bancaria o de pasarela externa comprobada por soporte',
     example: 'BANK-REF-987654321',
   })
   @IsOptional()
@@ -28,11 +35,11 @@ export class ReconcilePaymentDto {
 
   @ApiPropertyOptional({
     description: 'Notas técnicas del operador de soporte',
-    example: 'Reembolso procesado manualmente mediante transferencia ACH interbancaria',
+    example:
+      'Reembolso procesado manualmente mediante transferencia ACH interbancaria',
   })
   @IsOptional()
   @IsString()
   @MaxLength(500)
   notes?: string;
 }
-

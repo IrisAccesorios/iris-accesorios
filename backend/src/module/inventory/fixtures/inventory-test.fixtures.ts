@@ -132,7 +132,9 @@ export class InventoryTestFixtures {
    * Genera un escenario límite con exactamente 1 unidad física (`physicalQuantity = 1`)
    * para poner a prueba contención crítica entre múltiples canales concurrentes.
    */
-  static createSingleStockEdgeCase(branchId = 'branch-central'): FixtureBranchProductResult {
+  static createSingleStockEdgeCase(
+    branchId = 'branch-central',
+  ): FixtureBranchProductResult {
     return this.createBranchProduct({
       branchId,
       productName: 'Edición Limitada Unitaria',
@@ -183,7 +185,9 @@ export class InventoryTestFixtures {
     branchId?: string | null;
     ttlMinutes?: number;
   }): InventoryReservation {
-    const expiresAt = new Date(Date.now() + (params.ttlMinutes ?? 15) * 60 * 1000);
+    const expiresAt = new Date(
+      Date.now() + (params.ttlMinutes ?? 15) * 60 * 1000,
+    );
     return Object.assign(new InventoryReservation(), {
       id: `res-${Math.random().toString(36).substring(2, 9)}`,
       orderId: params.orderId,

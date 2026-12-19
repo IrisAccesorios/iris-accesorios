@@ -43,24 +43,29 @@ describe('SalesOverTimeRepository', () => {
     [DashboardGranularity.HOUR, 'hour'],
     [DashboardGranularity.DAY, 'day'],
     [DashboardGranularity.MONTH, 'month'],
-  ])('usa el alias SQL entre comillas para granularidad %s', async (granularity, trunc) => {
-    const builder = (mockDataSource.getRepository as jest.Mock)()
-      .createQueryBuilder();
-    await repository.getSalesOverTime({
-      startUtc: new Date('2026-10-01T06:00:00.000Z'),
-      endUtcExclusive: new Date('2026-10-02T06:00:00.000Z'),
-      granularity,
-    });
-    expect(builder.select).toHaveBeenCalledWith(
-      expect.stringContaining(`date_trunc('${trunc}'`),
-      'timeBucket',
-    );
-    expect(builder.orderBy).toHaveBeenCalledWith('"timeBucket"', 'ASC');
-  });
+  ])(
+    'usa el alias SQL entre comillas para granularidad %s',
+    async (granularity, trunc) => {
+      const builder = (
+        mockDataSource.getRepository as jest.Mock
+      )().createQueryBuilder();
+      await repository.getSalesOverTime({
+        startUtc: new Date('2026-10-01T06:00:00.000Z'),
+        endUtcExclusive: new Date('2026-10-02T06:00:00.000Z'),
+        granularity,
+      });
+      expect(builder.select).toHaveBeenCalledWith(
+        expect.stringContaining(`date_trunc('${trunc}'`),
+        'timeBucket',
+      );
+      expect(builder.orderBy).toHaveBeenCalledWith('"timeBucket"', 'ASC');
+    },
+  );
 
   it('consulta las semanas del mes sin pasar por el alias timeBucket', async () => {
-    const builder = (mockDataSource.getRepository as jest.Mock)()
-      .createQueryBuilder();
+    const builder = (
+      mockDataSource.getRepository as jest.Mock
+    )().createQueryBuilder();
     await repository.getSalesOverTime({
       startUtc: new Date('2026-10-01T06:00:00.000Z'),
       endUtcExclusive: new Date('2026-11-01T06:00:00.000Z'),
@@ -71,14 +76,17 @@ describe('SalesOverTimeRepository', () => {
   });
 
   it('propaga un fallo SQL en vez de fingir una serie con cero ventas', async () => {
-    const builder = (mockDataSource.getRepository as jest.Mock)()
-      .createQueryBuilder();
+    const builder = (
+      mockDataSource.getRepository as jest.Mock
+    )().createQueryBuilder();
     builder.getRawMany.mockRejectedValueOnce(new Error('SQL TIMEBUCKET'));
-    await expect(repository.getSalesOverTime({
-      startUtc: new Date('2026-10-01T06:00:00.000Z'),
-      endUtcExclusive: new Date('2026-10-02T06:00:00.000Z'),
-      granularity: DashboardGranularity.HOUR,
-    })).rejects.toThrow('SQL TIMEBUCKET');
+    await expect(
+      repository.getSalesOverTime({
+        startUtc: new Date('2026-10-01T06:00:00.000Z'),
+        endUtcExclusive: new Date('2026-10-02T06:00:00.000Z'),
+        granularity: DashboardGranularity.HOUR,
+      }),
+    ).rejects.toThrow('SQL TIMEBUCKET');
   });
 
   it('debe estar definido', () => {

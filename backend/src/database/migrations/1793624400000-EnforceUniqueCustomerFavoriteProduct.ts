@@ -1,8 +1,6 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class EnforceUniqueCustomerFavoriteProduct1793624400000
-  implements MigrationInterface
-{
+export class EnforceUniqueCustomerFavoriteProduct1793624400000 implements MigrationInterface {
   name = 'EnforceUniqueCustomerFavoriteProduct1793624400000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
@@ -46,4 +44,3 @@ export class EnforceUniqueCustomerFavoriteProduct1793624400000
     `);
   }
 }
-

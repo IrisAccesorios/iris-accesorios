@@ -13,9 +13,7 @@ import { PublicAboutUsResponseDto } from '../dto/public-about-us-response.dto';
   }),
 )
 export class ContentAboutUsPublicController {
-  constructor(
-    private readonly aboutUsService: ContentAboutUsAdminService,
-  ) {}
+  constructor(private readonly aboutUsService: ContentAboutUsAdminService) {}
 
   @Get()
   @ApiOperation({
@@ -25,8 +23,7 @@ export class ContentAboutUsPublicController {
   })
   @ApiResponse({
     status: 200,
-    description:
-      'Snapshot público de Sobre Nosotros obtenido exitosamente.',
+    description: 'Snapshot público de Sobre Nosotros obtenido exitosamente.',
     type: PublicAboutUsResponseDto,
   })
   @ApiResponse({

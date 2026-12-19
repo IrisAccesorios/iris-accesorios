@@ -127,6 +127,14 @@ export class CustomerOrderListItemResponseDto {
 
   @ApiProperty({
     description:
+      'Indica si el cliente autenticado puede cancelar el pedido en su estado actual',
+    example: true,
+  })
+  @Expose()
+  canCancel!: boolean;
+
+  @ApiProperty({
+    description:
       'Resumen compacto de artículos para renderizado de tarjetas en Frontend',
     type: [OrderItemSummaryDto],
   })

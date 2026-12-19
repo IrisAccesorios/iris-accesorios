@@ -41,7 +41,9 @@ describe('InventoryExpirationSchedulerService', () => {
   it('debe ejecutar el ciclo de expiración delegando en availabilityService', async () => {
     const result = await scheduler.runScheduledExpiration(50);
 
-    expect(mockAvailabilityService.expireAbandonedReservations).toHaveBeenCalledWith({
+    expect(
+      mockAvailabilityService.expireAbandonedReservations,
+    ).toHaveBeenCalledWith({
       batchSize: 50,
     });
     expect(result).toBeDefined();

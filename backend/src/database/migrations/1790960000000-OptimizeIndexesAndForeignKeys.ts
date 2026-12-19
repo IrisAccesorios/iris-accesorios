@@ -22,33 +22,63 @@ export class OptimizeIndexesAndForeignKeys1790960000000 implements MigrationInte
     // ------------------------------------------------------------------------
 
     // A. payments: Conservar UQ_payments_order_id
-    await queryRunner.query(`ALTER TABLE public.payments DROP CONSTRAINT IF EXISTS "UQ_b2f7b823a21562eeca20e72b006";`);
-    await queryRunner.query(`DROP INDEX IF EXISTS public."IDX_b2f7b823a21562eeca20e72b00";`);
-    await queryRunner.query(`DROP INDEX IF EXISTS public."UQ_b2f7b823a21562eeca20e72b006";`);
+    await queryRunner.query(
+      `ALTER TABLE public.payments DROP CONSTRAINT IF EXISTS "UQ_b2f7b823a21562eeca20e72b006";`,
+    );
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS public."IDX_b2f7b823a21562eeca20e72b00";`,
+    );
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS public."UQ_b2f7b823a21562eeca20e72b006";`,
+    );
 
     // B. orders: Conservar IDX_orders_order_number
-    await queryRunner.query(`ALTER TABLE public.orders DROP CONSTRAINT IF EXISTS "UQ_59b0c3b34ea0fa5562342f24143";`);
-    await queryRunner.query(`DROP INDEX IF EXISTS public."UQ_59b0c3b34ea0fa5562342f24143";`);
+    await queryRunner.query(
+      `ALTER TABLE public.orders DROP CONSTRAINT IF EXISTS "UQ_59b0c3b34ea0fa5562342f24143";`,
+    );
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS public."UQ_59b0c3b34ea0fa5562342f24143";`,
+    );
 
     // C. order_deliveries: Conservar UQ_order_deliveries_order_id
-    await queryRunner.query(`ALTER TABLE public.order_deliveries DROP CONSTRAINT IF EXISTS "UQ_cdaeaafd545a83793ca571d3c89";`);
-    await queryRunner.query(`DROP INDEX IF EXISTS public."UQ_cdaeaafd545a83793ca571d3c89";`);
+    await queryRunner.query(
+      `ALTER TABLE public.order_deliveries DROP CONSTRAINT IF EXISTS "UQ_cdaeaafd545a83793ca571d3c89";`,
+    );
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS public."UQ_cdaeaafd545a83793ca571d3c89";`,
+    );
 
     // D. departments: Conservar UQ_departments_code
-    await queryRunner.query(`ALTER TABLE public.departments DROP CONSTRAINT IF EXISTS "UQ_91fddbe23e927e1e525c152baa3";`);
-    await queryRunner.query(`DROP INDEX IF EXISTS public."UQ_91fddbe23e927e1e525c152baa3";`);
+    await queryRunner.query(
+      `ALTER TABLE public.departments DROP CONSTRAINT IF EXISTS "UQ_91fddbe23e927e1e525c152baa3";`,
+    );
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS public."UQ_91fddbe23e927e1e525c152baa3";`,
+    );
 
     // E. branches: Conservar IDX_9c06cbb83feb2f0be6263bd47e (UNIQUE)
-    await queryRunner.query(`ALTER TABLE public.branches DROP CONSTRAINT IF EXISTS "UQ_9c06cbb83feb2f0be6263bd47ee";`);
-    await queryRunner.query(`DROP INDEX IF EXISTS public."UQ_9c06cbb83feb2f0be6263bd47ee";`);
+    await queryRunner.query(
+      `ALTER TABLE public.branches DROP CONSTRAINT IF EXISTS "UQ_9c06cbb83feb2f0be6263bd47ee";`,
+    );
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS public."UQ_9c06cbb83feb2f0be6263bd47ee";`,
+    );
 
     // F. checkout_idempotencies: Conservar IDX_5af0e4adba5df53e35130e0632
-    await queryRunner.query(`ALTER TABLE public.checkout_idempotencies DROP CONSTRAINT IF EXISTS "UQ_5af0e4adba5df53e35130e0632b";`);
-    await queryRunner.query(`DROP INDEX IF EXISTS public."UQ_5af0e4adba5df53e35130e0632b";`);
+    await queryRunner.query(
+      `ALTER TABLE public.checkout_idempotencies DROP CONSTRAINT IF EXISTS "UQ_5af0e4adba5df53e35130e0632b";`,
+    );
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS public."UQ_5af0e4adba5df53e35130e0632b";`,
+    );
 
     // G. inventory_details: Conservar UQ_inventory_details_purchase_item_id
-    await queryRunner.query(`ALTER TABLE public.inventory_details DROP CONSTRAINT IF EXISTS "REL_f11f9f675827128cf1d7418bc5";`);
-    await queryRunner.query(`DROP INDEX IF EXISTS public."REL_f11f9f675827128cf1d7418bc5";`);
+    await queryRunner.query(
+      `ALTER TABLE public.inventory_details DROP CONSTRAINT IF EXISTS "REL_f11f9f675827128cf1d7418bc5";`,
+    );
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS public."REL_f11f9f675827128cf1d7418bc5";`,
+    );
 
     // ------------------------------------------------------------------------
     // 2. CREACIÓN DE ÍNDICES PARA COBERTURA DE FKs Y PATRONES DE CONSULTA
@@ -152,19 +182,45 @@ export class OptimizeIndexesAndForeignKeys1790960000000 implements MigrationInte
 
   public async down(queryRunner: QueryRunner): Promise<void> {
     // 1. Eliminar los nuevos índices creados
-    await queryRunner.query(`DROP INDEX IF EXISTS public."uq_districts_department_id_name";`);
-    await queryRunner.query(`DROP INDEX IF EXISTS public."idx_products_catalog_active";`);
-    await queryRunner.query(`DROP INDEX IF EXISTS public."idx_ecommerce_customer_addresses_customer_default";`);
-    await queryRunner.query(`DROP INDEX IF EXISTS public."idx_product_variant_configs_inventory_detail";`);
-    await queryRunner.query(`DROP INDEX IF EXISTS public."idx_product_variant_configs_product_id";`);
-    await queryRunner.query(`DROP INDEX IF EXISTS public."idx_product_images_product_sort";`);
-    await queryRunner.query(`DROP INDEX IF EXISTS public."idx_supplier_purchases_supplier_date";`);
-    await queryRunner.query(`DROP INDEX IF EXISTS public."idx_inventory_movements_inventory_detail";`);
-    await queryRunner.query(`DROP INDEX IF EXISTS public."idx_inventory_movements_product_created";`);
-    await queryRunner.query(`DROP INDEX IF EXISTS public."idx_order_status_history_order_changed";`);
-    await queryRunner.query(`DROP INDEX IF EXISTS public."idx_orders_guest_customer_id";`);
-    await queryRunner.query(`DROP INDEX IF EXISTS public."idx_orders_status_created_at";`);
-    await queryRunner.query(`DROP INDEX IF EXISTS public."idx_order_items_product_id";`);
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS public."uq_districts_department_id_name";`,
+    );
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS public."idx_products_catalog_active";`,
+    );
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS public."idx_ecommerce_customer_addresses_customer_default";`,
+    );
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS public."idx_product_variant_configs_inventory_detail";`,
+    );
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS public."idx_product_variant_configs_product_id";`,
+    );
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS public."idx_product_images_product_sort";`,
+    );
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS public."idx_supplier_purchases_supplier_date";`,
+    );
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS public."idx_inventory_movements_inventory_detail";`,
+    );
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS public."idx_inventory_movements_product_created";`,
+    );
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS public."idx_order_status_history_order_changed";`,
+    );
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS public."idx_orders_guest_customer_id";`,
+    );
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS public."idx_orders_status_created_at";`,
+    );
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS public."idx_order_items_product_id";`,
+    );
 
     // 2. Restaurar índices redundantes previamente eliminados si se revierte
     await queryRunner.query(`

@@ -2,6 +2,7 @@ import {
   Injectable,
   NotFoundException,
   ConflictException,
+  BadRequestException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In } from 'typeorm';
@@ -10,7 +11,11 @@ import {
   SupplierPurchase,
   PurchaseStatus,
 } from './entities/supplier-purchase.entity';
-import { CreateSupplierDto } from './dto/create-supplier.dto';
+import {
+  CreateSupplierDto,
+  SV_PHONE_REGEX,
+  normalizeSalvadoranPhoneValue,
+} from './dto/create-supplier.dto';
 import { UpdateSupplierDto } from './dto/update-supplier.dto';
 import { SupplierQueryDto } from './dto/supplier-query.dto';
 import { SupplierResponseDto } from './dto/supplier-response.dto';
@@ -23,6 +28,17 @@ export interface PaginatedSuppliersResult {
   totalPages: number;
 }
 
+const OPTIONAL_SUPPLIER_FIELDS = [
+  'contactName',
+  'phone',
+  'email',
+  'address',
+  'nrc',
+  'taxpayerType',
+  'nit',
+  'economicActivity',
+] as const;
+
 @Injectable()
 export class SuppliersService {
   constructor(
@@ -32,16 +48,55 @@ export class SuppliersService {
     private readonly purchaseRepository: Repository<SupplierPurchase>,
   ) {}
 
+  private sanitizeOptionalField(
+    field: (typeof OPTIONAL_SUPPLIER_FIELDS)[number],
+    rawValue: unknown,
+  ): string | null | undefined {
+    if (rawValue === undefined) return undefined;
+    if (rawValue === null) return null;
+    if (typeof rawValue !== 'string') {
+      throw new BadRequestException(`El campo ${field} debe ser texto o null`);
+    }
+    const trimmed = rawValue.trim();
+    if (!trimmed) return null;
+
+    if (field === 'email') return trimmed.toLowerCase();
+    if (field === 'taxpayerType') return trimmed.toUpperCase();
+    if (field === 'phone') {
+      if (!SV_PHONE_REGEX.test(trimmed)) {
+        throw new BadRequestException(
+          'El teléfono debe tener un formato válido de El Salvador',
+        );
+      }
+      return normalizeSalvadoranPhoneValue(trimmed);
+    }
+    return trimmed;
+  }
+
+  private sanitizeRequiredName(rawName: unknown): string {
+    if (typeof rawName !== 'string') {
+      throw new BadRequestException('El nombre comercial es obligatorio');
+    }
+    const trimmed = rawName.trim();
+    if (trimmed.length < 2 || trimmed.length > 150) {
+      throw new BadRequestException(
+        'El nombre comercial debe tener entre 2 y 150 caracteres',
+      );
+    }
+    return trimmed;
+  }
+
   async findAll(queryDto: SupplierQueryDto): Promise<PaginatedSuppliersResult> {
     const { page = 1, limit = 10, search } = queryDto;
     const skip = (page - 1) * limit;
 
     const query = this.supplierRepository.createQueryBuilder('supplier');
 
-    if (search) {
+    if (typeof search === 'string' && search.trim().length > 0) {
+      const escaped = search.trim().replace(/[\\%_]/g, '\\$&');
       query.where(
-        '(supplier.name ILIKE :search OR supplier.contactName ILIKE :search)',
-        { search: `%${search}%` },
+        `(supplier.name ILIKE :search ESCAPE '\\' OR supplier.contactName ILIKE :search ESCAPE '\\' OR supplier.nit ILIKE :search ESCAPE '\\' OR supplier.nrc ILIKE :search ESCAPE '\\')`,
+        { search: `%${escaped}%` },
       );
     }
 
@@ -73,20 +128,50 @@ export class SuppliersService {
   async create(
     createSupplierDto: CreateSupplierDto,
   ): Promise<SupplierResponseDto> {
+    const normalizedName = this.sanitizeRequiredName(createSupplierDto.name);
+
     const existing = await this.supplierRepository
       .createQueryBuilder('supplier')
       .where('LOWER(supplier.name) = LOWER(:name)', {
-        name: createSupplierDto.name,
+        name: normalizedName,
       })
       .getOne();
 
     if (existing) {
       throw new ConflictException(
-        `Ya existe un proveedor con el nombre "${createSupplierDto.name}"`,
+        `Ya existe un proveedor con el nombre "${normalizedName}"`,
       );
     }
 
-    const supplier = this.supplierRepository.create(createSupplierDto);
+    const payload: Partial<Supplier> = {
+      name: normalizedName,
+      contactName:
+        this.sanitizeOptionalField(
+          'contactName',
+          createSupplierDto.contactName,
+        ) ?? null,
+      phone:
+        this.sanitizeOptionalField('phone', createSupplierDto.phone) ?? null,
+      email:
+        this.sanitizeOptionalField('email', createSupplierDto.email) ?? null,
+      address:
+        this.sanitizeOptionalField('address', createSupplierDto.address) ??
+        null,
+      nrc: this.sanitizeOptionalField('nrc', createSupplierDto.nrc) ?? null,
+      taxpayerType:
+        this.sanitizeOptionalField(
+          'taxpayerType',
+          createSupplierDto.taxpayerType,
+        ) ?? null,
+      nit: this.sanitizeOptionalField('nit', createSupplierDto.nit) ?? null,
+      economicActivity:
+        this.sanitizeOptionalField(
+          'economicActivity',
+          createSupplierDto.economicActivity,
+        ) ?? null,
+    };
+
+    const supplier = this.supplierRepository.create(payload);
     const saved = await this.supplierRepository.save(supplier);
     return SupplierResponseDto.fromEntity(saved);
   }
@@ -100,26 +185,33 @@ export class SuppliersService {
       throw new NotFoundException(`Proveedor con id ${id} no encontrado`);
     }
 
-    if (
-      updateSupplierDto.name &&
-      updateSupplierDto.name.toLowerCase() !== supplier.name.toLowerCase()
-    ) {
-      const duplicate = await this.supplierRepository
-        .createQueryBuilder('supplier')
-        .where('LOWER(supplier.name) = LOWER(:name)', {
-          name: updateSupplierDto.name,
-        })
-        .andWhere('supplier.id != :id', { id })
-        .getOne();
+    if (updateSupplierDto.name !== undefined) {
+      const normalizedName = this.sanitizeRequiredName(updateSupplierDto.name);
+      if (normalizedName.toLowerCase() !== supplier.name.toLowerCase()) {
+        const duplicate = await this.supplierRepository
+          .createQueryBuilder('supplier')
+          .where('LOWER(supplier.name) = LOWER(:name)', {
+            name: normalizedName,
+          })
+          .andWhere('supplier.id != :id', { id })
+          .getOne();
 
-      if (duplicate) {
-        throw new ConflictException(
-          `Ya existe otro proveedor con el nombre "${updateSupplierDto.name}"`,
-        );
+        if (duplicate) {
+          throw new ConflictException(
+            `Ya existe otro proveedor con el nombre "${normalizedName}"`,
+          );
+        }
+      }
+      supplier.name = normalizedName;
+    }
+
+    for (const field of OPTIONAL_SUPPLIER_FIELDS) {
+      const incoming = updateSupplierDto[field];
+      if (incoming !== undefined) {
+        supplier[field] = this.sanitizeOptionalField(field, incoming) ?? null;
       }
     }
 
-    this.supplierRepository.merge(supplier, updateSupplierDto);
     const updated = await this.supplierRepository.save(supplier);
     return SupplierResponseDto.fromEntity(updated);
   }

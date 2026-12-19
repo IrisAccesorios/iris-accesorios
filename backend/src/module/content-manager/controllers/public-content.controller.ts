@@ -13,7 +13,13 @@ import { MediaAssetQueryDto } from '../dto/media-asset-query.dto';
 
 @ApiTags('Content Manager - Público')
 @Controller('public/content')
-@UsePipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }))
+@UsePipes(
+  new ValidationPipe({
+    whitelist: true,
+    forbidNonWhitelisted: true,
+    transform: true,
+  }),
+)
 export class PublicContentController {
   constructor(private readonly contentMediaService: ContentMediaService) {}
 

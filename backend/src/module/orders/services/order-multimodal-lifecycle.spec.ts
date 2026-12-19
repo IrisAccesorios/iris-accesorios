@@ -17,6 +17,7 @@ import { OrderStatusHistory } from '../entities/order-status-history.entity';
 import { Payment } from '../../payments/entities/payment.entity';
 import { PaymentStatus } from '../../payments/enums/payment-status.enum';
 import { PaymentMethod } from '../../payments/enums/payment-method.enum';
+import { EcommercePaymentMethodPolicy } from '../../payments/wompi/policies/ecommerce-payment-method.policy';
 import { Branch } from '../../branches/entities/branch.entity';
 import { Product } from '../../products/entities/product.entity';
 import { Customer } from '../../customers/entities/customer.entity';
@@ -82,7 +83,9 @@ describe('OrdersService', () => {
         }),
         findOne: jest.fn(),
         find: jest.fn().mockResolvedValue([]),
-        save: jest.fn().mockImplementation((cls, entity) => Promise.resolve(entity ?? cls)),
+        save: jest
+          .fn()
+          .mockImplementation((cls, entity) => Promise.resolve(entity ?? cls)),
         create: jest.fn().mockImplementation((cls, entity) => entity ?? cls),
         update: jest.fn().mockResolvedValue({ affected: 1 }),
         getRepository: jest.fn().mockReturnValue({
@@ -194,6 +197,14 @@ describe('OrdersService', () => {
           provide: OrderEventsPublisherService,
           useValue: mockEventsPublisher,
         },
+        {
+          provide: EcommercePaymentMethodPolicy,
+          useValue: {
+            assertAllowedForNewCheckout: jest.fn(),
+            isPayAtStoreAuthorized: jest.fn().mockReturnValue(true),
+            isWompiEnabled: jest.fn().mockReturnValue(true),
+          },
+        },
       ],
     }).compile();
 
@@ -226,15 +237,19 @@ describe('OrdersService', () => {
         branchId: null,
       } as any;
 
-      mockOrderRepo.manager.createQueryBuilder.mockImplementation((entityClass) => ({
-        setLock: jest.fn().mockReturnThis(),
-        where: jest.fn().mockReturnThis(),
-        orderBy: jest.fn().mockReturnThis(),
-        getMany: jest.fn().mockResolvedValue([reservation]),
-        getOne: jest.fn().mockResolvedValue(
-          entityClass === InventoryDetail ? inventoryDetail : inventory,
-        ),
-      }));
+      mockOrderRepo.manager.createQueryBuilder.mockImplementation(
+        (entityClass) => ({
+          setLock: jest.fn().mockReturnThis(),
+          where: jest.fn().mockReturnThis(),
+          orderBy: jest.fn().mockReturnThis(),
+          getMany: jest.fn().mockResolvedValue([reservation]),
+          getOne: jest
+            .fn()
+            .mockResolvedValue(
+              entityClass === InventoryDetail ? inventoryDetail : inventory,
+            ),
+        }),
+      );
 
       const result = await inventoryCoordinator.consumeOrderReservations(
         'order-card-home-1',
@@ -323,15 +338,19 @@ describe('OrdersService', () => {
         ],
       } as any;
 
-      mockOrderRepo.manager.createQueryBuilder.mockImplementation((entityClass) => ({
-        setLock: jest.fn().mockReturnThis(),
-        where: jest.fn().mockReturnThis(),
-        orderBy: jest.fn().mockReturnThis(),
-        getMany: jest.fn().mockResolvedValue([reservation]),
-        getOne: jest.fn().mockResolvedValue(
-          entityClass === InventoryDetail ? inventoryDetail : inventory,
-        ),
-      }));
+      mockOrderRepo.manager.createQueryBuilder.mockImplementation(
+        (entityClass) => ({
+          setLock: jest.fn().mockReturnThis(),
+          where: jest.fn().mockReturnThis(),
+          orderBy: jest.fn().mockReturnThis(),
+          getMany: jest.fn().mockResolvedValue([reservation]),
+          getOne: jest
+            .fn()
+            .mockResolvedValue(
+              entityClass === InventoryDetail ? inventoryDetail : inventory,
+            ),
+        }),
+      );
 
       mockOrderRepo.manager.findOne
         .mockResolvedValueOnce(order.payment)
@@ -344,12 +363,13 @@ describe('OrdersService', () => {
         paymentReference: 'CAJA-POS-001',
       };
 
-      const transition = await stateTransitionService.processOrderStateTransition(
-        order,
-        updateDto,
-        MOCK_CASHIER_USER,
-        mockOrderRepo.manager,
-      );
+      const transition =
+        await stateTransitionService.processOrderStateTransition(
+          order,
+          updateDto,
+          MOCK_CASHIER_USER,
+          mockOrderRepo.manager,
+        );
 
       expect(transition.isNoOp).toBe(false);
       expect(order.status).toBe(OrderStatus.DELIVERED);
@@ -418,24 +438,29 @@ describe('OrdersService', () => {
         items: [{ id: 'i-1', productId: product.id, quantity: 1 } as any],
       } as any;
 
-      mockOrderRepo.manager.createQueryBuilder.mockImplementation((entityClass) => ({
-        setLock: jest.fn().mockReturnThis(),
-        where: jest.fn().mockReturnThis(),
-        orderBy: jest.fn().mockReturnThis(),
-        getMany: jest.fn().mockResolvedValue([reservation]),
-        getOne: jest.fn().mockResolvedValue(
-          entityClass === InventoryDetail ? inventoryDetail : inventory,
-        ),
-      }));
+      mockOrderRepo.manager.createQueryBuilder.mockImplementation(
+        (entityClass) => ({
+          setLock: jest.fn().mockReturnThis(),
+          where: jest.fn().mockReturnThis(),
+          orderBy: jest.fn().mockReturnThis(),
+          getMany: jest.fn().mockResolvedValue([reservation]),
+          getOne: jest
+            .fn()
+            .mockResolvedValue(
+              entityClass === InventoryDetail ? inventoryDetail : inventory,
+            ),
+        }),
+      );
 
       mockOrderRepo.manager.findOne.mockResolvedValue(order.payment);
 
-      const transition = await stateTransitionService.processOrderStateTransition(
-        order,
-        { status: OrderStatus.DELIVERED },
-        MOCK_CASHIER_USER,
-        mockOrderRepo.manager,
-      );
+      const transition =
+        await stateTransitionService.processOrderStateTransition(
+          order,
+          { status: OrderStatus.DELIVERED },
+          MOCK_CASHIER_USER,
+          mockOrderRepo.manager,
+        );
 
       expect(order.status).toBe(OrderStatus.DELIVERED);
       expect(reservation.status).toBe(ReservationStatus.CONSUMED);
@@ -553,20 +578,24 @@ describe('OrdersService', () => {
         externalReference: 'PAY-GW-998877',
       } as any;
 
-      mockOrderRepo.manager.createQueryBuilder.mockImplementation((entityClass: any) => ({
-        setLock: jest.fn().mockReturnThis(),
-        where: jest.fn().mockReturnThis(),
-        andWhere: jest.fn().mockReturnThis(),
-        orderBy: jest.fn().mockReturnThis(),
-        update: jest.fn().mockReturnThis(),
-        set: jest.fn().mockReturnThis(),
-        delete: jest.fn().mockReturnThis(),
-        execute: jest.fn().mockResolvedValue({ affected: 1 }),
-        getMany: jest.fn().mockResolvedValue([reservation]),
-        getOne: jest.fn().mockResolvedValue(
-          entityClass === InventoryDetail ? inventoryDetail : inventory,
-        ),
-      }));
+      mockOrderRepo.manager.createQueryBuilder.mockImplementation(
+        (entityClass: any) => ({
+          setLock: jest.fn().mockReturnThis(),
+          where: jest.fn().mockReturnThis(),
+          andWhere: jest.fn().mockReturnThis(),
+          orderBy: jest.fn().mockReturnThis(),
+          update: jest.fn().mockReturnThis(),
+          set: jest.fn().mockReturnThis(),
+          delete: jest.fn().mockReturnThis(),
+          execute: jest.fn().mockResolvedValue({ affected: 1 }),
+          getMany: jest.fn().mockResolvedValue([reservation]),
+          getOne: jest
+            .fn()
+            .mockResolvedValue(
+              entityClass === InventoryDetail ? inventoryDetail : inventory,
+            ),
+        }),
+      );
 
       mockOrderRepo.manager.find.mockResolvedValue([inventoryDetail]);
       mockOrderRepo.manager.findOne
@@ -580,17 +609,16 @@ describe('OrdersService', () => {
         MOCK_ADMIN_USER,
         'Cliente solicita cancelacion post-pago',
         'corr-cancel-refund-1',
-        { simulateGateway: 'SUCCESS' },
       );
 
       expect(order.status).toBe(OrderStatus.CANCELLED);
-      expect(payment.status).toBe(PaymentStatus.REFUNDED);
+      expect(payment.status).toBe(PaymentStatus.REFUND_PENDING);
       expect(result.restoredItemsCount).toBe(1);
-      expect(result.financialStatus).toBe(PaymentStatus.REFUNDED);
-      expect(payment.refundReference).toBeDefined();
+      expect(result.financialStatus).toBe(PaymentStatus.REFUND_PENDING);
+      expect(payment.refundReference).toBeNull();
     });
 
-    it('Momento 3: Cancelar despues de entregar debe ser terminantemente rechazado con BadRequestException', async () => {
+    it('Momento 3: Cancelar despues de entregar debe ser terminantemente rechazado con ConflictException (409)', async () => {
       const order: Order = {
         id: 'order-already-delivered',
         orderNumber: 'DEL99999',
@@ -605,7 +633,7 @@ describe('OrdersService', () => {
           MOCK_ADMIN_USER,
           'Intento invalido de cancelar pedido entregado',
         ),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(ConflictException);
     });
   });
 
@@ -686,15 +714,19 @@ describe('OrdersService', () => {
         } as any,
       ];
 
-      mockOrderRepo.manager.createQueryBuilder.mockImplementation((entityClass) => ({
-        setLock: jest.fn().mockReturnThis(),
-        where: jest.fn().mockReturnThis(),
-        orderBy: jest.fn().mockReturnThis(),
-        getMany: jest.fn().mockResolvedValue(reservations),
-        getOne: jest.fn().mockResolvedValue(
-          entityClass === InventoryDetail ? inventoryDetail : inventory,
-        ),
-      }));
+      mockOrderRepo.manager.createQueryBuilder.mockImplementation(
+        (entityClass) => ({
+          setLock: jest.fn().mockReturnThis(),
+          where: jest.fn().mockReturnThis(),
+          orderBy: jest.fn().mockReturnThis(),
+          getMany: jest.fn().mockResolvedValue(reservations),
+          getOne: jest
+            .fn()
+            .mockResolvedValue(
+              entityClass === InventoryDetail ? inventoryDetail : inventory,
+            ),
+        }),
+      );
 
       await inventoryCoordinator.consumeOrderReservations(
         'order-bal-1',

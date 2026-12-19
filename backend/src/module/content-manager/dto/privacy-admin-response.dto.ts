@@ -17,7 +17,8 @@ import { ContentLegalDocument } from '../entities/content-legal-document.entity'
  */
 export class PrivacyAdminResponseDto {
   @ApiProperty({
-    description: 'UUID identificador del documento legal de Política de Privacidad',
+    description:
+      'UUID identificador del documento legal de Política de Privacidad',
     example: '550e8400-e29b-41d4-a716-446655440001',
   })
   id!: string;

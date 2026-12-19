@@ -26,6 +26,7 @@ import {
 import {
   calculateProductPreviewPrice,
 } from "@/features/productos/utils/calculateProductPreviewPrice";
+import { isInventoryAlreadyPublishedConflict } from "@/features/productos/utils/inventory-publication";
 
 import type {
   ProductFormSchema,
@@ -90,7 +91,7 @@ export default function PublicarProductoPage() {
     async (
       submission:
         PendingProductSubmission,
-    ): Promise<void> => {
+    ): Promise<boolean> => {
       const {
         values,
         files,
@@ -114,7 +115,7 @@ export default function PublicarProductoPage() {
             "No pudimos subir las imágenes. Por favor, inténtalo nuevamente.",
         });
 
-        return;
+        return false;
       }
 
       const request =
@@ -134,16 +135,7 @@ export default function PublicarProductoPage() {
             request,
           );
       } catch (caughtError) {
-        const isInventoryConflict =
-          isProductHttpError(
-            caughtError,
-          ) &&
-          caughtError.status === 409 &&
-          caughtError.message
-            .toLowerCase()
-            .includes(
-              "ya se encuentra asociado",
-            );
+        const isInventoryConflict = isProductHttpError(caughtError) && isInventoryAlreadyPublishedConflict(caughtError);
 
         setResultModal(
           isInventoryConflict
@@ -169,7 +161,7 @@ export default function PublicarProductoPage() {
               },
         );
 
-        return;
+        return false;
       }
 
       if (!product) {
@@ -182,7 +174,7 @@ export default function PublicarProductoPage() {
             "No pudimos completar tu solicitud. Por favor, inténtalo nuevamente.",
         });
 
-        return;
+        return false;
       }
 
       
@@ -210,6 +202,7 @@ export default function PublicarProductoPage() {
       setPendingSubmission(
         null,
       );
+      return true;
     };
 
   const handleSubmit =
@@ -220,7 +213,7 @@ export default function PublicarProductoPage() {
         File[],
       variantConfigs:
         PendingProductSubmission["variantConfigs"],
-    ): Promise<void> => {
+    ): Promise<boolean | void> => {
       const submission:
         PendingProductSubmission =
         {
@@ -239,15 +232,14 @@ export default function PublicarProductoPage() {
         setPendingSubmission(
           submission,
         );
-
-        return;
+        return false;
       }
 
       /*
        * Sin descuento podemos ejecutar
        * directamente.
        */
-      await executeCreation(
+      return executeCreation(
         submission,
       );
     };

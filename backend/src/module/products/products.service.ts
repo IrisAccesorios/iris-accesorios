@@ -177,7 +177,7 @@ export class ProductsService {
       );
     }
 
-    const endsAt = new Date(discountEndsAt as string | Date);
+    const endsAt = new Date(discountEndsAt);
     if (isNaN(endsAt.getTime()) || endsAt <= new Date()) {
       throw new UnprocessableEntityException(
         'La fecha de fin del descuento debe ser una fecha válida mayor a la fecha actual',
@@ -185,7 +185,7 @@ export class ProductsService {
     }
 
     if (hasStartDate) {
-      const startsAt = new Date(discountStartsAt as string | Date);
+      const startsAt = new Date(discountStartsAt);
       if (isNaN(startsAt.getTime()) || startsAt >= endsAt) {
         throw new UnprocessableEntityException(
           'La fecha de inicio del descuento debe ser válida y anterior a la fecha de fin',
@@ -220,6 +220,42 @@ export class ProductsService {
       },
       statusCode: 201,
     };
+  }
+
+  private buildInventoryAlreadyPublishedException(): ConflictException {
+    return new ConflictException({
+      code: 'INVENTORY_ALREADY_PUBLISHED',
+      message:
+        'El inventario seleccionado ya se encuentra asociado a un producto activo',
+    });
+  }
+
+  private isInventoryUniqueViolation(
+    error: any,
+    hasInventoryId: boolean,
+  ): boolean {
+    const pgCode = error?.code ?? error?.driverError?.code;
+    if (pgCode !== '23505') {
+      return false;
+    }
+    const constraint = String(
+      error?.constraint ?? error?.driverError?.constraint ?? '',
+    ).toLowerCase();
+    const detail = String(
+      error?.detail ?? error?.driverError?.detail ?? '',
+    ).toLowerCase();
+    if (constraint || detail) {
+      if (
+        constraint.includes('inventory_detail') ||
+        detail.includes('inventory_detail_id')
+      ) {
+        return false;
+      }
+      if (constraint.includes('inventory') || detail.includes('inventory_id')) {
+        return true;
+      }
+    }
+    return hasInventoryId;
   }
 
   async create(
@@ -307,15 +343,21 @@ export class ProductsService {
           );
         }
 
-        // Compatibilidad con borrados anteriores: un producto eliminado podía
-        // conservar inventory_id y bloquear la restricción UNIQUE al reutilizar
-        // el inventario. Liberamos únicamente relaciones de filas eliminadas.
+        // Compatibilidad con borrados/descontinuados anteriores: un producto eliminado o
+        // DISCONTINUED podía conservar inventory_id y bloquear la restricción UNIQUE al
+        // republicar el inventario. Liberamos relaciones de filas eliminadas o descontinuadas.
         await queryRunner.manager.update(
           Product,
-          {
-            inventoryId,
-            deletedAt: Not(IsNull()),
-          },
+          [
+            {
+              inventoryId,
+              deletedAt: Not(IsNull()),
+            },
+            {
+              inventoryId,
+              status: ProductStatus.DISCONTINUED,
+            },
+          ],
           {
             inventoryId: null,
           },
@@ -332,9 +374,7 @@ export class ProductsService {
           .getOne();
 
         if (existingActiveProduct) {
-          throw new ConflictException(
-            'El inventario seleccionado ya se encuentra asociado a un producto activo',
-          );
+          throw this.buildInventoryAlreadyPublishedException();
         }
 
         // Si finalVariantConfigs está vacío, autogeneramos para todos los detalles del inventario
@@ -450,10 +490,17 @@ export class ProductsService {
         ),
       );
     } catch (error: any) {
-      await queryRunner.rollbackTransaction();
+      if (queryRunner.isTransactionActive !== false) {
+        await queryRunner.rollbackTransaction();
+      }
+      if (this.isInventoryUniqueViolation(error, Boolean(inventoryId))) {
+        this.logger.warn(
+          `Conflicto de publicación duplicada (23505) para inventoryId=${inventoryId ?? 'unknown'}`,
+        );
+        throw this.buildInventoryAlreadyPublishedException();
+      }
       this.logger.error(
-        `Error en transacción T7-1 al crear producto: ${error.message}`,
-        error.stack,
+        `Error en transacción T7-1 al crear producto: ${error?.message ?? 'Error desconocido'}`,
       );
       throw error;
     } finally {
@@ -501,18 +548,24 @@ export class ProductsService {
 
     const effectiveDiscount =
       updateProductDto.discount !== undefined
-        ? (updateProductDto.discount !== null ? updateProductDto.discount : 0)
+        ? updateProductDto.discount !== null
+          ? updateProductDto.discount
+          : 0
         : product.discount;
 
     const effectiveDiscountEndsAt =
       updateProductDto.discountEndsAt !== undefined
         ? updateProductDto.discountEndsAt
-        : (isClearingDiscount ? null : product.discountEndsAt);
+        : isClearingDiscount
+          ? null
+          : product.discountEndsAt;
 
     const effectiveDiscountStartsAt =
       updateProductDto.discountStartsAt !== undefined
         ? updateProductDto.discountStartsAt
-        : (isClearingDiscount ? null : product.discountStartsAt);
+        : isClearingDiscount
+          ? null
+          : product.discountStartsAt;
 
     const hasDiscountChanges =
       updateProductDto.discount !== undefined ||
@@ -755,10 +808,7 @@ export class ProductsService {
       }
     }
 
-    return ProductResponseDto.fromEntity(
-      updatedProduct,
-      newEffectivePrice,
-    );
+    return ProductResponseDto.fromEntity(updatedProduct, newEffectivePrice);
   }
 
   async updateStatus(
@@ -809,15 +859,26 @@ export class ProductsService {
       );
     } else {
       const isPublished = newStatus === ProductStatus.ACTIVE;
-      await this.productRepository.update(
-        { id },
-        {
-          status: newStatus,
-          isPublished,
-          publishedAt: isPublished ? (product.publishedAt ?? new Date()) : null,
-          updatedById: actorId,
-        },
-      );
+      try {
+        await this.productRepository.update(
+          { id },
+          {
+            status: newStatus,
+            isPublished,
+            publishedAt: isPublished
+              ? (product.publishedAt ?? new Date())
+              : null,
+            updatedById: actorId,
+          },
+        );
+      } catch (error: any) {
+        if (
+          this.isInventoryUniqueViolation(error, Boolean(product.inventoryId))
+        ) {
+          throw this.buildInventoryAlreadyPublishedException();
+        }
+        throw error;
+      }
     }
 
     const updatedProduct = await this.findOneEntityWithDeleted(id);
@@ -1226,10 +1287,7 @@ export class ProductsService {
       }
     }
 
-    const targetSizes = this.extractFilterList(
-      filterDto.sizes,
-      filterDto.size,
-    );
+    const targetSizes = this.extractFilterList(filterDto.sizes, filterDto.size);
 
     const targetColors = this.extractFilterList(
       filterDto.colors,
@@ -1586,7 +1644,12 @@ export class ProductsService {
         const inStock = p.inventory
           ? p.inventory.status !== InventoryStatus.OUT_OF_STOCK
           : true;
-        return PublicProductResponseDto.fromEntity(p, effPrice, inStock, netStockMap);
+        return PublicProductResponseDto.fromEntity(
+          p,
+          effPrice,
+          inStock,
+          netStockMap,
+        );
       });
   }
 
@@ -1607,7 +1670,11 @@ export class ProductsService {
       order = SortOrder.DESC,
     } = queryDto;
 
-    if (minPrice !== undefined && maxPrice !== undefined && minPrice > maxPrice) {
+    if (
+      minPrice !== undefined &&
+      maxPrice !== undefined &&
+      minPrice > maxPrice
+    ) {
       throw new UnprocessableEntityException(
         'minPrice no puede ser mayor que maxPrice',
       );
@@ -1759,7 +1826,10 @@ export class ProductsService {
     if (variantConfigs.length > 0) {
       for (const vc of variantConfigs) {
         if (vc.inventoryDetail) {
-          allDetails.push({ id: vc.inventoryDetail.id, stock: Number(vc.inventoryDetail.stock) });
+          allDetails.push({
+            id: vc.inventoryDetail.id,
+            stock: Number(vc.inventoryDetail.stock),
+          });
         }
       }
     } else if (inventoryDetails.length > 0) {
@@ -1778,9 +1848,10 @@ export class ProductsService {
       const mappedVariants = variantConfigs.map((vc) => {
         const detail = vc.inventoryDetail;
         const rawStock = detail ? Number(detail.stock) : 0;
-        const stock = detail && netStockMap.has(detail.id)
-          ? (netStockMap.get(detail.id) ?? rawStock)
-          : rawStock;
+        const stock =
+          detail && netStockMap.has(detail.id)
+            ? (netStockMap.get(detail.id) ?? rawStock)
+            : rawStock;
         const minStock =
           vc.minStock !== undefined
             ? Number(vc.minStock)
@@ -1921,7 +1992,9 @@ export class ProductsService {
     } else {
       dto.hasVariants = false;
       dto.variants = [];
-      dto.totalStock = product.inventory ? Number(product.inventory.stock ?? 0) : 0;
+      dto.totalStock = product.inventory
+        ? Number(product.inventory.stock ?? 0)
+        : 0;
     }
 
     return dto;
@@ -1943,14 +2016,7 @@ export class ProductsService {
     ) {
       return 'b';
     }
-    if (
-      [
-        'c',
-        'general',
-        'marca_precio',
-        'brand_price',
-      ].includes(normalized)
-    ) {
+    if (['c', 'general', 'marca_precio', 'brand_price'].includes(normalized)) {
       return 'c';
     }
     return 'a';
@@ -2006,7 +2072,10 @@ export class ProductsService {
       `;
 
       const [materialRows, colorBaseRows, colorDetailRows] = await Promise.all([
-        this.dataSource.query(buildIrisAttrQuery('material', 'material'), params),
+        this.dataSource.query(
+          buildIrisAttrQuery('material', 'material'),
+          params,
+        ),
         this.dataSource.query(
           buildIrisAttrQuery('color_base', 'color_base'),
           params,

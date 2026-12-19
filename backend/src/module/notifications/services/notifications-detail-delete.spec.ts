@@ -10,7 +10,9 @@ import { NotificationEntity } from '../entities/notification.entity';
 
 describe('GET /:id Detail & DELETE /:id Soft Delete Unit Tests', () => {
   let service: NotificationsService;
-  let mockNotificationsRepository: jest.Mocked<Partial<NotificationsRepository>>;
+  let mockNotificationsRepository: jest.Mocked<
+    Partial<NotificationsRepository>
+  >;
 
   const userAId = '550e8400-e29b-41d4-a716-446655440001';
   const userBId = '550e8400-e29b-41d4-a716-446655440002';
@@ -68,22 +70,26 @@ describe('GET /:id Detail & DELETE /:id Soft Delete Unit Tests', () => {
     ]);
 
     mockNotificationsRepository = {
-      findById: jest.fn(async (id: string, userId?: string, isAdmin?: boolean) => {
-        const item = dbStore.get(id);
-        if (!item || item.deletedAt) return null;
-        if (!isAdmin && userId && item.userId !== userId) return null;
-        return item;
-      }),
+      findById: jest.fn(
+        async (id: string, userId?: string, isAdmin?: boolean) => {
+          const item = dbStore.get(id);
+          if (!item || item.deletedAt) return null;
+          if (!isAdmin && userId && item.userId !== userId) return null;
+          return item;
+        },
+      ),
 
-      softDelete: jest.fn(async (id: string, userId?: string, isAdmin?: boolean) => {
-        const item = dbStore.get(id);
-        if (!item || item.deletedAt) return false;
-        if (!isAdmin && userId && item.userId !== userId) return false;
+      softDelete: jest.fn(
+        async (id: string, userId?: string, isAdmin?: boolean) => {
+          const item = dbStore.get(id);
+          if (!item || item.deletedAt) return false;
+          if (!isAdmin && userId && item.userId !== userId) return false;
 
-        // Perform Soft Delete setting deletedAt without purging row physically or altering isRead/readAt
-        item.deletedAt = new Date();
-        return true;
-      }),
+          // Perform Soft Delete setting deletedAt without purging row physically or altering isRead/readAt
+          item.deletedAt = new Date();
+          return true;
+        },
+      ),
 
       findAllPaginated: jest.fn<Promise<[NotificationEntity[], number]>, [any]>(
         async ({ userId }) => {
@@ -183,10 +189,16 @@ describe('GET /:id Detail & DELETE /:id Soft Delete Unit Tests', () => {
       await service.softDelete(notifA1Id, userAId);
 
       // Verify exclusion in list queries
-      const list = await service.findAll(userAId, { page: 1, limit: 10 } as any);
+      const list = await service.findAll(userAId, {
+        page: 1,
+        limit: 10,
+      } as any);
       expect(list.items.some((n) => n.id === notifA1Id)).toBe(false);
 
-      const unreadList = await service.findUnread(userAId, { page: 1, limit: 10 } as any);
+      const unreadList = await service.findUnread(userAId, {
+        page: 1,
+        limit: 10,
+      } as any);
       expect(unreadList.items.some((n) => n.id === notifA1Id)).toBe(false);
 
       const countAfter = await service.getUnreadCount(userAId);

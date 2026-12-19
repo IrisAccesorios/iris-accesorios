@@ -175,7 +175,7 @@ describe('HeroBannerAdminController (*.spec.ts)', () => {
         items: [{ id: validId, position: 1 }],
       };
 
-      const result = await controller.reorder(dto as any, mockUserReq);
+      const result = await controller.reorder(dto, mockUserReq);
 
       expect(heroBannerServiceMock.reorderHeroBanners).toHaveBeenCalledWith(
         dto,

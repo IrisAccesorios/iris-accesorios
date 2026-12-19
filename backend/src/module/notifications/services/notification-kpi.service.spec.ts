@@ -1,8 +1,14 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { InternalServerErrorException } from '@nestjs/common';
 import { NotificationKpiService } from './notification-kpi.service';
-import { ORDERS_QUERY_PORT, OrdersQueryPort } from '../interfaces/orders-query.port';
-import { INVENTORY_QUERY_PORT, InventoryQueryPort } from '../interfaces/inventory-query.port';
+import {
+  ORDERS_QUERY_PORT,
+  OrdersQueryPort,
+} from '../interfaces/orders-query.port';
+import {
+  INVENTORY_QUERY_PORT,
+  InventoryQueryPort,
+} from '../interfaces/inventory-query.port';
 
 describe('NotificationKpiService Unit Tests', () => {
   let service: NotificationKpiService;
@@ -73,7 +79,9 @@ describe('NotificationKpiService Unit Tests', () => {
       const result = await service.getOutOfStockProductsCount();
 
       expect(result).toEqual({ count: 0 });
-      expect(inventoryQueryPort.countOutOfStockProducts).toHaveBeenCalledTimes(1);
+      expect(inventoryQueryPort.countOutOfStockProducts).toHaveBeenCalledTimes(
+        1,
+      );
     });
 
     it('Subtask 17: should return count = N when there are multiple out-of-stock products', async () => {
@@ -82,7 +90,9 @@ describe('NotificationKpiService Unit Tests', () => {
       const result = await service.getOutOfStockProductsCount();
 
       expect(result).toEqual({ count: 8 });
-      expect(inventoryQueryPort.countOutOfStockProducts).toHaveBeenCalledTimes(1);
+      expect(inventoryQueryPort.countOutOfStockProducts).toHaveBeenCalledTimes(
+        1,
+      );
     });
 
     it('Subtask 14: should catch domain exception and throw 500 InternalServerErrorException without leaking stack trace', async () => {

@@ -37,7 +37,8 @@ export class HeroBannerAdminService implements OnModuleInit {
 
   onModuleInit() {
     this.referenceChecker.registerReferenceProvider(async (assetId: string) => {
-      const activeBanners = await this.heroBannerRepository.findByAssetId(assetId);
+      const activeBanners =
+        await this.heroBannerRepository.findByAssetId(assetId);
       return activeBanners.map((banner) => ({
         sectionName: 'Hero',
         referenceId: banner.id,
@@ -79,7 +80,9 @@ export class HeroBannerAdminService implements OnModuleInit {
     }
 
     if (mobileFile && dto.mobileImageAssetId) {
-      throw new BadRequestException('Seleccione mobileFile o mobileImageAssetId, no ambos');
+      throw new BadRequestException(
+        'Seleccione mobileFile o mobileImageAssetId, no ambos',
+      );
     }
 
     const processedMobile = mobileFile
@@ -100,11 +103,13 @@ export class HeroBannerAdminService implements OnModuleInit {
     let mobilePublicUrl: string | null = null;
     try {
       if (processedMobile) {
-        mobilePublicUrl = (await this.storagePort.upload(
-          processedMobile.buffer,
-          processedMobile.storageKey,
-          processedMobile.mimeType,
-        )).publicUrl;
+        mobilePublicUrl = (
+          await this.storagePort.upload(
+            processedMobile.buffer,
+            processedMobile.storageKey,
+            processedMobile.mimeType,
+          )
+        ).publicUrl;
       }
     } catch (error) {
       await this.storagePort.delete(processed.storageKey);
@@ -168,7 +173,8 @@ export class HeroBannerAdminService implements OnModuleInit {
 
           let mobileAsset: ContentMediaAsset | null = null;
           if (processedMobile && mobilePublicUrl) {
-            mobileAsset = await queryRunner.manager.save(ContentMediaAsset,
+            mobileAsset = await queryRunner.manager.save(
+              ContentMediaAsset,
               queryRunner.manager.create(ContentMediaAsset, {
                 storageKey: processedMobile.storageKey,
                 originalName: processedMobile.originalName,
@@ -179,13 +185,19 @@ export class HeroBannerAdminService implements OnModuleInit {
                 heightPx: processedMobile.heightPx,
                 publicUrl: mobilePublicUrl,
                 checksumSha256: processedMobile.checksumSha256,
-              }));
+              }),
+            );
           } else if (dto.mobileImageAssetId) {
             mobileAsset = await queryRunner.manager.findOne(ContentMediaAsset, {
               where: { id: dto.mobileImageAssetId },
             });
-            if (!mobileAsset || !['image/jpeg', 'image/png'].includes(mobileAsset.mimeType)) {
-              throw new BadRequestException('mobileImageAssetId no corresponde a una imagen válida');
+            if (
+              !mobileAsset ||
+              !['image/jpeg', 'image/png'].includes(mobileAsset.mimeType)
+            ) {
+              throw new BadRequestException(
+                'mobileImageAssetId no corresponde a una imagen válida',
+              );
             }
           }
 
@@ -215,8 +227,11 @@ export class HeroBannerAdminService implements OnModuleInit {
         );
       }
       if (processedMobile) {
-        try { await this.storagePort.delete(processedMobile.storageKey); }
-        catch (error) { this.logger.warn(`No se pudo compensar asset móvil: ${error}`); }
+        try {
+          await this.storagePort.delete(processedMobile.storageKey);
+        } catch (error) {
+          this.logger.warn(`No se pudo compensar asset móvil: ${error}`);
+        }
       }
       throw dbError;
     }
@@ -263,7 +278,9 @@ export class HeroBannerAdminService implements OnModuleInit {
     let newProcessed: ProcessedMediaFile | null = null;
     let newPublicUrl: string | null = null;
     if (mobileFile && dto.mobileImageAssetId !== undefined) {
-      throw new BadRequestException('Seleccione mobileFile o mobileImageAssetId, no ambos');
+      throw new BadRequestException(
+        'Seleccione mobileFile o mobileImageAssetId, no ambos',
+      );
     }
     if (file && dto.imageAssetId) {
       throw new BadRequestException('Seleccione file o imageAssetId, no ambos');
@@ -305,11 +322,13 @@ export class HeroBannerAdminService implements OnModuleInit {
 
     try {
       if (newMobileProcessed) {
-        newMobilePublicUrl = (await this.storagePort.upload(
-          newMobileProcessed.buffer,
-          newMobileProcessed.storageKey,
-          newMobileProcessed.mimeType,
-        )).publicUrl;
+        newMobilePublicUrl = (
+          await this.storagePort.upload(
+            newMobileProcessed.buffer,
+            newMobileProcessed.storageKey,
+            newMobileProcessed.mimeType,
+          )
+        ).publicUrl;
       }
     } catch (error) {
       if (newProcessed) await this.storagePort.delete(newProcessed.storageKey);
@@ -368,11 +387,19 @@ export class HeroBannerAdminService implements OnModuleInit {
           }
 
           if (!newProcessed && dto.imageAssetId) {
-            const desktopAsset = await queryRunner.manager.findOne(ContentMediaAsset, {
-              where: { id: dto.imageAssetId },
-            });
-            if (!desktopAsset || !['image/jpeg', 'image/png'].includes(desktopAsset.mimeType)) {
-              throw new BadRequestException('imageAssetId no corresponde a imagen válida');
+            const desktopAsset = await queryRunner.manager.findOne(
+              ContentMediaAsset,
+              {
+                where: { id: dto.imageAssetId },
+              },
+            );
+            if (
+              !desktopAsset ||
+              !['image/jpeg', 'image/png'].includes(desktopAsset.mimeType)
+            ) {
+              throw new BadRequestException(
+                'imageAssetId no corresponde a imagen válida',
+              );
             }
             oldAssetIdCandidate = targetBanner.imageAssetId;
             targetBanner.imageAssetId = desktopAsset.id;
@@ -380,7 +407,8 @@ export class HeroBannerAdminService implements OnModuleInit {
           }
 
           if (newMobileProcessed && newMobilePublicUrl) {
-            const mobileAsset = await queryRunner.manager.save(ContentMediaAsset,
+            const mobileAsset = await queryRunner.manager.save(
+              ContentMediaAsset,
               queryRunner.manager.create(ContentMediaAsset, {
                 storageKey: newMobileProcessed.storageKey,
                 originalName: newMobileProcessed.originalName,
@@ -391,7 +419,8 @@ export class HeroBannerAdminService implements OnModuleInit {
                 heightPx: newMobileProcessed.heightPx,
                 publicUrl: newMobilePublicUrl,
                 checksumSha256: newMobileProcessed.checksumSha256,
-              }));
+              }),
+            );
             oldMobileAssetIdCandidate = targetBanner.mobileImageAssetId;
             targetBanner.mobileImageAssetId = mobileAsset.id;
             targetBanner.mobileImageAsset = mobileAsset;
@@ -401,9 +430,14 @@ export class HeroBannerAdminService implements OnModuleInit {
                   where: { id: dto.mobileImageAssetId },
                 })
               : null;
-            if (dto.mobileImageAssetId &&
-                (!mobileAsset || !['image/jpeg', 'image/png'].includes(mobileAsset.mimeType))) {
-              throw new BadRequestException('mobileImageAssetId no corresponde a imagen válida');
+            if (
+              dto.mobileImageAssetId &&
+              (!mobileAsset ||
+                !['image/jpeg', 'image/png'].includes(mobileAsset.mimeType))
+            ) {
+              throw new BadRequestException(
+                'mobileImageAssetId no corresponde a imagen válida',
+              );
             }
             oldMobileAssetIdCandidate = targetBanner.mobileImageAssetId;
             targetBanner.mobileImageAssetId = mobileAsset?.id ?? null;
@@ -421,15 +455,14 @@ export class HeroBannerAdminService implements OnModuleInit {
             dto.position !== undefined &&
             dto.position !== targetBanner.position
           ) {
-            const reordered =
-              HeroBannerPositionNormalizer.normalizeForReorder(
-                activeBanners,
-                id,
-                dto.position,
-              );
+            const reordered = HeroBannerPositionNormalizer.normalizeForReorder(
+              activeBanners,
+              id,
+              dto.position,
+            );
 
             await this.heroBannerRepository.updatePositionsAtomic(
-              reordered as ContentHeroBanner[],
+              reordered,
               queryRunner,
             );
             targetBanner.position = dto.position;
@@ -440,7 +473,10 @@ export class HeroBannerAdminService implements OnModuleInit {
             targetBanner,
           );
 
-          if (!saved.imageAsset || (saved.mobileImageAssetId && !saved.mobileImageAsset)) {
+          if (
+            !saved.imageAsset ||
+            (saved.mobileImageAssetId && !saved.mobileImageAsset)
+          ) {
             const loaded = await queryRunner.manager.findOne(
               ContentHeroBanner,
               {
@@ -471,8 +507,13 @@ export class HeroBannerAdminService implements OnModuleInit {
         }
       }
       if (newMobileProcessed) {
-        try { await this.storagePort.delete(newMobileProcessed.storageKey); }
-        catch (cleanupError) { this.logger.warn(`No se pudo compensar imagen móvil: ${cleanupError}`); }
+        try {
+          await this.storagePort.delete(newMobileProcessed.storageKey);
+        } catch (cleanupError) {
+          this.logger.warn(
+            `No se pudo compensar imagen móvil: ${cleanupError}`,
+          );
+        }
       }
       throw error;
     }
@@ -482,9 +523,7 @@ export class HeroBannerAdminService implements OnModuleInit {
         const canDelete =
           await this.referenceChecker.canDeleteAsset(oldAssetIdCandidate);
         if (canDelete) {
-          await this.referenceChecker.deleteAsset(
-            oldAssetIdCandidate,
-          );
+          await this.referenceChecker.deleteAsset(oldAssetIdCandidate);
         }
       } catch (cleanupError) {
         this.logger.warn(
@@ -493,13 +532,20 @@ export class HeroBannerAdminService implements OnModuleInit {
       }
     }
 
-    if (oldMobileAssetIdCandidate && oldMobileAssetIdCandidate !== updatedBanner.mobileImageAssetId) {
+    if (
+      oldMobileAssetIdCandidate &&
+      oldMobileAssetIdCandidate !== updatedBanner.mobileImageAssetId
+    ) {
       try {
-        if (await this.referenceChecker.canDeleteAsset(oldMobileAssetIdCandidate)) {
+        if (
+          await this.referenceChecker.canDeleteAsset(oldMobileAssetIdCandidate)
+        ) {
           await this.referenceChecker.deleteAsset(oldMobileAssetIdCandidate);
         }
       } catch (cleanupError) {
-        this.logger.warn(`Limpieza diferida de imagen móvil ${oldMobileAssetIdCandidate}: ${cleanupError}`);
+        this.logger.warn(
+          `Limpieza diferida de imagen móvil ${String(oldMobileAssetIdCandidate)}: ${String(cleanupError)}`,
+        );
       }
     }
 
@@ -559,9 +605,7 @@ export class HeroBannerAdminService implements OnModuleInit {
       const target = activeBanners.find((b) => b.id === id);
 
       if (!target) {
-        throw new NotFoundException(
-          `Hero banner con ID ${id} no encontrado.`,
-        );
+        throw new NotFoundException(`Hero banner con ID ${id} no encontrado.`);
       }
 
       deletedSnapshot = { ...target };
@@ -575,7 +619,7 @@ export class HeroBannerAdminService implements OnModuleInit {
         const compacted =
           HeroBannerPositionNormalizer.normalizeAfterRemoval(remaining);
         await this.heroBannerRepository.updatePositionsAtomic(
-          compacted as ContentHeroBanner[],
+          compacted,
           queryRunner,
         );
       }
@@ -586,25 +630,25 @@ export class HeroBannerAdminService implements OnModuleInit {
         const canDelete =
           await this.referenceChecker.canDeleteAsset(assetIdCandidate);
         if (canDelete) {
-          await this.referenceChecker.deleteAsset(
-            assetIdCandidate,
-          );
+          await this.referenceChecker.deleteAsset(assetIdCandidate);
         }
       } catch (cleanupError) {
         this.logger.warn(
-          `Limpieza post-delete del asset ${assetIdCandidate}: ${cleanupError}`,
+          `Limpieza post-delete del asset ${String(assetIdCandidate)}: ${String(cleanupError)}`,
         );
       }
     }
 
     if (mobileAssetIdCandidate && mobileAssetIdCandidate !== assetIdCandidate) {
       try {
-        if (await this.referenceChecker.canDeleteAsset(mobileAssetIdCandidate)) {
+        if (
+          await this.referenceChecker.canDeleteAsset(mobileAssetIdCandidate)
+        ) {
           await this.referenceChecker.deleteAsset(mobileAssetIdCandidate);
         }
       } catch (cleanupError) {
         this.logger.warn(
-          `Limpieza post-delete del asset móvil ${mobileAssetIdCandidate}: ${cleanupError}`,
+          `Limpieza post-delete del asset móvil ${String(mobileAssetIdCandidate)}: ${String(cleanupError)}`,
         );
       }
     }

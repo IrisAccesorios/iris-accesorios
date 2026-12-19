@@ -40,13 +40,24 @@ describe('UpdateUserDto', () => {
     )) as UpdateUserDto;
     expect(clearedByNull.phone).toBeNull();
 
-    for (const field of ['firstName', 'lastName', 'username', 'email'] as const) {
+    for (const field of [
+      'firstName',
+      'lastName',
+      'username',
+      'email',
+    ] as const) {
       await expect(
-        validationPipe.transform({ [field]: null }, { type: 'body', metatype: UpdateUserDto }),
+        validationPipe.transform(
+          { [field]: null },
+          { type: 'body', metatype: UpdateUserDto },
+        ),
       ).rejects.toThrow(BadRequestException);
 
       await expect(
-        validationPipe.transform({ [field]: '   ' }, { type: 'body', metatype: UpdateUserDto }),
+        validationPipe.transform(
+          { [field]: '   ' },
+          { type: 'body', metatype: UpdateUserDto },
+        ),
       ).rejects.toThrow(BadRequestException);
     }
   });
@@ -71,7 +82,10 @@ describe('UpdateUserDto', () => {
 
   it('valida roleIds únicos/no vacíos y rechaza etiquetas UI en modulePermissions', async () => {
     await expect(
-      validationPipe.transform({ roleIds: [] }, { type: 'body', metatype: UpdateUserDto }),
+      validationPipe.transform(
+        { roleIds: [] },
+        { type: 'body', metatype: UpdateUserDto },
+      ),
     ).rejects.toThrow(BadRequestException);
 
     await expect(

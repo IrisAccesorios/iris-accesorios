@@ -19,7 +19,10 @@ export class SyncCheckoutIdempotencySchema1790874000009 implements MigrationInte
     `);
     // No transformar identificadores históricos inválidos en NULL.
     // Requiere conciliación manual para no perder la clave de idempotencia.
-    const invalidIdentifiers: Array<{ invalid_key_count: number; invalid_cart_count: number }> = await queryRunner.query(`
+    const invalidIdentifiers: Array<{
+      invalid_key_count: number;
+      invalid_cart_count: number;
+    }> = await queryRunner.query(`
       SELECT
         COUNT(*) FILTER (
           WHERE "key" IS NOT NULL AND "key"::text !~*
@@ -31,11 +34,13 @@ export class SyncCheckoutIdempotencySchema1790874000009 implements MigrationInte
         )::int AS invalid_cart_count
       FROM "checkout_idempotencies"
     `);
-    if (Number(invalidIdentifiers[0]?.invalid_key_count ?? 0) > 0 ||
-        Number(invalidIdentifiers[0]?.invalid_cart_count ?? 0) > 0) {
+    if (
+      Number(invalidIdentifiers[0]?.invalid_key_count ?? 0) > 0 ||
+      Number(invalidIdentifiers[0]?.invalid_cart_count ?? 0) > 0
+    ) {
       throw new Error(
         'checkout_idempotencies contiene identificadores no UUID. ' +
-        'Se detuvo la migración para evitar pérdida silenciosa de referencias.',
+          'Se detuvo la migración para evitar pérdida silenciosa de referencias.',
       );
     }
 

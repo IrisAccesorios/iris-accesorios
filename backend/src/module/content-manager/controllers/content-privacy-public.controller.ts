@@ -13,9 +13,7 @@ import { PublicPrivacyResponseDto } from '../dto/public-privacy-response.dto';
 )
 @Controller('public/content/legal/privacy')
 export class ContentPrivacyPublicController {
-  constructor(
-    private readonly contentPrivacyService: ContentPrivacyService,
-  ) {}
+  constructor(private readonly contentPrivacyService: ContentPrivacyService) {}
 
   @Get()
   @ApiOperation({

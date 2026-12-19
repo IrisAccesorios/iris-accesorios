@@ -1,10 +1,16 @@
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+} from '@nestjs/common';
 import { OrderCancellationCoordinatorService } from './order-cancellation-coordinator.service';
 import { Order } from '../entities/order.entity';
 import { OrderStatus } from '../enums/order-status.enum';
 import { OrderItem } from '../entities/order-item.entity';
 import { OrderStatusHistory } from '../entities/order-status-history.entity';
 import { Payment } from '../../payments/entities/payment.entity';
+import { PaymentAttempt } from '../../payments/entities/payment-attempt.entity';
+import { PaymentAttemptStatus } from '../../payments/enums/payment-attempt-status.enum';
 import { PaymentMethod } from '../../payments/enums/payment-method.enum';
 import { PaymentStatus } from '../../payments/enums/payment-status.enum';
 import { InventoryReservation } from '../../inventory/entities/inventory-reservation.entity';
@@ -53,11 +59,16 @@ describe('OrderCancellationCoordinatorService', () => {
       const mockTx = {} as any;
 
       await expect(
-        service.cancelOrder(order as Order, mockTx, { role: 'ADMIN' }, 'Prueba'),
-      ).rejects.toThrow(BadRequestException);
+        service.cancelOrder(
+          order as Order,
+          mockTx,
+          { role: 'ADMIN' },
+          'Prueba',
+        ),
+      ).rejects.toThrow(ConflictException);
     });
 
-    it('debe rechazar cancelacion de un pedido ON_ROUTE si el solicitante es CLIENTE', async () => {
+    it('debe rechazar con 409 ConflictException cancelacion de un pedido ON_ROUTE si el solicitante es CLIENTE propietario', async () => {
       const order: Partial<Order> = {
         id: 'ord-102',
         orderNumber: 'ORD-102',
@@ -74,7 +85,7 @@ describe('OrderCancellationCoordinatorService', () => {
           { role: 'CLIENTE', id: 'customer-1' },
           'No quiero el pedido',
         ),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(ConflictException);
     });
 
     it('debe permitir cancelacion de un pedido ON_ROUTE si el solicitante es ADMIN', async () => {
@@ -130,7 +141,7 @@ describe('OrderCancellationCoordinatorService', () => {
   });
 
   describe('cancelOrder - CARD Orders (PHYSICAL_STOCK_RESTORE)', () => {
-    it('debe restaurar stock fisico en InventoryDetail, crear Kardex IN y marcar pago como REFUNDED', async () => {
+    it('debe restaurar stock fisico en InventoryDetail, crear Kardex IN y dejar pago APPROVED en REFUND_PENDING sin simular reembolso falso', async () => {
       const item1: Partial<OrderItem> = {
         id: 'item-1',
         sku: 'SKU-SHIRT-M',
@@ -202,20 +213,25 @@ describe('OrderCancellationCoordinatorService', () => {
       expect(inventoryDetail.stock).toBe(7); // 5 + 2 restaurados
 
       // Verificar Kardex de entrada IN
-      const movement = createdEntities.find((e) => e.entityClass === InventoryMovement);
+      const movement = createdEntities.find(
+        (e) => e.entityClass === InventoryMovement,
+      );
       expect(movement).toBeDefined();
       expect(movement.data.type).toBe(MovementType.IN);
       expect(movement.data.quantity).toBe(2);
       expect(movement.data.stockBefore).toBe(5);
       expect(movement.data.stockAfter).toBe(7);
 
-      // Verificar actualizacion de pago
-      expect(existingPayment.status).toBe(PaymentStatus.REFUNDED);
-      expect(existingPayment.refundReference).toBeDefined();
+      expect(existingPayment.status).toBe(PaymentStatus.REFUND_PENDING);
+      expect(existingPayment.refundReference).toBeNull();
+      expect(existingPayment.refundedAt).toBeNull();
       expect(existingPayment.refundIdempotencyKey).toBeDefined();
+      expect(result.financialStatus).toBe('REFUND_PENDING');
 
       // Verificar historial de auditoria
-      const history = createdEntities.find((e) => e.entityClass === OrderStatusHistory);
+      const history = createdEntities.find(
+        (e) => e.entityClass === OrderStatusHistory,
+      );
       expect(history).toBeDefined();
       expect(history.data.statusAfter).toBe(OrderStatus.CANCELLED);
       expect(history.data.statusBefore).toBe(OrderStatus.PAID);
@@ -263,7 +279,8 @@ describe('OrderCancellationCoordinatorService', () => {
         }),
         findOne: jest.fn().mockImplementation((entityClass, options) => {
           if (entityClass === Payment) return Promise.resolve(existingPayment);
-          if (entityClass === InventoryDetail) return Promise.resolve(inventoryDetail);
+          if (entityClass === InventoryDetail)
+            return Promise.resolve(inventoryDetail);
           return Promise.resolve(null);
         }),
         save: jest.fn().mockImplementation((c, e) => {
@@ -338,7 +355,8 @@ describe('OrderCancellationCoordinatorService', () => {
         }),
         findOne: jest.fn().mockImplementation((entityClass) => {
           if (entityClass === Payment) return Promise.resolve(existingPayment);
-          if (entityClass === InventoryDetail) return Promise.resolve(inventoryDetail);
+          if (entityClass === InventoryDetail)
+            return Promise.resolve(inventoryDetail);
           return Promise.resolve(null);
         }),
         save: jest.fn().mockImplementation((c, e) => Promise.resolve(e || c)),
@@ -394,6 +412,7 @@ describe('OrderCancellationCoordinatorService', () => {
 
       const order: Partial<Order> = {
         id: 'ord-store-1',
+        customerId: 'client-1',
         orderNumber: 'ORD-STORE-1',
         status: OrderStatus.PENDING,
         paymentMethod: PaymentMethod.PAY_AT_STORE,
@@ -450,13 +469,19 @@ describe('OrderCancellationCoordinatorService', () => {
       expect(existingPayment.status).toBe(PaymentStatus.CANCELLED);
 
       // No se modifico InventoryDetail fisico (evitando inflacion de stock)
-      const detailSaves = savedEntities.filter((e) => e.inventoryId === 'inv-det-store-1');
+      const detailSaves = savedEntities.filter(
+        (e) => e.inventoryId === 'inv-det-store-1',
+      );
       expect(detailSaves.length).toBe(0);
 
       // Movimiento Kardex generado registra liberacion logica
-      const reservationMovements = createdEntities.filter((e) => e.entityClass === InventoryMovement);
+      const reservationMovements = createdEntities.filter(
+        (e) => e.entityClass === InventoryMovement,
+      );
       expect(reservationMovements.length).toBe(1);
-      expect(reservationMovements[0].data.notes).toContain('Liberación lógica de reserva');
+      expect(reservationMovements[0].data.notes).toContain(
+        'Liberación lógica de reserva',
+      );
     });
 
     it('debe fallar si una de las reservas ya fue CONSUMED', async () => {
@@ -480,7 +505,12 @@ describe('OrderCancellationCoordinatorService', () => {
       } as any;
 
       await expect(
-        service.cancelOrder(order as Order, mockTx, { role: 'ADMIN' }, 'Cancelacion tardia'),
+        service.cancelOrder(
+          order as Order,
+          mockTx,
+          { role: 'ADMIN' },
+          'Cancelacion tardia',
+        ),
       ).rejects.toThrow(BadRequestException);
     });
 
@@ -510,7 +540,9 @@ describe('OrderCancellationCoordinatorService', () => {
         create: jest.fn().mockImplementation((c, d) => d),
       } as any;
 
-      const result = await service.cancelOrder(order as Order, mockTx, { role: 'ADMIN' });
+      const result = await service.cancelOrder(order as Order, mockTx, {
+        role: 'ADMIN',
+      });
       expect(result.releasedReservationsCount).toBe(0);
       expect(savedEntities.find((e) => e.id === 'res-rel')).toBeUndefined();
     });
@@ -561,9 +593,15 @@ describe('OrderCancellationCoordinatorService', () => {
         }),
         findOne: jest.fn().mockImplementation((entityClass, options) => {
           if (entityClass?.name === 'Product' || entityClass === Product) {
-            return Promise.resolve({ id: 'prod-uuid-9', inventory: { id: 'inv-2' } });
+            return Promise.resolve({
+              id: 'prod-uuid-9',
+              inventory: { id: 'inv-2' },
+            });
           }
-          if (entityClass?.name === 'InventoryDetail' || entityClass === InventoryDetail) {
+          if (
+            entityClass?.name === 'InventoryDetail' ||
+            entityClass === InventoryDetail
+          ) {
             return Promise.resolve(detail2);
           }
           return Promise.resolve(null);
@@ -572,16 +610,118 @@ describe('OrderCancellationCoordinatorService', () => {
         create: jest.fn().mockImplementation((c, d) => d),
       } as any;
 
-      const result = await service.cancelOrder(order as Order, mockTx, { role: 'ADMIN' });
+      const result = await service.cancelOrder(order as Order, mockTx, {
+        role: 'ADMIN',
+      });
       expect(result.restoredItemsCount).toBe(2);
       expect(detail1.stock).toBe(11); // 10 + 1
-      expect(detail2.stock).toBe(6);  // 4 + 2
+      expect(detail2.stock).toBe(6); // 4 + 2
 
       // Segunda llamada con la misma orden ya cancelada: Idempotencia estricta
-      const repeatedResult = await service.cancelOrder(order as Order, mockTx, { role: 'ADMIN' });
+      const repeatedResult = await service.cancelOrder(order as Order, mockTx, {
+        role: 'ADMIN',
+      });
       expect(repeatedResult.restoredItemsCount).toBe(0);
       expect(detail1.stock).toBe(11); // No incrementa de nuevo
       expect(detail2.stock).toBe(6);
+    });
+  });
+
+  describe('BE-WOMPI-28: Bloqueo de cancelación en UNKNOWN/APPROVED y desactivación de intento ACTIVE', () => {
+    it('rechaza cancelar una orden WOMPI si su PaymentAttempt está en estado UNKNOWN o APPROVED', async () => {
+      const order: Partial<Order> = {
+        id: 'ord-wmp-cancel-blocked',
+        orderNumber: 'ORD-WMP-BLK',
+        status: OrderStatus.NEW,
+        paymentMethod: PaymentMethod.WOMPI,
+        items: [],
+      };
+
+      const makeTxWithAttempt = (attemptStatus: PaymentAttemptStatus) =>
+        ({
+          findOne: jest.fn().mockImplementation((cls: any) => {
+            if (cls === Payment) {
+              return Promise.resolve({
+                id: 'pay-wmp-blk',
+                orderId: 'ord-wmp-cancel-blocked',
+                paymentMethod: PaymentMethod.WOMPI,
+                status: PaymentStatus.PENDING,
+              });
+            }
+            return Promise.resolve(null);
+          }),
+          find: jest.fn().mockImplementation((cls: any) => {
+            if (cls === PaymentAttempt) {
+              return Promise.resolve([
+                {
+                  id: 'att-blk',
+                  paymentId: 'pay-wmp-blk',
+                  status: attemptStatus,
+                },
+              ]);
+            }
+            return Promise.resolve([]);
+          }),
+          save: jest.fn(),
+        }) as any;
+
+      await expect(
+        service.cancelOrder(
+          order as Order,
+          makeTxWithAttempt(PaymentAttemptStatus.UNKNOWN),
+          { role: 'ADMIN' },
+        ),
+      ).rejects.toThrow(ConflictException);
+
+      await expect(
+        service.cancelOrder(
+          order as Order,
+          makeTxWithAttempt(PaymentAttemptStatus.APPROVED),
+          { role: 'ADMIN' },
+        ),
+      ).rejects.toThrow(ConflictException);
+    });
+
+    it('marca intento ACTIVE como DISABLED dentro del lock al cancelar orden WOMPI sin cobro', async () => {
+      const order: Partial<Order> = {
+        id: 'ord-wmp-cancel-ok',
+        orderNumber: 'ORD-WMP-OK',
+        status: OrderStatus.NEW,
+        paymentMethod: PaymentMethod.WOMPI,
+        items: [],
+      };
+      const activeAttempt: any = {
+        id: 'att-act-1',
+        paymentId: 'pay-wmp-ok',
+        status: PaymentAttemptStatus.ACTIVE,
+      };
+      const mockTx: any = {
+        findOne: jest.fn().mockImplementation((cls: any) => {
+          if (cls === Payment) {
+            return Promise.resolve({
+              id: 'pay-wmp-ok',
+              orderId: 'ord-wmp-cancel-ok',
+              paymentMethod: PaymentMethod.WOMPI,
+              status: PaymentStatus.PENDING,
+            });
+          }
+          return Promise.resolve(null);
+        }),
+        find: jest.fn().mockImplementation((cls: any) => {
+          if (cls === PaymentAttempt) return Promise.resolve([activeAttempt]);
+          return Promise.resolve([]);
+        }),
+        save: jest
+          .fn()
+          .mockImplementation((_cls: any, d: any) => Promise.resolve(d)),
+        create: jest.fn().mockImplementation((_cls: any, d: any) => d),
+      };
+
+      const res = await service.cancelOrder(order as Order, mockTx, {
+        role: 'ADMIN',
+      });
+      expect(res.order.status).toBe(OrderStatus.CANCELLED);
+      expect(activeAttempt.status).toBe(PaymentAttemptStatus.DISABLED);
     });
   });
 });

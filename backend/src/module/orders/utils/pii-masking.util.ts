@@ -50,16 +50,10 @@ export function maskSensitiveText(text: string | null | undefined): string {
   );
 
   // 2. Enmascarar numeros de tarjetas de credito / debito (16 digitos)
-  masked = masked.replace(
-    /\b(?:\d{4}[ -]?){3}(\d{4})\b/g,
-    '****-****-****-$1',
-  );
+  masked = masked.replace(/\b(?:\d{4}[ -]?){3}(\d{4})\b/g, '****-****-****-$1');
 
   // 3. Enmascarar DUI de El Salvador (8 digitos - 1 digito)
-  masked = masked.replace(
-    /\b(\d{2})\d{6}-(\d{1})\b/g,
-    '$1******-$2',
-  );
+  masked = masked.replace(/\b(\d{2})\d{6}-(\d{1})\b/g, '$1******-$2');
 
   // 4. Enmascarar telefonos (+503 1234-5678 o 1234-5678 o 12345678)
   masked = masked.replace(
@@ -69,4 +63,3 @@ export function maskSensitiveText(text: string | null | undefined): string {
 
   return masked;
 }
-

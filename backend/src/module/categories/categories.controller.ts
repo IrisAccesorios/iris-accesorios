@@ -28,7 +28,6 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { Permissions } from '../../common/decorators/permissions.decorator';
 
-
 @ApiTags('Categories')
 @ApiBearerAuth()
 @Controller('categories')
@@ -39,7 +38,9 @@ export class CategoriesController {
   @Get()
   @Permissions('categories:read')
   @ApiOperation({ summary: 'Listar categorías para administración' })
-  @ApiOkResponse({ description: 'Listado de categorías obtenido correctamente.' })
+  @ApiOkResponse({
+    description: 'Listado de categorías obtenido correctamente.',
+  })
   async findAll() {
     return this.categoriesService.findAll();
   }

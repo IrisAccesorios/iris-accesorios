@@ -5,9 +5,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  * La columna es nullable para conservar íntegramente los historiales previos.
  * No modificar la migración inicial que ya puede estar registrada.
  */
-export class AddOrderStatusHistoryCorrelationId1795100000000
-  implements MigrationInterface
-{
+export class AddOrderStatusHistoryCorrelationId1795100000000 implements MigrationInterface {
   name = 'AddOrderStatusHistoryCorrelationId1795100000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {

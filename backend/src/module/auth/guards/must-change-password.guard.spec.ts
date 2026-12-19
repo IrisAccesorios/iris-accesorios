@@ -30,7 +30,10 @@ describe('MustChangePasswordGuard y cobertura ERP', () => {
     }) as unknown as ExecutionContext;
 
   it('debe permitir el acceso a cualquier ruta si el usuario no tiene el flag mustChangePassword activo', () => {
-    const context = createMockContext({ mustChangePassword: false }, '/products');
+    const context = createMockContext(
+      { mustChangePassword: false },
+      '/products',
+    );
     expect(guard.canActivate(context)).toBe(true);
   });
 
@@ -41,7 +44,11 @@ describe('MustChangePasswordGuard y cobertura ERP', () => {
       ['/api/v1/auth/me', 'GET'],
       ['/api/v1/users/profile', 'GET'],
     ]) {
-      const context = createMockContext({ mustChangePassword: true }, url, method);
+      const context = createMockContext(
+        { mustChangePassword: true },
+        url,
+        method,
+      );
       expect(guard.canActivate(context)).toBe(true);
     }
   });
@@ -56,7 +63,11 @@ describe('MustChangePasswordGuard y cobertura ERP', () => {
       '/api/v1/purchases',
       '/api/v1/products',
     ]) {
-      const context = createMockContext({ mustChangePassword: true }, url, 'GET');
+      const context = createMockContext(
+        { mustChangePassword: true },
+        url,
+        'GET',
+      );
       expect(() => guard.canActivate(context)).toThrow(ForbiddenException);
     }
   });
@@ -100,21 +111,31 @@ describe('MustChangePasswordGuard y cobertura ERP', () => {
     ).toBe(pendingUser);
 
     const reflector = new Reflector();
-    jest.spyOn(reflector, 'getAllAndOverride').mockImplementation((key: string) => {
-      if (key === PERMISSIONS_KEY) return ['users:read'];
-      if (key === ROLES_KEY) return ['ADMIN'];
-      return undefined;
-    });
+    jest
+      .spyOn(reflector, 'getAllAndOverride')
+      .mockImplementation((key: string) => {
+        if (key === PERMISSIONS_KEY) return ['users:read'];
+        if (key === ROLES_KEY) return ['ADMIN'];
+        return undefined;
+      });
 
-    const permGuard = new PermissionsGuard(reflector, undefined, new AuthorizationService());
+    const permGuard = new PermissionsGuard(
+      reflector,
+      undefined,
+      new AuthorizationService(),
+    );
     const rolesGuard = new RolesGuard(reflector);
 
     await expect(
-      permGuard.canActivate(createMockContext(pendingUser, '/api/v1/users', 'GET')),
+      permGuard.canActivate(
+        createMockContext(pendingUser, '/api/v1/users', 'GET'),
+      ),
     ).rejects.toThrow(ForbiddenException);
 
     expect(() =>
-      rolesGuard.canActivate(createMockContext(pendingUser, '/api/v1/users', 'POST')),
+      rolesGuard.canActivate(
+        createMockContext(pendingUser, '/api/v1/users', 'POST'),
+      ),
     ).toThrow(ForbiddenException);
   });
 });

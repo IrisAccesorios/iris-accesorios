@@ -10,9 +10,13 @@ import { OrderStatus } from '../enums/order-status.enum';
 import { DeliveryMethod } from '../enums/delivery-method.enum';
 import { UpdateOrderStatusDto } from '../dto/update-order-status.dto';
 import { Payment } from '../../payments/entities/payment.entity';
+import { PaymentMethod } from '../../payments/enums/payment-method.enum';
 import { PaymentStatus } from '../../payments/enums/payment-status.enum';
 import { OrderStatusHistory } from '../entities/order-status-history.entity';
-import { OrderStateMachineService, OrderSideEffect } from './order-state-machine.service';
+import {
+  OrderStateMachineService,
+  OrderSideEffect,
+} from './order-state-machine.service';
 import { OrderCancellationCoordinatorService } from './order-cancellation-coordinator.service';
 import { OrderInventoryCoordinatorService } from './order-inventory-coordinator.service';
 import { OrderOutboxService } from './order-outbox.service';
@@ -205,7 +209,8 @@ export class OrderStateTransitionService {
           success: false,
           error: {
             code: 'FORBIDDEN_CUSTOMER_MISMATCH',
-            message: 'No está autorizado para modificar pedidos de otro cliente',
+            message:
+              'No está autorizado para modificar pedidos de otro cliente',
           },
         });
       }
@@ -229,20 +234,18 @@ export class OrderStateTransitionService {
     const { status: newStatus, notes } = updateStatusDto;
 
     const actorId =
-      actor?.id ||
-      actor?.userId ||
-      (typeof actor === 'string' ? actor : null);
+      actor?.id || actor?.userId || (typeof actor === 'string' ? actor : null);
     const actorRole = this.resolveActorRole(actor);
     const actorBranchId = actor?.branchId || actor?.assignedBranchId || null;
     const oldStatus = order.status;
 
-    if (oldStatus === newStatus) {
-      return { order, oldStatus, isNoOp: true };
-    }
-
     this.validateCustomerOwnership(actorRole, actorId, order.customerId);
     const orderBranchId = order.delivery?.branchId || null;
     this.validateBranchScope(actorRole, actorBranchId, orderBranchId);
+
+    if (oldStatus === newStatus) {
+      return { order, oldStatus, isNoOp: true };
+    }
 
     const transitionRule = this.getStateMachine().validateTransition(
       oldStatus,
@@ -250,6 +253,30 @@ export class OrderStateTransitionService {
       order.deliveryMethod,
       actorRole,
     );
+
+    if (
+      newStatus !== OrderStatus.CANCELLED &&
+      typeof tx.findOne === 'function'
+    ) {
+      const orderPayment =
+        order.payment ??
+        (await tx.findOne(Payment, { where: { orderId: order.id } }));
+      if (
+        orderPayment &&
+        orderPayment.orderId === order.id &&
+        orderPayment.paymentMethod === PaymentMethod.WOMPI &&
+        orderPayment.status !== PaymentStatus.APPROVED
+      ) {
+        throw new BadRequestException({
+          success: false,
+          error: {
+            code: 'ORDER_NOT_PAID',
+            message:
+              'No se puede pasar a preparación, despacho o entrega un pedido WOMPI con pago pendiente o no aprobado.',
+          },
+        });
+      }
+    }
 
     const correlationId = crypto.randomUUID
       ? crypto.randomUUID()
@@ -272,7 +299,10 @@ export class OrderStateTransitionService {
 
       if (payment && payment.orderId === order.id) {
         if (payment.status === PaymentStatus.PENDING) {
-          if (updateStatusDto.confirmPayment) {
+          if (
+            updateStatusDto.confirmPayment &&
+            payment.paymentMethod !== PaymentMethod.WOMPI
+          ) {
             payment.status = PaymentStatus.APPROVED;
             payment.approvedAt = new Date();
             if (updateStatusDto.paymentReference) {
@@ -306,7 +336,9 @@ export class OrderStateTransitionService {
       if (hasDeliveredItems) {
         const isPartialQuantity = updateStatusDto.deliveredItems!.some(
           (dItem) => {
-            const matching = order.items?.find((i) => i.id === dItem.orderItemId);
+            const matching = order.items?.find(
+              (i) => i.id === dItem.orderItemId,
+            );
             return matching && dItem.quantity < matching.quantity;
           },
         );
@@ -395,11 +427,15 @@ export class OrderStateTransitionService {
     }
     const auditReason = evidenceParts.join(' | ');
 
+    const isCustomerActor =
+      actor?.type === 'CUSTOMER' || actor?.role === 'CUSTOMER';
+    const historyChangedById = isCustomerActor ? null : actorId;
+
     const historyEntry = tx.create(OrderStatusHistory, {
       order,
       statusBefore: oldStatus,
       statusAfter: newStatus,
-      changedById: actorId,
+      changedById: historyChangedById,
       notes: maskSensitiveText(auditReason),
       correlationId,
     });
@@ -430,4 +466,3 @@ export class OrderStateTransitionService {
     return { order, oldStatus, correlationId, isNoOp: false };
   }
 }
-

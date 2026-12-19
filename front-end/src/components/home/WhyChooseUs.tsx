@@ -55,7 +55,7 @@ export default function WhyChooseUs() {
         className="absolute -right-16 bottom-0 h-56 w-56 rounded-full bg-brand-primary/10 blur-3xl"
       />
 
-      <div className="relative mx-auto grid w-full max-w-[1280px] gap-10 px-4 py-14 sm:px-6 lg:h-[calc(100svh-10rem)] lg:min-h-[650px] lg:grid-cols-[1.08fr_0.92fr] lg:items-center lg:gap-12 lg:px-8 lg:py-7">
+      <div className="relative mx-auto grid w-full max-w-[1280px] gap-8 px-4 py-10 sm:px-6 lg:h-auto lg:min-h-[560px] lg:grid-cols-[1.08fr_0.92fr] lg:items-center lg:gap-12 lg:px-8 lg:py-7">
         <div>
           <span className="inline-flex rounded-full bg-brand-info-footer/20 px-4 py-2 text-xs font-semibold uppercase tracking-[0.2em] text-brand-primary">
             La esencia de IRIS
@@ -69,7 +69,7 @@ export default function WhyChooseUs() {
           </h2>
 
           <p className="mt-3 text-base font-medium leading-7 text-brand-text-oscuro sm:text-lg">
-            ¡La joyería perfecta para resaltar tu estilo único!
+            ¡La joyería perfecta para resaltar tu estilo!
           </p>
           <p className="mt-1 text-sm leading-6 text-brand-text-muted sm:text-base">
             Elegancia, brillo y durabilidad en cada pieza.

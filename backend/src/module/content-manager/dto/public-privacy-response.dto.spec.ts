@@ -65,7 +65,10 @@ describe('Privacy Response DTOs (*.spec.ts)', () => {
 
     it('el endpoint administrativo nunca debe sustituir draftContent por publishedContent', () => {
       const entity = createMockLegalDocument({
-        draftContent: { title: 'Borrador Modificado de Privacidad', sections: [] },
+        draftContent: {
+          title: 'Borrador Modificado de Privacidad',
+          sections: [],
+        },
         publishedContent: { title: 'Versión Anterior Publicada', sections: [] },
         status: LegalDocumentStatus.PUBLISHED,
       });

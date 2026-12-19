@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Logger } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { OrdersService } from '../orders.service';
@@ -20,6 +20,8 @@ import { InventoryDetail } from '../../inventory/entities/inventory-detail.entit
 import { Branch } from '../../branches/entities/branch.entity';
 import { Customer } from '../../customers/entities/customer.entity';
 import { GuestCustomer } from '../entities/guest-customer.entity';
+import { PaymentAttemptRepository } from '../../payments/repositories/payment-attempt.repository';
+import { PaymentAttemptStatus } from '../../payments/enums/payment-attempt-status.enum';
 
 describe('OrdersService - Idempotencia de Checkout', () => {
   let service: OrdersService;
@@ -56,6 +58,7 @@ describe('OrdersService - Idempotencia de Checkout', () => {
   let mockCustomerRepo: any;
   let mockGuestCustomerRepo: any;
   let mockVariantConfigRepo: any;
+  let mockPaymentAttemptRepo: any;
 
   beforeEach(async () => {
     mockIdempotencyRepo = {
@@ -113,6 +116,13 @@ describe('OrdersService - Idempotencia de Checkout', () => {
       save: jest.fn().mockImplementation((entity) => Promise.resolve(entity)),
     };
 
+    mockPaymentAttemptRepo = {
+      resolveConfiguredEnvironment: jest.fn().mockReturnValue('TEST'),
+      createAttempt: jest.fn(),
+      findByPaymentId: jest.fn().mockResolvedValue([]),
+      findActiveChargeableByPaymentId: jest.fn().mockResolvedValue(null),
+    };
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         OrdersService,
@@ -132,6 +142,10 @@ describe('OrdersService - Idempotencia de Checkout', () => {
           provide: getRepositoryToken(CheckoutIdempotency),
           useValue: mockIdempotencyRepo,
         },
+        {
+          provide: PaymentAttemptRepository,
+          useValue: mockPaymentAttemptRepo,
+        },
       ],
     }).compile();
 
@@ -142,7 +156,7 @@ describe('OrdersService - Idempotencia de Checkout', () => {
     it('debe rechazar checkout si falta la clave de idempotencia (undefined o vacia)', async () => {
       // Sin pasar clave
       try {
-        await service.checkout(baseCheckoutDto, 'user-uuid-123', undefined as any);
+        await service.checkout(baseCheckoutDto, 'user-uuid-123', undefined);
         expect(true).toBe(false);
       } catch (err: any) {
         expect(err).toBeInstanceOf(BadRequestException);
@@ -163,7 +177,11 @@ describe('OrdersService - Idempotencia de Checkout', () => {
 
     it('debe rechazar checkout si la clave no cumple con el formato UUID v4', async () => {
       try {
-        await service.checkout(baseCheckoutDto, 'user-uuid-123', 'invalid-key-format-123');
+        await service.checkout(
+          baseCheckoutDto,
+          'user-uuid-123',
+          'invalid-key-format-123',
+        );
         expect(true).toBe(false);
       } catch (err: any) {
         expect(err).toBeInstanceOf(BadRequestException);
@@ -228,13 +246,15 @@ describe('OrdersService - Idempotencia de Checkout', () => {
       } catch (err: any) {
         expect(err).toBeInstanceOf(ConflictException);
         const resp = err.getResponse();
-        expect(resp.code || resp.error?.code).toBe('CHECKOUT_ALREADY_PROCESSING');
+        expect(resp.code || resp.error?.code).toBe(
+          'CHECKOUT_ALREADY_PROCESSING',
+        );
       }
     });
   });
 
   describe('4. Rechazo de Reutilización con Payload Diferente (IDEMPOTENCY_KEY_REUSED)', () => {
-    it('debe lanzar BadRequestException si la clave de idempotencia se reutiliza con distinto carrito o entrega', async () => {
+    it('debe lanzar ConflictException (409) si la clave de idempotencia se reutiliza con distinto carrito o entrega', async () => {
       mockIdempotencyRepo.findOne.mockResolvedValueOnce({
         key: validKey,
         requestHash: 'hash-completamente-distinto-999',
@@ -245,7 +265,7 @@ describe('OrdersService - Idempotencia de Checkout', () => {
         await service.checkout(baseCheckoutDto, 'user-uuid-123', validKey);
         expect(true).toBe(false);
       } catch (err: any) {
-        expect(err).toBeInstanceOf(BadRequestException);
+        expect(err).toBeInstanceOf(ConflictException);
         const resp = err.getResponse();
         expect(resp.code || resp.error?.code).toBe('IDEMPOTENCY_KEY_REUSED');
       }
@@ -270,7 +290,7 @@ describe('OrdersService - Idempotencia de Checkout', () => {
         await service.checkout(baseCheckoutDto, 'intruder-user-999', validKey);
         expect(true).toBe(false);
       } catch (err: any) {
-        expect(err).toBeInstanceOf(BadRequestException);
+        expect(err).toBeInstanceOf(ConflictException);
         const resp = err.getResponse();
         expect(resp.code || resp.error?.code).toBe('IDEMPOTENCY_KEY_REUSED');
       }
@@ -367,37 +387,41 @@ describe('OrdersService - Idempotencia de Checkout', () => {
           getRepository: jest.fn().mockReturnValue({
             findOne: jest.fn().mockResolvedValue(null),
           }),
-          createQueryBuilder: jest.fn().mockImplementation((entityClass?: any) => {
-            const qb: any = {
-              insert: jest.fn().mockReturnThis(),
-              into: jest.fn().mockReturnThis(),
-              values: jest.fn().mockImplementation((vals) => {
-                savedIdempotencyRecord = { ...vals };
-                return qb;
-              }),
-              execute: jest.fn().mockResolvedValue({}),
-              setLock: jest.fn().mockReturnThis(),
-              where: jest.fn().mockReturnThis(),
-              andWhere: jest.fn().mockReturnThis(),
-              getOne: jest.fn().mockImplementation(() => {
-                if (entityClass === Inventory) {
-                  return Promise.resolve(mockInventory);
-                }
-                if (entityClass === InventoryDetail) {
-                  return Promise.resolve(mockInventoryDetail);
-                }
-                return Promise.resolve(null);
-              }),
-              getMany: jest.fn().mockResolvedValue([]),
-            };
-            return qb;
-          }),
-          update: jest.fn().mockImplementation((entityClass, criteria, values) => {
-            if (savedIdempotencyRecord) {
-              Object.assign(savedIdempotencyRecord, values);
-            }
-            return Promise.resolve({ affected: 1 });
-          }),
+          createQueryBuilder: jest
+            .fn()
+            .mockImplementation((entityClass?: any) => {
+              const qb: any = {
+                insert: jest.fn().mockReturnThis(),
+                into: jest.fn().mockReturnThis(),
+                values: jest.fn().mockImplementation((vals) => {
+                  savedIdempotencyRecord = { ...vals };
+                  return qb;
+                }),
+                execute: jest.fn().mockResolvedValue({}),
+                setLock: jest.fn().mockReturnThis(),
+                where: jest.fn().mockReturnThis(),
+                andWhere: jest.fn().mockReturnThis(),
+                getOne: jest.fn().mockImplementation(() => {
+                  if (entityClass === Inventory) {
+                    return Promise.resolve(mockInventory);
+                  }
+                  if (entityClass === InventoryDetail) {
+                    return Promise.resolve(mockInventoryDetail);
+                  }
+                  return Promise.resolve(null);
+                }),
+                getMany: jest.fn().mockResolvedValue([]),
+              };
+              return qb;
+            }),
+          update: jest
+            .fn()
+            .mockImplementation((entityClass, criteria, values) => {
+              if (savedIdempotencyRecord) {
+                Object.assign(savedIdempotencyRecord, values);
+              }
+              return Promise.resolve({ affected: 1 });
+            }),
         };
         return cb(fakeTx);
       });
@@ -413,7 +437,9 @@ describe('OrdersService - Idempotencia de Checkout', () => {
       expect(orderCreatedCount).toBe(1);
 
       // Ahora el registro de idempotencia quedó en COMPLETED
-      expect(savedIdempotencyRecord.status).toBe(CheckoutIdempotencyStatus.COMPLETED);
+      expect(savedIdempotencyRecord.status).toBe(
+        CheckoutIdempotencyStatus.COMPLETED,
+      );
       expect(savedIdempotencyRecord.orderId).toBe('ord-network-timeout-1');
 
       // Configuramos el mock de findOne para simular que la BD ya tiene el registro COMPLETED
@@ -477,7 +503,9 @@ describe('OrdersService - Idempotencia de Checkout', () => {
       );
       duplicateKeyError.code = '23505';
 
-      mockOrderRepo.manager.transaction.mockRejectedValueOnce(duplicateKeyError);
+      mockOrderRepo.manager.transaction.mockRejectedValueOnce(
+        duplicateKeyError,
+      );
 
       const result = await service.checkout(
         baseCheckoutDto,
@@ -507,11 +535,314 @@ describe('OrdersService - Idempotencia de Checkout', () => {
       );
       duplicateKeyError.code = '23505';
 
-      mockOrderRepo.manager.transaction.mockRejectedValueOnce(duplicateKeyError);
+      mockOrderRepo.manager.transaction.mockRejectedValueOnce(
+        duplicateKeyError,
+      );
 
       await expect(
         service.checkout(baseCheckoutDto, 'user-uuid-123', validKey),
       ).rejects.toThrow(ConflictException);
+    });
+  });
+
+  describe('7. BE-WOMPI-14: Huella Determinista, Enlaces ACTIVE/CREATING/UNKNOWN, Expiración y Trazabilidad Segura', () => {
+    it('debe generar la misma huella requestHash ante distinto orden de propiedades JSON y campos undefined', () => {
+      const dtoOrderA: any = {
+        paymentMethod: PaymentMethod.WOMPI,
+        source: CheckoutSource.BUY_NOW,
+        items: [{ quantity: 2, variantId: 'var-uuid-1', sku: 'SKU-1' }],
+        contact: {
+          phone: '+50371234567',
+          email: 'cliente@example.com',
+          name: 'Ana Lopez',
+        },
+        delivery: {
+          branchId: 'branch-uuid-1',
+          deliveryType: DeliveryType.STORE_PICKUP,
+          notes: undefined,
+        },
+      };
+
+      const dtoOrderB: any = {
+        delivery: {
+          deliveryType: DeliveryType.STORE_PICKUP,
+          branchId: 'branch-uuid-1',
+        },
+        contact: {
+          name: 'Ana Lopez',
+          email: 'cliente@example.com',
+          phone: '+50371234567',
+        },
+        items: [{ sku: 'SKU-1', variantId: 'var-uuid-1', quantity: 2 }],
+        source: CheckoutSource.BUY_NOW,
+        paymentMethod: PaymentMethod.WOMPI,
+      };
+
+      const hashA = (service as any).generateRequestHash(dtoOrderA, 'cust-1');
+      const hashB = (service as any).generateRequestHash(dtoOrderB, 'cust-1');
+
+      expect(hashA).toBe(hashB);
+      expect(hashA).toHaveLength(64);
+    });
+
+    it('debe recuperar pedido existente y enlace ACTIVE vigente en UTC sin duplicar orden ni reservas', async () => {
+      const wompiDto: CheckoutDto = {
+        ...baseCheckoutDto,
+        paymentMethod: PaymentMethod.WOMPI,
+      };
+      const computedHash = (service as any).generateRequestHash(
+        wompiDto,
+        'user-uuid-123',
+      );
+      const futureExpiresAt = new Date(Date.now() + 15 * 60 * 1000);
+
+      mockIdempotencyRepo.findOne.mockResolvedValueOnce({
+        key: validKey,
+        requestHash: computedHash,
+        customerId: 'user-uuid-123',
+        orderId: 'ord-wompi-1',
+        status: CheckoutIdempotencyStatus.COMPLETED,
+        response: {
+          success: true,
+          data: {
+            orderNumber: 'WMP-0001',
+            status: OrderStatus.NEW,
+            paymentMethod: PaymentMethod.WOMPI,
+            paymentStatus: PaymentStatus.PENDING,
+            paymentId: 'pay-wompi-1',
+            paymentAttemptId: 'att-wompi-1',
+            paymentAttemptStatus: PaymentAttemptStatus.CREATING,
+            merchantReference: 'IRIS-WMP-0001-ABCD1234',
+            total: '45.00',
+          },
+        },
+      });
+
+      mockPaymentAttemptRepo.findByPaymentId.mockResolvedValueOnce([
+        {
+          id: 'att-wompi-1',
+          paymentId: 'pay-wompi-1',
+          merchantReference: 'IRIS-WMP-0001-ABCD1234',
+          status: PaymentAttemptStatus.ACTIVE,
+          paymentUrl: 'https://checkout.wompi.sv/l/abc123',
+          expiresAt: futureExpiresAt,
+        },
+      ]);
+
+      const result = await service.checkout(
+        wompiDto,
+        'user-uuid-123',
+        validKey,
+      );
+
+      expect(mockOrderRepo.manager.transaction).not.toHaveBeenCalled();
+      expect(result.success).toBe(true);
+      expect(result.data.orderNumber).toBe('WMP-0001');
+      expect(result.data.paymentAttemptStatus).toBe(
+        PaymentAttemptStatus.ACTIVE,
+      );
+      expect(result.data.paymentUrl).toBe('https://checkout.wompi.sv/l/abc123');
+      expect(result.data.paymentLinkExpired).toBe(false);
+    });
+
+    it('NO debe entregar paymentUrl si el enlace ACTIVE ya expiró en UTC', async () => {
+      const wompiDto: CheckoutDto = {
+        ...baseCheckoutDto,
+        paymentMethod: PaymentMethod.WOMPI,
+      };
+      const computedHash = (service as any).generateRequestHash(
+        wompiDto,
+        'user-uuid-123',
+      );
+      const pastExpiresAt = new Date(Date.now() - 60 * 1000);
+
+      mockIdempotencyRepo.findOne.mockResolvedValueOnce({
+        key: validKey,
+        requestHash: computedHash,
+        customerId: 'user-uuid-123',
+        orderId: 'ord-wompi-2',
+        status: CheckoutIdempotencyStatus.COMPLETED,
+        response: {
+          success: true,
+          data: {
+            orderNumber: 'WMP-0002',
+            paymentId: 'pay-wompi-2',
+            paymentAttemptId: 'att-wompi-2',
+            merchantReference: 'IRIS-WMP-0002-ABCD1234',
+          },
+        },
+      });
+
+      mockPaymentAttemptRepo.findByPaymentId.mockResolvedValueOnce([
+        {
+          id: 'att-wompi-2',
+          paymentId: 'pay-wompi-2',
+          merchantReference: 'IRIS-WMP-0002-ABCD1234',
+          status: PaymentAttemptStatus.ACTIVE,
+          paymentUrl: 'https://checkout.wompi.sv/l/expired-url',
+          expiresAt: pastExpiresAt,
+        },
+      ]);
+
+      const result = await service.checkout(
+        wompiDto,
+        'user-uuid-123',
+        validKey,
+      );
+
+      expect(mockOrderRepo.manager.transaction).not.toHaveBeenCalled();
+      expect(result.data.paymentUrl).toBeNull();
+      expect(result.data.paymentLinkExpired).toBe(true);
+    });
+
+    it('ante dos solicitudes concurrentes, solo una crea Order/PaymentAttempt y la segunda recibe estado estable en CREATING/UNKNOWN sin provocar segundo cobro', async () => {
+      const wompiDto: CheckoutDto = {
+        ...baseCheckoutDto,
+        paymentMethod: PaymentMethod.WOMPI,
+      };
+      const computedHash = (service as any).generateRequestHash(
+        wompiDto,
+        'user-uuid-123',
+      );
+
+      const completedPayload = {
+        success: true,
+        data: {
+          orderNumber: 'WMP-CONC-1',
+          paymentId: 'pay-conc-1',
+          paymentAttemptId: 'att-conc-1',
+          paymentAttemptStatus: PaymentAttemptStatus.CREATING,
+          merchantReference: 'IRIS-WMP-CONC-1-12345678',
+          total: '45.00',
+        },
+      };
+
+      let txCalls = 0;
+      mockIdempotencyRepo.findOne
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({
+          key: validKey,
+          requestHash: computedHash,
+          customerId: 'user-uuid-123',
+          orderId: 'ord-conc-1',
+          status: CheckoutIdempotencyStatus.COMPLETED,
+          response: completedPayload,
+        });
+
+      mockOrderRepo.manager.transaction.mockImplementation(async () => {
+        txCalls += 1;
+        if (txCalls === 1) {
+          return completedPayload;
+        }
+        const dupErr: any = new Error(
+          'duplicate key value violates unique constraint "checkout_idempotencies_key_key"',
+        );
+        dupErr.code = '23505';
+        throw dupErr;
+      });
+
+      mockPaymentAttemptRepo.findByPaymentId.mockResolvedValueOnce([
+        {
+          id: 'att-conc-1',
+          paymentId: 'pay-conc-1',
+          merchantReference: 'IRIS-WMP-CONC-1-12345678',
+          status: PaymentAttemptStatus.UNKNOWN,
+          paymentUrl: null,
+          expiresAt: new Date(Date.now() + 15 * 60 * 1000),
+        },
+      ]);
+
+      const [res1, res2] = await Promise.all([
+        service.checkout(wompiDto, 'user-uuid-123', validKey),
+        service.checkout(wompiDto, 'user-uuid-123', validKey),
+      ]);
+
+      expect(res1.data.orderNumber).toBe('WMP-CONC-1');
+      expect(res2.success).toBe(true);
+      expect(res2.data.orderNumber).toBe('WMP-CONC-1');
+      expect(res2.data.paymentAttemptStatus).toBe(PaymentAttemptStatus.UNKNOWN);
+      expect(res2.data.pendingExternalSync).toBe(true);
+      expect(res2.data.paymentUrl).toBeNull();
+    });
+
+    it('debe preservar identidad financiera en reenvío tras expiración de reserva sin limpiar registros con orderId y sin filtrar guestOrderAccessToken en logs', async () => {
+      const logSpy = jest
+        .spyOn(Logger.prototype, 'log')
+        .mockImplementation(() => undefined);
+
+      const qbMock = {
+        delete: jest.fn().mockReturnThis(),
+        where: jest.fn().mockReturnThis(),
+        execute: jest.fn().mockResolvedValue({ affected: 0 }),
+      };
+      mockIdempotencyRepo.createQueryBuilder.mockReturnValue(qbMock);
+
+      const guestSecretToken = 'guest-secret-token-xyz-987654';
+      const cartSecretToken = 'cart-secret-token-abc-123456';
+      const computedHash = (service as any).generateRequestHash(
+        baseCheckoutDto,
+        null,
+      );
+
+      mockIdempotencyRepo.findOne.mockResolvedValueOnce({
+        key: validKey,
+        requestHash: computedHash,
+        customerId: null,
+        orderId: 'ord-expired-res-1',
+        expiresAt: new Date(Date.now() - 3600 * 1000),
+        status: CheckoutIdempotencyStatus.COMPLETED,
+        response: {
+          success: true,
+          data: {
+            orderNumber: 'ORD-EXP-1',
+            paymentId: 'pay-exp-1',
+            paymentAttemptId: 'att-exp-1',
+            merchantReference: 'IRIS-ORD-EXP-1-AABBCCDD',
+            guestOrderAccessToken: guestSecretToken,
+          },
+        },
+      });
+
+      mockPaymentAttemptRepo.findByPaymentId.mockResolvedValueOnce([
+        {
+          id: 'att-exp-1',
+          paymentId: 'pay-exp-1',
+          merchantReference: 'IRIS-ORD-EXP-1-AABBCCDD',
+          status: PaymentAttemptStatus.EXPIRED,
+          paymentUrl: null,
+          expiresAt: new Date(Date.now() - 60 * 1000),
+        },
+      ]);
+
+      const result = await service.checkout(
+        baseCheckoutDto,
+        undefined,
+        validKey,
+        cartSecretToken,
+      );
+
+      expect(qbMock.where).toHaveBeenCalledWith(
+        expect.stringContaining('orderId IS NULL'),
+        expect.objectContaining({
+          processingStatus: CheckoutIdempotencyStatus.PROCESSING,
+        }),
+      );
+      expect(mockOrderRepo.manager.transaction).not.toHaveBeenCalled();
+      expect(result.data.orderNumber).toBe('ORD-EXP-1');
+      expect(result.data.paymentAttemptStatus).toBe(
+        PaymentAttemptStatus.EXPIRED,
+      );
+      expect(result.data.paymentLinkExpired).toBe(true);
+      expect(result.data.paymentUrl).toBeNull();
+
+      const allLoggedStrings = logSpy.mock.calls.map((c) => String(c[0]));
+      expect(allLoggedStrings.length).toBeGreaterThan(0);
+      for (const entry of allLoggedStrings) {
+        expect(entry).not.toContain(guestSecretToken);
+        expect(entry).not.toContain(cartSecretToken);
+      }
+      logSpy.mockRestore();
     });
   });
 });

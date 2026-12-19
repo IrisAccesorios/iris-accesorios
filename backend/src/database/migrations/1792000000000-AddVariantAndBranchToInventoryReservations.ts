@@ -1,8 +1,6 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class AddVariantAndBranchToInventoryReservations1792000000000
-  implements MigrationInterface
-{
+export class AddVariantAndBranchToInventoryReservations1792000000000 implements MigrationInterface {
   name = 'AddVariantAndBranchToInventoryReservations1792000000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
@@ -34,4 +32,3 @@ export class AddVariantAndBranchToInventoryReservations1792000000000
     `);
   }
 }
-

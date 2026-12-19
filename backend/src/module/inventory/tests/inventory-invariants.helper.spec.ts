@@ -162,4 +162,3 @@ describe('Inventory Invariants Helper - Validación de las 5 Reglas Fundamentale
     });
   });
 });
-

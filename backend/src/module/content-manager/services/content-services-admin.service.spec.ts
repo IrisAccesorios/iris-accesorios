@@ -41,27 +41,26 @@ describe('ContentServicesAdminService (*.spec.ts)', () => {
     position: number,
     status = ContentServiceStatus.DRAFT,
     imageAssetId: string | null = null,
-  ): ContentService =>
-    ({
-      id,
-      title: `Servicio ${position}`,
-      description: `Descripción del servicio ${position}`,
-      position,
-      status,
-      imageAssetId,
-      imageAsset: imageAssetId
-        ? ({
-            id: imageAssetId,
-            publicUrl: `https://cdn.example.com/assets/${imageAssetId}.png`,
-            widthPx: 600,
-            heightPx: 800,
-            originalName: 'service.png',
-          } as ContentMediaAsset)
-        : null,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      deletedAt: null,
-    }) as ContentService;
+  ): ContentService => ({
+    id,
+    title: `Servicio ${position}`,
+    description: `Descripción del servicio ${position}`,
+    position,
+    status,
+    imageAssetId,
+    imageAsset: imageAssetId
+      ? ({
+          id: imageAssetId,
+          publicUrl: `https://cdn.example.com/assets/${imageAssetId}.png`,
+          widthPx: 600,
+          heightPx: 800,
+          originalName: 'service.png',
+        } as ContentMediaAsset)
+      : null,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+    deletedAt: null,
+  });
 
   beforeEach(async () => {
     mockSelectQueryBuilder = {
@@ -158,7 +157,12 @@ describe('ContentServicesAdminService (*.spec.ts)', () => {
   describe('findAllAdmin()', () => {
     it('debe consultar y retornar todos los servicios vigentes ordenados por position ASC', async () => {
       const mockServices = [
-        createMockService('srv-1', 1, ContentServiceStatus.PUBLISHED, 'asset-1'),
+        createMockService(
+          'srv-1',
+          1,
+          ContentServiceStatus.PUBLISHED,
+          'asset-1',
+        ),
         createMockService('srv-2', 2, ContentServiceStatus.DRAFT, null),
       ];
 
@@ -267,7 +271,9 @@ describe('ContentServicesAdminService (*.spec.ts)', () => {
 
       const result = await service.create(dto, undefined, mockUserContext);
 
-      expect(mockUpdateQueryBuilder.update).toHaveBeenCalledWith(ContentService);
+      expect(mockUpdateQueryBuilder.update).toHaveBeenCalledWith(
+        ContentService,
+      );
       expect(mockUpdateQueryBuilder.execute).toHaveBeenCalled();
 
       expect(mockQueryRunner.manager.create).toHaveBeenCalledWith(
@@ -332,7 +338,8 @@ describe('ContentServicesAdminService (*.spec.ts)', () => {
         processedMedia,
       );
       (storagePort.upload as jest.Mock).mockResolvedValue({
-        publicUrl: 'https://cdn.example.com/content/services/replacement-uuid.png',
+        publicUrl:
+          'https://cdn.example.com/content/services/replacement-uuid.png',
       });
 
       mockQueryRunner.manager.save.mockRejectedValueOnce(
@@ -490,18 +497,9 @@ describe('ContentServicesAdminService (*.spec.ts)', () => {
     });
 
     it('debe ejecutar reordenamiento seguro si se solicita cambio de posición', async () => {
-      const srv1 = createMockService(
-        '550e8400-e29b-41d4-a716-446655440001',
-        1,
-      );
-      const srv2 = createMockService(
-        '550e8400-e29b-41d4-a716-446655440002',
-        2,
-      );
-      const srv3 = createMockService(
-        '550e8400-e29b-41d4-a716-446655440003',
-        3,
-      );
+      const srv1 = createMockService('550e8400-e29b-41d4-a716-446655440001', 1);
+      const srv2 = createMockService('550e8400-e29b-41d4-a716-446655440002', 2);
+      const srv3 = createMockService('550e8400-e29b-41d4-a716-446655440003', 3);
       mockSelectQueryBuilder.getMany.mockResolvedValue([srv1, srv2, srv3]);
 
       const result = await service.update(
@@ -511,7 +509,9 @@ describe('ContentServicesAdminService (*.spec.ts)', () => {
         mockUserContext,
       );
 
-      expect(mockUpdateQueryBuilder.update).toHaveBeenCalledWith(ContentService);
+      expect(mockUpdateQueryBuilder.update).toHaveBeenCalledWith(
+        ContentService,
+      );
       expect(mockQueryRunner.commitTransaction).toHaveBeenCalled();
       expect(result.position).toBe(3);
     });
@@ -551,7 +551,9 @@ describe('ContentServicesAdminService (*.spec.ts)', () => {
         { deletedAt: expect.any(Date) },
       );
 
-      expect(mockUpdateQueryBuilder.update).toHaveBeenCalledWith(ContentService);
+      expect(mockUpdateQueryBuilder.update).toHaveBeenCalledWith(
+        ContentService,
+      );
 
       expect(mockQueryRunner.commitTransaction).toHaveBeenCalledTimes(1);
       expect(mockQueryRunner.release).toHaveBeenCalledTimes(1);
@@ -572,10 +574,7 @@ describe('ContentServicesAdminService (*.spec.ts)', () => {
       mockSelectQueryBuilder.getMany.mockResolvedValue([]);
 
       await expect(
-        service.delete(
-          '550e8400-e29b-41d4-a716-446655440099',
-          mockUserContext,
-        ),
+        service.delete('550e8400-e29b-41d4-a716-446655440099', mockUserContext),
       ).rejects.toThrow(NotFoundException);
 
       expect(mockQueryRunner.rollbackTransaction).toHaveBeenCalled();
@@ -691,7 +690,9 @@ describe('ContentServicesAdminService (*.spec.ts)', () => {
 
       const result = await service.findPublicServices();
 
-      expect((dataSource.getRepository as jest.Mock)().find).toHaveBeenCalledWith(
+      expect(
+        (dataSource.getRepository as jest.Mock)().find,
+      ).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({
             status: ContentServiceStatus.PUBLISHED,

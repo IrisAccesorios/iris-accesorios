@@ -61,7 +61,9 @@ export class LegalAcceptanceService {
     const content = doc.publishedContent || doc.draftContent || {};
     return crypto
       .createHash('sha256')
-      .update(JSON.stringify({ title: content.title, sections: content.sections }))
+      .update(
+        JSON.stringify({ title: content.title, sections: content.sections }),
+      )
       .digest('hex')
       .substring(0, 16);
   }
@@ -73,13 +75,29 @@ export class LegalAcceptanceService {
   async getCurrentVersions(): Promise<CurrentLegalVersions> {
     const docs = await this.legalDocRepo.find({
       where: [
-        { type: LegalDocumentType.TERMS, status: LegalDocumentStatus.PUBLISHED },
-        { type: LegalDocumentType.PRIVACY, status: LegalDocumentStatus.PUBLISHED },
+        {
+          type: LegalDocumentType.TERMS,
+          status: LegalDocumentStatus.PUBLISHED,
+        },
+        {
+          type: LegalDocumentType.PRIVACY,
+          status: LegalDocumentStatus.PUBLISHED,
+        },
       ],
     });
 
-    const termsDoc = docs.find((d) => d.type === LegalDocumentType.TERMS && d.publishedAt && d.publishedContent);
-    const privacyDoc = docs.find((d) => d.type === LegalDocumentType.PRIVACY && d.publishedAt && d.publishedContent);
+    const termsDoc = docs.find(
+      (d) =>
+        d.type === LegalDocumentType.TERMS &&
+        d.publishedAt &&
+        d.publishedContent,
+    );
+    const privacyDoc = docs.find(
+      (d) =>
+        d.type === LegalDocumentType.PRIVACY &&
+        d.publishedAt &&
+        d.publishedContent,
+    );
 
     const missing: string[] = [];
     if (!termsDoc) missing.push(LegalDocType.TERMS);
@@ -110,15 +128,23 @@ export class LegalAcceptanceService {
   async validateAcceptances(
     acceptances?: LegalAcceptanceItemDto[],
   ): Promise<CurrentLegalVersions> {
-    if (!acceptances || !Array.isArray(acceptances) || acceptances.length === 0) {
+    if (
+      !acceptances ||
+      !Array.isArray(acceptances) ||
+      acceptances.length === 0
+    ) {
       throw new LegalAcceptanceRequiredException({
         reason: 'ACCEPTANCES_ARRAY_EMPTY',
         required: [LegalDocType.TERMS, LegalDocType.PRIVACY],
       });
     }
 
-    const termsAcceptance = acceptances.find((a) => a.type === LegalDocType.TERMS);
-    const privacyAcceptance = acceptances.find((a) => a.type === LegalDocType.PRIVACY);
+    const termsAcceptance = acceptances.find(
+      (a) => a.type === LegalDocType.TERMS,
+    );
+    const privacyAcceptance = acceptances.find(
+      (a) => a.type === LegalDocType.PRIVACY,
+    );
 
     const missingTypes: string[] = [];
     if (!termsAcceptance) missingTypes.push(LegalDocType.TERMS);
@@ -132,8 +158,10 @@ export class LegalAcceptanceService {
     }
 
     const unacceptedTypes: string[] = [];
-    if (termsAcceptance!.accepted !== true) unacceptedTypes.push(LegalDocType.TERMS);
-    if (privacyAcceptance!.accepted !== true) unacceptedTypes.push(LegalDocType.PRIVACY);
+    if (termsAcceptance!.accepted !== true)
+      unacceptedTypes.push(LegalDocType.TERMS);
+    if (privacyAcceptance!.accepted !== true)
+      unacceptedTypes.push(LegalDocType.PRIVACY);
 
     if (unacceptedTypes.length > 0) {
       throw new LegalAcceptanceRequiredException({
@@ -281,14 +309,16 @@ export class LegalAcceptanceService {
       documents: [
         {
           type: LegalDocType.TERMS,
-          versionId: termsAccepted?.versionId || currentVersions.TERMS.versionId,
+          versionId:
+            termsAccepted?.versionId || currentVersions.TERMS.versionId,
           currentVersionId: currentVersions.TERMS.versionId,
           accepted: isTermsOk,
           acceptedAt: termsAccepted?.acceptedAt ?? null,
         },
         {
           type: LegalDocType.PRIVACY,
-          versionId: privacyAccepted?.versionId || currentVersions.PRIVACY.versionId,
+          versionId:
+            privacyAccepted?.versionId || currentVersions.PRIVACY.versionId,
           currentVersionId: currentVersions.PRIVACY.versionId,
           accepted: isPrivacyOk,
           acceptedAt: privacyAccepted?.acceptedAt ?? null,
@@ -388,12 +418,16 @@ export class LegalAcceptanceService {
       const docs = await this.legalDocRepo.find();
       for (const doc of docs) {
         // 1. Verificar si coincide con la versión publicada actual
-        if (doc.status === LegalDocumentStatus.PUBLISHED && doc.publishedContent) {
+        if (
+          doc.status === LegalDocumentStatus.PUBLISHED &&
+          doc.publishedContent
+        ) {
           const currentVerId = this.resolveVersionId(doc);
           const publishedVerId = doc.publishedContent.versionId;
           if (cleanId === currentVerId || cleanId === publishedVerId) {
             return {
-              documentType: (doc.publishedContent.documentType || doc.type) as LegalDocType,
+              documentType: (doc.publishedContent.documentType ||
+                doc.type) as LegalDocType,
               versionId: cleanId,
               title:
                 doc.publishedContent.title ||
@@ -402,7 +436,7 @@ export class LegalAcceptanceService {
                   : 'Política de privacidad'),
               publishedAt: doc.publishedAt
                 ? doc.publishedAt.toISOString()
-                : (doc.publishedContent.publishedAt || new Date().toISOString()),
+                : doc.publishedContent.publishedAt || new Date().toISOString(),
               sections: doc.publishedContent.sections || [],
             };
           }
@@ -426,10 +460,12 @@ export class LegalAcceptanceService {
                   ? 'Términos y condiciones'
                   : 'Política de privacidad'),
               publishedAt: found.publishedAt
-                ? (typeof found.publishedAt === 'string'
-                    ? found.publishedAt
-                    : new Date(found.publishedAt).toISOString())
-                : (doc.publishedAt ? doc.publishedAt.toISOString() : new Date().toISOString()),
+                ? typeof found.publishedAt === 'string'
+                  ? found.publishedAt
+                  : new Date(found.publishedAt).toISOString()
+                : doc.publishedAt
+                  ? doc.publishedAt.toISOString()
+                  : new Date().toISOString(),
               sections: found.sections || [],
             };
           }
@@ -463,7 +499,8 @@ export class LegalAcceptanceService {
     if (!version) {
       throw new NotFoundException({
         code: 'LEGAL_DOCUMENT_VERSION_NOT_FOUND',
-        message: 'La versión solicitada carece de contenido histórico recuperable',
+        message:
+          'La versión solicitada carece de contenido histórico recuperable',
       });
     }
 
@@ -490,13 +527,17 @@ export class LegalAcceptanceService {
 
       const history = await Promise.all(
         records.map(async (rec) => {
-          const versionInfo = await this.findLegalVersionMetadata(rec.versionId);
+          const versionInfo = await this.findLegalVersionMetadata(
+            rec.versionId,
+          );
           return {
             id: rec.id,
             documentType: rec.documentType,
             versionId: rec.versionId,
             acceptedAt: rec.acceptedAt ? rec.acceptedAt : null,
-            publishedAt: versionInfo?.publishedAt ? new Date(versionInfo.publishedAt) : null,
+            publishedAt: versionInfo?.publishedAt
+              ? new Date(versionInfo.publishedAt)
+              : null,
             historicalContentAvailable: !!versionInfo,
             ipAddress: rec.ipAddress,
             userAgent: rec.userAgent,
@@ -528,13 +569,17 @@ export class LegalAcceptanceService {
 
       return await Promise.all(
         records.map(async (rec) => {
-          const versionInfo = await this.findLegalVersionMetadata(rec.versionId);
+          const versionInfo = await this.findLegalVersionMetadata(
+            rec.versionId,
+          );
           return {
             id: rec.id,
             documentType: rec.documentType,
             versionId: rec.versionId,
             acceptedAt: rec.acceptedAt ? rec.acceptedAt : null,
-            publishedAt: versionInfo?.publishedAt ? new Date(versionInfo.publishedAt) : null,
+            publishedAt: versionInfo?.publishedAt
+              ? new Date(versionInfo.publishedAt)
+              : null,
             historicalContentAvailable: !!versionInfo,
             ipAddress: rec.ipAddress,
             userAgent: rec.userAgent,
@@ -582,7 +627,9 @@ export class LegalAcceptanceService {
         documentType: rec.documentType,
         versionId: rec.versionId,
         acceptedAt: rec.acceptedAt ? rec.acceptedAt : null,
-        publishedAt: versionInfo?.publishedAt ? new Date(versionInfo.publishedAt) : null,
+        publishedAt: versionInfo?.publishedAt
+          ? new Date(versionInfo.publishedAt)
+          : null,
         historicalContentAvailable: !!versionInfo,
         ipAddress: rec.ipAddress,
         userAgent: rec.userAgent,
@@ -604,7 +651,9 @@ export class LegalAcceptanceService {
           documentType: docType,
           versionId,
           acceptedAt: item.acceptedAt ? new Date(item.acceptedAt) : null,
-          publishedAt: versionInfo?.publishedAt ? new Date(versionInfo.publishedAt) : null,
+          publishedAt: versionInfo?.publishedAt
+            ? new Date(versionInfo.publishedAt)
+            : null,
           historicalContentAvailable: !!versionInfo,
         });
       }

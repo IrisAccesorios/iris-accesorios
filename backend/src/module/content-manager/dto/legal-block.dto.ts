@@ -20,9 +20,7 @@ import {
 import { IsNotHtml } from '../validators/is-not-html.validator';
 
 @ValidatorConstraint({ name: 'isValidLegalBlock', async: false })
-export class IsValidLegalBlockConstraint
-  implements ValidatorConstraintInterface
-{
+export class IsValidLegalBlockConstraint implements ValidatorConstraintInterface {
   validate(_value: any, args: ValidationArguments): boolean {
     const block = args.object as LegalBlockDto;
     if (!block || !block.type) {
@@ -86,7 +84,8 @@ export class LegalBlockDto {
     example: LegalBlockType.PARAGRAPH,
   })
   @IsEnum(LegalBlockType, {
-    message: 'El tipo de bloque debe ser PARAGRAPH, BULLET_LIST o NUMBERED_LIST',
+    message:
+      'El tipo de bloque debe ser PARAGRAPH, BULLET_LIST o NUMBERED_LIST',
   })
   @Validate(IsValidLegalBlockConstraint)
   type!: LegalBlockType;
@@ -95,10 +94,13 @@ export class LegalBlockDto {
     description:
       'Texto del párrafo (requerido para PARAGRAPH, omitido para listas)',
     maxLength: MAX_BLOCK_TEXT_LENGTH,
-    example: 'El uso de este sitio web implica la aceptación plena de estos términos.',
+    example:
+      'El uso de este sitio web implica la aceptación plena de estos términos.',
   })
   @IsOptional()
-  @IsString({ message: 'El texto del bloque debe ser una cadena de caracteres' })
+  @IsString({
+    message: 'El texto del bloque debe ser una cadena de caracteres',
+  })
   @MaxLength(MAX_BLOCK_TEXT_LENGTH, {
     message: `El texto no puede exceder los ${MAX_BLOCK_TEXT_LENGTH} caracteres`,
   })
@@ -117,7 +119,10 @@ export class LegalBlockDto {
   @ArrayMaxSize(MAX_LIST_ITEMS_COUNT, {
     message: `La lista no puede contener más de ${MAX_LIST_ITEMS_COUNT} elementos`,
   })
-  @IsString({ each: true, message: 'Cada elemento de la lista debe ser una cadena' })
+  @IsString({
+    each: true,
+    message: 'Cada elemento de la lista debe ser una cadena',
+  })
   @MaxLength(MAX_LIST_ITEM_TEXT_LENGTH, {
     each: true,
     message: `Cada elemento de la lista no puede exceder los ${MAX_LIST_ITEM_TEXT_LENGTH} caracteres`,

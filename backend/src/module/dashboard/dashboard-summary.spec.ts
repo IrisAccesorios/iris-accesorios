@@ -384,8 +384,9 @@ describe('Auditoría Integral de Conciliación Financiera (DashboardSummaryRepos
       expect(serviceSummary.isReconciled).toBe(true);
 
       // Invariante de reconciliación monetaria:
-      const totalEquivalence = new Decimal(serviceSummary.netRevenue)
-        .plus(new Decimal(serviceSummary.refunds));
+      const totalEquivalence = new Decimal(serviceSummary.netRevenue).plus(
+        new Decimal(serviceSummary.refunds),
+      );
 
       expect(totalEquivalence.toFixed(2)).toBe(serviceSummary.collectedGross);
     });

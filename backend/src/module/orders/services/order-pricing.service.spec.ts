@@ -4,8 +4,11 @@ import {
   BadRequestException,
   ConflictException,
   NotFoundException,
+  UnprocessableEntityException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { OrderPricingService } from './order-pricing.service';
+import { EcommercePaymentMethodPolicy } from '../../payments/wompi/policies/ecommerce-payment-method.policy';
 import { Customer } from '../../customers/entities/customer.entity';
 import { Branch } from '../../branches/entities/branch.entity';
 import { Product } from '../../products/entities/product.entity';
@@ -237,7 +240,14 @@ describe('OrderPricingService', () => {
     });
 
     it('debe rechazar telefono invalido con INVALID_CONTACT_PHONE y details.field contact.phone', async () => {
-      const invalidPhones = ['0000', '01234567', '+50471234567', '7123-4567', '7123456', '712345678'];
+      const invalidPhones = [
+        '0000',
+        '01234567',
+        '+50471234567',
+        '7123-4567',
+        '7123456',
+        '712345678',
+      ];
       for (const phone of invalidPhones) {
         const dto = {
           ...validCheckoutDto,
@@ -549,17 +559,312 @@ describe('OrderPricingService', () => {
 
       // 1 ms antes del inicio: inactivo
       const tBefore = new Date('2026-11-21T11:59:59.999Z');
-      expect(service.calculateItemPrice(product, 1, tBefore).effectivePrice).toBe(100);
+      expect(
+        service.calculateItemPrice(product, 1, tBefore).effectivePrice,
+      ).toBe(100);
 
       // Exactamente en el inicio: activo
-      expect(service.calculateItemPrice(product, 1, startsAt).effectivePrice).toBe(80);
+      expect(
+        service.calculateItemPrice(product, 1, startsAt).effectivePrice,
+      ).toBe(80);
 
       // Exactamente en el fin: activo
-      expect(service.calculateItemPrice(product, 1, endsAt).effectivePrice).toBe(80);
+      expect(
+        service.calculateItemPrice(product, 1, endsAt).effectivePrice,
+      ).toBe(80);
 
       // 1 ms después del fin: inactivo
       const tAfter = new Date('2026-11-21T18:00:00.001Z');
-      expect(service.calculateItemPrice(product, 1, tAfter).effectivePrice).toBe(100);
+      expect(
+        service.calculateItemPrice(product, 1, tAfter).effectivePrice,
+      ).toBe(100);
+    });
+  });
+
+  describe('BE-WOMPI-11: Política de métodos, moneda USD, monto mínimo y recálculo por modalidad', () => {
+    const createPolicyService = (env: {
+      wompiEnabled: boolean;
+      payAtStoreEnabled: boolean;
+    }): OrderPricingService => {
+      const configMock = {
+        get: jest.fn((key: string) => {
+          if (key === 'WOMPI_ENABLED')
+            return env.wompiEnabled ? 'true' : 'false';
+          if (key === 'ECOMMERCE_PAY_AT_STORE_ENABLED') {
+            return env.payAtStoreEnabled ? 'true' : 'false';
+          }
+          return undefined;
+        }),
+      } as unknown as ConfigService;
+
+      const policy = new EcommercePaymentMethodPolicy(configMock);
+      return new OrderPricingService(
+        mockCustomerRepo as any,
+        mockBranchRepo as any,
+        mockProductRepo as any,
+        mockVariantConfigRepo as any,
+        policy,
+      );
+    };
+
+    const mockActiveVariant = (overrides?: {
+      salePrice?: number;
+      discount?: number;
+      discountStartsAt?: Date | null;
+      discountEndsAt?: Date | null;
+      isPublished?: boolean;
+      status?: ProductStatus;
+      isActive?: boolean;
+      stock?: number;
+    }) => {
+      mockVariantConfigRepo.findOne.mockResolvedValue({
+        id: 'var-uuid-1',
+        productId: 'prod-uuid-1',
+        product: {
+          id: 'prod-uuid-1',
+          commercialName: 'Pulsera Dorada',
+          status: overrides?.status ?? ProductStatus.ACTIVE,
+          isActive: overrides?.isActive ?? true,
+          isPublished: overrides?.isPublished ?? true,
+          deletedAt: null,
+          salePrice: overrides?.salePrice ?? 25.0,
+          discount: overrides?.discount ?? 0,
+          discountStartsAt: overrides?.discountStartsAt ?? null,
+          discountEndsAt: overrides?.discountEndsAt ?? null,
+          inventory: { id: 'inv-1', stock: overrides?.stock ?? 10 },
+        },
+        inventoryDetail: {
+          id: 'detail-1',
+          sku: 'SKU-PUL-01',
+          stock: overrides?.stock ?? 10,
+        },
+      });
+    };
+
+    const baseHomeDto = (paymentMethod?: PaymentMethod): any => ({
+      source: CheckoutSource.BUY_NOW,
+      ...(paymentMethod !== undefined ? { paymentMethod } : {}),
+      contact: {
+        fullName: 'María Pérez',
+        email: 'maria@example.com',
+        phone: '+50371234567',
+      },
+      delivery: {
+        deliveryType: DeliveryType.HOME_DELIVERY,
+        departmentId: '06',
+        districtId: '0614',
+        city: 'San Salvador',
+        addressLine: 'Colonia Escalón #10',
+      },
+      items: [
+        { productId: 'prod-uuid-1', variantId: 'var-uuid-1', quantity: 1 },
+      ],
+    });
+
+    const basePickupDto = (
+      branchId: string,
+      paymentMethod?: PaymentMethod,
+    ): any => ({
+      source: CheckoutSource.BUY_NOW,
+      ...(paymentMethod !== undefined ? { paymentMethod } : {}),
+      contact: {
+        fullName: 'María Pérez',
+        email: 'maria@example.com',
+        phone: '+50371234567',
+      },
+      delivery: {
+        deliveryType: DeliveryType.STORE_PICKUP,
+        branchId,
+      },
+      items: [
+        { productId: 'prod-uuid-1', variantId: 'var-uuid-1', quantity: 1 },
+      ],
+    });
+
+    it('expone WOMPI en HOME_DELIVERY cuando WOMPI_ENABLED=true y excluye CARD siempre', async () => {
+      const pricing = createPolicyService({
+        wompiEnabled: true,
+        payAtStoreEnabled: true,
+      });
+      mockActiveVariant({ salePrice: 25.0 });
+
+      const res = await pricing.checkoutPreview(
+        baseHomeDto(PaymentMethod.WOMPI),
+      );
+
+      expect(res.success).toBe(true);
+      expect(res.data.currency).toBe('USD');
+      expect(res.data.minimumOnlineAmount).toBe('0.01');
+      expect(res.data.wompiEligible).toBe(true);
+      expect(res.data.availablePaymentMethods).toEqual(['WOMPI']);
+      expect(res.data.availablePaymentMethods).not.toContain('CARD');
+      expect(res.data.total).toBe('29.00');
+    });
+
+    it('no ofrece WOMPI ni vuelve a CARD cuando WOMPI_ENABLED=false y rechaza WOMPI explícito', async () => {
+      const pricing = createPolicyService({
+        wompiEnabled: false,
+        payAtStoreEnabled: false,
+      });
+      mockActiveVariant({ salePrice: 25.0 });
+
+      const previewWithoutMethod = await pricing.checkoutPreview(baseHomeDto());
+      expect(previewWithoutMethod.data.availablePaymentMethods).toEqual([]);
+
+      await expect(
+        pricing.checkoutPreview(baseHomeDto(PaymentMethod.WOMPI)),
+      ).rejects.toMatchObject({
+        response: expect.objectContaining({ code: 'WOMPI_PAYMENT_DISABLED' }),
+      });
+
+      await expect(
+        pricing.checkoutPreview(baseHomeDto(PaymentMethod.CARD)),
+      ).rejects.toMatchObject({
+        response: expect.objectContaining({
+          code: 'HISTORICAL_PAYMENT_METHOD_DEPRECATED',
+        }),
+      });
+    });
+
+    it('habilita PAY_AT_STORE en STORE_PICKUP solo si Iris lo autoriza y lo rechaza en HOME_DELIVERY', async () => {
+      mockBranchRepo.findOne.mockResolvedValue({
+        id: 'branch-1',
+        isActive: true,
+        allowsPickup: true,
+      });
+      mockActiveVariant({ salePrice: 30.0 });
+
+      const authorizedPricing = createPolicyService({
+        wompiEnabled: true,
+        payAtStoreEnabled: true,
+      });
+
+      const pickupRes = await authorizedPricing.checkoutPreview(
+        basePickupDto('branch-1', PaymentMethod.PAY_AT_STORE),
+      );
+      expect(pickupRes.data.availablePaymentMethods).toEqual([
+        'WOMPI',
+        'PAY_AT_STORE',
+      ]);
+      expect(pickupRes.data.shippingTotal).toBe('0.00');
+      expect(pickupRes.data.total).toBe('30.00');
+
+      await expect(
+        authorizedPricing.checkoutPreview(
+          baseHomeDto(PaymentMethod.PAY_AT_STORE),
+        ),
+      ).rejects.toMatchObject({
+        response: expect.objectContaining({
+          code: 'INVALID_PAYMENT_COMBINATION',
+        }),
+      });
+
+      const unauthorizedPricing = createPolicyService({
+        wompiEnabled: true,
+        payAtStoreEnabled: false,
+      });
+
+      const pickupUnauthorizedPreview =
+        await unauthorizedPricing.checkoutPreview(basePickupDto('branch-1'));
+      expect(pickupUnauthorizedPreview.data.availablePaymentMethods).toEqual([
+        'WOMPI',
+      ]);
+
+      await expect(
+        unauthorizedPricing.checkoutPreview(
+          basePickupDto('branch-1', PaymentMethod.PAY_AT_STORE),
+        ),
+      ).rejects.toMatchObject({
+        response: expect.objectContaining({
+          code: 'PAY_AT_STORE_DISABLED_BY_POLICY',
+        }),
+      });
+    });
+
+    it('recalcula envío al cambiar de dirección HOME_DELIVERY a STORE_PICKUP y evalúa envío gratis tras descuentos vigentes', async () => {
+      const pricing = createPolicyService({
+        wompiEnabled: true,
+        payAtStoreEnabled: true,
+      });
+      mockBranchRepo.findOne.mockResolvedValue({
+        id: 'branch-2',
+        isActive: true,
+        allowsPickup: true,
+      });
+
+      mockActiveVariant({
+        salePrice: 55.0,
+        discount: 20,
+        discountStartsAt: new Date(Date.now() - 86_400_000),
+        discountEndsAt: new Date(Date.now() + 86_400_000),
+      });
+
+      const homeWithPromo = await pricing.checkoutPreview(
+        baseHomeDto(PaymentMethod.WOMPI),
+      );
+      expect(homeWithPromo.data.subtotal).toBe('55.00');
+      expect(homeWithPromo.data.discountTotal).toBe('11.00');
+      expect(homeWithPromo.data.freeShippingApplied).toBe(false);
+      expect(homeWithPromo.data.shippingTotal).toBe('4.00');
+      expect(homeWithPromo.data.total).toBe('48.00');
+
+      const pickupRes = await pricing.checkoutPreview(
+        basePickupDto('branch-2', PaymentMethod.WOMPI),
+      );
+      expect(pickupRes.data.shippingTotal).toBe('0.00');
+      expect(pickupRes.data.total).toBe('44.00');
+    });
+
+    it('verifica moneda USD, monto mínimo 0.01 USD y bloquea WOMPI cuando total es 0.00', async () => {
+      const pricing = createPolicyService({
+        wompiEnabled: true,
+        payAtStoreEnabled: true,
+      });
+      mockBranchRepo.findOne.mockResolvedValue({
+        id: 'branch-1',
+        isActive: true,
+        allowsPickup: true,
+      });
+      mockActiveVariant({ salePrice: 0.0 });
+
+      const zeroPreview = await pricing.checkoutPreview(
+        basePickupDto('branch-1'),
+      );
+      expect(zeroPreview.data.currency).toBe('USD');
+      expect(zeroPreview.data.total).toBe('0.00');
+      expect(zeroPreview.data.wompiEligible).toBe(false);
+      expect(zeroPreview.data.availablePaymentMethods).toEqual([
+        'PAY_AT_STORE',
+      ]);
+
+      await expect(
+        pricing.checkoutPreview(basePickupDto('branch-1', PaymentMethod.WOMPI)),
+      ).rejects.toThrow(UnprocessableEntityException);
+
+      mockActiveVariant({ salePrice: 0.01 });
+      const minValidPreview = await pricing.checkoutPreview(
+        basePickupDto('branch-1', PaymentMethod.WOMPI),
+      );
+      expect(minValidPreview.data.total).toBe('0.01');
+      expect(minValidPreview.data.wompiEligible).toBe(true);
+      expect(minValidPreview.data.availablePaymentMethods).toContain('WOMPI');
+    });
+
+    it('rechaza SKU no publicado y SKU sin stock suficiente manteniendo el contrato vigente', async () => {
+      const pricing = createPolicyService({
+        wompiEnabled: true,
+        payAtStoreEnabled: false,
+      });
+
+      mockActiveVariant({ isPublished: false, stock: 5 });
+      await expect(
+        pricing.checkoutPreview(baseHomeDto(PaymentMethod.WOMPI)),
+      ).rejects.toThrow(BadRequestException);
+
+      mockActiveVariant({ isPublished: true, stock: 0 });
+      await expect(
+        pricing.checkoutPreview(baseHomeDto(PaymentMethod.WOMPI)),
+      ).rejects.toThrow(ConflictException);
     });
   });
 });

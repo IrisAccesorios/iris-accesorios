@@ -1,0 +1,6 @@
+export enum PaymentWebhookEventStatus {
+  RECEIVED = 'RECEIVED',
+  PROCESSING = 'PROCESSING',
+  PROCESSED = 'PROCESSED',
+  RETRYABLE = 'RETRYABLE',
+}

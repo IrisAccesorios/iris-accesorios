@@ -108,11 +108,16 @@ describe('PosSalesService - Electronic Tax Document (dteType) Persistence & Prec
     service = module.get<PosSalesService>(PosSalesService);
     jest.clearAllMocks();
     mockDataSource.createQueryRunner.mockReturnValue(mockQueryRunner);
-    mockQueryRunner.manager.create.mockImplementation((entityClass, data) => data);
+    mockQueryRunner.manager.create.mockImplementation(
+      (entityClass, data) => data,
+    );
     mockQueryRunner.manager.save.mockImplementation(async (arg1, arg2) => {
       const data = arg2 !== undefined ? arg2 : arg1;
       if (Array.isArray(data)) {
-        return data.map((item, idx) => ({ id: item.id ?? `detail-uuid-${idx + 1}`, ...item }));
+        return data.map((item, idx) => ({
+          id: item.id ?? `detail-uuid-${idx + 1}`,
+          ...item,
+        }));
       }
       return { id: data.id ?? 'entity-uuid-1', ...data };
     });
@@ -132,7 +137,12 @@ describe('PosSalesService - Electronic Tax Document (dteType) Persistence & Prec
       paymentMethod: PosPaymentMethod.CASH,
       amountReceived: 30.0,
       items: [
-        { itemType: PosItemType.SERVICE, serviceId: 'serv-1', unitPrice: 25.0, quantity: 1 },
+        {
+          itemType: PosItemType.SERVICE,
+          serviceId: 'serv-1',
+          unitPrice: 25.0,
+          quantity: 1,
+        },
       ],
     };
 
@@ -167,7 +177,12 @@ describe('PosSalesService - Electronic Tax Document (dteType) Persistence & Prec
       paymentMethod: PosPaymentMethod.CASH,
       amountReceived: 100.0,
       items: [
-        { itemType: PosItemType.SERVICE, serviceId: 'serv-1', unitPrice: 100.0, quantity: 1 },
+        {
+          itemType: PosItemType.SERVICE,
+          serviceId: 'serv-1',
+          unitPrice: 100.0,
+          quantity: 1,
+        },
       ],
     };
 
@@ -183,11 +198,18 @@ describe('PosSalesService - Electronic Tax Document (dteType) Persistence & Prec
       paymentMethod: PosPaymentMethod.CASH,
       amountReceived: 50.0,
       items: [
-        { itemType: PosItemType.SERVICE, serviceId: 'serv-1', unitPrice: 50.0, quantity: 1 },
+        {
+          itemType: PosItemType.SERVICE,
+          serviceId: 'serv-1',
+          unitPrice: 50.0,
+          quantity: 1,
+        },
       ],
     };
 
-    await expect(service.processCheckout(dto)).rejects.toThrow(BadRequestException);
+    await expect(service.processCheckout(dto)).rejects.toThrow(
+      BadRequestException,
+    );
   });
 
   it('debe bloquear el uso de dteType "05" (Nota de Crédito) en el checkout ordinario de POS', async () => {
@@ -196,11 +218,18 @@ describe('PosSalesService - Electronic Tax Document (dteType) Persistence & Prec
       paymentMethod: PosPaymentMethod.CASH,
       amountReceived: 50.0,
       items: [
-        { itemType: PosItemType.SERVICE, serviceId: 'serv-1', unitPrice: 50.0, quantity: 1 },
+        {
+          itemType: PosItemType.SERVICE,
+          serviceId: 'serv-1',
+          unitPrice: 50.0,
+          quantity: 1,
+        },
       ],
     };
 
-    await expect(service.processCheckout(dto)).rejects.toThrow(BadRequestException);
+    await expect(service.processCheckout(dto)).rejects.toThrow(
+      BadRequestException,
+    );
   });
 
   describe('BE-POS02-03: Persistencia neta, rollback y ruta legado', () => {

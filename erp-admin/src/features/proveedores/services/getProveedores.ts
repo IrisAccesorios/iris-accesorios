@@ -41,7 +41,14 @@ export async function getProveedores({
     data: body.data.map((supplier) => ({
       id: supplier.id,
       provider: supplier.name,
-      phone: supplier.phone ?? "",
+      contactName: supplier.contactName ?? null,
+      phone: supplier.phone ?? null,
+      email: supplier.email ?? null,
+      address: supplier.address ?? null,
+      nrc: supplier.nrc ?? null,
+      taxpayerType: supplier.taxpayerType ?? null,
+      nit: supplier.nit ?? null,
+      economicActivity: supplier.economicActivity ?? null,
     })),
     pagination: body.meta,
   };

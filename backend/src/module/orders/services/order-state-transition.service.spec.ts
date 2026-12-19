@@ -64,36 +64,36 @@ describe('OrderStateTransitionService', () => {
 
     it('debe resolver CLIENTE cuando el actor posee tipo CUSTOMER o rol CLIENTE', () => {
       expect(service.resolveActorRole({ type: 'CUSTOMER' })).toBe('CLIENTE');
-      expect(
-        service.resolveActorRole({ roles: [{ name: 'CLIENTE' }] }),
-      ).toBe('CLIENTE');
+      expect(service.resolveActorRole({ roles: [{ name: 'CLIENTE' }] })).toBe(
+        'CLIENTE',
+      );
     });
 
     it('debe resolver ADMIN si posee rol administrativo o permiso orders:update', () => {
       expect(
         service.resolveActorRole({ roles: [{ name: 'SUPERADMIN' }] }),
       ).toBe('ADMIN');
-      expect(
-        service.resolveActorRole({ permissions: ['orders:update'] }),
-      ).toBe('ADMIN');
+      expect(service.resolveActorRole({ permissions: ['orders:update'] })).toBe(
+        'ADMIN',
+      );
     });
 
     it('debe resolver CAJERO si posee rol de caja o ventas', () => {
-      expect(
-        service.resolveActorRole({ roles: [{ name: 'CAJERO' }] }),
-      ).toBe('CAJERO');
+      expect(service.resolveActorRole({ roles: [{ name: 'CAJERO' }] })).toBe(
+        'CAJERO',
+      );
     });
 
     it('debe resolver BODEGA si posee rol de almacen o bodega', () => {
-      expect(
-        service.resolveActorRole({ roles: [{ name: 'BODEGA' }] }),
-      ).toBe('BODEGA');
+      expect(service.resolveActorRole({ roles: [{ name: 'BODEGA' }] })).toBe(
+        'BODEGA',
+      );
     });
 
     it('debe resolver OTHER para cualquier rol no mapeado', () => {
-      expect(
-        service.resolveActorRole({ roles: [{ name: 'AUDITOR' }] }),
-      ).toBe('OTHER');
+      expect(service.resolveActorRole({ roles: [{ name: 'AUDITOR' }] })).toBe(
+        'OTHER',
+      );
     });
   });
 
@@ -283,6 +283,47 @@ describe('OrderStateTransitionService', () => {
         mockInventoryCoordinator.consumeOrderReservations,
       ).toHaveBeenCalledWith(order.id, mockTx, expect.any(String));
       expect(mockOutboxService.enqueue).toHaveBeenCalled();
+    });
+
+    it('BE-WOMPI-20: bloquea que un administrador pase a preparación/despacho/entrega una orden WOMPI con pago PENDING (incluso con confirmPayment=true)', async () => {
+      const wompiPendingOrder = {
+        id: 'ord-wmp-pending',
+        status: OrderStatus.PENDING,
+        deliveryMethod: DeliveryMethod.PICKUP,
+        paymentMethod: PaymentMethod.WOMPI,
+        delivery: { branchId: 'branch-1' },
+      } as any;
+
+      const mockTx: any = {
+        findOne: jest.fn().mockResolvedValue({
+          id: 'pay-wmp-pending',
+          orderId: 'ord-wmp-pending',
+          paymentMethod: PaymentMethod.WOMPI,
+          status: PaymentStatus.PENDING,
+        }),
+        save: jest.fn(),
+        create: jest.fn(),
+      };
+
+      await expect(
+        service.processOrderStateTransition(
+          wompiPendingOrder,
+          { status: OrderStatus.READY_FOR_PICKUP },
+          { roles: [{ name: 'ADMIN' }] },
+          mockTx,
+        ),
+      ).rejects.toThrow(BadRequestException);
+
+      await expect(
+        service.processOrderStateTransition(
+          wompiPendingOrder,
+          { status: OrderStatus.DELIVERED, confirmPayment: true },
+          { roles: [{ name: 'ADMIN' }] },
+          mockTx,
+        ),
+      ).rejects.toThrow(BadRequestException);
+
+      expect(mockTx.save).not.toHaveBeenCalled();
     });
   });
 });

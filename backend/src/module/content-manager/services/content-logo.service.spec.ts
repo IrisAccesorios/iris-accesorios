@@ -49,7 +49,10 @@ describe('ContentLogoService (*.spec.ts)', () => {
       deletedAt: null,
     }) as ContentMediaAsset;
 
-  const createMockLogo = (id: string, asset: ContentMediaAsset): ContentLogoConfig =>
+  const createMockLogo = (
+    id: string,
+    asset: ContentMediaAsset,
+  ): ContentLogoConfig =>
     ({
       id,
       singletonKey: 1,
@@ -74,7 +77,9 @@ describe('ContentLogoService (*.spec.ts)', () => {
       release: jest.fn().mockResolvedValue(undefined),
       manager: {
         create: jest.fn((entityClass, data) => ({ ...data, id: 'new-id' })),
-        save: jest.fn((entityClass, data) => Promise.resolve({ ...data, id: data.id || 'saved-id' })),
+        save: jest.fn((entityClass, data) =>
+          Promise.resolve({ ...data, id: data.id || 'saved-id' }),
+        ),
         createQueryBuilder: jest.fn().mockReturnValue(mockQueryBuilder),
       },
     };
@@ -116,7 +121,10 @@ describe('ContentLogoService (*.spec.ts)', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ContentLogoService,
-        { provide: getRepositoryToken(ContentLogoConfig), useValue: logoRepository },
+        {
+          provide: getRepositoryToken(ContentLogoConfig),
+          useValue: logoRepository,
+        },
         { provide: DataSource, useValue: dataSource },
         { provide: MediaProcessingService, useValue: mediaProcessingService },
         { provide: MEDIA_STORAGE_PORT, useValue: storagePort },
@@ -133,7 +141,9 @@ describe('ContentLogoService (*.spec.ts)', () => {
       logoRepository.findOne!.mockResolvedValue(null);
 
       await expect(service.getLogoConfig()).rejects.toThrow(NotFoundException);
-      await expect(service.getLogoConfig()).rejects.toThrow(/Logo no configurado/i);
+      await expect(service.getLogoConfig()).rejects.toThrow(
+        /Logo no configurado/i,
+      );
 
       expect(logoRepository.findOne).toHaveBeenCalledWith({
         where: { placement: 'store_header' },
@@ -162,7 +172,10 @@ describe('ContentLogoService (*.spec.ts)', () => {
       ).rejects.toThrow(BadRequestException);
 
       await expect(
-        service.replaceLogo({ buffer: Buffer.alloc(0) } as any, mockUserContext),
+        service.replaceLogo(
+          { buffer: Buffer.alloc(0) } as any,
+          mockUserContext,
+        ),
       ).rejects.toThrow(BadRequestException);
 
       expect(mediaProcessingService.process).not.toHaveBeenCalled();
@@ -195,7 +208,9 @@ describe('ContentLogoService (*.spec.ts)', () => {
       } as Express.Multer.File;
 
       mediaProcessingService.process!.mockRejectedValue(
-        new BadRequestException("El tipo de archivo 'image/jpeg' no está permitido. Formatos aceptados: image/png, image/svg+xml"),
+        new BadRequestException(
+          "El tipo de archivo 'image/jpeg' no está permitido. Formatos aceptados: image/png, image/svg+xml",
+        ),
       );
 
       await expect(
@@ -213,7 +228,9 @@ describe('ContentLogoService (*.spec.ts)', () => {
       } as Express.Multer.File;
 
       mediaProcessingService.process!.mockRejectedValue(
-        new BadRequestException('El archivo SVG contiene etiquetas <script> no permitidas por seguridad.'),
+        new BadRequestException(
+          'El archivo SVG contiene etiquetas <script> no permitidas por seguridad.',
+        ),
       );
 
       await expect(
@@ -274,7 +291,9 @@ describe('ContentLogoService (*.spec.ts)', () => {
         }),
       );
 
-      expect(mockQueryBuilder.setLock).toHaveBeenCalledWith('pessimistic_write');
+      expect(mockQueryBuilder.setLock).toHaveBeenCalledWith(
+        'pessimistic_write',
+      );
       expect(mockQueryBuilder.where).toHaveBeenCalledWith(
         'logo.placement = :placement',
         { placement: 'store_header' },
@@ -385,8 +404,12 @@ describe('ContentLogoService (*.spec.ts)', () => {
 
       await service.replaceLogo(validFile, mockUserContext);
 
-      expect(referenceChecker.canDeleteAsset).toHaveBeenCalledWith('old-asset-to-delete');
-      expect(referenceChecker.deleteAsset).toHaveBeenCalledWith('old-asset-to-delete');
+      expect(referenceChecker.canDeleteAsset).toHaveBeenCalledWith(
+        'old-asset-to-delete',
+      );
+      expect(referenceChecker.deleteAsset).toHaveBeenCalledWith(
+        'old-asset-to-delete',
+      );
     });
 
     it('no debe limpiar el asset anterior si canDeleteAsset() retorna false (está en uso en otra sección)', async () => {
@@ -398,7 +421,9 @@ describe('ContentLogoService (*.spec.ts)', () => {
 
       await service.replaceLogo(validFile, mockUserContext);
 
-      expect(referenceChecker.canDeleteAsset).toHaveBeenCalledWith('old-asset-in-use');
+      expect(referenceChecker.canDeleteAsset).toHaveBeenCalledWith(
+        'old-asset-in-use',
+      );
       expect(referenceChecker.deleteAsset).not.toHaveBeenCalled();
     });
   });

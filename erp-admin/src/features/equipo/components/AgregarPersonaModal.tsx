@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import {
   Controller,
   useForm,
@@ -25,8 +25,9 @@ import { listModulePermissions } from "../services/module-permissions.service";
 import type { ModulePermissionOption } from "../types/module-permissions.types";
 
 export interface AgregarPersonaResult {
-  usuario: string;
-  invitationSent: boolean;
+  username: string;
+  email: string;
+  temporaryPassword: string;
 }
 
 export interface AgregarPersonaModalProps {
@@ -40,6 +41,7 @@ export function AgregarPersonaModal({
   onClose,
   onSuccess,
 }: AgregarPersonaModalProps) {
+  const usernameErrorId = useId();
   const {
     createUser,
     isLoading,
@@ -70,6 +72,7 @@ export function AgregarPersonaModal({
     defaultValues: {
       nombre: "",
       apellido: "",
+      username: "",
       correo: "",
       rol: "",
       telefono: "",
@@ -172,7 +175,9 @@ export function AgregarPersonaModal({
       const response = await createUser({
         firstName: data.nombre.trim(),
         lastName: data.apellido.trim(),
-        email: data.correo.trim().toLowerCase(),
+        username: data.username,
+        email: data.correo,
+        phone: data.telefono,
         roleIds: [data.rol],
 
         // Los permisos se envían únicamente para Empleado
@@ -182,8 +187,9 @@ export function AgregarPersonaModal({
       });
 
       onSuccess({
-        usuario: `${data.nombre} ${data.apellido}`.trim(),
-        invitationSent: response.invitationSent,
+        username: response.data.username,
+        email: data.correo,
+        temporaryPassword: response.temporaryPassword,
       });
 
       handleClose();
@@ -250,6 +256,27 @@ export function AgregarPersonaModal({
           {errors.apellido && (
             <p className="mt-1 text-xs text-red-500">
               {errors.apellido.message}
+            </p>
+          )}
+        </FormField>
+
+        <FormField label="Nombre de usuario" required>
+          <input
+            {...register("username")}
+            placeholder="carlos.ramirez"
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            aria-required="true"
+            aria-invalid={Boolean(errors.username)}
+            aria-describedby={errors.username ? usernameErrorId : undefined}
+            className={formInputClass}
+            disabled={isSaving}
+          />
+
+          {errors.username && (
+            <p id={usernameErrorId} className="mt-1 text-xs text-red-500">
+              {errors.username.message}
             </p>
           )}
         </FormField>

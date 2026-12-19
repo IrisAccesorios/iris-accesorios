@@ -85,7 +85,11 @@ describe('InventoryAvailabilityService (Integration & Concurrency Tests)', () =>
         id: variantIdM,
         productId,
         inventoryDetailId: detailIdM,
-        product: { id: productId, status: ProductStatus.ACTIVE, deletedAt: null },
+        product: {
+          id: productId,
+          status: ProductStatus.ACTIVE,
+          deletedAt: null,
+        },
         inventoryDetail: {
           id: detailIdM,
           inventoryId: 'inv-master-1',
@@ -101,7 +105,11 @@ describe('InventoryAvailabilityService (Integration & Concurrency Tests)', () =>
         id: variantIdL,
         productId,
         inventoryDetailId: detailIdL,
-        product: { id: productId, status: ProductStatus.ACTIVE, deletedAt: null },
+        product: {
+          id: productId,
+          status: ProductStatus.ACTIVE,
+          deletedAt: null,
+        },
         inventoryDetail: {
           id: detailIdL,
           inventoryId: 'inv-master-1',
@@ -118,28 +126,34 @@ describe('InventoryAvailabilityService (Integration & Concurrency Tests)', () =>
         if (entity === ProductVariantConfig) {
           return {
             leftJoinAndSelect: jest.fn().mockReturnThis(),
-            where: jest.fn().mockImplementation((clause: string, params: any) => {
-              const selectedConfig =
-                params?.variantId === variantIdM ? mockVariantConfigM : mockVariantConfigL;
-              return {
-                andWhere: jest.fn().mockReturnThis(),
-                getOne: jest.fn().mockResolvedValue(selectedConfig),
-              };
-            }),
+            where: jest
+              .fn()
+              .mockImplementation((clause: string, params: any) => {
+                const selectedConfig =
+                  params?.variantId === variantIdM
+                    ? mockVariantConfigM
+                    : mockVariantConfigL;
+                return {
+                  andWhere: jest.fn().mockReturnThis(),
+                  getOne: jest.fn().mockResolvedValue(selectedConfig),
+                };
+              }),
           };
         }
         if (entity === InventoryDetail) {
           return {
             setLock: jest.fn().mockReturnThis(),
-            where: jest.fn().mockImplementation((clause: string, params: any) => {
-              const detail =
-                params?.detailId === detailIdM
-                  ? mockVariantConfigM.inventoryDetail
-                  : mockVariantConfigL.inventoryDetail;
-              return {
-                getOne: jest.fn().mockResolvedValue(detail),
-              };
-            }),
+            where: jest
+              .fn()
+              .mockImplementation((clause: string, params: any) => {
+                const detail =
+                  params?.detailId === detailIdM
+                    ? mockVariantConfigM.inventoryDetail
+                    : mockVariantConfigL.inventoryDetail;
+                return {
+                  getOne: jest.fn().mockResolvedValue(detail),
+                };
+              }),
           };
         }
         if (entity === InventoryReservation) {
@@ -166,7 +180,9 @@ describe('InventoryAvailabilityService (Integration & Concurrency Tests)', () =>
         ...data,
         id: 'res-concurrent-' + Math.random(),
       }));
-      mockManager.save.mockImplementation((entity, data) => Promise.resolve(data));
+      mockManager.save.mockImplementation((entity, data) =>
+        Promise.resolve(data),
+      );
 
       // Disparar reservas concurrentes para variante M y variante L
       const [resM, resL] = await Promise.all([
@@ -200,7 +216,11 @@ describe('InventoryAvailabilityService (Integration & Concurrency Tests)', () =>
         id: variantIdM,
         productId,
         inventoryDetailId: detailIdM,
-        product: { id: productId, status: ProductStatus.ACTIVE, deletedAt: null },
+        product: {
+          id: productId,
+          status: ProductStatus.ACTIVE,
+          deletedAt: null,
+        },
         inventoryDetail: {
           id: detailIdM,
           sku: 'SKU-M',
@@ -216,12 +236,14 @@ describe('InventoryAvailabilityService (Integration & Concurrency Tests)', () =>
       const mockReservationQb: any = {
         select: jest.fn().mockReturnThis(),
         where: jest.fn().mockReturnThis(),
-        andWhere: jest.fn().mockImplementation((clause: string, params: any) => {
-          if (clause.includes('expiresAt > :now')) {
-            capturedNowFilter = params?.now;
-          }
-          return mockReservationQb;
-        }),
+        andWhere: jest
+          .fn()
+          .mockImplementation((clause: string, params: any) => {
+            if (clause.includes('expiresAt > :now')) {
+              capturedNowFilter = params?.now;
+            }
+            return mockReservationQb;
+          }),
         getRawOne: jest.fn().mockResolvedValue({ totalReserved: '0' }),
       };
 
@@ -249,7 +271,11 @@ describe('InventoryAvailabilityService (Integration & Concurrency Tests)', () =>
         id: variantIdM,
         productId,
         inventoryDetailId: detailIdM,
-        product: { id: productId, status: ProductStatus.ACTIVE, deletedAt: null },
+        product: {
+          id: productId,
+          status: ProductStatus.ACTIVE,
+          deletedAt: null,
+        },
         inventoryDetail: {
           id: detailIdM,
           sku: 'SKU-M',
@@ -272,7 +298,9 @@ describe('InventoryAvailabilityService (Integration & Concurrency Tests)', () =>
             lockModeUsed = mode;
             return {
               where: jest.fn().mockReturnThis(),
-              getOne: jest.fn().mockResolvedValue(mockVariantConfig.inventoryDetail),
+              getOne: jest
+                .fn()
+                .mockResolvedValue(mockVariantConfig.inventoryDetail),
             };
           }),
         })
@@ -293,14 +321,18 @@ describe('InventoryAvailabilityService (Integration & Concurrency Tests)', () =>
     });
 
     it('BE-FIX-INV-03: Simulación de dos checkouts concurrentes por la última unidad (stock = 1) -> exactamente 1 gana (201/200) y el segundo es rechazado con 409 Conflict', async () => {
-      let physicalStock = 1;
+      const physicalStock = 1;
       let activeReservations = 0;
 
       const mockVariantConfig: any = {
         id: variantIdM,
         productId,
         inventoryDetailId: detailIdM,
-        product: { id: productId, status: ProductStatus.ACTIVE, deletedAt: null },
+        product: {
+          id: productId,
+          status: ProductStatus.ACTIVE,
+          deletedAt: null,
+        },
         inventoryDetail: {
           id: detailIdM,
           inventoryId: 'inv-master-1',
@@ -313,7 +345,9 @@ describe('InventoryAvailabilityService (Integration & Concurrency Tests)', () =>
 
       // Mock de transacción serializada pesimista que simula el lock exclusivo en Postgres
       let isLocked = false;
-      const simulateLockedTransaction = async (cb: (tx: any) => Promise<any>) => {
+      const simulateLockedTransaction = async (
+        cb: (tx: any) => Promise<any>,
+      ) => {
         while (isLocked) {
           await new Promise((resolve) => setTimeout(resolve, 5));
         }
@@ -345,22 +379,30 @@ describe('InventoryAvailabilityService (Integration & Concurrency Tests)', () =>
                   select: jest.fn().mockReturnThis(),
                   where: jest.fn().mockReturnThis(),
                   andWhere: jest.fn().mockReturnThis(),
-                  getRawOne: jest
-                    .fn()
-                    .mockResolvedValue({ totalReserved: String(activeReservations) }),
+                  getRawOne: jest.fn().mockResolvedValue({
+                    totalReserved: String(activeReservations),
+                  }),
                 };
               }
               if (entity === Inventory) {
                 return {
                   setLock: jest.fn().mockReturnThis(),
                   where: jest.fn().mockReturnThis(),
-                  getOne: jest.fn().mockResolvedValue({ id: 'inv-master-1', reserved: activeReservations }),
+                  getOne: jest.fn().mockResolvedValue({
+                    id: 'inv-master-1',
+                    reserved: activeReservations,
+                  }),
                 };
               }
               return {};
             }),
-            findOneOrFail: jest.fn().mockResolvedValue({ inventoryId: 'inv-master-1' }),
-            findOne: jest.fn().mockResolvedValue({ id: 'inv-master-1', reserved: activeReservations }),
+            findOneOrFail: jest
+              .fn()
+              .mockResolvedValue({ inventoryId: 'inv-master-1' }),
+            findOne: jest.fn().mockResolvedValue({
+              id: 'inv-master-1',
+              reserved: activeReservations,
+            }),
             create: jest.fn((ent, data) => data),
             save: jest.fn((ent, data) => {
               if (ent === InventoryReservation) {
@@ -376,7 +418,9 @@ describe('InventoryAvailabilityService (Integration & Concurrency Tests)', () =>
         }
       };
 
-      jest.spyOn(mockDataSource, 'transaction').mockImplementation(simulateLockedTransaction as any);
+      jest
+        .spyOn(mockDataSource, 'transaction')
+        .mockImplementation(simulateLockedTransaction as any);
 
       // Disparar dos checkouts simultáneos compitiendo por 1 sola unidad
       const results = await Promise.allSettled([
@@ -405,7 +449,7 @@ describe('InventoryAvailabilityService (Integration & Concurrency Tests)', () =>
       expect(rejected).toHaveLength(1);
 
       // El rechazado debe contener status 409 Conflict (InsufficientStockException)
-      const error: any = (rejected[0] as PromiseRejectedResult).reason;
+      const error: any = rejected[0].reason;
       expect(error.getStatus ? error.getStatus() : error.status).toBe(409);
       expect(error.response.code).toBe('INSUFFICIENT_STOCK');
 
@@ -418,10 +462,12 @@ describe('InventoryAvailabilityService (Integration & Concurrency Tests)', () =>
     it('BE-FIX-INV-03: reserveMultipleVariantStocks ordena deterministamente las variantes de forma ascendente para evitar deadlocks', async () => {
       const lockAcquisitionOrder: string[] = [];
 
-      jest.spyOn(service, 'reserveVariantStock').mockImplementation((dto: any) => {
-        lockAcquisitionOrder.push(dto.variantId);
-        return Promise.resolve({ id: 'res-' + dto.variantId } as any);
-      });
+      jest
+        .spyOn(service, 'reserveVariantStock')
+        .mockImplementation((dto: any) => {
+          lockAcquisitionOrder.push(dto.variantId);
+          return Promise.resolve({ id: 'res-' + dto.variantId } as any);
+        });
 
       // Se envían desordenadas [variant Z, variant A, variant M]
       const varZ = 'zzzzzzzz-zzzz-4zzz-8zzz-zzzzzzzzzzzz';

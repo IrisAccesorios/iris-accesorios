@@ -7,7 +7,9 @@ import { InventoryQueryDto } from './dto/inventory-query.dto';
 describe('InventoryController', () => {
   let controller: InventoryController;
   let service: Partial<Record<keyof InventoryService, jest.Mock>>;
-  let reconciliationService: Partial<Record<keyof InventoryReconciliationService, jest.Mock>>;
+  let reconciliationService: Partial<
+    Record<keyof InventoryReconciliationService, jest.Mock>
+  >;
 
   beforeEach(async () => {
     service = {
@@ -103,13 +105,18 @@ describe('InventoryController', () => {
     const query: any = { branchId: 'b-1', dryRun: true };
     const res: any = { setHeader: jest.fn() };
     await controller.reconcileInventory(query, res);
-    expect(reconciliationService.diagnoseDiscrepancies).toHaveBeenCalledWith(query);
+    expect(reconciliationService.diagnoseDiscrepancies).toHaveBeenCalledWith(
+      query,
+    );
   });
 
   it('POST /reconciliation/repair debe invocar reconciliationService.repairDiscrepancies', async () => {
     const dto: any = { dryRun: false, approved: true };
     const mockUser = { userId: 'u-1', roles: ['ADMIN'] };
     await controller.repairDiscrepancies(dto, mockUser);
-    expect(reconciliationService.repairDiscrepancies).toHaveBeenCalledWith(dto, mockUser);
+    expect(reconciliationService.repairDiscrepancies).toHaveBeenCalledWith(
+      dto,
+      mockUser,
+    );
   });
 });

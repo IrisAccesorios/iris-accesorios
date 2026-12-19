@@ -64,7 +64,7 @@ interface ProductFormProps {
     values: ProductFormSchema,
     files: File[],
     variantConfigs: ProductVariantConfig[],
-  ) => Promise<void> | void;
+  ) => Promise<void | boolean> | void | boolean;
 
   /**
    * Indica si existe un proceso externo
@@ -224,6 +224,7 @@ export function ProductForm({
       setInventorySearch,
 
     selectInventory,
+    refresh: refreshInventory,
   } = useInventorySelection();
 
   /**
@@ -247,16 +248,10 @@ export function ProductForm({
       selected:
         InventoryProductView,
     ): Promise<void> => {
-      if (
-        selected.inventoryStatus ===
-        "OUT_OF_STOCK"
-      ) {
-        return;
-      }
-
       const wasSelected =
         await selectInventory(
           selected.inventoryId,
+          selected,
         );
 
       if (!wasSelected) {
@@ -487,6 +482,7 @@ export function ProductForm({
           }),
         ) ?? [],
       );
+      await refreshInventory();
     };
 
   return (

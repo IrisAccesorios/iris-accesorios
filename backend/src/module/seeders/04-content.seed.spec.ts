@@ -11,9 +11,11 @@ describe('seedInitialContent', () => {
       }
       return [];
     });
-    const transaction = jest.fn(async (handler: (manager: { query: typeof query }) => Promise<void>) => {
-      await handler({ query });
-    });
+    const transaction = jest.fn(
+      async (handler: (manager: { query: typeof query }) => Promise<void>) => {
+        await handler({ query });
+      },
+    );
 
     return {
       dataSource: { transaction } as unknown as DataSource,
@@ -38,14 +40,19 @@ describe('seedInitialContent', () => {
       statement.includes('INSERT INTO public.content_about_us_block'),
     );
     expect(blockCalls.map(([, params]) => params?.[1])).toEqual([
-      'HISTORY', 'MISSION', 'VISION',
+      'HISTORY',
+      'MISSION',
+      'VISION',
     ]);
     expect(blockCalls.every(([, params]) => params?.[0] === pageId)).toBe(true);
 
     const legalCalls = query.mock.calls.filter(([statement]) =>
       statement.includes('INSERT INTO public.content_legal_document'),
     );
-    expect(legalCalls.map(([, params]) => params?.[0])).toEqual(['TERMS', 'PRIVACY']);
+    expect(legalCalls.map(([, params]) => params?.[0])).toEqual([
+      'TERMS',
+      'PRIVACY',
+    ]);
     for (const [statement, params] of legalCalls) {
       expect(statement).toContain("'DRAFT', NULL, NULL");
       const content = JSON.parse(params?.[1] as string);
@@ -72,9 +79,11 @@ describe('seedInitialContent', () => {
 
   it('revierte la operación si no existe la página singleton', async () => {
     const query = jest.fn(async () => []);
-    const transaction = jest.fn(async (handler: (manager: { query: typeof query }) => Promise<void>) => {
-      await handler({ query });
-    });
+    const transaction = jest.fn(
+      async (handler: (manager: { query: typeof query }) => Promise<void>) => {
+        await handler({ query });
+      },
+    );
     const dataSource = { transaction } as unknown as DataSource;
 
     await expect(seedInitialContent(dataSource)).rejects.toThrow(

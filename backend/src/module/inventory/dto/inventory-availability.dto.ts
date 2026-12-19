@@ -1,5 +1,12 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsUUID, IsNotEmpty, IsOptional, IsInt, Min, IsDate } from 'class-validator';
+import {
+  IsUUID,
+  IsNotEmpty,
+  IsOptional,
+  IsInt,
+  Min,
+  IsDate,
+} from 'class-validator';
 import { Type } from 'class-transformer';
 
 export class QueryInventoryAvailabilityDto {
@@ -8,19 +15,27 @@ export class QueryInventoryAvailabilityDto {
   @IsNotEmpty({ message: 'El productId es obligatorio' })
   productId!: string;
 
-  @ApiPropertyOptional({ description: 'UUID de la variante (ProductVariantConfig)' })
+  @ApiPropertyOptional({
+    description: 'UUID de la variante (ProductVariantConfig)',
+  })
   @IsOptional()
   @IsUUID('4', { message: 'El productVariantId debe ser un UUID v4 válido' })
   productVariantId?: string;
 
-  @ApiPropertyOptional({ description: 'Alias de productVariantId para compatibilidad' })
+  @ApiPropertyOptional({
+    description: 'Alias de productVariantId para compatibilidad',
+  })
   @IsOptional()
   @IsUUID('4', { message: 'El variantId debe ser un UUID v4 válido' })
   variantId?: string;
 
-  @ApiPropertyOptional({ description: 'UUID opcional de la sucursal o almacén' })
+  @ApiPropertyOptional({
+    description: 'UUID opcional de la sucursal o almacén',
+  })
   @IsOptional()
-  @IsUUID('4', { message: 'El branchId debe ser un UUID v4 válido si se proporciona' })
+  @IsUUID('4', {
+    message: 'El branchId debe ser un UUID v4 válido si se proporciona',
+  })
   branchId?: string | null;
 }
 
@@ -35,17 +50,25 @@ export class CreateInventoryReservationDto {
   @IsNotEmpty({ message: 'El productId es obligatorio' })
   productId!: string;
 
-  @ApiPropertyOptional({ description: 'UUID de la variante específica a reservar (ProductVariantConfig)' })
+  @ApiPropertyOptional({
+    description:
+      'UUID de la variante específica a reservar (ProductVariantConfig)',
+  })
   @IsOptional()
   @IsUUID('4', { message: 'El productVariantId debe ser un UUID v4 válido' })
   productVariantId?: string;
 
-  @ApiPropertyOptional({ description: 'Alias de productVariantId para compatibilidad' })
+  @ApiPropertyOptional({
+    description: 'Alias de productVariantId para compatibilidad',
+  })
   @IsOptional()
   @IsUUID('4', { message: 'El variantId debe ser un UUID v4 válido' })
   variantId?: string;
 
-  @ApiProperty({ description: 'Cantidad física a reservar (mayor a cero)', example: 2 })
+  @ApiProperty({
+    description: 'Cantidad física a reservar (mayor a cero)',
+    example: 2,
+  })
   @IsInt({ message: 'La cantidad debe ser un número entero' })
   @Min(1, { message: 'La cantidad debe ser al menos 1 unidad' })
   quantity!: number;
@@ -89,16 +112,25 @@ export class InventoryAvailabilityResponseDto {
   @ApiProperty({ description: 'Stock físico en almacén', example: 10 })
   physicalStock!: number;
 
-  @ApiProperty({ description: 'Unidades retenidas en reservas activas no expiradas', example: 2 })
+  @ApiProperty({
+    description: 'Unidades retenidas en reservas activas no expiradas',
+    example: 2,
+  })
   reservedStock!: number;
 
-  @ApiProperty({ description: 'Disponibilidad neta vendible = MAX(0, físico - reservas)', example: 8 })
+  @ApiProperty({
+    description: 'Disponibilidad neta vendible = MAX(0, físico - reservas)',
+    example: 8,
+  })
   availableStock!: number;
 
   @ApiProperty({ example: true })
   isAvailable!: boolean;
 
-  @ApiProperty({ enum: ['IN_STOCK', 'LOW_STOCK', 'OUT_OF_STOCK'], example: 'IN_STOCK' })
+  @ApiProperty({
+    enum: ['IN_STOCK', 'LOW_STOCK', 'OUT_OF_STOCK'],
+    example: 'IN_STOCK',
+  })
   status!: 'IN_STOCK' | 'LOW_STOCK' | 'OUT_OF_STOCK';
 
   @ApiProperty({ example: '2026-10-27T11:00:00.000Z' })

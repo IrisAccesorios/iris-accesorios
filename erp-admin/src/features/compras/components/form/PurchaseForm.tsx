@@ -44,6 +44,7 @@ import type { RestockSize } from "../../types/purchase-variant.types";
 import { DeletePurchaseConfirmModal } from "../DeletePurchaseConfirmModal";
 import { DeletePurchaseSuccessModal } from "../DeletePurchaseSuccessModal";
 import { usePurchaseSuppliers } from "../../hooks/usePurchaseSuppliers";
+import { SupplierCombobox } from "./SupplierCombobox";
 import { usePurchaseCategories } from "@/features/categorias/hooks/usePurchaseCategories";
 import {
   createNewProductPurchase,
@@ -137,6 +138,12 @@ export function PurchaseForm({
   const {
     suppliers,
     loading: suppliersLoading,
+    search: suppliersSearch,
+    setSearch: setSuppliersSearch,
+    loadingMore: suppliersLoadingMore,
+    hasMore: suppliersHasMore,
+    loadMore: loadMoreSuppliers,
+    retry: retrySuppliers,
     error: suppliersError,
   } = usePurchaseSuppliers();
   const {
@@ -587,55 +594,29 @@ export function PurchaseForm({
                   Seleccionar proveedor / producto
                 </p>
                 <div className="w-full max-w-[360px]">
-                   <select
-                     id="purchase-supplier"
-                     aria-labelledby="purchase-supplier-product-label"
-                     aria-describedby={
-                       suppliersError
-                         ? "purchase-supplier-error"
-                         : undefined
-                     }
-                     value={supplierId}
-                     onChange={(event) => {
-                       setSupplierId(event.target.value);
-                       setSupplierValidationVisible(true);
-                       setRegisterError("");
-                     }}
-                     disabled={suppliersLoading || Boolean(suppliersError)}
-                     className="relative z-0 block h-11 w-full rounded-t-[5px] rounded-b-none border 
-                     border-[#878A92] bg-white px-3 text-sm outline-none focus:z-10 focus:border-brand-primary 
-                     focus:ring-1 focus:ring-brand-primary"
-                   >
-                     <option value="">
-                       {suppliersLoading
-                         ? "Cargando proveedores..."
-                         : suppliers.length === 0
-                           ? "No hay proveedores disponibles"
-                           : "Selecciona un proveedor"}
-                     </option>
-                     {supplierId &&
-                       !suppliers.some(
-                         (supplier) => supplier.id === supplierId,
-                       ) && (
-                         <option value={supplierId}>
-                           Proveedor actual
-                         </option>
-                       )}
-                     {suppliers.map((supplier) => (
-                       <option key={supplier.id} value={supplier.id}>
-                         {supplier.provider}
-                       </option>
-                     ))}
-                   </select>
-                   {suppliersError && (
-                     <p
-                       id="purchase-supplier-error"
-                       role="alert"
-                       className="mt-2 text-xs text-red-600"
-                     >
-                       No se pudieron cargar los proveedores.
-                     </p>
-                   )}
+                  <SupplierCombobox
+                    suppliers={suppliers}
+                    search={suppliersSearch}
+                    onSearchChange={setSuppliersSearch}
+                    selectedId={supplierId}
+                    selectedLabel={initialData.supplierName}
+                    onSelect={(selectedSupplierId) => {
+                      setSupplierId(selectedSupplierId);
+                      setSupplierValidationVisible(true);
+                      setRegisterError("");
+                    }}
+                    loading={suppliersLoading}
+                    loadingMore={suppliersLoadingMore}
+                    hasMore={suppliersHasMore}
+                    error={suppliersError}
+                    onLoadMore={loadMoreSuppliers}
+                    onRetry={retrySuppliers}
+                  />
+                  {suppliersError && (
+                    <p id="purchase-supplier-error" role="alert" className="mt-2 text-xs text-red-600">
+                      No se pudieron cargar los proveedores.
+                    </p>
+                  )}
                   <select
                     id="purchase-product"
                     aria-labelledby="purchase-supplier-product-label"
@@ -657,50 +638,24 @@ export function PurchaseForm({
                 >
                   Seleccionar proveedor
                 </label>
-                 <select
-                   id="purchase-supplier"
-                   aria-invalid={
-                     supplierValidationVisible && !supplierId ? true : undefined
-                   }
-                   aria-describedby={
-                     suppliersError || (supplierValidationVisible && !supplierId)
-                       ? "purchase-supplier-error"
-                       : undefined
-                   }
-                   value={supplierId}
-                   onChange={(event) => {
-                     setSupplierId(event.target.value);
+                 <SupplierCombobox
+                   suppliers={suppliers}
+                   search={suppliersSearch}
+                   onSearchChange={setSuppliersSearch}
+                   selectedId={supplierId}
+                   onSelect={(selectedSupplierId) => {
+                     setSupplierId(selectedSupplierId);
                      setSupplierValidationVisible(true);
                      setRegisterError("");
                    }}
-                   disabled={suppliersLoading || Boolean(suppliersError)}
-                   className={`h-11 w-full max-w-[360px] rounded-[5px] border bg-white px-3 text-sm outline-none focus:ring-1 ${
-                     supplierValidationVisible && !supplierId
-                       ? "border-red-600 focus:border-red-600 focus:ring-red-600"
-                       : "border-[#878A92] focus:border-brand-primary focus:ring-1 focus:ring-brand-primary"
-                   }`}
-                 >
-                   <option value="">
-                     {suppliersLoading
-                       ? "Cargando proveedores..."
-                       : suppliers.length === 0
-                         ? "No hay proveedores disponibles"
-                         : "Selecciona un proveedor"}
-                   </option>
-                   {supplierId &&
-                     !suppliers.some(
-                       (supplier) => supplier.id === supplierId,
-                     ) && (
-                       <option value={supplierId}>
-                         Proveedor asociado al inventario
-                       </option>
-                     )}
-                   {suppliers.map((supplier) => (
-                     <option key={supplier.id} value={supplier.id}>
-                       {supplier.provider}
-                     </option>
-                   ))}
-                 </select>
+                   loading={suppliersLoading}
+                   loadingMore={suppliersLoadingMore}
+                   hasMore={suppliersHasMore}
+                   error={suppliersError}
+                   onLoadMore={loadMoreSuppliers}
+                   onRetry={retrySuppliers}
+                   invalid={supplierValidationVisible && !supplierId}
+                 />
                  <div className="min-h-6 pt-1">
                  {(suppliersError || (supplierValidationVisible && !supplierId)) && (
                    <p

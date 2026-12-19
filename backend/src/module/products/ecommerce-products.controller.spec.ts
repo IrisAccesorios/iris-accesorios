@@ -299,7 +299,9 @@ describe('EcommerceProductsController', () => {
         .expect(200);
 
       expect(res.body.groups).toBeDefined();
-      expect(mockProductsService.findEcommerceProductById).not.toHaveBeenCalled();
+      expect(
+        mockProductsService.findEcommerceProductById,
+      ).not.toHaveBeenCalled();
     } finally {
       await app.close();
     }

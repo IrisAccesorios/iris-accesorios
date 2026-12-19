@@ -116,15 +116,10 @@ export class FavoritesInventoryEventListener
       ? event.changedAt.getTime()
       : Date.now();
 
-    this.cacheService.invalidate(
-      event.productId,
-      null,
-      eventTimestamp,
-    );
+    this.cacheService.invalidate(event.productId, null, eventTimestamp);
 
     this.logger.log(
       `[FavoritesListener] Disponibilidad de favoritos invalidada tras ${event.eventType} para productId=${event.productId}`,
     );
   }
 }
-

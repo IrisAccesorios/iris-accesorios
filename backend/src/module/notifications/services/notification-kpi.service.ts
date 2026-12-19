@@ -4,13 +4,9 @@ import {
   InternalServerErrorException,
   Logger,
 } from '@nestjs/common';
-import {
-  ORDERS_QUERY_PORT,
-} from '../interfaces/orders-query.port';
+import { ORDERS_QUERY_PORT } from '../interfaces/orders-query.port';
 import type { OrdersQueryPort } from '../interfaces/orders-query.port';
-import {
-  INVENTORY_QUERY_PORT,
-} from '../interfaces/inventory-query.port';
+import { INVENTORY_QUERY_PORT } from '../interfaces/inventory-query.port';
 import type { InventoryQueryPort } from '../interfaces/inventory-query.port';
 import { KpiCountResponseDto } from '../dto/kpi-count-response.dto';
 

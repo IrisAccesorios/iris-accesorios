@@ -232,7 +232,7 @@ describe('OrdersService', () => {
         reservedStock: 0,
         size: 'M',
         color: '#0000FF',
-        unitCost: 15.00,
+        unitCost: 15.0,
       };
 
       const inventory = {
@@ -299,7 +299,11 @@ describe('OrdersService', () => {
         cb(fakeTx),
       );
 
-      const result = await service.checkout(baseCheckoutDto, undefined, validKey);
+      const result = await service.checkout(
+        baseCheckoutDto,
+        undefined,
+        validKey,
+      );
 
       expect(result.data?.orderNumber || result.orderNumber).toBeDefined();
 
@@ -446,7 +450,9 @@ describe('OrdersService', () => {
             return {
               setLock: jest.fn().mockReturnThis(),
               where: jest.fn().mockReturnThis(),
-              getOne: jest.fn().mockResolvedValue({ id: 'inv-other', stock: 10 }),
+              getOne: jest
+                .fn()
+                .mockResolvedValue({ id: 'inv-other', stock: 10 }),
             };
           }
           if (cls === InventoryDetail) {

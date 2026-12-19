@@ -44,9 +44,14 @@ export class AdminOrdersController {
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @Permissions('orders:read')
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Listar ventas para el panel administrativo' })
-  findAll(@Query() query: FindAdminOrdersQueryDto) {
-    return this.ordersService.findAllForAdmin(query);
+  @ApiOperation({
+    summary:
+      'Listar ventas unificadas (Ecommerce + POS) para el panel administrativo',
+    description:
+      'Consulta de forma unificada pedidos Ecommerce y ventas POS con channel, deliveryType, estado coherente, cliente, fecha, total, referencia, items y paginación.',
+  })
+  findAll(@Query() query: FindAdminOrdersQueryDto, @Req() req: any) {
+    return this.ordersService.findAllForAdmin(query, req?.user);
   }
 
   @Get('outbox/failed')
@@ -106,8 +111,8 @@ export class AdminOrdersController {
   @Permissions('orders:read')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Obtener el detalle de una venta' })
-  findOne(@Param('orderNumber') orderNumber: string) {
-    return this.ordersService.findOneForAdmin(orderNumber);
+  findOne(@Param('orderNumber') orderNumber: string, @Req() req: any) {
+    return this.ordersService.findOneForAdmin(orderNumber, req?.user);
   }
 
   @Get(':identifier/audit-history')
@@ -173,12 +178,38 @@ export class AdminOrdersController {
       changedById,
     );
 
-    // Desinfectar respuesta HTTP: No exponer internals del evento de dominio en la API
     if (orderResult && 'domainEvent' in orderResult) {
       delete (orderResult as any).domainEvent;
     }
 
     return orderResult;
+  }
+
+  @Post(':orderNumber/cancel')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @Permissions('orders:update')
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      'Cancelar un pedido desde panel administrativo aplicando canCancelOrder',
+  })
+  @ApiResponse({ status: 200, description: 'Pedido cancelado exitosamente' })
+  @ApiResponse({
+    status: 409,
+    type: OrderErrorResponseDto,
+    description:
+      'El pedido no puede cancelarse en su estado actual (ORDER_CANNOT_BE_CANCELLED)',
+  })
+  cancelOrder(
+    @Param('orderNumber') orderNumber: string,
+    @Body('reason') reason?: string,
+    @Req() req?: any,
+  ) {
+    return this.ordersService.cancelOrder(
+      orderNumber,
+      req?.user ?? { role: 'ADMIN' },
+      reason,
+    );
   }
 
   @Patch(':orderNumber/complete-pickup')
@@ -192,7 +223,8 @@ export class AdminOrdersController {
   })
   @ApiResponse({
     status: 200,
-    description: 'Retiro en tienda completado y reservas consumidas exitosamente.',
+    description:
+      'Retiro en tienda completado y reservas consumidas exitosamente.',
   })
   @ApiBadRequestResponse({
     description: 'El pedido no se encuentra en estado READY_FOR_PICKUP.',
@@ -221,7 +253,8 @@ export class AdminOrdersController {
   })
   @ApiResponse({
     status: 200,
-    description: 'Pedido de retiro cancelado y reservas liberadas exitosamente.',
+    description:
+      'Pedido de retiro cancelado y reservas liberadas exitosamente.',
   })
   @ApiBadRequestResponse({
     description: 'Transición de estado no permitida.',

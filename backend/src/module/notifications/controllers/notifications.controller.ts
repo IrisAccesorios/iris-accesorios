@@ -51,8 +51,14 @@ export class NotificationsController {
   @RequirePermissions('notifications.create')
   @ApiOperation({ summary: 'Crear/Publicar una nueva notificación' })
   @ApiResponse({ status: 201, description: 'Notificación creada exitosamente' })
-  @ApiResponse({ status: 401, description: 'No autorizado: Token ausente o inválido' })
-  @ApiResponse({ status: 403, description: 'Prohibido: Falta el permiso notifications.create' })
+  @ApiResponse({
+    status: 401,
+    description: 'No autorizado: Token ausente o inválido',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Prohibido: Falta el permiso notifications.create',
+  })
   async create(@Body() dto: CreateNotificationDto) {
     return await this.notificationsService.publish(dto);
   }
@@ -60,9 +66,18 @@ export class NotificationsController {
   @Get()
   @RequirePermissions('notifications.read')
   @ApiOperation({ summary: 'Listar notificaciones del usuario autenticado' })
-  @ApiResponse({ status: 200, description: 'Listado paginado de notificaciones' })
-  @ApiResponse({ status: 401, description: 'No autorizado: Token ausente o inválido' })
-  @ApiResponse({ status: 403, description: 'Prohibido: Falta el permiso notifications.read' })
+  @ApiResponse({
+    status: 200,
+    description: 'Listado paginado de notificaciones',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'No autorizado: Token ausente o inválido',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Prohibido: Falta el permiso notifications.read',
+  })
   async findAll(
     @CurrentUser() user: any,
     @Query() query: GetNotificationsQueryDto,
@@ -81,13 +96,23 @@ export class NotificationsController {
   @Get('unread')
   @RequirePermissions('notifications.read')
   @ApiOperation({
-    summary: 'Listar notificaciones no leídas del usuario autenticado (Widget/Campana)',
+    summary:
+      'Listar notificaciones no leídas del usuario autenticado (Widget/Campana)',
     description:
       'Retorna la lista paginada de notificaciones no leídas (isRead=false) del usuario autenticado. Consulta recomendada: ?page=1&limit=5&sortBy=createdAt&sortOrder=DESC.',
   })
-  @ApiResponse({ status: 200, description: 'Listado paginado de notificaciones no leídas' })
-  @ApiResponse({ status: 401, description: 'No autorizado: Token ausente o inválido' })
-  @ApiResponse({ status: 403, description: 'Prohibido: Falta el permiso notifications.read' })
+  @ApiResponse({
+    status: 200,
+    description: 'Listado paginado de notificaciones no leídas',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'No autorizado: Token ausente o inválido',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Prohibido: Falta el permiso notifications.read',
+  })
   async findUnread(
     @CurrentUser() user: any,
     @Query() query: GetUnreadNotificationsQueryDto,
@@ -106,10 +131,22 @@ export class NotificationsController {
   @Get('unread/count')
   @RequirePermissions('notifications.read')
   @ApiOperation({ summary: 'Obtener contador de notificaciones no leídas' })
-  @ApiResponse({ status: 200, description: 'Contador de no leídas', type: UnreadCountResponseDto })
-  @ApiResponse({ status: 401, description: 'No autorizado: Token ausente o inválido' })
-  @ApiResponse({ status: 403, description: 'Prohibido: Falta el permiso notifications.read' })
-  async getUnreadCountPath(@CurrentUser() user: any): Promise<UnreadCountResponseDto> {
+  @ApiResponse({
+    status: 200,
+    description: 'Contador de no leídas',
+    type: UnreadCountResponseDto,
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'No autorizado: Token ausente o inválido',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Prohibido: Falta el permiso notifications.read',
+  })
+  async getUnreadCountPath(
+    @CurrentUser() user: any,
+  ): Promise<UnreadCountResponseDto> {
     const userId = user?.id || user?.userId;
     return await this.notificationsService.getUnreadCount(
       userId,
@@ -122,9 +159,17 @@ export class NotificationsController {
 
   @Get('unread-count')
   @RequirePermissions('notifications.read')
-  @ApiOperation({ summary: 'Obtener contador de notificaciones no leídas (alias)' })
-  @ApiResponse({ status: 200, description: 'Contador de no leídas', type: UnreadCountResponseDto })
-  async getUnreadCountAlias(@CurrentUser() user: any): Promise<UnreadCountResponseDto> {
+  @ApiOperation({
+    summary: 'Obtener contador de notificaciones no leídas (alias)',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Contador de no leídas',
+    type: UnreadCountResponseDto,
+  })
+  async getUnreadCountAlias(
+    @CurrentUser() user: any,
+  ): Promise<UnreadCountResponseDto> {
     return await this.getUnreadCountPath(user);
   }
 
@@ -141,8 +186,14 @@ export class NotificationsController {
     description: 'Todas las notificaciones pendientes marcadas como leídas',
     type: ReadAllNotificationsResponseDto,
   })
-  @ApiResponse({ status: 401, description: 'No autorizado: Token ausente o inválido' })
-  @ApiResponse({ status: 403, description: 'Prohibido: Falta el permiso notifications.update' })
+  @ApiResponse({
+    status: 401,
+    description: 'No autorizado: Token ausente o inválido',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Prohibido: Falta el permiso notifications.update',
+  })
   async markAllAsRead(
     @CurrentUser() user: any,
   ): Promise<ReadAllNotificationsResponseDto> {
@@ -161,15 +212,34 @@ export class NotificationsController {
   @HttpCode(HttpStatus.OK)
   @RequirePermissions('notifications.update')
   @ApiOperation({
-    summary: 'Marcar un lote masivo de notificaciones como leídas (1-100 elementos)',
+    summary:
+      'Marcar un lote masivo de notificaciones como leídas (1-100 elementos)',
     description:
       'Marcado transaccional (all-or-nothing) para selección manual de frontend. Si un solo ID del lote no existe o pertenece a otro usuario, la transacción se cancela totalmente. Para marcar todas use /read-all.',
   })
-  @ApiResponse({ status: 200, description: 'Lote de notificaciones actualizado exitosamente', type: BatchUpdateResultDto })
-  @ApiResponse({ status: 400, description: 'Solicitud inválida (IDs duplicados, fuera de rango 1-100 o UUIDs inválidos)' })
-  @ApiResponse({ status: 401, description: 'No autorizado: Token ausente o inválido' })
-  @ApiResponse({ status: 403, description: 'Prohibido: Falta el permiso notifications.update' })
-  @ApiResponse({ status: 404, description: 'Una o más notificaciones del lote no fueron encontradas o no pertenecen al usuario' })
+  @ApiResponse({
+    status: 200,
+    description: 'Lote de notificaciones actualizado exitosamente',
+    type: BatchUpdateResultDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description:
+      'Solicitud inválida (IDs duplicados, fuera de rango 1-100 o UUIDs inválidos)',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'No autorizado: Token ausente o inválido',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Prohibido: Falta el permiso notifications.update',
+  })
+  @ApiResponse({
+    status: 404,
+    description:
+      'Una o más notificaciones del lote no fueron encontradas o no pertenecen al usuario',
+  })
   async markBatchAsRead(
     @CurrentUser() user: any,
     @Body() dto: MarkNotificationsAsReadDto,
@@ -189,8 +259,14 @@ export class NotificationsController {
   @Patch('read-batch')
   @HttpCode(HttpStatus.OK)
   @RequirePermissions('notifications.update')
-  @ApiOperation({ summary: 'Marcar un lote de notificaciones como leídas (alias)' })
-  @ApiResponse({ status: 200, description: 'Lote de notificaciones actualizado', type: BatchUpdateResultDto })
+  @ApiOperation({
+    summary: 'Marcar un lote de notificaciones como leídas (alias)',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Lote de notificaciones actualizado',
+    type: BatchUpdateResultDto,
+  })
   async markBatchAsReadAlias(
     @CurrentUser() user: any,
     @Body() dto: MarkNotificationsAsReadDto,
@@ -210,10 +286,21 @@ export class NotificationsController {
     description: 'Conteo de pedidos pendientes obtenido exitosamente',
     type: KpiCountResponseDto,
   })
-  @ApiResponse({ status: 401, description: 'No autorizado: Token JWT ausente o inválido' })
-  @ApiResponse({ status: 403, description: 'Prohibido: Falta el permiso notifications.read' })
-  @ApiResponse({ status: 500, description: 'Error interno al consultar el puerto de lectura del dominio' })
-  async getPendingOrdersKpi(@CurrentUser() user?: any): Promise<KpiCountResponseDto> {
+  @ApiResponse({
+    status: 401,
+    description: 'No autorizado: Token JWT ausente o inválido',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Prohibido: Falta el permiso notifications.read',
+  })
+  @ApiResponse({
+    status: 500,
+    description: 'Error interno al consultar el puerto de lectura del dominio',
+  })
+  async getPendingOrdersKpi(
+    @CurrentUser() user?: any,
+  ): Promise<KpiCountResponseDto> {
     if (user) {
       const isPrivileged =
         user?.isPrivileged === true ||
@@ -224,11 +311,15 @@ export class NotificationsController {
         Array.isArray(user?.modulePermissions) &&
         user.modulePermissions.some(
           (m: any) =>
-            (typeof m === 'string' ? m.toLowerCase() : m?.moduleCode?.toLowerCase()) === 'orders',
+            (typeof m === 'string'
+              ? m.toLowerCase()
+              : m?.moduleCode?.toLowerCase()) === 'orders',
         );
 
       if (!isPrivileged && !hasOrdersModule) {
-        throw new ForbiddenException('No tienes permiso para acceder al módulo de pedidos');
+        throw new ForbiddenException(
+          'No tienes permiso para acceder al módulo de pedidos',
+        );
       }
     }
 
@@ -247,10 +338,21 @@ export class NotificationsController {
     description: 'Conteo de productos sin stock obtenido exitosamente',
     type: KpiCountResponseDto,
   })
-  @ApiResponse({ status: 401, description: 'No autorizado: Token JWT ausente o inválido' })
-  @ApiResponse({ status: 403, description: 'Prohibido: Falta el permiso notifications.read' })
-  @ApiResponse({ status: 500, description: 'Error interno al consultar el puerto de lectura del dominio' })
-  async getOutOfStockProductsKpi(@CurrentUser() user?: any): Promise<KpiCountResponseDto> {
+  @ApiResponse({
+    status: 401,
+    description: 'No autorizado: Token JWT ausente o inválido',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Prohibido: Falta el permiso notifications.read',
+  })
+  @ApiResponse({
+    status: 500,
+    description: 'Error interno al consultar el puerto de lectura del dominio',
+  })
+  async getOutOfStockProductsKpi(
+    @CurrentUser() user?: any,
+  ): Promise<KpiCountResponseDto> {
     if (user) {
       const isPrivileged =
         user?.isPrivileged === true ||
@@ -260,12 +362,17 @@ export class NotificationsController {
       const hasInventoryOrProductsModule =
         Array.isArray(user?.modulePermissions) &&
         user.modulePermissions.some((m: any) => {
-          const code = typeof m === 'string' ? m.toLowerCase() : m?.moduleCode?.toLowerCase();
+          const code =
+            typeof m === 'string'
+              ? m.toLowerCase()
+              : m?.moduleCode?.toLowerCase();
           return code === 'inventory' || code === 'products';
         });
 
       if (!isPrivileged && !hasInventoryOrProductsModule) {
-        throw new ForbiddenException('No tienes permiso para acceder al módulo de inventario');
+        throw new ForbiddenException(
+          'No tienes permiso para acceder al módulo de inventario',
+        );
       }
     }
 
@@ -276,11 +383,25 @@ export class NotificationsController {
   @RequirePermissions('notifications.read')
   @ApiOperation({ summary: 'Obtener detalle de una notificación por ID' })
   @ApiParam({ name: 'id', description: 'UUID de la notificación' })
-  @ApiResponse({ status: 200, description: 'Detalle de la notificación en camelCase', type: NotificationDetailResponseDto })
+  @ApiResponse({
+    status: 200,
+    description: 'Detalle de la notificación en camelCase',
+    type: NotificationDetailResponseDto,
+  })
   @ApiResponse({ status: 400, description: 'UUID de notificación inválido' })
-  @ApiResponse({ status: 401, description: 'No autorizado: Token ausente o inválido' })
-  @ApiResponse({ status: 403, description: 'Prohibido: Falta el permiso notifications.read' })
-  @ApiResponse({ status: 404, description: 'Notificación no encontrada, eliminada o no pertenece al usuario' })
+  @ApiResponse({
+    status: 401,
+    description: 'No autorizado: Token ausente o inválido',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Prohibido: Falta el permiso notifications.read',
+  })
+  @ApiResponse({
+    status: 404,
+    description:
+      'Notificación no encontrada, eliminada o no pertenece al usuario',
+  })
   async findOne(
     @CurrentUser() user: any,
     @Param('id', ParseUUIDPipe) id: string,
@@ -302,9 +423,18 @@ export class NotificationsController {
   @ApiOperation({ summary: 'Marcar una notificación individual como leída' })
   @ApiParam({ name: 'id', description: 'UUID de la notificación' })
   @ApiResponse({ status: 200, description: 'Notificación marcada como leída' })
-  @ApiResponse({ status: 401, description: 'No autorizado: Token ausente o inválido' })
-  @ApiResponse({ status: 403, description: 'Prohibido: Falta el permiso notifications.update' })
-  @ApiResponse({ status: 404, description: 'Notificación no encontrada o no pertenece al usuario' })
+  @ApiResponse({
+    status: 401,
+    description: 'No autorizado: Token ausente o inválido',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Prohibido: Falta el permiso notifications.update',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Notificación no encontrada o no pertenece al usuario',
+  })
   async markAsRead(
     @CurrentUser() user: any,
     @Param('id', ParseUUIDPipe) id: string,
@@ -325,11 +455,24 @@ export class NotificationsController {
   @RequirePermissions('notifications.delete')
   @ApiOperation({ summary: 'Eliminar una notificación (Soft Delete)' })
   @ApiParam({ name: 'id', description: 'UUID de la notificación' })
-  @ApiResponse({ status: 204, description: 'Notificación eliminada exitosamente (Soft Delete)' })
+  @ApiResponse({
+    status: 204,
+    description: 'Notificación eliminada exitosamente (Soft Delete)',
+  })
   @ApiResponse({ status: 400, description: 'UUID de notificación inválido' })
-  @ApiResponse({ status: 401, description: 'No autorizado: Token ausente o inválido' })
-  @ApiResponse({ status: 403, description: 'Prohibido: Falta el permiso notifications.delete' })
-  @ApiResponse({ status: 404, description: 'Notificación no encontrada, ya eliminada o no pertenece al usuario' })
+  @ApiResponse({
+    status: 401,
+    description: 'No autorizado: Token ausente o inválido',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Prohibido: Falta el permiso notifications.delete',
+  })
+  @ApiResponse({
+    status: 404,
+    description:
+      'Notificación no encontrada, ya eliminada o no pertenece al usuario',
+  })
   async remove(
     @CurrentUser() user: any,
     @Param('id', ParseUUIDPipe) id: string,

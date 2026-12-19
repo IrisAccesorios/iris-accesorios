@@ -1,10 +1,14 @@
 import {
   Controller,
   Get,
+  Post,
+  Body,
   Query,
   Param,
   UseGuards,
   BadRequestException,
+  HttpCode,
+  HttpStatus,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -14,6 +18,7 @@ import {
   ApiBadRequestResponse,
   ApiUnauthorizedResponse,
   ApiNotFoundResponse,
+  ApiConflictResponse,
   ApiParam,
 } from '@nestjs/swagger';
 
@@ -131,6 +136,57 @@ export class CustomerOrdersController {
     return {
       success: true,
       data: orderDetail,
+    };
+  }
+
+  @Post(':orderNumber/cancel')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Cancelar una orden perteneciente al cliente autenticado',
+    description:
+      'Cancela atómicamente la orden solo si pertenece al comprador autenticado (404 si no existe o es ajena) y si canCancelOrder(order, actor) es true (409 si no es cancelable). Para órdenes pagadas registra estado financiero REFUND_PENDING sin simular reembolso completado.',
+  })
+  @ApiParam({
+    name: 'orderNumber',
+    description: 'Número público legible único de la orden (8 caracteres)',
+    example: 'A7K29P4Q',
+  })
+  @ApiOkResponse({
+    description: 'Orden cancelada exitosamente',
+  })
+  @ApiNotFoundResponse({
+    description:
+      'Orden inexistente o perteneciente a otro cliente (ORDER_NOT_FOUND)',
+    type: CustomerOrderErrorResponseDto,
+  })
+  @ApiConflictResponse({
+    description:
+      'El pedido no puede cancelarse en su estado actual (ORDER_CANNOT_BE_CANCELLED)',
+    type: CustomerOrderErrorResponseDto,
+  })
+  async cancelMyOrder(
+    @CurrentCustomer() customer: CurrentCustomerPayload,
+    @Param('orderNumber') orderNumber: string,
+    @Body('reason') reason?: string,
+  ) {
+    const trimmedOrderNumber = (orderNumber || '').trim().toUpperCase();
+    if (!/^[A-Z0-9]{8}$/.test(trimmedOrderNumber)) {
+      throw new BadRequestException({
+        code: 'INVALID_ORDER_NUMBER',
+        message:
+          'El número de orden provisto es inválido o no cumple el formato esperado (8 caracteres alfanuméricos)',
+      });
+    }
+
+    const cancelled = await this.customerOrdersService.cancelCustomerOrder(
+      customer.id,
+      trimmedOrderNumber,
+      reason,
+    );
+
+    return {
+      success: true,
+      data: cancelled,
     };
   }
 }

@@ -4,4 +4,3 @@ export enum OrderOutboxStatus {
   PUBLISHED = 'PUBLISHED',
   FAILED = 'FAILED',
 }
-

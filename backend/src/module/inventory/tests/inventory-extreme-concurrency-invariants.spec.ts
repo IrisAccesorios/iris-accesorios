@@ -18,7 +18,8 @@ describe('BE-FIX-INV-15: Certificación de Invariantes de Inventario y Concurren
   describe('1. Carrera extrema multicanal sobre stock unitario (physical = 1)', () => {
     it('exactamente una sola transacción adquiere la unidad única; las demás fallan limpiamente sin sobreventa', async () => {
       // Fixture: exactamente 1 unidad física
-      const fixture = InventoryTestFixtures.createSingleStockEdgeCase('branch-central');
+      const fixture =
+        InventoryTestFixtures.createSingleStockEdgeCase('branch-central');
       const detail = fixture.details[0];
 
       let currentPhysicalStock = detail.stock; // 1
@@ -56,14 +57,21 @@ describe('BE-FIX-INV-15: Certificación de Invariantes de Inventario y Concurren
         { id: 'TX-WEB-RETRY', type: 'CARD', qty: 1 },
       ];
 
-      const results: Array<{ id: string; status: 'SUCCESS' | 'REJECTED'; error?: string }> = [];
+      const results: Array<{
+        id: string;
+        status: 'SUCCESS' | 'REJECTED';
+        error?: string;
+      }> = [];
 
       await Promise.all(
         channels.map(async (channel) => {
           const release = await acquireLock(channel.id);
           try {
             // Regla fundamental: disponible = MAX(0, physical - activeReservations)
-            const availableStock = Math.max(0, currentPhysicalStock - activeReservations);
+            const availableStock = Math.max(
+              0,
+              currentPhysicalStock - activeReservations,
+            );
 
             if (availableStock < channel.qty) {
               results.push({
@@ -80,7 +88,10 @@ describe('BE-FIX-INV-15: Certificación de Invariantes de Inventario y Concurren
               const before = currentPhysicalStock;
               currentPhysicalStock -= channel.qty;
               ledgerMovements.push({
-                type: channel.type === 'CARD' ? MovementType.CONSUME : MovementType.OUT,
+                type:
+                  channel.type === 'CARD'
+                    ? MovementType.CONSUME
+                    : MovementType.OUT,
                 quantity: channel.qty,
                 stockBefore: before,
                 stockAfter: currentPhysicalStock,
@@ -115,7 +126,10 @@ describe('BE-FIX-INV-15: Certificación de Invariantes de Inventario y Concurren
         physicalQuantity: currentPhysicalStock,
         reservedQuantity: activeReservations,
         activeReservationsSum: activeReservations,
-        availableQuantity: Math.max(0, currentPhysicalStock - activeReservations),
+        availableQuantity: Math.max(
+          0,
+          currentPhysicalStock - activeReservations,
+        ),
         ledgerMovements,
       };
 
@@ -151,7 +165,10 @@ describe('BE-FIX-INV-15: Certificación de Invariantes de Inventario y Concurren
         if (stockSur >= 1) stockSur -= 1;
       });
 
-      await Promise.all([...opsNorte.map((f) => f()), ...opsSur.map((f) => f())]);
+      await Promise.all([
+        ...opsNorte.map((f) => f()),
+        ...opsSur.map((f) => f()),
+      ]);
 
       expect(stockNorte).toBe(0); // 5 vendidas
       expect(stockSur).toBe(3); // 2 vendidas, 3 restantes intactas
@@ -177,11 +194,14 @@ describe('BE-FIX-INV-15: Certificación de Invariantes de Inventario y Concurren
 
   describe('3. Inyección de fallos controlados y verificación de rollback atómico', () => {
     it('una excepción lanzada a mitad de transacción hace rollback total sin dejar registros huérfanos ni contadores alterados', async () => {
-      let physicalStock = 10;
-      let activeReservations = 2;
+      const physicalStock = 10;
+      const activeReservations = 2;
       const initialLedgerCount = 3;
 
-      const reservationsTable: Array<{ id: string; status: ReservationStatus }> = [
+      const reservationsTable: Array<{
+        id: string;
+        status: ReservationStatus;
+      }> = [
         { id: 'res-prev-1', status: ReservationStatus.ACTIVE },
         { id: 'res-prev-2', status: ReservationStatus.ACTIVE },
       ];
@@ -196,7 +216,10 @@ describe('BE-FIX-INV-15: Certificación de Invariantes de Inventario y Concurren
         try {
           // Paso 1: Reserva temporal
           tempReservations += 3;
-          tempCreatedRes.push({ id: 'res-temp-3', status: ReservationStatus.ACTIVE });
+          tempCreatedRes.push({
+            id: 'res-temp-3',
+            status: ReservationStatus.ACTIVE,
+          });
 
           // Paso 2: Deducción temporal
           tempPhysical -= 3;
@@ -261,7 +284,9 @@ describe('BE-FIX-INV-15: Certificación de Invariantes de Inventario y Concurren
       expect(physicalStock).toBe(18); // 20 - 2 (descontado exactamente una vez)
 
       const executed = responses.filter((r) => r.status === 'EXECUTED');
-      const replayed = responses.filter((r) => r.status === 'IDEMPOTENT_REPLAY');
+      const replayed = responses.filter(
+        (r) => r.status === 'IDEMPOTENT_REPLAY',
+      );
 
       expect(executed.length).toBe(1);
       expect(replayed.length).toBe(9);
@@ -321,4 +346,3 @@ describe('BE-FIX-INV-15: Certificación de Invariantes de Inventario y Concurren
     });
   });
 });
-

@@ -1,4 +1,10 @@
-import { ExecutionContext, ForbiddenException, UnauthorizedException, HttpException, HttpStatus } from '@nestjs/common';
+import {
+  ExecutionContext,
+  ForbiddenException,
+  UnauthorizedException,
+  HttpException,
+  HttpStatus,
+} from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { PermissionsGuard } from './permissions.guard';
 import { RolesGuard } from './roles.guard';
@@ -36,21 +42,37 @@ describe('Contrato de Permisos y Autorización (BE-EQP02-01)', () => {
         permissions: ['dashboard:read', 'suppliers:read', 'suppliers:create'],
       });
 
-      jest.spyOn(reflector, 'getAllAndOverride').mockReturnValue(['dashboard:read']);
+      jest
+        .spyOn(reflector, 'getAllAndOverride')
+        .mockReturnValue(['dashboard:read']);
       const ctxDashboard = createMockContext({ userId: 'emp-uuid-1' });
-      await expect(permissionsGuard.canActivate(ctxDashboard)).resolves.toBe(true);
+      await expect(permissionsGuard.canActivate(ctxDashboard)).resolves.toBe(
+        true,
+      );
 
-      jest.spyOn(reflector, 'getAllAndOverride').mockReturnValue(['suppliers:create']);
+      jest
+        .spyOn(reflector, 'getAllAndOverride')
+        .mockReturnValue(['suppliers:create']);
       const ctxSuppliers = createMockContext({ userId: 'emp-uuid-1' });
-      await expect(permissionsGuard.canActivate(ctxSuppliers)).resolves.toBe(true);
+      await expect(permissionsGuard.canActivate(ctxSuppliers)).resolves.toBe(
+        true,
+      );
 
-      jest.spyOn(reflector, 'getAllAndOverride').mockReturnValue(['pos:checkout']);
+      jest
+        .spyOn(reflector, 'getAllAndOverride')
+        .mockReturnValue(['pos:checkout']);
       const ctxPos = createMockContext({ userId: 'emp-uuid-1' });
-      await expect(permissionsGuard.canActivate(ctxPos)).rejects.toThrow(ForbiddenException);
+      await expect(permissionsGuard.canActivate(ctxPos)).rejects.toThrow(
+        ForbiddenException,
+      );
 
-      jest.spyOn(reflector, 'getAllAndOverride').mockReturnValue(['inventory:adjust']);
+      jest
+        .spyOn(reflector, 'getAllAndOverride')
+        .mockReturnValue(['inventory:adjust']);
       const ctxInv = createMockContext({ userId: 'emp-uuid-1' });
-      await expect(permissionsGuard.canActivate(ctxInv)).rejects.toThrow(ForbiddenException);
+      await expect(permissionsGuard.canActivate(ctxInv)).rejects.toThrow(
+        ForbiddenException,
+      );
     });
 
     it('Perfil 2 (Vendedor sin POS): permite catálogo y rechaza checkout/ventas en mostrador', async () => {
@@ -61,17 +83,27 @@ describe('Contrato de Permisos y Autorización (BE-EQP02-01)', () => {
         permissions: ['products:read', 'product-categories:read'],
       });
 
-      jest.spyOn(reflector, 'getAllAndOverride').mockReturnValue(['products:read']);
+      jest
+        .spyOn(reflector, 'getAllAndOverride')
+        .mockReturnValue(['products:read']);
       const ctxProducts = createMockContext({ userId: 'vend-uuid-1' });
-      await expect(permissionsGuard.canActivate(ctxProducts)).resolves.toBe(true);
+      await expect(permissionsGuard.canActivate(ctxProducts)).resolves.toBe(
+        true,
+      );
 
-      jest.spyOn(reflector, 'getAllAndOverride').mockReturnValue(['sales:create']);
+      jest
+        .spyOn(reflector, 'getAllAndOverride')
+        .mockReturnValue(['sales:create']);
       const ctxCheckout = createMockContext({ userId: 'vend-uuid-1' });
-      await expect(permissionsGuard.canActivate(ctxCheckout)).rejects.toThrow(ForbiddenException);
+      await expect(permissionsGuard.canActivate(ctxCheckout)).rejects.toThrow(
+        ForbiddenException,
+      );
 
       jest.spyOn(reflector, 'getAllAndOverride').mockReturnValue(['pos:read']);
       const ctxPosProducts = createMockContext({ userId: 'vend-uuid-1' });
-      await expect(permissionsGuard.canActivate(ctxPosProducts)).rejects.toThrow(ForbiddenException);
+      await expect(
+        permissionsGuard.canActivate(ctxPosProducts),
+      ).rejects.toThrow(ForbiddenException);
     });
 
     it('Perfil 3 (Usuario sin permisos): permite login/perfil y retorna 403 en todo endpoint protegido', async () => {
@@ -85,9 +117,13 @@ describe('Contrato de Permisos y Autorización (BE-EQP02-01)', () => {
       const ctxPublic = createMockContext({ userId: 'noperms-uuid-1' });
       await expect(permissionsGuard.canActivate(ctxPublic)).resolves.toBe(true);
 
-      jest.spyOn(reflector, 'getAllAndOverride').mockReturnValue(['dashboard:read']);
+      jest
+        .spyOn(reflector, 'getAllAndOverride')
+        .mockReturnValue(['dashboard:read']);
       const ctxProtected = createMockContext({ userId: 'noperms-uuid-1' });
-      await expect(permissionsGuard.canActivate(ctxProtected)).rejects.toThrow(ForbiddenException);
+      await expect(permissionsGuard.canActivate(ctxProtected)).rejects.toThrow(
+        ForbiddenException,
+      );
     });
 
     it('Perfil 4 (ADMIN / SUPERADMIN): bypass maestro total aun con lista de permisos vacía', async () => {
@@ -97,7 +133,13 @@ describe('Contrato de Permisos y Autorización (BE-EQP02-01)', () => {
         permissions: [],
       });
 
-      jest.spyOn(reflector, 'getAllAndOverride').mockReturnValue(['pos:checkout', 'inventory:adjust', 'users:assign-roles']);
+      jest
+        .spyOn(reflector, 'getAllAndOverride')
+        .mockReturnValue([
+          'pos:checkout',
+          'inventory:adjust',
+          'users:assign-roles',
+        ]);
       const ctxAdmin = createMockContext({ userId: 'admin-uuid-1' });
       await expect(permissionsGuard.canActivate(ctxAdmin)).resolves.toBe(true);
     });
@@ -106,18 +148,24 @@ describe('Contrato de Permisos y Autorización (BE-EQP02-01)', () => {
   describe('Control de Privilegios Exclusivos en Módulo Equipo (RolesGuard)', () => {
     it('bloquea a usuarios con rol EMPLEADO de gestionar integrantes aunque posean users:read', () => {
       // Condición crítica: users:read visualiza equipo pero no autoriza mutación de privilegios
-      jest.spyOn(reflector, 'getAllAndOverride').mockReturnValue(['ADMIN', 'SUPERADMIN']);
+      jest
+        .spyOn(reflector, 'getAllAndOverride')
+        .mockReturnValue(['ADMIN', 'SUPERADMIN']);
       const ctxEmpleado = createMockContext({
         userId: 'emp-uuid-1',
         roles: ['EMPLEADO'],
         permissions: ['users:read'],
       });
 
-      expect(() => rolesGuard.canActivate(ctxEmpleado)).toThrow(ForbiddenException);
+      expect(() => rolesGuard.canActivate(ctxEmpleado)).toThrow(
+        ForbiddenException,
+      );
     });
 
     it('permite a SUPERADMIN gestionar y reasignar roles en el módulo equipo', () => {
-      jest.spyOn(reflector, 'getAllAndOverride').mockReturnValue(['ADMIN', 'SUPERADMIN']);
+      jest
+        .spyOn(reflector, 'getAllAndOverride')
+        .mockReturnValue(['ADMIN', 'SUPERADMIN']);
       const ctxSuper = createMockContext({
         userId: 'super-uuid-1',
         roles: ['SUPERADMIN'],
@@ -142,27 +190,38 @@ describe('Contrato de Permisos y Autorización (BE-EQP02-01)', () => {
 
       const validateSession = (payload: any, user: typeof userEntity) => {
         if (user.tokenVersion !== payload.tokenVersion) {
-          throw new UnauthorizedException('Acceso no autorizado. La sesión ha sido invalidada.');
+          throw new UnauthorizedException(
+            'Acceso no autorizado. La sesión ha sido invalidada.',
+          );
         }
         return true;
       };
 
-      expect(() => validateSession(jwtPayload, userEntity)).toThrow(UnauthorizedException);
+      expect(() => validateSession(jwtPayload, userEntity)).toThrow(
+        UnauthorizedException,
+      );
     });
   });
 
   describe('Reglas de Bloqueo por Fuerza Bruta y Anti-DoS', () => {
-    const simulateFailedLoginContract = (
-      user: { failedLoginAttempts: number; isBlocked: boolean; lockedUntil: Date | null; roles: string[] },
-    ) => {
-      const isAdmin = user.roles.includes('ADMIN') || user.roles.includes('SUPERADMIN');
+    const simulateFailedLoginContract = (user: {
+      failedLoginAttempts: number;
+      isBlocked: boolean;
+      lockedUntil: Date | null;
+      roles: string[];
+    }) => {
+      const isAdmin =
+        user.roles.includes('ADMIN') || user.roles.includes('SUPERADMIN');
       user.failedLoginAttempts += 1;
 
       // Anti-DoS contractual: administradores exentos de inhabilitación automática por fuerza bruta
       if (!isAdmin && user.failedLoginAttempts >= 3) {
         user.isBlocked = true;
         user.lockedUntil = new Date();
-        throw new HttpException('La cuenta se encuentra bloqueada por múltiples intentos fallidos', HttpStatus.LOCKED);
+        throw new HttpException(
+          'La cuenta se encuentra bloqueada por múltiples intentos fallidos',
+          HttpStatus.LOCKED,
+        );
       }
     };
 
@@ -182,7 +241,9 @@ describe('Contrato de Permisos y Autorización (BE-EQP02-01)', () => {
       expect(regularUser.failedLoginAttempts).toBe(2);
       expect(regularUser.isBlocked).toBe(false);
 
-      expect(() => simulateFailedLoginContract(regularUser)).toThrow(HttpException);
+      expect(() => simulateFailedLoginContract(regularUser)).toThrow(
+        HttpException,
+      );
       expect(regularUser.failedLoginAttempts).toBe(3);
       expect(regularUser.isBlocked).toBe(true);
       expect(regularUser.lockedUntil).toBeInstanceOf(Date);

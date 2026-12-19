@@ -38,7 +38,9 @@ export class AuthorizationService {
     if (Array.isArray(input)) {
       return input
         .map((role) => (typeof role === 'string' ? role : role?.name || ''))
-        .map((name) => (typeof name === 'string' ? name.trim().toUpperCase() : ''))
+        .map((name) =>
+          typeof name === 'string' ? name.trim().toUpperCase() : '',
+        )
         .filter(Boolean);
     }
     if (Array.isArray(input.roles)) {
@@ -51,7 +53,8 @@ export class AuthorizationService {
   }
 
   getRoleHierarchyRank(roleName: string): number {
-    const normalized = typeof roleName === 'string' ? roleName.trim().toUpperCase() : '';
+    const normalized =
+      typeof roleName === 'string' ? roleName.trim().toUpperCase() : '';
     if (!normalized) return 0;
     if (normalized === 'SUPERADMIN') return 3;
     if (normalized === 'ADMIN') return 2;
@@ -75,7 +78,12 @@ export class AuthorizationService {
   }
 
   canManageTeam(actor?: RoleInput): boolean {
-    if (!actor || (typeof actor === 'object' && !Array.isArray(actor) && actor.isActive === false)) {
+    if (
+      !actor ||
+      (typeof actor === 'object' &&
+        !Array.isArray(actor) &&
+        actor.isActive === false)
+    ) {
       return false;
     }
     return this.getMaxRoleRank(actor) >= 2;
@@ -195,8 +203,29 @@ export class AuthorizationService {
     }
 
     const effective = this.getEffectivePermissions(user);
-    // Comparacion exacta de permiso canonico: prohibe startsWith o conversiones ambiguas
     return requiredPermissions.every((perm) =>
+      effective.has(perm.trim().toLowerCase()),
+    );
+  }
+
+  hasAnyPermission(
+    user: SecurityUserContext,
+    requiredPermissions: string[],
+  ): boolean {
+    if (user.isActive === false) {
+      return false;
+    }
+
+    if (!requiredPermissions || requiredPermissions.length === 0) {
+      return true;
+    }
+
+    if (this.isPrivilegedAdmin(user.roles)) {
+      return true;
+    }
+
+    const effective = this.getEffectivePermissions(user);
+    return requiredPermissions.some((perm) =>
       effective.has(perm.trim().toLowerCase()),
     );
   }

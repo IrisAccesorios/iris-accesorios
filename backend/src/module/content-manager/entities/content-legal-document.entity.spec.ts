@@ -18,7 +18,10 @@ describe('ContentLegalDocument Entity and Enums (*.spec.ts)', () => {
     it('debe definir los estados DRAFT y PUBLISHED', () => {
       expect(LegalDocumentStatus.DRAFT).toBe('DRAFT');
       expect(LegalDocumentStatus.PUBLISHED).toBe('PUBLISHED');
-      expect(Object.values(LegalDocumentStatus)).toEqual(['DRAFT', 'PUBLISHED']);
+      expect(Object.values(LegalDocumentStatus)).toEqual([
+        'DRAFT',
+        'PUBLISHED',
+      ]);
     });
   });
 

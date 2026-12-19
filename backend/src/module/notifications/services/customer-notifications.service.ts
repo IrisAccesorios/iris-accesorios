@@ -6,10 +6,11 @@ import {
   Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, IsNull, Repository } from 'typeorm';
 import { randomUUID } from 'crypto';
 import { CustomerNotification } from '../entities/customer-notification.entity';
 import { CustomerFavorite } from '../../customers/entities/customer-favorite.entity';
+import { Customer } from '../../customers/entities/customer.entity';
 import { NotificationType } from '../enums/notification-type.enum';
 import { NotificationTab } from '../enums/notification-tab.enum';
 import {
@@ -72,7 +73,30 @@ export class CustomerNotificationsService {
     @Optional()
     @InjectRepository(CustomerFavorite)
     private readonly favoriteRepo?: Repository<CustomerFavorite>,
+    @Optional()
+    @InjectRepository(Customer)
+    private readonly customerRepo?: Repository<Customer>,
   ) {}
+
+  private async isCustomerEligibleForNotification(
+    customerId: string,
+  ): Promise<boolean> {
+    if (!this.customerRepo || typeof this.customerRepo.findOne !== 'function') {
+      return true;
+    }
+    const customer = await this.customerRepo.findOne({
+      where: { id: customerId, isActive: true, deletedAt: IsNull() },
+      select: ['id', 'isActive', 'deletedAt'],
+      withDeleted: true,
+    });
+    if (!customer || !customer.isActive || customer.deletedAt) {
+      this.logger.debug(
+        `Notificación omitida para cliente inactivo o dado de baja: customerId=${customerId}`,
+      );
+      return false;
+    }
+    return true;
+  }
 
   /**
    * Obtiene la lista paginada de notificaciones para el cliente autenticado,
@@ -270,11 +294,14 @@ export class CustomerNotificationsService {
       );
     }
 
-    // Supresión de notificaciones redundantes si el estado no cambió
     if (params.oldStatus && params.oldStatus === params.newStatus) {
       this.logger.debug(
         `Notificación de orden omitida: el estado no cambió para orderNumber=${params.orderNumber} (${params.newStatus})`,
       );
+      return null;
+    }
+
+    if (!(await this.isCustomerEligibleForNotification(params.customerId))) {
       return null;
     }
 
@@ -310,16 +337,21 @@ export class CustomerNotificationsService {
 
     let saved: CustomerNotification;
     if (params.idempotencyKey) {
-      await this.notificationRepo.createQueryBuilder()
+      await this.notificationRepo
+        .createQueryBuilder()
         .insert()
         .into(CustomerNotification)
         .values(notification)
         .orIgnore()
         .execute();
       const persisted = await this.notificationRepo.findOne({
-        where: { customerId: params.customerId, idempotencyKey: params.idempotencyKey },
+        where: {
+          customerId: params.customerId,
+          idempotencyKey: params.idempotencyKey,
+        },
       });
-      if (!persisted) throw new Error('No se encontró la notificación idempotente');
+      if (!persisted)
+        throw new Error('No se encontró la notificación idempotente');
       saved = persisted;
     } else {
       saved = await this.notificationRepo.save(notification);
@@ -348,6 +380,10 @@ export class CustomerNotificationsService {
       throw new BadRequestException(
         'Datos incompletos para crear notificación de oferta en producto favorito',
       );
+    }
+
+    if (!(await this.isCustomerEligibleForNotification(params.customerId))) {
+      return null;
     }
 
     const idempotencyKey =
@@ -476,9 +512,30 @@ export class CustomerNotificationsService {
       return [];
     }
 
-    const uniqueCustomerIds = Array.from(
+    let uniqueCustomerIds = Array.from(
       new Set(favorites.map((f) => f.customerId)),
     );
+
+    if (
+      uniqueCustomerIds.length > 0 &&
+      this.customerRepo &&
+      typeof this.customerRepo.find === 'function'
+    ) {
+      const activeCustomers = await this.customerRepo.find({
+        where: {
+          id: In(uniqueCustomerIds),
+          isActive: true,
+          deletedAt: IsNull(),
+        },
+        select: ['id', 'isActive', 'deletedAt'],
+      });
+      const activeIds = new Set(
+        (activeCustomers || [])
+          .filter((c) => c.isActive && !c.deletedAt)
+          .map((c) => c.id),
+      );
+      uniqueCustomerIds = uniqueCustomerIds.filter((id) => activeIds.has(id));
+    }
 
     const eventId = params.eventId || randomUUID();
     const createdNotifications: CustomerNotification[] = [];

@@ -30,8 +30,12 @@ describe('ProductsService', () => {
   let dataSourceMock: any;
   let queryRunnerMock: any;
   const neonStorageMock = {
-    upload: jest.fn().mockImplementation(async (_buffer: Buffer, key: string) =>
-      `http://localhost:3000/uploads/${key}`),
+    upload: jest
+      .fn()
+      .mockImplementation(
+        async (_buffer: Buffer, key: string) =>
+          `http://localhost:3000/uploads/${key}`,
+      ),
   };
 
   const mockInventory: Inventory = Object.assign(new Inventory(), {
@@ -225,7 +229,9 @@ describe('ProductsService', () => {
 
       const response = await service.uploadProductImage(mockFile);
       expect(neonStorageMock.upload).toHaveBeenCalledWith(
-        mockFile.buffer, expect.stringMatching(/^products\/.*\.png$/), 'image/png',
+        mockFile.buffer,
+        expect.stringMatching(/^products\/.*\.png$/),
+        'image/png',
       );
 
       expect(response.statusCode).toBe(201);
@@ -364,6 +370,62 @@ describe('ProductsService', () => {
         ),
       );
       expect(queryRunnerMock.rollbackTransaction).toHaveBeenCalled();
+    });
+
+    it('FE-04: incluye código estable INVENTORY_ALREADY_PUBLISHED en prevalidación y en carrera concurrente PostgreSQL 23505 sin exponer SQL crudo', async () => {
+      queryRunnerMock.manager.findOne.mockResolvedValueOnce(mockInventory);
+      managerQueryBuilderMock.getOne.mockResolvedValueOnce({
+        id: 'otro-prod-id',
+      });
+
+      try {
+        await service.create(validDto);
+        fail('Debió lanzar ConflictException');
+      } catch (err: any) {
+        expect(err).toBeInstanceOf(ConflictException);
+        expect(err.getStatus()).toBe(409);
+        expect(err.getResponse()).toEqual({
+          code: 'INVENTORY_ALREADY_PUBLISHED',
+          message:
+            'El inventario seleccionado ya se encuentra asociado a un producto activo',
+        });
+      }
+
+      queryRunnerMock.manager.findOne
+        .mockResolvedValueOnce(mockInventory)
+        .mockResolvedValueOnce(mockInventoryDetail);
+      managerQueryBuilderMock.getOne.mockResolvedValueOnce(null);
+      const pgUniqueRaceError = Object.assign(
+        new Error(
+          'duplicate key value violates unique constraint "UQ_products_inventory_id" INSERT INTO "products"...',
+        ),
+        {
+          code: '23505',
+          constraint: 'UQ_products_inventory_id',
+          detail: 'Key (inventory_id)=(inv-uuid-1) already exists.',
+          query: 'INSERT INTO "products" ("inventory_id") VALUES ($1)',
+        },
+      );
+      queryRunnerMock.manager.save.mockRejectedValueOnce(pgUniqueRaceError);
+
+      try {
+        await service.create(validDto);
+        fail('Debió mapear 23505 a ConflictException 409');
+      } catch (err: any) {
+        expect(err).toBeInstanceOf(ConflictException);
+        expect(err.getStatus()).toBe(409);
+        const body = err.getResponse();
+        expect(body).toEqual({
+          code: 'INVENTORY_ALREADY_PUBLISHED',
+          message:
+            'El inventario seleccionado ya se encuentra asociado a un producto activo',
+        });
+        expect(JSON.stringify(body)).not.toContain('INSERT INTO');
+        expect(JSON.stringify(body)).not.toContain('UQ_products_inventory_id');
+      }
+
+      expect(queryRunnerMock.rollbackTransaction).toHaveBeenCalled();
+      expect(queryRunnerMock.release).toHaveBeenCalled();
     });
 
     it('debe lanzar UnprocessableEntityException si hay descuento sin fecha de fin', async () => {
@@ -590,7 +652,9 @@ describe('ProductsService', () => {
       expect(result.discount).toBe(20);
       expect(result.effectivePrice).toBe(160.0);
       expect(result.variantConfigs).toHaveLength(1);
-      expect(result.variantConfigs[0].inventoryDetailId).toBe('inv-detail-uuid-1');
+      expect(result.variantConfigs[0].inventoryDetailId).toBe(
+        'inv-detail-uuid-1',
+      );
     });
 
     it('debe actualizar descuento y fechas válidas sobre producto sin variantes', async () => {
@@ -636,18 +700,24 @@ describe('ProductsService', () => {
       const futureEnd = new Date(Date.now() + 86400000);
       const futureStart = new Date(Date.now() + 3600000);
 
-      const invalidCases: Array<{ dto: UpdateProductDto; expectedErrorMsg?: string }> = [
+      const invalidCases: Array<{
+        dto: UpdateProductDto;
+        expectedErrorMsg?: string;
+      }> = [
         {
           dto: { discount: -10 },
-          expectedErrorMsg: 'El porcentaje de descuento debe ser un número entre 0 y 100',
+          expectedErrorMsg:
+            'El porcentaje de descuento debe ser un número entre 0 y 100',
         },
         {
           dto: { discount: 150 },
-          expectedErrorMsg: 'El porcentaje de descuento debe ser un número entre 0 y 100',
+          expectedErrorMsg:
+            'El porcentaje de descuento debe ser un número entre 0 y 100',
         },
         {
           dto: { discount: 20, discountEndsAt: 'fecha-no-valida' },
-          expectedErrorMsg: 'La fecha de fin del descuento debe ser una fecha válida mayor a la fecha actual',
+          expectedErrorMsg:
+            'La fecha de fin del descuento debe ser una fecha válida mayor a la fecha actual',
         },
         {
           dto: {
@@ -655,7 +725,8 @@ describe('ProductsService', () => {
             discountStartsAt: futureEnd.toISOString(),
             discountEndsAt: futureStart.toISOString(),
           },
-          expectedErrorMsg: 'La fecha de inicio del descuento debe ser válida y anterior a la fecha de fin',
+          expectedErrorMsg:
+            'La fecha de inicio del descuento debe ser válida y anterior a la fecha de fin',
         },
       ];
 
@@ -685,7 +756,11 @@ describe('ProductsService', () => {
 
       createQueryBuilderMock.getOne
         .mockResolvedValueOnce(activeProduct)
-        .mockRejectedValueOnce(new NotFoundException('Error post-commit simulado al recuperar entidad'));
+        .mockRejectedValueOnce(
+          new NotFoundException(
+            'Error post-commit simulado al recuperar entidad',
+          ),
+        );
 
       const updateDto: UpdateProductDto = {
         discount: 15,
@@ -756,7 +831,9 @@ describe('ProductsService', () => {
         salePrice: 150.0,
       };
 
-      const result = await service.update('prod-uuid-1', updateDto, { id: 'admin-1' });
+      const result = await service.update('prod-uuid-1', updateDto, {
+        id: 'admin-1',
+      });
 
       expect(queryRunnerMock.manager.update).toHaveBeenCalledWith(
         Product,
@@ -799,7 +876,9 @@ describe('ProductsService', () => {
         discount: 30,
       };
 
-      const result = await service.update('prod-uuid-1', updateDto, { id: 'admin-1' });
+      const result = await service.update('prod-uuid-1', updateDto, {
+        id: 'admin-1',
+      });
 
       expect(queryRunnerMock.manager.update).toHaveBeenCalledWith(
         Product,
@@ -841,7 +920,9 @@ describe('ProductsService', () => {
         discount: 0,
       };
 
-      const result = await service.update('prod-uuid-1', updateDto, { id: 'admin-1' });
+      const result = await service.update('prod-uuid-1', updateDto, {
+        id: 'admin-1',
+      });
 
       expect(queryRunnerMock.manager.update).toHaveBeenCalledWith(
         Product,
@@ -888,10 +969,14 @@ describe('ProductsService', () => {
       (service as any).customerNotificationsService = customerNotificationsMock;
 
       const updateDto: UpdateProductDto = { discount: 20 };
-      const result = await service.update('prod-uuid-1', updateDto, { id: 'admin-1' });
+      const result = await service.update('prod-uuid-1', updateDto, {
+        id: 'admin-1',
+      });
 
       expect(queryRunnerMock.commitTransaction).toHaveBeenCalled();
-      expect(customerNotificationsMock.notifyPriceDropForProduct).toHaveBeenCalledWith(
+      expect(
+        customerNotificationsMock.notifyPriceDropForProduct,
+      ).toHaveBeenCalledWith(
         expect.objectContaining({
           productId: 'prod-uuid-1',
           commercialName: 'Audífonos Sony Pro',
@@ -944,7 +1029,9 @@ describe('ProductsService', () => {
 
       await service.update('prod-uuid-1', updateDto, { id: 'admin-1' });
 
-      expect(customerNotificationsMock.notifyPriceDropForProduct).not.toHaveBeenCalled();
+      expect(
+        customerNotificationsMock.notifyPriceDropForProduct,
+      ).not.toHaveBeenCalled();
     });
 
     it('no debe emitir notificación de rebaja si la transacción falla o hace rollback (BE-FIX/ALL-08)', async () => {
@@ -957,7 +1044,9 @@ describe('ProductsService', () => {
       };
 
       createQueryBuilderMock.getOne.mockResolvedValue(activeProduct);
-      queryRunnerMock.manager.update.mockRejectedValue(new Error('Simulated SQL error'));
+      queryRunnerMock.manager.update.mockRejectedValue(
+        new Error('Simulated SQL error'),
+      );
 
       const customerNotificationsMock = {
         notifyPriceDropForProduct: jest.fn().mockResolvedValue([]),
@@ -969,7 +1058,9 @@ describe('ProductsService', () => {
       ).rejects.toThrow('Simulated SQL error');
 
       expect(queryRunnerMock.rollbackTransaction).toHaveBeenCalled();
-      expect(customerNotificationsMock.notifyPriceDropForProduct).not.toHaveBeenCalled();
+      expect(
+        customerNotificationsMock.notifyPriceDropForProduct,
+      ).not.toHaveBeenCalled();
     });
 
     it('no debe emitir notificación si el precio efectivo no disminuyó (BE-FIX/ALL-08)', async () => {
@@ -998,9 +1089,15 @@ describe('ProductsService', () => {
       };
       (service as any).customerNotificationsService = customerNotificationsMock;
 
-      await service.update('prod-uuid-1', { salePrice: 120 }, { id: 'admin-1' });
+      await service.update(
+        'prod-uuid-1',
+        { salePrice: 120 },
+        { id: 'admin-1' },
+      );
 
-      expect(customerNotificationsMock.notifyPriceDropForProduct).not.toHaveBeenCalled();
+      expect(
+        customerNotificationsMock.notifyPriceDropForProduct,
+      ).not.toHaveBeenCalled();
     });
 
     it('no debe emitir notificación si el producto está despublicado (BE-FIX/ALL-08)', async () => {
@@ -1031,7 +1128,9 @@ describe('ProductsService', () => {
 
       await service.update('prod-uuid-1', { discount: 20 }, { id: 'admin-1' });
 
-      expect(customerNotificationsMock.notifyPriceDropForProduct).not.toHaveBeenCalled();
+      expect(
+        customerNotificationsMock.notifyPriceDropForProduct,
+      ).not.toHaveBeenCalled();
     });
   });
 
@@ -1495,7 +1594,10 @@ describe('ProductsService', () => {
           return Promise.resolve([{ color_base: 'Dorado' }]);
         }
         if (sql.includes('TRIM(idt.color_detail)')) {
-          return Promise.resolve([{ color_detail: 'Rojo' }, { color_detail: 'Azul' }]);
+          return Promise.resolve([
+            { color_detail: 'Rojo' },
+            { color_detail: 'Azul' },
+          ]);
         }
         return Promise.resolve([]);
       });
@@ -1516,7 +1618,9 @@ describe('ProductsService', () => {
         { code: 'Oro', label: 'Oro' },
         { code: 'Plata', label: 'Plata' },
       ]);
-      expect(result.groups[1].values).toEqual([{ code: 'Dorado', label: 'Dorado' }]);
+      expect(result.groups[1].values).toEqual([
+        { code: 'Dorado', label: 'Dorado' },
+      ]);
       expect(result.groups[2].values).toEqual([
         { code: 'Rojo', label: 'Rojo' },
         { code: 'Azul', label: 'Azul' },
@@ -1533,10 +1637,7 @@ describe('ProductsService', () => {
           ]);
         }
         if (sql.includes('TRIM(idt.color)')) {
-          return Promise.resolve([
-            { color: '#000000' },
-            { color: '#FFFFFF' },
-          ]);
+          return Promise.resolve([{ color: '#000000' }, { color: '#FFFFFF' }]);
         }
         if (sql.includes('MIN(')) {
           return Promise.resolve([{ min_price: '29.99', max_price: '199.50' }]);
@@ -1595,7 +1696,9 @@ describe('ProductsService', () => {
 
       expect(result.groups).toHaveLength(2);
       expect(result.groups.map((g) => g.key)).toEqual(['brand', 'price']);
-      expect(result.groups[0].values).toEqual([{ code: 'Puma', label: 'Puma' }]);
+      expect(result.groups[0].values).toEqual([
+        { code: 'Puma', label: 'Puma' },
+      ]);
       expect(result.groups[1].minPrice).toBe(15);
       expect(result.groups[1].maxPrice).toBe(45);
     });
@@ -1728,7 +1831,10 @@ describe('ProductsService', () => {
         }),
       );
 
-      createQueryBuilderMock.getManyAndCount.mockResolvedValue([tenProducts, 20]);
+      createQueryBuilderMock.getManyAndCount.mockResolvedValue([
+        tenProducts,
+        20,
+      ]);
 
       const result = await service.findEcommerceProducts({
         page: 2,
@@ -1860,13 +1966,100 @@ describe('ProductsService', () => {
       });
 
       expect(createQueryBuilderMock.andWhere).toHaveBeenCalledWith(
-        expect.stringContaining('UPPER(TRIM(idt.material)) IN (:...vMaterials)'),
+        expect.stringContaining(
+          'UPPER(TRIM(idt.material)) IN (:...vMaterials)',
+        ),
         expect.objectContaining({
           vMaterials: ['ORO', 'PLATA'],
           vColorBase: 'Dorado',
           vColorDetail: 'Azul',
         }),
       );
+    });
+  });
+
+  describe('FE-04: DISCONTINUED y republicación de inventario', () => {
+    it('al descontinuar un producto via updateStatus debe liberar inventoryId = null', async () => {
+      const productWithInv = {
+        ...mockProduct,
+        id: 'prod-disc-1',
+        status: ProductStatus.ACTIVE,
+        inventoryId: 'inv-uuid-1',
+      };
+      createQueryBuilderMock.getOne.mockResolvedValueOnce(productWithInv);
+      createQueryBuilderMock.getOne.mockResolvedValueOnce({
+        ...productWithInv,
+        status: ProductStatus.DISCONTINUED,
+        inventoryId: null,
+        deletedAt: new Date(),
+      });
+      productRepositoryMock.update.mockResolvedValue({ affected: 1 } as any);
+
+      const res = await service.updateStatus('prod-disc-1', {
+        status: ProductStatus.DISCONTINUED,
+      });
+
+      expect(productRepositoryMock.update).toHaveBeenCalledWith(
+        { id: 'prod-disc-1' },
+        expect.objectContaining({
+          status: ProductStatus.DISCONTINUED,
+          inventoryId: null,
+        }),
+      );
+      expect(res.status).toBe(ProductStatus.DISCONTINUED);
+    });
+
+    it('al crear producto con un inventoryId que tenia un producto DISCONTINUED historico, libera inventoryId del descontinuado y permite republicar sin 409', async () => {
+      const invId = 'inv-repub-1';
+      queryRunnerMock.manager.findOne.mockImplementation(
+        async (entity: any) => {
+          if (entity === Inventory) {
+            return { id: invId, status: InventoryStatus.ACTIVE };
+          }
+          if (entity === InventoryDetail) {
+            return { id: 'det-1', inventoryId: invId, minStock: 1 };
+          }
+          return null;
+        },
+      );
+      queryRunnerMock.manager.find = jest
+        .fn()
+        .mockResolvedValue([{ id: 'det-1', inventoryId: invId, minStock: 1 }]);
+      createQueryBuilderMock.getOne.mockResolvedValue(null);
+      queryRunnerMock.manager.create.mockImplementation(
+        (_e: any, data: any) => ({
+          id: 'new-prod-1',
+          ...data,
+        }),
+      );
+      queryRunnerMock.manager.save.mockImplementation(async (e: any) => ({
+        id: 'new-prod-1',
+        ...e,
+      }));
+      jest.spyOn(service as any, 'findOneEntity').mockResolvedValue({
+        ...mockProduct,
+        id: 'new-prod-1',
+        inventoryId: invId,
+      } as any);
+
+      const created = await service.create({
+        commercialName: 'Republicado',
+        description: 'Desc',
+        salePrice: 20,
+        inventoryId: invId,
+      });
+
+      expect(queryRunnerMock.manager.update).toHaveBeenCalledWith(
+        Product,
+        expect.arrayContaining([
+          expect.objectContaining({
+            inventoryId: invId,
+            status: ProductStatus.DISCONTINUED,
+          }),
+        ]),
+        { inventoryId: null },
+      );
+      expect(created.id).toBe('new-prod-1');
     });
   });
 });

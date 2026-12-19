@@ -53,7 +53,8 @@ export class PublicFooterResponseDto {
 
   @ApiProperty({
     description: 'Descripción o texto institucional en el pie de página',
-    example: 'Empresa líder en soluciones digitales para el sector corporativo.',
+    example:
+      'Empresa líder en soluciones digitales para el sector corporativo.',
     nullable: true,
   })
   description!: string | null;
@@ -97,7 +98,9 @@ export class FooterAdminResponseDto extends PublicFooterResponseDto {
   })
   updatedAt!: Date;
 
-  static override fromEntity(entity: ContentFooterConfig): FooterAdminResponseDto {
+  static override fromEntity(
+    entity: ContentFooterConfig,
+  ): FooterAdminResponseDto {
     return {
       id: entity.id,
       singletonKey: entity.singletonKey,

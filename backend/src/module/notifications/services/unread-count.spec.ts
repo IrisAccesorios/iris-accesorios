@@ -9,7 +9,9 @@ import { NotificationEntity } from '../entities/notification.entity';
 
 describe('Unread Count Endpoint & Service Unit Tests', () => {
   let service: NotificationsService;
-  let mockNotificationsRepository: jest.Mocked<Partial<NotificationsRepository>>;
+  let mockNotificationsRepository: jest.Mocked<
+    Partial<NotificationsRepository>
+  >;
 
   const userAId = '550e8400-e29b-41d4-a716-446655440001';
   const userBId = '550e8400-e29b-41d4-a716-446655440002';
@@ -88,13 +90,15 @@ describe('Unread Count Endpoint & Service Unit Tests', () => {
       }),
       findById: jest.fn(async (id: string, userId?: string) => {
         const notif = dbNotifications.find(
-          (n) => n.id === id && (!userId || n.userId === userId) && !n.deletedAt,
+          (n) =>
+            n.id === id && (!userId || n.userId === userId) && !n.deletedAt,
         );
         return (notif as NotificationEntity) || null;
       }),
       markAsRead: jest.fn(async (id: string, userId?: string) => {
         const notif = dbNotifications.find(
-          (n) => n.id === id && (!userId || n.userId === userId) && !n.deletedAt,
+          (n) =>
+            n.id === id && (!userId || n.userId === userId) && !n.deletedAt,
         );
         if (!notif) return null;
         if (!notif.isRead) {
@@ -152,17 +156,20 @@ describe('Unread Count Endpoint & Service Unit Tests', () => {
 
   it('5. Prueba de idempotencia: marking an already-read notification as read again does not alter count', async () => {
     // Initial count for User A is 2
-    let countBefore = (await service.getUnreadCount(userAId)).data.unreadCount;
+    const countBefore = (await service.getUnreadCount(userAId)).data
+      .unreadCount;
     expect(countBefore).toBe(2);
 
     // Mark notif-a1 as read -> unread count drops to 1
     await service.markAsRead('notif-a1', userAId);
-    let countAfterFirstMark = (await service.getUnreadCount(userAId)).data.unreadCount;
+    const countAfterFirstMark = (await service.getUnreadCount(userAId)).data
+      .unreadCount;
     expect(countAfterFirstMark).toBe(1);
 
     // Mark notif-a1 as read SECOND time (idempotent) -> count stays 1
     await service.markAsRead('notif-a1', userAId);
-    let countAfterSecondMark = (await service.getUnreadCount(userAId)).data.unreadCount;
+    const countAfterSecondMark = (await service.getUnreadCount(userAId)).data
+      .unreadCount;
     expect(countAfterSecondMark).toBe(1);
   });
 });

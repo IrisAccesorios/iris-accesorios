@@ -114,7 +114,11 @@ export class SupplierPurchase {
 
   // ── RELACIÓN: usuario creador (para devolver firstName/lastName) ─────────
   @ApiPropertyOptional({ type: () => User })
-  @ManyToOne(() => User, { onDelete: 'RESTRICT', nullable: false, eager: false })
+  @ManyToOne(() => User, {
+    onDelete: 'RESTRICT',
+    nullable: false,
+    eager: false,
+  })
   @JoinColumn({ name: 'created_by' })
   createdByUser!: User | null;
 

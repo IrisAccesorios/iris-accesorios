@@ -51,10 +51,10 @@ describe('ServicePositionNormalizer', () => {
         { id: '2', position: 2 },
       ];
 
-      const result = ServicePositionNormalizer.normalizeForInsert(
-        existing,
-        { id: '3', position: 0 },
-      );
+      const result = ServicePositionNormalizer.normalizeForInsert(existing, {
+        id: '3',
+        position: 0,
+      });
 
       expect(result.normalizedNew.position).toBe(3);
       expect(result.updatedExisting[0].position).toBe(1);
@@ -76,10 +76,21 @@ describe('ServicePositionNormalizer', () => {
       );
 
       expect(result.normalizedNew.position).toBe(2);
-      expect(result.updatedExisting.find((s) => s.id === '1')?.position).toBe(1);
-      expect(result.updatedExisting.find((s) => s.id === '2')?.position).toBe(3);
-      expect(result.updatedExisting.find((s) => s.id === '3')?.position).toBe(4);
-      expect(result.allOrdered.map((s) => s.id)).toEqual(['1', 'nuevo', '2', '3']);
+      expect(result.updatedExisting.find((s) => s.id === '1')?.position).toBe(
+        1,
+      );
+      expect(result.updatedExisting.find((s) => s.id === '2')?.position).toBe(
+        3,
+      );
+      expect(result.updatedExisting.find((s) => s.id === '3')?.position).toBe(
+        4,
+      );
+      expect(result.allOrdered.map((s) => s.id)).toEqual([
+        '1',
+        'nuevo',
+        '2',
+        '3',
+      ]);
     });
 
     it('debe desplazar todos si se inserta en la posición 1', () => {
@@ -95,8 +106,12 @@ describe('ServicePositionNormalizer', () => {
       );
 
       expect(result.normalizedNew.position).toBe(1);
-      expect(result.updatedExisting.find((s) => s.id === '1')?.position).toBe(2);
-      expect(result.updatedExisting.find((s) => s.id === '2')?.position).toBe(3);
+      expect(result.updatedExisting.find((s) => s.id === '1')?.position).toBe(
+        2,
+      );
+      expect(result.updatedExisting.find((s) => s.id === '2')?.position).toBe(
+        3,
+      );
     });
   });
 
@@ -108,7 +123,11 @@ describe('ServicePositionNormalizer', () => {
       ];
 
       expect(() =>
-        ServicePositionNormalizer.normalizeForReorder(existing, 'inexistente', 1),
+        ServicePositionNormalizer.normalizeForReorder(
+          existing,
+          'inexistente',
+          1,
+        ),
       ).toThrow(NotFoundException);
     });
 
@@ -119,7 +138,11 @@ describe('ServicePositionNormalizer', () => {
         { id: '3', position: 3 },
       ];
 
-      const result = ServicePositionNormalizer.normalizeForReorder(existing, '1', 3);
+      const result = ServicePositionNormalizer.normalizeForReorder(
+        existing,
+        '1',
+        3,
+      );
 
       expect(result).toHaveLength(3);
       expect(result.find((s) => s.id === '2')?.position).toBe(1);
@@ -134,7 +157,11 @@ describe('ServicePositionNormalizer', () => {
         { id: '3', position: 3 },
       ];
 
-      const result = ServicePositionNormalizer.normalizeForReorder(existing, '3', 1);
+      const result = ServicePositionNormalizer.normalizeForReorder(
+        existing,
+        '3',
+        1,
+      );
 
       expect(result.find((s) => s.id === '3')?.position).toBe(1);
       expect(result.find((s) => s.id === '1')?.position).toBe(2);

@@ -6,6 +6,7 @@ import type {
   OrdersQuery,
   OrdersResponse,
 } from "@/types/orders/order.types";
+import type { OrderStatus } from "@/types/checkout/checkout.types";
 
 type BackendOrderListItem = Omit<OrderListItem, "total"> & {
   total: number | string;
@@ -16,6 +17,15 @@ type BackendOrdersResponse = {
   data: {
     items: BackendOrderListItem[];
     meta: OrdersPaginationMeta;
+  };
+};
+
+type BackendCancelOrderResponse = {
+  success: boolean;
+  data: {
+    status?: OrderStatus;
+    canCancel?: boolean;
+    financialStatus?: string | null;
   };
 };
 
@@ -75,4 +85,18 @@ export async function getOrders(query: OrdersQuery = {}) {
     })),
     meta: response.data.meta,
   } satisfies OrdersResponse;
+}
+
+export async function cancelCustomerOrder(orderNumber: string, reason?: string) {
+  const trimmedReason = reason?.trim();
+  const body = trimmedReason ? { reason: trimmedReason } : {};
+
+  return apiRequest<BackendCancelOrderResponse, { reason?: string }>(
+    `/customers/me/orders/${encodeURIComponent(orderNumber)}/cancel`,
+    {
+      method: "POST",
+      body,
+      headers: getAuthHeaders(),
+    },
+  );
 }

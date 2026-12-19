@@ -17,7 +17,8 @@ export interface InventoryOutboxRecord {
 export class InventoryEventsPublisherService {
   private readonly logger = new Logger(InventoryEventsPublisherService.name);
   private readonly stockEventSubject = new Subject<InventoryStockEvent>();
-  private readonly availabilityEventSubject = new Subject<InventoryAvailabilityUpdatedEvent>();
+  private readonly availabilityEventSubject =
+    new Subject<InventoryAvailabilityUpdatedEvent>();
   private readonly processedEventIds = new Set<string>();
   private readonly outboxBuffer: InventoryOutboxRecord[] = [];
   private currentVersion = 0;
@@ -36,9 +37,7 @@ export class InventoryEventsPublisherService {
 
   getOutboxHistory(productId?: string): InventoryOutboxRecord[] {
     if (productId) {
-      return this.outboxBuffer.filter(
-        (rec) => rec.aggregateId === productId,
-      );
+      return this.outboxBuffer.filter((rec) => rec.aggregateId === productId);
     }
     return [...this.outboxBuffer];
   }
@@ -72,9 +71,13 @@ export class InventoryEventsPublisherService {
     return true;
   }
 
-  publishAvailabilityUpdated(event: InventoryAvailabilityUpdatedEvent): boolean {
+  publishAvailabilityUpdated(
+    event: InventoryAvailabilityUpdatedEvent,
+  ): boolean {
     if (!event || !event.eventId || !event.inventoryId) {
-      this.logger.warn('Intento de publicar InventoryAvailabilityUpdatedEvent inválido');
+      this.logger.warn(
+        'Intento de publicar InventoryAvailabilityUpdatedEvent inválido',
+      );
       return false;
     }
 

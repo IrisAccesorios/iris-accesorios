@@ -1,4 +1,4 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, OmitType } from '@nestjs/swagger';
 import {
   IsEnum,
   IsUUID,
@@ -9,8 +9,14 @@ import {
   IsString,
   IsEmail,
   IsInt,
+  IsNotEmpty,
+  IsDefined,
   Min,
+  Max,
+  MinLength,
+  MaxLength,
   ArrayNotEmpty,
+  ArrayMaxSize,
   ValidateIf,
 } from 'class-validator';
 import { Type } from 'class-transformer';
@@ -18,6 +24,10 @@ import { CheckoutSource } from '../enums/checkout-source.enum';
 import { DeliveryType } from '../enums/delivery-type.enum';
 import { PaymentMethod } from '../../payments/enums/payment-method.enum';
 import { LegalAcceptanceItemDto } from '../../legal/dto/legal-acceptance.dto';
+import {
+  MAX_CHECKOUT_ITEM_QUANTITY,
+  MAX_CHECKOUT_ITEMS_COUNT,
+} from '../utils/checkout-payload-guard.util';
 
 export class CheckoutItemDto {
   @ApiProperty({
@@ -28,11 +38,16 @@ export class CheckoutItemDto {
   variantId!: string;
 
   @ApiProperty({
-    description: 'La cantidad a comprar (mínimo 1)',
+    description: `La cantidad a comprar (entero entre 1 y ${MAX_CHECKOUT_ITEM_QUANTITY})`,
     example: 2,
+    minimum: 1,
+    maximum: MAX_CHECKOUT_ITEM_QUANTITY,
   })
-  @IsInt()
+  @IsInt({ message: 'La cantidad debe ser un número entero' })
   @Min(1, { message: 'La cantidad debe ser al menos 1' })
+  @Max(MAX_CHECKOUT_ITEM_QUANTITY, {
+    message: `La cantidad máxima por ítem es ${MAX_CHECKOUT_ITEM_QUANTITY}`,
+  })
   quantity!: number;
 
   @ApiProperty({
@@ -52,6 +67,13 @@ export class CheckoutContactDto {
     example: 'Juan Pérez',
   })
   @IsString()
+  @IsNotEmpty({ message: 'El nombre completo es obligatorio' })
+  @MinLength(2, {
+    message: 'El nombre completo debe tener al menos 2 caracteres',
+  })
+  @MaxLength(150, {
+    message: 'El nombre completo no puede exceder 150 caracteres',
+  })
   fullName!: string;
 
   @ApiProperty({
@@ -62,6 +84,9 @@ export class CheckoutContactDto {
     {},
     { message: 'El correo electrónico debe ser una dirección válida' },
   )
+  @MaxLength(150, {
+    message: 'El correo electrónico no puede exceder 150 caracteres',
+  })
   email!: string;
 
   @ApiProperty({
@@ -70,6 +95,8 @@ export class CheckoutContactDto {
     example: '+50371234567',
   })
   @IsString()
+  @IsNotEmpty({ message: 'El teléfono de contacto es obligatorio' })
+  @MaxLength(25, { message: 'El teléfono de contacto no es válido' })
   phone!: string;
 
   @ApiProperty({
@@ -79,6 +106,7 @@ export class CheckoutContactDto {
   })
   @IsOptional()
   @IsString()
+  @MaxLength(20, { message: 'El DUI no puede exceder 20 caracteres' })
   dui?: string;
 }
 
@@ -97,8 +125,10 @@ export class CheckoutDeliveryDto {
     required: false,
   })
   @ValidateIf((o) => o.deliveryType === DeliveryType.HOME_DELIVERY)
-  @IsOptional()
   @IsString()
+  @IsNotEmpty({
+    message: 'El departamento es obligatorio para entrega a domicilio',
+  })
   departmentId?: string;
 
   @ApiProperty({
@@ -107,8 +137,10 @@ export class CheckoutDeliveryDto {
     required: false,
   })
   @ValidateIf((o) => o.deliveryType === DeliveryType.HOME_DELIVERY)
-  @IsOptional()
   @IsString()
+  @IsNotEmpty({
+    message: 'El distrito es obligatorio para entrega a domicilio',
+  })
   districtId?: string;
 
   @ApiProperty({
@@ -117,8 +149,8 @@ export class CheckoutDeliveryDto {
     required: false,
   })
   @ValidateIf((o) => o.deliveryType === DeliveryType.HOME_DELIVERY)
-  @IsOptional()
   @IsString()
+  @IsNotEmpty({ message: 'La ciudad es obligatoria para entrega a domicilio' })
   city?: string;
 
   @ApiProperty({
@@ -127,8 +159,10 @@ export class CheckoutDeliveryDto {
     required: false,
   })
   @ValidateIf((o) => o.deliveryType === DeliveryType.HOME_DELIVERY)
-  @IsOptional()
   @IsString()
+  @IsNotEmpty({
+    message: 'La dirección exacta es obligatoria para entrega a domicilio',
+  })
   addressLine?: string;
 
   @ApiProperty({
@@ -137,7 +171,7 @@ export class CheckoutDeliveryDto {
     required: false,
   })
   @ValidateIf((o) => o.deliveryType === DeliveryType.STORE_PICKUP)
-  @IsOptional()
+  @IsNotEmpty({ message: 'branchId es obligatorio para retiro en tienda' })
   @IsUUID()
   branchId?: string;
 
@@ -207,6 +241,9 @@ export class CheckoutDto {
   @ArrayNotEmpty({
     message: 'Los ítems son obligatorios cuando source es BUY_NOW',
   })
+  @ArrayMaxSize(MAX_CHECKOUT_ITEMS_COUNT, {
+    message: `No se permiten más de ${MAX_CHECKOUT_ITEMS_COUNT} ítems por orden`,
+  })
   @ValidateNested({ each: true })
   @Type(() => CheckoutItemDto)
   items?: CheckoutItemDto[];
@@ -215,6 +252,7 @@ export class CheckoutDto {
     type: CheckoutContactDto,
     description: 'Información de contacto del comprador',
   })
+  @IsDefined({ message: 'La información de contacto es obligatoria' })
   @ValidateNested()
   @Type(() => CheckoutContactDto)
   contact!: CheckoutContactDto;
@@ -223,29 +261,21 @@ export class CheckoutDto {
     type: CheckoutDeliveryDto,
     description: 'Datos de envío o entrega',
   })
+  @IsDefined({ message: 'Los datos de entrega son obligatorios' })
   @ValidateNested()
   @Type(() => CheckoutDeliveryDto)
   delivery!: CheckoutDeliveryDto;
 
   @ApiProperty({
     enum: PaymentMethod,
-    description: 'Método de pago de la orden',
-    example: PaymentMethod.CARD,
-  })
-  @IsEnum(PaymentMethod)
-  paymentMethod!: PaymentMethod;
-
-  @ApiProperty({
-    type: CheckoutCardDto,
     description:
-      'Datos seguros de tarjeta (obligatorio si paymentMethod es CARD)',
-    required: false,
+      'Método de pago de la orden (WOMPI o PAY_AT_STORE en STORE_PICKUP; CARD está deshabilitado y no se aceptan datos de tarjeta)',
+    example: PaymentMethod.WOMPI,
   })
-  @ValidateIf((o) => o.paymentMethod === PaymentMethod.CARD)
-  @IsOptional()
-  @ValidateNested()
-  @Type(() => CheckoutCardDto)
-  card?: CheckoutCardDto;
+  @IsEnum(PaymentMethod, {
+    message: 'Método de pago inválido para checkout Ecommerce',
+  })
+  paymentMethod!: PaymentMethod;
 
   @ApiProperty({
     description:
@@ -268,4 +298,18 @@ export class CheckoutDto {
   @ValidateNested({ each: true })
   @Type(() => LegalAcceptanceItemDto)
   legalAcceptances?: LegalAcceptanceItemDto[];
+}
+
+export class CheckoutPreviewDto extends OmitType(CheckoutDto, [
+  'paymentMethod',
+] as const) {
+  @ApiPropertyOptional({
+    enum: PaymentMethod,
+    description:
+      'Método de pago opcional a validar en la previsualización (WOMPI o PAY_AT_STORE según modalidad; CARD está deshabilitado)',
+    example: PaymentMethod.WOMPI,
+  })
+  @IsOptional()
+  @IsEnum(PaymentMethod)
+  paymentMethod?: PaymentMethod;
 }

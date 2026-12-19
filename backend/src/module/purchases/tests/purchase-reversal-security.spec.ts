@@ -11,9 +11,7 @@ import { PurchasesService } from '../purchases.service';
 import { SupplierPurchase } from '../entities/supplier-purchase.entity';
 import { SupplierPurchaseItem } from '../entities/supplier-purchase-item.entity';
 import { PurchaseStatus } from '../enums/purchase-status.enum';
-import {
-  PurchaseReversalConflictException,
-} from '../exceptions/purchase-reversal-conflict.exception';
+import { PurchaseReversalConflictException } from '../exceptions/purchase-reversal-conflict.exception';
 
 describe('PurchasesService - Reversión de Compras (BE-FIX-INV-13)', () => {
   let service: PurchasesService;
@@ -118,7 +116,9 @@ describe('PurchasesService - Reversión de Compras (BE-FIX-INV-13)', () => {
         return [];
       });
 
-      await expect(service.softDelete('purchase-intact', 'user-1')).resolves.not.toThrow();
+      await expect(
+        service.softDelete('purchase-intact', 'user-1'),
+      ).resolves.not.toThrow();
       expect(mockQR.commitTransaction).toHaveBeenCalled();
     });
 
@@ -167,9 +167,9 @@ describe('PurchasesService - Reversión de Compras (BE-FIX-INV-13)', () => {
         return [];
       });
 
-      await expect(service.softDelete('purchase-sold', 'user-1')).rejects.toThrow(
-        PurchaseReversalConflictException,
-      );
+      await expect(
+        service.softDelete('purchase-sold', 'user-1'),
+      ).rejects.toThrow(PurchaseReversalConflictException);
 
       try {
         await service.softDelete('purchase-sold', 'user-1');
@@ -252,9 +252,9 @@ describe('PurchasesService - Reversión de Compras (BE-FIX-INV-13)', () => {
     it('debe lanzar NotFoundException si la compra no existe', async () => {
       mockPurchaseRepo.findOne.mockResolvedValue(null);
 
-      await expect(service.softDelete('purchase-missing', 'user-1')).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(
+        service.softDelete('purchase-missing', 'user-1'),
+      ).rejects.toThrow(NotFoundException);
     });
 
     it('debe ser idempotente si la compra ya fue anulada previamente', async () => {
@@ -267,7 +267,9 @@ describe('PurchasesService - Reversión de Compras (BE-FIX-INV-13)', () => {
 
       mockPurchaseRepo.findOne.mockResolvedValue(mockAlreadyReversed);
 
-      await expect(service.softDelete('purchase-already-done', 'user-1')).resolves.not.toThrow();
+      await expect(
+        service.softDelete('purchase-already-done', 'user-1'),
+      ).resolves.not.toThrow();
       expect(mockQR.connect).not.toHaveBeenCalled();
     });
 
@@ -337,4 +339,3 @@ describe('PurchasesService - Reversión de Compras (BE-FIX-INV-13)', () => {
     });
   });
 });
-

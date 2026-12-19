@@ -192,6 +192,93 @@ describe('InventoryService', () => {
         InternalServerErrorException,
       );
     });
+
+    it('FE-04: devuelve isPublished, canPublish y catalogProductId sin consultas N+1', async () => {
+      productRepo.find = jest.fn();
+      inventoryRepository.findAllPaginated!.mockResolvedValue([
+        [
+          {
+            ...mockInventory,
+            id: 'inv-available',
+            status: InventoryStatus.ACTIVE,
+            totalStock: 25,
+            catalogProductId: null,
+          },
+          {
+            ...mockInventory,
+            id: 'inv-published',
+            status: InventoryStatus.ACTIVE,
+            totalStock: 25,
+            catalogProductId: 'prod-cat-99',
+          },
+          {
+            ...mockInventory,
+            id: 'inv-no-stock',
+            status: InventoryStatus.OUT_OF_STOCK,
+            totalStock: 0,
+            catalogProductId: null,
+          },
+        ],
+        3,
+      ]);
+
+      const result = await service.findAll({ search: 'Nike' });
+
+      expect(productRepo.find).not.toHaveBeenCalled();
+      expect(result.data[0]).toEqual(
+        expect.objectContaining({
+          id: 'inv-available',
+          isPublished: false,
+          canPublish: true,
+          catalogProductId: null,
+        }),
+      );
+      expect(result.data[1]).toEqual(
+        expect.objectContaining({
+          id: 'inv-published',
+          isPublished: true,
+          canPublish: false,
+          catalogProductId: 'prod-cat-99',
+        }),
+      );
+      expect(result.data[2]).toEqual(
+        expect.objectContaining({
+          id: 'inv-no-stock',
+          isPublished: false,
+          canPublish: false,
+          catalogProductId: null,
+        }),
+      );
+    });
+
+    it('FE-04: inventario vinculado solo a producto DISCONTINUED con stock debe reportar canPublish: true e isPublished: false', async () => {
+      inventoryRepository.findAllPaginated!.mockResolvedValue([
+        [
+          {
+            ...mockInventory,
+            id: 'inv-discontinued-only',
+            status: InventoryStatus.ACTIVE,
+            totalStock: 10,
+            product: {
+              id: 'prod-disc-old',
+              status: 'DISCONTINUED',
+              deletedAt: null,
+            } as any,
+          },
+        ],
+        1,
+      ]);
+
+      const result = await service.findAll({ page: 1, limit: 20 });
+      expect(result.data[0]).toEqual(
+        expect.objectContaining({
+          id: 'inv-discontinued-only',
+          isPublished: false,
+          canPublish: true,
+          catalogProductId: null,
+        }),
+      );
+    });
   });
 
   describe('findOne', () => {
@@ -1069,7 +1156,9 @@ describe('InventoryService', () => {
         id: 'inv-iris-1',
         productName: 'Anillo Iris',
       });
-      inventoryDetailRepository.findByInventoryId.mockResolvedValue([irisDetail]);
+      inventoryDetailRepository.findByInventoryId.mockResolvedValue([
+        irisDetail,
+      ]);
 
       const details = await service.findDetails('inv-iris-1');
       expect(details).toHaveLength(1);

@@ -11,6 +11,7 @@ import type {
   InventoryProductView,
   ProductFormMode,
 } from "@/features/productos/types/product-form.types";
+import { getInventoryPublicationLabel, isInventoryPublicationBlocked } from "@/features/productos/utils/inventory-publication";
 
 interface ProductInventoryPanelProps {
   mode: ProductFormMode;
@@ -58,6 +59,8 @@ export function ProductInventoryPanel({
   const isOutOfStock =
     inventory?.inventoryStatus ===
     "OUT_OF_STOCK";
+  const isPublicationBlocked = inventory ? isInventoryPublicationBlocked(inventory) : false;
+  const publicationLabel = inventory ? getInventoryPublicationLabel(inventory) : null;
 
   const getInventoryStatusLabel = (
     status:
@@ -269,6 +272,12 @@ export function ProductInventoryPanel({
               className="mt-3 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600"
             >
               Este inventario no tiene stock disponible y no puede vincularse al producto.
+            </div>
+          )}
+
+          {isPublicationBlocked && (
+            <div role="alert" className="mt-3 rounded-md border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
+              {publicationLabel ?? "Este inventario no está disponible para publicar."}
             </div>
           )}
 

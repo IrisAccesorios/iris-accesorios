@@ -1,7 +1,4 @@
-import {
-  Injectable,
-  InternalServerErrorException,
-} from '@nestjs/common';
+import { Injectable, InternalServerErrorException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource, QueryRunner } from 'typeorm';
 import type { IsolationLevel } from 'typeorm/driver/types/IsolationLevel';
@@ -25,7 +22,9 @@ export class ContentAboutUsRepository {
   async findPageWithBlocks(
     queryRunner?: QueryRunner,
   ): Promise<ContentAboutUsPage> {
-    const manager = queryRunner ? queryRunner.manager : this.pageRepository.manager;
+    const manager = queryRunner
+      ? queryRunner.manager
+      : this.pageRepository.manager;
 
     const page = await manager.findOne(ContentAboutUsPage, {
       where: { singletonKey: 1 },
@@ -120,7 +119,9 @@ export class ContentAboutUsRepository {
     page: ContentAboutUsPage,
     queryRunner?: QueryRunner,
   ): Promise<ContentAboutUsPage> {
-    const manager = queryRunner ? queryRunner.manager : this.pageRepository.manager;
+    const manager = queryRunner
+      ? queryRunner.manager
+      : this.pageRepository.manager;
     return manager.save(ContentAboutUsPage, page);
   }
 

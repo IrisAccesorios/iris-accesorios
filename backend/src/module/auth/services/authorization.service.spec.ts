@@ -43,10 +43,10 @@ describe('AuthorizationService (BE-EQP02-06)', () => {
     });
 
     it('resuelve estrictamente los permisos atómicos de los módulos asignados', () => {
-      const perms = service.resolvePermissions(['EMPLEADO'], [
-        'dashboard',
-        'suppliers',
-      ]);
+      const perms = service.resolvePermissions(
+        ['EMPLEADO'],
+        ['dashboard', 'suppliers'],
+      );
 
       expect(perms.has('dashboard:read')).toBe(true);
       expect(perms.has('suppliers:read')).toBe(true);
@@ -142,7 +142,9 @@ describe('AuthorizationService (BE-EQP02-06)', () => {
       expect(service.canManageTeam(employeeWithTeam)).toBe(false);
       expect(service.canManageTeam(inactiveAdmin)).toBe(false);
 
-      expect(service.canMutateTarget(superadminActor, ['SUPERADMIN'])).toBe(true);
+      expect(service.canMutateTarget(superadminActor, ['SUPERADMIN'])).toBe(
+        true,
+      );
       expect(service.canMutateTarget(superadminActor, ['ADMIN'])).toBe(true);
       expect(service.canMutateTarget(superadminActor, ['EMPLEADO'])).toBe(true);
 
@@ -152,13 +154,63 @@ describe('AuthorizationService (BE-EQP02-06)', () => {
 
       expect(service.canAssignRoles(adminActor, ['SUPERADMIN'])).toBe(false);
       expect(service.canAssignRoles(adminActor, ['ADMIN'])).toBe(true);
-      expect(service.canAssignRoles(superadminActor, ['SUPERADMIN'])).toBe(true);
-      expect(service.canAssignRoles(employeeWithTeam, ['EMPLEADO'])).toBe(false);
+      expect(service.canAssignRoles(superadminActor, ['SUPERADMIN'])).toBe(
+        true,
+      );
+      expect(service.canAssignRoles(employeeWithTeam, ['EMPLEADO'])).toBe(
+        false,
+      );
 
       expect(
         service.hasAllPermissions(
-          { userId: 'u-inactive', roles: ['EMPLEADO'], modulePermissions: ['team'], isActive: false },
+          {
+            userId: 'u-inactive',
+            roles: ['EMPLEADO'],
+            modulePermissions: ['team'],
+            isActive: false,
+          },
           ['roles:read'],
+        ),
+      ).toBe(false);
+    });
+  });
+
+  describe('FE-03: Módulo Compras permite lectura de proveedores sin escritura', () => {
+    it('otorga suppliers:read y providers:read a purchases, manteniendo bloqueados suppliers:create/update/delete', () => {
+      const purchasesUser = {
+        userId: 'u-purchases',
+        roles: ['EMPLEADO'],
+        modulePermissions: [ModuleCode.PURCHASES],
+        isActive: true,
+        tokenVersion: 1,
+      };
+      const perms = service.getEffectivePermissions(purchasesUser);
+
+      expect(perms.has('purchases:read')).toBe(true);
+      expect(perms.has('suppliers:read')).toBe(true);
+      expect(perms.has('providers:read')).toBe(true);
+      expect(perms.has('suppliers:create')).toBe(false);
+      expect(perms.has('suppliers:update')).toBe(false);
+      expect(perms.has('suppliers:delete')).toBe(false);
+
+      expect(
+        service.hasAnyPermission(purchasesUser, [
+          'suppliers:read',
+          'purchases:read',
+        ]),
+      ).toBe(true);
+      expect(
+        service.hasAllPermissions(purchasesUser, ['suppliers:create']),
+      ).toBe(false);
+      expect(
+        service.hasAnyPermission(
+          {
+            userId: 'u-other',
+            roles: ['EMPLEADO'],
+            modulePermissions: ['pos'],
+            isActive: true,
+          },
+          ['suppliers:read', 'providers:read', 'purchases:read'],
         ),
       ).toBe(false);
     });

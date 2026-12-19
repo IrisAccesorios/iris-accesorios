@@ -3,6 +3,7 @@ import { Repository, DataSource } from 'typeorm';
 import { Inventory } from '../entities/inventory.entity';
 import { InventoryQueryDto } from '../dto/inventory-query.dto';
 import { InventoryDetail } from '../entities/inventory-detail.entity';
+import { Product } from '../../products/entities/product.entity';
 
 @Injectable()
 export class InventoryRepository extends Repository<Inventory> {
@@ -15,10 +16,16 @@ export class InventoryRepository extends Repository<Inventory> {
   ): Promise<[Inventory[], number]> {
     const qb = this.createQueryBuilder('inventory');
 
-    // RN-I-009: Cargar relaciones e incorporar SupplierPurchase para control de compras eliminadas
     qb.leftJoinAndSelect('inventory.category', 'category')
       .leftJoinAndSelect('inventory.supplier', 'supplier')
-      .leftJoin('inventory.purchase', 'purchase');
+      .leftJoin('inventory.purchase', 'purchase')
+      .leftJoin(
+        Product,
+        'catalogProduct',
+        "catalogProduct.inventoryId = inventory.id AND catalogProduct.deletedAt IS NULL AND catalogProduct.status != 'DISCONTINUED'",
+      );
+
+    qb.addSelect('catalogProduct.id', 'catalogProductId');
 
     // RN-I-006: Subconsulta para calcular totalStock dinámicamente mediante SUM(details.stock)
     qb.addSelect((subQuery) => {
@@ -110,12 +117,22 @@ export class InventoryRepository extends Repository<Inventory> {
         rawItem?.totalVariants ?? rawItem?.totalvariants ?? 0;
       const totalInventoryCostVal =
         rawItem?.totalInventoryCost ?? rawItem?.totalinventorycost ?? 0;
+      const rawCatalogProductId =
+        rawItem?.catalogProductId ??
+        rawItem?.catalogproductid ??
+        rawItem?.catalogProduct_id ??
+        null;
 
       entity.totalStock = Number(totalStockVal);
       entity.totalVariants = Number(totalVariantsVal);
       entity.totalInventoryCost = Number(
         parseFloat(String(totalInventoryCostVal)).toFixed(2),
       );
+      entity.catalogProductId =
+        typeof rawCatalogProductId === 'string' &&
+        rawCatalogProductId.length > 0
+          ? rawCatalogProductId
+          : null;
       return entity;
     });
 

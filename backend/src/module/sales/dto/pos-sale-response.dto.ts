@@ -26,16 +26,25 @@ export class PosSaleDetailResponseDto {
   @ApiPropertyOptional()
   sku!: string | null;
 
-  @ApiProperty({ example: 25.0, description: 'Precio unitario congelado (IVA incluido)' })
+  @ApiProperty({
+    example: 25.0,
+    description: 'Precio unitario congelado (IVA incluido)',
+  })
   unitPrice!: number;
 
   @ApiProperty({ example: 2 })
   quantity!: number;
 
-  @ApiProperty({ example: 50.0, description: 'Subtotal original previo al descuento' })
+  @ApiProperty({
+    example: 50.0,
+    description: 'Subtotal original previo al descuento',
+  })
   originalSubtotal!: number;
 
-  @ApiProperty({ example: 5.0, description: 'Monto de descuento asignado a la línea' })
+  @ApiProperty({
+    example: 5.0,
+    description: 'Monto de descuento asignado a la línea',
+  })
   discountAmount!: number;
 
   @ApiProperty({ example: 45.0, description: 'Subtotal final con descuento' })
@@ -47,7 +56,10 @@ export class PosSaleDetailResponseDto {
   @ApiProperty({ example: 39.82, description: 'Base imponible de la línea' })
   taxableBase!: number;
 
-  @ApiProperty({ example: 5.18, description: 'IVA 13/113 incluido en la línea' })
+  @ApiProperty({
+    example: 5.18,
+    description: 'IVA 13/113 incluido en la línea',
+  })
   taxIncluded!: number;
 
   @ApiPropertyOptional()
@@ -70,10 +82,16 @@ export class PosSaleResponseDto {
   @ApiPropertyOptional()
   customerId!: string | null;
 
-  @ApiProperty({ type: PosOrderSummaryDto, description: 'Resumen financiero y tributario del ticket' })
+  @ApiProperty({
+    type: PosOrderSummaryDto,
+    description: 'Resumen financiero y tributario del ticket',
+  })
   summary!: PosOrderSummaryDto;
 
-  @ApiProperty({ example: 100.0, description: 'Subtotal acumulado antes de descuentos' })
+  @ApiProperty({
+    example: 100.0,
+    description: 'Subtotal acumulado antes de descuentos',
+  })
   subtotalAmount!: number;
 
   @ApiProperty({ example: 10.0, description: 'Porcentaje de descuento global' })
@@ -85,10 +103,16 @@ export class PosSaleResponseDto {
   @ApiProperty({ example: 79.65, description: 'Base imponible total' })
   taxableBase!: number;
 
-  @ApiProperty({ example: 10.35, description: 'IVA 13% incluido total (fórmula 13/113)' })
+  @ApiProperty({
+    example: 10.35,
+    description: 'IVA 13% incluido total (fórmula 13/113)',
+  })
   taxIncluded!: number;
 
-  @ApiProperty({ example: 90.0, description: 'Monto total final consolidado de la venta' })
+  @ApiProperty({
+    example: 90.0,
+    description: 'Monto total final consolidado de la venta',
+  })
   totalAmount!: number;
 
   @ApiProperty({ example: 'COMPLETED' })
@@ -136,7 +160,9 @@ export class PosSaleResponseDto {
       sku: d.sku ?? null,
       unitPrice: Number(d.unitPrice),
       quantity: d.quantity,
-      originalSubtotal: Number(d.originalSubtotal ?? (Number(d.unitPrice) * d.quantity)),
+      originalSubtotal: Number(
+        d.originalSubtotal ?? Number(d.unitPrice) * d.quantity,
+      ),
       discountAmount: Number(d.discountAmount ?? 0),
       subtotal: Number(d.subtotal),
       taxClassification: d.taxClassification ?? TaxClassification.TAXABLE,

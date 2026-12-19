@@ -19,7 +19,7 @@ export class LoginDto {
     );
   }
 
-  set username(val: string) { 
+  set username(val: string) {
     this._username = typeof val === 'string' ? val.trim() : val;
   }
 

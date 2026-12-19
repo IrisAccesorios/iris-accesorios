@@ -883,11 +883,10 @@ export class PublicProductDetailResponseDto {
           Number(entity.inventory?.stock ?? 0));
 
     dto.stockTotal = invStock;
-    dto.availability =
-      InventoryAvailabilityService.calculateAvailabilityStatus(
-        invStock,
-        invMinStock,
-      );
+    dto.availability = InventoryAvailabilityService.calculateAvailabilityStatus(
+      invStock,
+      invMinStock,
+    );
 
     return dto;
   }

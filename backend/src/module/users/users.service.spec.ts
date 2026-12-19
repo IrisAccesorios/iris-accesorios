@@ -168,7 +168,9 @@ describe('UsersService', () => {
     mockQueryRunner.commitTransaction.mockResolvedValue(undefined);
     mockQueryRunner.rollbackTransaction.mockResolvedValue(undefined);
     mockQueryRunner.release.mockResolvedValue(undefined);
-    mockQueryRunner.manager.save.mockImplementation(async (_cls: any, entity: any) => entity);
+    mockQueryRunner.manager.save.mockImplementation(
+      async (_cls: any, entity: any) => entity,
+    );
     mockQueryRunner.manager.update.mockResolvedValue({ affected: 1 });
   });
 
@@ -587,9 +589,9 @@ describe('UsersService', () => {
           withDeleted: false,
         });
         expect(result.temporaryPassword).toHaveLength(16);
-        expect(
-          PASSWORD_COMPLEXITY_REGEX.test(result.temporaryPassword),
-        ).toBe(true);
+        expect(PASSWORD_COMPLEXITY_REGEX.test(result.temporaryPassword)).toBe(
+          true,
+        );
         expect(
           await bcrypt.compare('OldPassword#2025', mockUser.passwordHash),
         ).toBe(false);
@@ -725,12 +727,12 @@ describe('UsersService', () => {
 
     it('concurrencia y rollback: resets concurrentes adquieren lock pesimista y fallo al invalidar tokens revierte y libera QueryRunner', async () => {
       mockQueryRunner.manager.findOne.mockResolvedValue(null);
-      await expect(service.generateTemporaryPassword('missing-id')).rejects.toThrow(
-        NotFoundException,
-      );
-      await expect(service.unlockAndResetPassword('missing-id')).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(
+        service.generateTemporaryPassword('missing-id'),
+      ).rejects.toThrow(NotFoundException);
+      await expect(
+        service.unlockAndResetPassword('missing-id'),
+      ).rejects.toThrow(NotFoundException);
 
       const userState = {
         id: 'concurrent-id',
@@ -807,7 +809,9 @@ describe('UsersService', () => {
       it('alta genera contraseña temporal válida, almacena solo hash bcrypt y la retorna en respuesta sin enviar correo', async () => {
         let savedUserEntity: any = null;
         mockUserRepository.findOne.mockResolvedValue(null);
-        mockRoleRepository.findBy.mockResolvedValue([{ id: 'role-emp-id', name: 'EMPLEADO' }]);
+        mockRoleRepository.findBy.mockResolvedValue([
+          { id: 'role-emp-id', name: 'EMPLEADO' },
+        ]);
         mockUserRepository.save.mockImplementationOnce((user) => {
           savedUserEntity = { id: 'colab-1', ...user };
           return Promise.resolve(savedUserEntity);
@@ -823,7 +827,9 @@ describe('UsersService', () => {
 
         expect(result.temporaryPassword).toBeDefined();
         expect(result.temporaryPassword).toHaveLength(16);
-        expect(PASSWORD_COMPLEXITY_REGEX.test(result.temporaryPassword)).toBe(true);
+        expect(PASSWORD_COMPLEXITY_REGEX.test(result.temporaryPassword)).toBe(
+          true,
+        );
 
         expect(savedUserEntity.passwordHash).toBeDefined();
         expect(savedUserEntity.passwordHash).not.toBe(result.temporaryPassword);
@@ -844,7 +850,9 @@ describe('UsersService', () => {
       it('primer login con credencial temporal es exitoso, rechaza credencial incorrecta y guard bloquea rutas operativas hasta cambiar contraseña', async () => {
         let createdUser: any = null;
         mockUserRepository.findOne.mockResolvedValue(null);
-        mockRoleRepository.findBy.mockResolvedValue([{ id: 'role-cajero', name: 'CAJERO' }]);
+        mockRoleRepository.findBy.mockResolvedValue([
+          { id: 'role-cajero', name: 'CAJERO' },
+        ]);
         mockUserRepository.save.mockImplementationOnce((u) => {
           createdUser = { id: 'cajero-uuid', ...u };
           return Promise.resolve(createdUser);
@@ -859,10 +867,16 @@ describe('UsersService', () => {
         });
 
         // Simular validación de login
-        const correctLogin = await bcrypt.compare(tempPassword, createdUser.passwordHash);
+        const correctLogin = await bcrypt.compare(
+          tempPassword,
+          createdUser.passwordHash,
+        );
         expect(correctLogin).toBe(true);
 
-        const wrongLogin = await bcrypt.compare('WrongPassword123!', createdUser.passwordHash);
+        const wrongLogin = await bcrypt.compare(
+          'WrongPassword123!',
+          createdUser.passwordHash,
+        );
         expect(wrongLogin).toBe(false);
 
         // Validar MustChangePasswordGuard
@@ -872,12 +886,18 @@ describe('UsersService', () => {
         const mockContextOperational = {
           switchToHttp: () => ({
             getRequest: () => ({
-              user: { id: createdUser.id, mustChangePassword: true, roles: [{ name: 'CAJERO' }] },
+              user: {
+                id: createdUser.id,
+                mustChangePassword: true,
+                roles: [{ name: 'CAJERO' }],
+              },
               url: '/users/profile',
             }),
           }),
         } as any;
-        expect(() => guard.canActivate(mockContextOperational)).toThrow(ForbiddenException);
+        expect(() => guard.canActivate(mockContextOperational)).toThrow(
+          ForbiddenException,
+        );
 
         // 2. Intento de acceder a /auth/change-password con mustChangePassword = true -> debe permitir
         const mockContextChangePass = {
@@ -906,7 +926,11 @@ describe('UsersService', () => {
         const mockContextAfterChange = {
           switchToHttp: () => ({
             getRequest: () => ({
-              user: { id: createdUser.id, mustChangePassword: false, roles: [{ name: 'CAJERO' }] },
+              user: {
+                id: createdUser.id,
+                mustChangePassword: false,
+                roles: [{ name: 'CAJERO' }],
+              },
               url: '/users/profile',
             }),
           }),
@@ -918,7 +942,9 @@ describe('UsersService', () => {
     describe('Restricciones de privilegios en alta', () => {
       it('actor sin privilegios intentando asignar rol ADMIN es rechazado con ForbiddenException', async () => {
         mockUserRepository.findOne.mockResolvedValue(null);
-        mockRoleRepository.findBy.mockResolvedValue([{ id: 'role-admin-id', name: 'ADMIN' }]);
+        mockRoleRepository.findBy.mockResolvedValue([
+          { id: 'role-admin-id', name: 'ADMIN' },
+        ]);
 
         const ordinaryActor = { id: 'ordinary-user', roles: ['EMPLEADO'] };
         await expect(
@@ -937,7 +963,9 @@ describe('UsersService', () => {
 
       it('actor SUPERADMIN puede asignar rol ADMIN exitosamente y retorna temporaryPassword', async () => {
         mockUserRepository.findOne.mockResolvedValue(null);
-        mockRoleRepository.findBy.mockResolvedValue([{ id: 'role-admin-id', name: 'ADMIN' }]);
+        mockRoleRepository.findBy.mockResolvedValue([
+          { id: 'role-admin-id', name: 'ADMIN' },
+        ]);
         mockUserRepository.save.mockImplementationOnce((u) =>
           Promise.resolve({ id: 'new-admin-id', ...u }),
         );
@@ -963,8 +991,12 @@ describe('UsersService', () => {
     describe('Casos negativos y transaccionales', () => {
       it('rollback transaccional si falla la inserción en BD nunca entrega contraseña', async () => {
         mockUserRepository.findOne.mockResolvedValue(null);
-        mockRoleRepository.findBy.mockResolvedValue([{ id: 'role-id', name: 'CLIENTE' }]);
-        mockUserRepository.save.mockRejectedValueOnce(new Error('DB_FATAL_ERROR'));
+        mockRoleRepository.findBy.mockResolvedValue([
+          { id: 'role-id', name: 'CLIENTE' },
+        ]);
+        mockUserRepository.save.mockRejectedValueOnce(
+          new Error('DB_FATAL_ERROR'),
+        );
 
         await expect(
           service.create({
@@ -989,12 +1021,13 @@ describe('UsersService', () => {
         email: 'fernando@empresa.com',
       };
 
-      mockQueryBuilder.where.mockImplementation(
-        function (this: any, sql: string) {
-          this._lastSql = sql;
-          return this;
-        },
-      );
+      mockQueryBuilder.where.mockImplementation(function (
+        this: any,
+        sql: string,
+      ) {
+        this._lastSql = sql;
+        return this;
+      });
       mockQueryBuilder.getOne.mockImplementation(function (this: any) {
         if (String(this._lastSql || '').includes('LOWER(user.username)')) {
           return Promise.resolve(existingUser);
@@ -1018,9 +1051,13 @@ describe('UsersService', () => {
     });
 
     it('debe manejar constraint de PostgreSQL (error 23505) ante condiciones de carrera en username y email', async () => {
-      mockRoleRepository.findBy.mockResolvedValue([{ id: 'role-id', name: 'CLIENTE' }]);
+      mockRoleRepository.findBy.mockResolvedValue([
+        { id: 'role-id', name: 'CLIENTE' },
+      ]);
 
-      const pgUsernameError: any = new Error('duplicate key value violates unique constraint "UQ_users_lower_username"');
+      const pgUsernameError: any = new Error(
+        'duplicate key value violates unique constraint "UQ_users_lower_username"',
+      );
       pgUsernameError.code = '23505';
       pgUsernameError.constraint = 'UQ_users_lower_username';
       pgUsernameError.detail = 'Key (lower(username))=(carlos) already exists.';
@@ -1042,7 +1079,9 @@ describe('UsersService', () => {
         });
       }
 
-      const pgEmailError: any = new Error('duplicate key value violates unique constraint "UQ_97672ac88f789774dd47f7c8be3"');
+      const pgEmailError: any = new Error(
+        'duplicate key value violates unique constraint "UQ_97672ac88f789774dd47f7c8be3"',
+      );
       pgEmailError.code = '23505';
       pgEmailError.constraint = 'UQ_97672ac88f789774dd47f7c8be3';
       mockUserRepository.save.mockRejectedValueOnce(pgEmailError);
@@ -1066,7 +1105,9 @@ describe('UsersService', () => {
 
     it('debe persistir el username normalizado en minúsculas en alta exitosa sin usar correo', async () => {
       let savedUser: any = null;
-      mockRoleRepository.findBy.mockResolvedValue([{ id: 'role-id', name: 'CLIENTE' }]);
+      mockRoleRepository.findBy.mockResolvedValue([
+        { id: 'role-id', name: 'CLIENTE' },
+      ]);
       mockUserRepository.save.mockImplementationOnce((u) => {
         savedUser = { id: 'new-id', ...u };
         return Promise.resolve(savedUser);
@@ -1089,7 +1130,9 @@ describe('UsersService', () => {
 
   describe('BE-FIX/EQP01-02: Literalidad de _, soft-deleted, atomicidad y concurrencia', () => {
     it('usa LOWER(user.username) = :username con _ literal sin generar falso conflicto contra userA1', async () => {
-      const existingUsers = [{ id: 'u-a1', username: 'usera1', deletedAt: null }];
+      const existingUsers = [
+        { id: 'u-a1', username: 'usera1', deletedAt: null },
+      ];
       const whereCalls: Array<{ sql: string; params: any }> = [];
 
       mockQueryBuilder.where.mockImplementation(function (
@@ -1112,7 +1155,9 @@ describe('UsersService', () => {
         return Promise.resolve(null);
       });
 
-      mockRoleRepository.findBy.mockResolvedValue([{ id: 'role-id', name: 'EMPLEADO' }]);
+      mockRoleRepository.findBy.mockResolvedValue([
+        { id: 'role-id', name: 'EMPLEADO' },
+      ]);
       mockUserRepository.save.mockImplementationOnce((u) =>
         Promise.resolve({ id: 'u-underscore', ...u }),
       );
@@ -1176,7 +1221,9 @@ describe('UsersService', () => {
     });
 
     it('concurrencia: dos altas simultáneas con mismo username producen 1 éxito y 1 ConflictException USERNAME_ALREADY_EXISTS', async () => {
-      mockRoleRepository.findBy.mockResolvedValue([{ id: 'role-id', name: 'EMPLEADO' }]);
+      mockRoleRepository.findBy.mockResolvedValue([
+        { id: 'role-id', name: 'EMPLEADO' },
+      ]);
 
       let persisted = false;
       mockUserRepository.save.mockImplementation(async (u) => {
@@ -1219,7 +1266,9 @@ describe('UsersService', () => {
     });
 
     it('atomicidad y ausencia de correo: fallo al insertar permisos revierte transacción y servicio sin MailService crea usuario sin error', async () => {
-      mockRoleRepository.findBy.mockResolvedValue([{ id: 'role-id', name: 'EMPLEADO' }]);
+      mockRoleRepository.findBy.mockResolvedValue([
+        { id: 'role-id', name: 'EMPLEADO' },
+      ]);
       mockUserRepository.save.mockImplementationOnce((u) =>
         Promise.resolve({ id: 'tx-user-1', ...u }),
       );
@@ -1396,7 +1445,10 @@ describe('UsersService', () => {
               { id: 'r-1', name: 'CAJERO' },
               { id: 'r-2', name: 'EMPLEADO' },
             ],
-            modulePermissions: [{ moduleCode: 'pos' }, { moduleCode: 'orders' }],
+            modulePermissions: [
+              { moduleCode: 'pos' },
+              { moduleCode: 'orders' },
+            ],
           },
         ],
         1,
@@ -1409,7 +1461,9 @@ describe('UsersService', () => {
       });
 
       expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith(
-        expect.stringContaining("LOWER(user.username) LIKE :search ESCAPE '\\'"),
+        expect.stringContaining(
+          "LOWER(user.username) LIKE :search ESCAPE '\\'",
+        ),
         expect.objectContaining({ search: '%maria\\_100\\%%' }),
       );
       expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith(
@@ -1424,8 +1478,14 @@ describe('UsersService', () => {
         'user.isActive = :isActive',
         { isActive: true },
       );
-      expect(mockQueryBuilder.orderBy).toHaveBeenCalledWith('user.createdAt', 'DESC');
-      expect(mockQueryBuilder.addOrderBy).toHaveBeenCalledWith('user.id', 'DESC');
+      expect(mockQueryBuilder.orderBy).toHaveBeenCalledWith(
+        'user.createdAt',
+        'DESC',
+      );
+      expect(mockQueryBuilder.addOrderBy).toHaveBeenCalledWith(
+        'user.id',
+        'DESC',
+      );
       expect(mockQueryBuilder.take).toHaveBeenCalledWith(100);
       expect(result.users[0].roles).toHaveLength(2);
       expect(result.users[0].modulePermissions).toEqual(['pos', 'orders']);
@@ -1439,13 +1499,17 @@ describe('UsersService', () => {
 
     it('findOne retorna códigos de permisos/módulos y lanza NotFoundException si no existe o está soft-deleted', async () => {
       mockUserRepository.findOne.mockResolvedValueOnce(null);
-      await expect(service.findOne('missing-id')).rejects.toThrow(NotFoundException);
+      await expect(service.findOne('missing-id')).rejects.toThrow(
+        NotFoundException,
+      );
 
       mockUserRepository.findOne.mockResolvedValueOnce({
         id: 'deleted-id',
         deletedAt: new Date(),
       });
-      await expect(service.findOne('deleted-id')).rejects.toThrow(NotFoundException);
+      await expect(service.findOne('deleted-id')).rejects.toThrow(
+        NotFoundException,
+      );
 
       mockUserRepository.findOne.mockResolvedValueOnce({
         id: 'valid-id',
@@ -1504,7 +1568,9 @@ describe('UsersService', () => {
         roles: [{ name: 'EMPLEADO' }],
       });
       mockUserRepository.save.mockResolvedValueOnce({ id: 'emp-rollback' });
-      mockUserRepository.softRemove.mockResolvedValueOnce({ id: 'emp-rollback' });
+      mockUserRepository.softRemove.mockResolvedValueOnce({
+        id: 'emp-rollback',
+      });
       mockRefreshTokenService.revokeAllUserTokens.mockRejectedValueOnce(
         new Error('DB revoke failure'),
       );
@@ -1555,8 +1621,16 @@ describe('UsersService', () => {
         modulePermissions: [],
       } as unknown as User;
 
-      const adminActor = { id: 'actor-admin', roles: ['ADMIN'], isActive: true };
-      const superActor = { id: 'actor-super', roles: ['SUPERADMIN'], isActive: true };
+      const adminActor = {
+        id: 'actor-admin',
+        roles: ['ADMIN'],
+        isActive: true,
+      };
+      const superActor = {
+        id: 'actor-super',
+        roles: ['SUPERADMIN'],
+        isActive: true,
+      };
       const teamEmployeeActor = {
         id: 'actor-team',
         roles: ['EMPLEADO'],
@@ -1601,7 +1675,11 @@ describe('UsersService', () => {
       ).rejects.toThrow(ForbiddenException);
 
       await expect(
-        service.update('emp-target-1', { firstName: 'Hack' }, inactiveAdminActor),
+        service.update(
+          'emp-target-1',
+          { firstName: 'Hack' },
+          inactiveAdminActor,
+        ),
       ).rejects.toThrow(ForbiddenException);
 
       mockUserRepository.findOne.mockResolvedValue(superTarget);
@@ -1618,7 +1696,11 @@ describe('UsersService', () => {
       ).rejects.toThrow(ForbiddenException);
 
       await expect(
-        service.assignRoles('super-target-1', { roleIds: ['role-emp'] }, adminActor),
+        service.assignRoles(
+          'super-target-1',
+          { roleIds: ['role-emp'] },
+          adminActor,
+        ),
       ).rejects.toThrow(ForbiddenException);
 
       mockQueryRunner.manager.findOne.mockImplementation(
@@ -1640,7 +1722,9 @@ describe('UsersService', () => {
       ).rejects.toThrow(ForbiddenException);
 
       const originalManagerFindOne = (mockEntityManager as any).findOne;
-      (mockEntityManager as any).findOne = jest.fn().mockResolvedValue(superTarget);
+      (mockEntityManager as any).findOne = jest
+        .fn()
+        .mockResolvedValue(superTarget);
       try {
         await expect(
           service.replaceUserModulePermissions(
@@ -1654,19 +1738,31 @@ describe('UsersService', () => {
       }
 
       mockUserRepository.findOne.mockResolvedValue(adminTarget);
-      mockRoleRepository.findBy.mockResolvedValue([{ id: 'role-emp', name: 'EMPLEADO' }]);
+      mockRoleRepository.findBy.mockResolvedValue([
+        { id: 'role-emp', name: 'EMPLEADO' },
+      ]);
       await expect(
-        service.assignRoles('admin-target-1', { roleIds: ['role-emp'] }, teamEmployeeActor),
+        service.assignRoles(
+          'admin-target-1',
+          { roleIds: ['role-emp'] },
+          teamEmployeeActor,
+        ),
       ).rejects.toThrow(ForbiddenException);
 
       mockRoleRepository.findBy.mockResolvedValue([]);
       await expect(
-        service.assignRoles('admin-target-1', { roleIds: ['role-missing'] }, superActor),
+        service.assignRoles(
+          'admin-target-1',
+          { roleIds: ['role-missing'] },
+          superActor,
+        ),
       ).rejects.toThrow(NotFoundException);
 
       mockUserRepository.findOne.mockResolvedValue(empTarget);
       mockUserRepository.save.mockImplementation((u) => Promise.resolve(u));
-      mockRoleRepository.findBy.mockResolvedValue([{ id: 'role-admin', name: 'ADMIN' }]);
+      mockRoleRepository.findBy.mockResolvedValue([
+        { id: 'role-admin', name: 'ADMIN' },
+      ]);
       const promotedBySuper = await service.update(
         'emp-target-1',
         { roleIds: ['role-admin'] },
@@ -1723,7 +1819,9 @@ describe('UsersService', () => {
         { id: 'admin-1', roles: ['ADMIN'] },
       );
       expect(mockUserModulePermissionRepository.delete).not.toHaveBeenCalled();
-      expect(mockRefreshTokenService.revokeAllUserTokens).not.toHaveBeenCalled();
+      expect(
+        mockRefreshTokenService.revokeAllUserTokens,
+      ).not.toHaveBeenCalled();
       expect(mockUserRepository.save).not.toHaveBeenCalled();
 
       await service.assignRoles(
@@ -1731,7 +1829,9 @@ describe('UsersService', () => {
         { roleIds: ['role-emp'] },
         { id: 'admin-1', roles: ['ADMIN'] },
       );
-      expect(mockRefreshTokenService.revokeAllUserTokens).not.toHaveBeenCalled();
+      expect(
+        mockRefreshTokenService.revokeAllUserTokens,
+      ).not.toHaveBeenCalled();
 
       const insertQb = {
         into: jest.fn().mockReturnThis(),
@@ -1744,10 +1844,15 @@ describe('UsersService', () => {
       (mockEntityManager as any).createQueryBuilder = jest.fn(() => ({
         insert: jest.fn(() => insertQb),
       }));
-      (mockEntityManager as any).update = jest.fn().mockResolvedValue({ affected: 1 });
+      (mockEntityManager as any).update = jest
+        .fn()
+        .mockResolvedValue({ affected: 1 });
 
       try {
-        mockUserRepository.findOne.mockResolvedValue({ ...ordinaryUser, tokenVersion: 5 });
+        mockUserRepository.findOne.mockResolvedValue({
+          ...ordinaryUser,
+          tokenVersion: 5,
+        });
         await service.update(
           'emp-mod-1',
           { modulePermissions: ['orders'] },
@@ -1762,10 +1867,9 @@ describe('UsersService', () => {
           { tokenVersion: 6 },
         );
         expect(mockUserRepository.save).not.toHaveBeenCalled();
-        expect(mockRefreshTokenService.revokeAllUserTokens).toHaveBeenCalledWith(
-          'emp-mod-1',
-          mockEntityManager,
-        );
+        expect(
+          mockRefreshTokenService.revokeAllUserTokens,
+        ).toHaveBeenCalledWith('emp-mod-1', mockEntityManager);
       } finally {
         (mockEntityManager as any).createQueryBuilder = origCreateQb;
         (mockEntityManager as any).update = origUpdate;
@@ -1820,16 +1924,18 @@ describe('UsersService', () => {
                   const id = opts?.where?.id;
                   const found = activeSuperadmins.get(id);
                   if (!found) return null;
-                  if (opts?.where?.isActive === true && !found.isActive) return null;
+                  if (opts?.where?.isActive === true && !found.isActive)
+                    return null;
                   return { ...found };
                 }),
                 createQueryBuilder: jest.fn(() => ({
                   innerJoin: jest.fn().mockReturnThis(),
                   where: jest.fn().mockReturnThis(),
-                  getCount: jest.fn(async () =>
-                    Array.from(activeSuperadmins.values()).filter(
-                      (u) => u.isActive && !u.deletedAt,
-                    ).length,
+                  getCount: jest.fn(
+                    async () =>
+                      Array.from(activeSuperadmins.values()).filter(
+                        (u) => u.isActive && !u.deletedAt,
+                      ).length,
                   ),
                 })),
                 save: jest.fn(async (u: any) => {
@@ -1856,7 +1962,11 @@ describe('UsersService', () => {
         }
       });
 
-      const actorSuper = { id: 'actor-super', roles: ['SUPERADMIN'], isActive: true };
+      const actorSuper = {
+        id: 'actor-super',
+        roles: ['SUPERADMIN'],
+        isActive: true,
+      };
       const results = await Promise.allSettled([
         service.remove('super-a', actorSuper),
         service.update('super-b', { isActive: false }, actorSuper),
@@ -1874,10 +1984,14 @@ describe('UsersService', () => {
       expect(rejected).toHaveLength(1);
       expect(rejected[0].reason).toBeInstanceOf(ConflictException);
       expect(
-        Array.from(activeSuperadmins.values()).filter((u) => u.isActive && !u.deletedAt),
+        Array.from(activeSuperadmins.values()).filter(
+          (u) => u.isActive && !u.deletedAt,
+        ),
       ).toHaveLength(1);
 
-      mockDataSource.transaction.mockImplementation((cb: any) => cb(mockEntityManager));
+      mockDataSource.transaction.mockImplementation((cb: any) =>
+        cb(mockEntityManager),
+      );
     });
   });
 
@@ -1899,10 +2013,18 @@ describe('UsersService', () => {
               }),
               getOne: jest.fn(async () => {
                 if (params.email) {
-                  return committedUsers.find((u) => u.email.toLowerCase() === params.email) || null;
+                  return (
+                    committedUsers.find(
+                      (u) => u.email.toLowerCase() === params.email,
+                    ) || null
+                  );
                 }
                 if (params.username) {
-                  return committedUsers.find((u) => u.username.toLowerCase() === params.username) || null;
+                  return (
+                    committedUsers.find(
+                      (u) => u.username.toLowerCase() === params.username,
+                    ) || null
+                  );
                 }
                 return null;
               }),
@@ -1928,7 +2050,10 @@ describe('UsersService', () => {
             }
             claimedUsernames.add(lowerUser);
             claimedEmails.add(lowerEmail);
-            const saved = { id: `created-${committedUsers.length + 1}`, ...entity };
+            const saved = {
+              id: `created-${committedUsers.length + 1}`,
+              ...entity,
+            };
             committedUsers.push(saved);
             return saved;
           }),
@@ -1938,13 +2063,16 @@ describe('UsersService', () => {
           getRepository: (entity: any) => {
             if (entity === User) return txUserRepo;
             if (entity === Role) return mockRoleRepository;
-            if (entity === UserModulePermission) return mockUserModulePermissionRepository;
+            if (entity === UserModulePermission)
+              return mockUserModulePermissionRepository;
             return null;
           },
         });
       });
 
-      mockRoleRepository.findBy.mockResolvedValue([{ id: 'role-emp', name: 'EMPLEADO' }]);
+      mockRoleRepository.findBy.mockResolvedValue([
+        { id: 'role-emp', name: 'EMPLEADO' },
+      ]);
       const adminActor = { id: 'admin-1', roles: ['ADMIN'], isActive: true };
 
       const createUsernameRace = await Promise.allSettled([
@@ -1970,7 +2098,9 @@ describe('UsersService', () => {
         ),
       ]);
 
-      expect(createUsernameRace.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+      expect(
+        createUsernameRace.filter((r) => r.status === 'fulfilled'),
+      ).toHaveLength(1);
       const userRaceRejected = createUsernameRace.filter(
         (r): r is PromiseRejectedResult => r.status === 'rejected',
       );
@@ -2004,7 +2134,9 @@ describe('UsersService', () => {
         ),
       ]);
 
-      expect(createEmailRace.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+      expect(
+        createEmailRace.filter((r) => r.status === 'fulfilled'),
+      ).toHaveLength(1);
       const emailRaceRejected = createEmailRace.filter(
         (r): r is PromiseRejectedResult => r.status === 'rejected',
       );
@@ -2015,7 +2147,9 @@ describe('UsersService', () => {
       );
       expect(committedUsers).toHaveLength(2);
 
-      mockDataSource.transaction.mockImplementation((cb: any) => cb(mockEntityManager));
+      mockDataSource.transaction.mockImplementation((cb: any) =>
+        cb(mockEntityManager),
+      );
     });
 
     it('ediciones simultáneas compitiendo por el mismo username o email devuelven 409 al segundo sin corromper registros', async () => {
@@ -2066,7 +2200,10 @@ describe('UsersService', () => {
               }),
               getOne: jest.fn(async () => {
                 for (const u of usersMap.values()) {
-                  if (params.username && u.username.toLowerCase() === params.username) {
+                  if (
+                    params.username &&
+                    u.username.toLowerCase() === params.username
+                  ) {
                     return u;
                   }
                   if (params.email && u.email.toLowerCase() === params.email) {
@@ -2081,13 +2218,19 @@ describe('UsersService', () => {
           save: jest.fn(async (entity: any) => {
             await new Promise((r) => setTimeout(r, 10));
             for (const u of usersMap.values()) {
-              if (u.id !== entity.id && u.username.toLowerCase() === entity.username.toLowerCase()) {
+              if (
+                u.id !== entity.id &&
+                u.username.toLowerCase() === entity.username.toLowerCase()
+              ) {
                 throw Object.assign(new Error('duplicate key value'), {
                   code: '23505',
                   constraint: 'uq_users_lower_username',
                 });
               }
-              if (u.id !== entity.id && u.email.toLowerCase() === entity.email.toLowerCase()) {
+              if (
+                u.id !== entity.id &&
+                u.email.toLowerCase() === entity.email.toLowerCase()
+              ) {
                 throw Object.assign(new Error('duplicate key value'), {
                   code: '23505',
                   constraint: 'uq_97672ac88f789774dd47f7c8be3',
@@ -2114,22 +2257,24 @@ describe('UsersService', () => {
         service.update('u-2', { username: 'alias.comun' }, adminActor),
       ]);
 
-      expect(updateRace.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+      expect(updateRace.filter((r) => r.status === 'fulfilled')).toHaveLength(
+        1,
+      );
       const rejected = updateRace.filter(
         (r): r is PromiseRejectedResult => r.status === 'rejected',
       );
       expect(rejected).toHaveLength(1);
       expect(rejected[0].reason).toBeInstanceOf(ConflictException);
-      expect(rejected[0].reason.response.code).toBe(
-        'USERNAME_ALREADY_EXISTS',
-      );
+      expect(rejected[0].reason.response.code).toBe('USERNAME_ALREADY_EXISTS');
 
       const finalUsernames = Array.from(usersMap.values()).map((u) =>
         u.username.toLowerCase(),
       );
       expect(new Set(finalUsernames).size).toBe(2);
 
-      mockDataSource.transaction.mockImplementation((cb: any) => cb(mockEntityManager));
+      mockDataSource.transaction.mockImplementation((cb: any) =>
+        cb(mockEntityManager),
+      );
     });
   });
 });

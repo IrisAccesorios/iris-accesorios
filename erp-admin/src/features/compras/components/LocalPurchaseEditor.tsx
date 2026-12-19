@@ -25,6 +25,7 @@ function toEditablePurchase(purchase: PurchaseResponse): EditablePurchase {
     reference: purchase.reference,
     date: purchase.purchaseDate,
     supplierId: purchase.supplier.id,
+    supplierName: purchase.supplier.name,
     product: {
       id: purchase.id,
       name: purchase.productName,

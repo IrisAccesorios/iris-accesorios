@@ -234,7 +234,10 @@ describe('CustomerFavoritesController', () => {
         mockCustomerPayload,
       );
 
-      expect(service.remove).toHaveBeenCalledWith('cust-uuid-1', 'fav-uuid-999');
+      expect(service.remove).toHaveBeenCalledWith(
+        'cust-uuid-1',
+        'fav-uuid-999',
+      );
     });
   });
 
@@ -255,11 +258,15 @@ describe('CustomerFavoritesController', () => {
 
   describe('getProductFavoritesCount()', () => {
     it('BE-FIX-FAV-13: debe retornar el total consistente de favoritos para un producto', async () => {
-      (service as any).getProductFavoritesCount = jest.fn().mockResolvedValue(18);
+      (service as any).getProductFavoritesCount = jest
+        .fn()
+        .mockResolvedValue(18);
 
       const res = await controller.getProductFavoritesCount('prod-uuid-1');
 
-      expect((service as any).getProductFavoritesCount).toHaveBeenCalledWith('prod-uuid-1');
+      expect((service as any).getProductFavoritesCount).toHaveBeenCalledWith(
+        'prod-uuid-1',
+      );
       expect(res.success).toBe(true);
       expect(res.data).toEqual({
         productId: 'prod-uuid-1',
@@ -267,5 +274,4 @@ describe('CustomerFavoritesController', () => {
       });
     });
   });
-
 });

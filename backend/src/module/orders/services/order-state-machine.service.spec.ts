@@ -191,7 +191,9 @@ describe('OrderStateMachineService - Máquina de estados del pedido', () => {
       expect(service.isTerminalStatus(OrderStatus.NEW)).toBe(false);
       expect(service.isTerminalStatus(OrderStatus.PENDING)).toBe(false);
       expect(service.isTerminalStatus(OrderStatus.ON_ROUTE)).toBe(false);
-      expect(service.isTerminalStatus(OrderStatus.READY_FOR_PICKUP)).toBe(false);
+      expect(service.isTerminalStatus(OrderStatus.READY_FOR_PICKUP)).toBe(
+        false,
+      );
     });
 
     it('getAllowedNextStatuses debe retornar arreglo vacío para estados terminales', () => {
@@ -377,9 +379,7 @@ describe('OrderStateMachineService - Máquina de estados del pedido', () => {
       expect(cancelEffects).toContain(
         OrderSideEffect.RELEASE_STOCK_RESERVATIONS,
       );
-      expect(cancelEffects).toContain(
-        OrderSideEffect.CANCEL_PENDING_PAYMENT,
-      );
+      expect(cancelEffects).toContain(OrderSideEffect.CANCEL_PENDING_PAYMENT);
 
       const deliveredEffects = service.getSideEffects(
         OrderStatus.ON_ROUTE,
@@ -392,4 +392,3 @@ describe('OrderStateMachineService - Máquina de estados del pedido', () => {
     });
   });
 });
-

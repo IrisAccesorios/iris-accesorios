@@ -1,8 +1,6 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class AddIdempotencyFieldsToOrdersAndCheckoutIdempotency1794000000000
-  implements MigrationInterface
-{
+export class AddIdempotencyFieldsToOrdersAndCheckoutIdempotency1794000000000 implements MigrationInterface {
   name = 'AddIdempotencyFieldsToOrdersAndCheckoutIdempotency1794000000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
@@ -41,4 +39,3 @@ export class AddIdempotencyFieldsToOrdersAndCheckoutIdempotency1794000000000
     `);
   }
 }
-

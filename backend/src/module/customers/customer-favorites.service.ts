@@ -70,9 +70,7 @@ export class CustomerFavoritesService {
   ): Promise<PaginatedFavoritesResponseDto> {
     const rawLimit = Number(query?.limit);
     const limit =
-      Number.isInteger(rawLimit) && rawLimit > 0
-        ? Math.min(rawLimit, 500)
-        : 10;
+      Number.isInteger(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 500) : 10;
     const filterUnavailable = Boolean(query?.filterUnavailable);
 
     // BE-FIX-FAV-08: Resuelve y valida la sucursal de preferencia (o global consolidada si se omite)
@@ -108,27 +106,26 @@ export class CustomerFavoritesService {
       whereCondition = { customerId };
     }
 
-    const [rawFavorites, totalCount] = await this.favoriteRepository.findAndCount({
-      where: whereCondition,
-      relations: [
-        'product',
-        ...CustomerFavoritesService.FAVORITE_PRODUCT_RELATIONS.map(
-          (rel) => `product.${rel}`,
-        ),
-      ],
-      order: { createdAt: 'DESC', id: 'ASC' },
-      skip,
-      take,
-    });
+    const [rawFavorites, totalCount] =
+      await this.favoriteRepository.findAndCount({
+        where: whereCondition,
+        relations: [
+          'product',
+          ...CustomerFavoritesService.FAVORITE_PRODUCT_RELATIONS.map(
+            (rel) => `product.${rel}`,
+          ),
+        ],
+        order: { createdAt: 'DESC', id: 'ASC' },
+        skip,
+        take,
+      });
 
     const hasNextRaw = isCursorPagination
       ? rawFavorites.length > limit
       : rawFavorites.length > limit ||
         skip + Math.min(rawFavorites.length, limit) < totalCount;
     const favorites =
-      rawFavorites.length > limit
-        ? rawFavorites.slice(0, limit)
-        : rawFavorites;
+      rawFavorites.length > limit ? rawFavorites.slice(0, limit) : rawFavorites;
 
     // BE-FIX-FAV-07: Hidratación en lote de productos archivados por soft-delete para no romper la paginación
     const missingProductIds = favorites
@@ -522,7 +519,7 @@ export class CustomerFavoritesService {
 
     const batchMap = await this.getProductFavoritesCountBatch(ids);
     const reconciledMap: Record<string, number> = {};
-    let divergentCount = 0;
+    const divergentCount = 0;
 
     for (const id of ids) {
       const exact = batchMap.get(id) ?? 0;

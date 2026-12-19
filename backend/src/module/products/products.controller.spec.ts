@@ -78,7 +78,11 @@ describe('ProductsController', () => {
 
       const response = await controller.update('prod-uuid-1', updateDto, user);
 
-      expect(service.update).toHaveBeenCalledWith('prod-uuid-1', updateDto, user);
+      expect(service.update).toHaveBeenCalledWith(
+        'prod-uuid-1',
+        updateDto,
+        user,
+      );
       expect(response).toEqual({ data: mockProductResponse });
       expect(response.data.discount).toBe(15);
       expect(response.data.effectivePrice).toBe(170.0);
@@ -90,7 +94,9 @@ describe('ProductsController', () => {
       };
 
       mockProductsService.update.mockRejectedValue(
-        new UnprocessableEntityException('El porcentaje de descuento debe ser un número entre 0 y 100'),
+        new UnprocessableEntityException(
+          'El porcentaje de descuento debe ser un número entre 0 y 100',
+        ),
       );
 
       await expect(
@@ -110,12 +116,46 @@ describe('ProductsController', () => {
 
     it('debe propagar ConflictException (409) si el producto está discontinuado', async () => {
       mockProductsService.update.mockRejectedValue(
-        new ConflictException('Un producto discontinuado no puede ser modificado'),
+        new ConflictException(
+          'Un producto discontinuado no puede ser modificado',
+        ),
       );
 
       await expect(
         controller.update('prod-uuid-1', { discount: 10 }, { id: 'user-1' }),
       ).rejects.toThrow(ConflictException);
+    });
+  });
+
+  describe('POST /products (FE-04 INVENTORY_ALREADY_PUBLISHED)', () => {
+    it('propaga HTTP 409 con código INVENTORY_ALREADY_PUBLISHED compatible con AllExceptionsFilter', async () => {
+      mockProductsService.create.mockRejectedValueOnce(
+        new ConflictException({
+          code: 'INVENTORY_ALREADY_PUBLISHED',
+          message:
+            'El inventario seleccionado ya se encuentra asociado a un producto activo',
+        }),
+      );
+
+      try {
+        await controller.create(
+          {
+            inventoryId: 'inv-uuid-1',
+            commercialName: 'Audífonos Sony Pro',
+            salePrice: 199.99,
+          },
+          { id: 'admin-1' },
+        );
+        fail('Debió lanzar ConflictException');
+      } catch (err: any) {
+        expect(err).toBeInstanceOf(ConflictException);
+        expect(err.getStatus()).toBe(409);
+        expect(err.getResponse()).toEqual({
+          code: 'INVENTORY_ALREADY_PUBLISHED',
+          message:
+            'El inventario seleccionado ya se encuentra asociado a un producto activo',
+        });
+      }
     });
   });
 });

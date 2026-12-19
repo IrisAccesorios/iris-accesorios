@@ -10,7 +10,9 @@ import { GetNotificationsQueryDto } from '../dto/get-notifications-query.dto';
 
 describe('GET /api/v1/notifications Panel History & Pagination Unit Tests', () => {
   let service: NotificationsService;
-  let mockNotificationsRepository: jest.Mocked<Partial<NotificationsRepository>>;
+  let mockNotificationsRepository: jest.Mocked<
+    Partial<NotificationsRepository>
+  >;
 
   const userAId = '550e8400-e29b-41d4-a716-446655440001';
   const userBId = '550e8400-e29b-41d4-a716-446655440002';
@@ -153,7 +155,9 @@ describe('GET /api/v1/notifications Panel History & Pagination Unit Tests', () =
       ),
 
       countUnread: jest.fn(async (userId: string) => {
-        return dataset.filter((n) => n.userId === userId && !n.isRead && !n.deletedAt).length;
+        return dataset.filter(
+          (n) => n.userId === userId && !n.isRead && !n.deletedAt,
+        ).length;
       }),
     };
 
@@ -250,7 +254,9 @@ describe('GET /api/v1/notifications Panel History & Pagination Unit Tests', () =
 
       const response = await service.findAll(userAId, query);
 
-      const hasDeletedNotif = response.items.some((n) => n.id === 'notif-a4-deleted');
+      const hasDeletedNotif = response.items.some(
+        (n) => n.id === 'notif-a4-deleted',
+      );
       expect(hasDeletedNotif).toBe(false);
     });
   });

@@ -59,7 +59,10 @@ describe('ContentLegalVersionsAdminController (*.spec.ts)', () => {
 
   describe('Seguridad y Decoradores (BE-03)', () => {
     it('debe contar con guards JwtAuthGuard y PermissionsGuard a nivel de clase', () => {
-      const guards = Reflect.getMetadata('__guards__', ContentLegalVersionsAdminController);
+      const guards = Reflect.getMetadata(
+        '__guards__',
+        ContentLegalVersionsAdminController,
+      );
       expect(guards).toBeDefined();
       expect(guards).toContain(JwtAuthGuard);
       expect(guards).toContain(PermissionsGuard);
@@ -79,9 +82,9 @@ describe('ContentLegalVersionsAdminController (*.spec.ts)', () => {
 
   describe('GET /admin/content/legal/versions/:versionId', () => {
     it('debe retornar la versión histórica con formato exitoso (200 OK)', async () => {
-      (legalAcceptanceService.findLegalDocumentVersion as jest.Mock).mockResolvedValue(
-        mockVersionData,
-      );
+      (
+        legalAcceptanceService.findLegalDocumentVersion as jest.Mock
+      ).mockResolvedValue(mockVersionData);
 
       const result = await controller.getHistoricalVersion(
         'cf929a8e-9d5a-4686-9d28-526342a3ec79',
@@ -91,13 +94,15 @@ describe('ContentLegalVersionsAdminController (*.spec.ts)', () => {
         success: true,
         data: mockVersionData,
       });
-      expect(legalAcceptanceService.findLegalDocumentVersion).toHaveBeenCalledWith(
-        'cf929a8e-9d5a-4686-9d28-526342a3ec79',
-      );
+      expect(
+        legalAcceptanceService.findLegalDocumentVersion,
+      ).toHaveBeenCalledWith('cf929a8e-9d5a-4686-9d28-526342a3ec79');
     });
 
     it('debe propagar BadRequestException (400) si el formato del versionId es inválido', async () => {
-      (legalAcceptanceService.findLegalDocumentVersion as jest.Mock).mockRejectedValue(
+      (
+        legalAcceptanceService.findLegalDocumentVersion as jest.Mock
+      ).mockRejectedValue(
         new BadRequestException({
           code: 'INVALID_LEGAL_VERSION_ID',
           message: 'Identificador de versión legal inválido',
@@ -110,10 +115,13 @@ describe('ContentLegalVersionsAdminController (*.spec.ts)', () => {
     });
 
     it('debe propagar NotFoundException (404) si la versión no existe en el historial del CMS', async () => {
-      (legalAcceptanceService.findLegalDocumentVersion as jest.Mock).mockRejectedValue(
+      (
+        legalAcceptanceService.findLegalDocumentVersion as jest.Mock
+      ).mockRejectedValue(
         new NotFoundException({
           code: 'LEGAL_DOCUMENT_VERSION_NOT_FOUND',
-          message: 'La versión solicitada carece de contenido histórico recuperable',
+          message:
+            'La versión solicitada carece de contenido histórico recuperable',
         }),
       );
 

@@ -20,7 +20,9 @@ export interface ReconciliationCheckResult {
 export class InventoryReconciliationSchedulerService
   implements OnApplicationBootstrap, OnModuleDestroy
 {
-  private readonly logger = new Logger(InventoryReconciliationSchedulerService.name);
+  private readonly logger = new Logger(
+    InventoryReconciliationSchedulerService.name,
+  );
   private timer: NodeJS.Timeout | null = null;
   private isProcessing = false;
 
@@ -37,7 +39,8 @@ export class InventoryReconciliationSchedulerService
     }
 
     const intervalMs =
-      Number(process.env.RECONCILIATION_CRON_INTERVAL_MS) || 24 * 60 * 60 * 1000; // 24 horas por defecto
+      Number(process.env.RECONCILIATION_CRON_INTERVAL_MS) ||
+      24 * 60 * 60 * 1000; // 24 horas por defecto
 
     this.logger.log(
       `[BE-FIX-INV-12] Inicializando scheduler de reconciliación diaria de inventario cada ${intervalMs}ms`,
@@ -77,7 +80,8 @@ export class InventoryReconciliationSchedulerService
     this.isProcessing = true;
     try {
       const maxCount = Number(process.env.RECONCILIATION_THRESHOLD_COUNT) || 5;
-      const maxMagnitude = Number(process.env.RECONCILIATION_THRESHOLD_MAGNITUDE) || 50;
+      const maxMagnitude =
+        Number(process.env.RECONCILIATION_THRESHOLD_MAGNITUDE) || 50;
 
       const report = await this.reconciliationService.diagnoseDiscrepancies({
         dryRun: true,
@@ -85,7 +89,8 @@ export class InventoryReconciliationSchedulerService
       });
 
       const exceedsCount = report.discrepanciesCount >= maxCount;
-      const exceedsMagnitude = Math.abs(report.netDiscrepancyUnits) >= maxMagnitude;
+      const exceedsMagnitude =
+        Math.abs(report.netDiscrepancyUnits) >= maxMagnitude;
       const alertTriggered = exceedsCount || exceedsMagnitude;
 
       if (alertTriggered) {
@@ -111,4 +116,3 @@ export class InventoryReconciliationSchedulerService
     }
   }
 }
-

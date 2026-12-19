@@ -1,4 +1,15 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../auth/guards/permissions.guard';
@@ -17,7 +28,9 @@ export class AdminBranchesController {
 
   @Get()
   @Permissions('branches:read')
-  @ApiOperation({ summary: 'Listar todas las sucursales, incluidas las inactivas' })
+  @ApiOperation({
+    summary: 'Listar todas las sucursales, incluidas las inactivas',
+  })
   findAll(@Query() query: AdminBranchQueryDto) {
     return this.branchesService.findAllAdmin(query);
   }
@@ -31,15 +44,30 @@ export class AdminBranchesController {
 
   @Post()
   @Permissions('branches:create')
-  @ApiOperation({ summary: 'Crear sucursal con validaciones geográficas y auditoría' })
+  @ApiOperation({
+    summary: 'Crear sucursal con validaciones geográficas y auditoría',
+  })
   create(@Body() dto: CreateBranchDto, @Req() req: any) {
-    return this.branchesService.createAdmin(dto, req.user.userId || req.user.id);
+    return this.branchesService.createAdmin(
+      dto,
+      req.user.userId || req.user.id,
+    );
   }
 
   @Patch(':id')
   @Permissions('branches:update')
-  @ApiOperation({ summary: 'Modificar atributos, dirección y disponibilidad de retiro' })
-  update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateBranchDto, @Req() req: any) {
-    return this.branchesService.updateAdmin(id, dto, req.user.userId || req.user.id);
+  @ApiOperation({
+    summary: 'Modificar atributos, dirección y disponibilidad de retiro',
+  })
+  update(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateBranchDto,
+    @Req() req: any,
+  ) {
+    return this.branchesService.updateAdmin(
+      id,
+      dto,
+      req.user.userId || req.user.id,
+    );
   }
 }

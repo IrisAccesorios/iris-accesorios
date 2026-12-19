@@ -1,8 +1,15 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { UnprocessableEntityException, ConflictException, NotFoundException } from '@nestjs/common';
-import { PosCartLineValidator, PosCartLineInput } from './pos-cart-line.validator';
+import {
+  UnprocessableEntityException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
+import {
+  PosCartLineValidator,
+  PosCartLineInput,
+} from './pos-cart-line.validator';
 import { Product } from '../entities/product.entity';
 import { ProductStatus } from '../enums/product-status.enum';
 
@@ -34,25 +41,39 @@ describe('PosCartLineValidator', () => {
     }).compile();
 
     validator = module.get<PosCartLineValidator>(PosCartLineValidator);
-    productRepository = module.get<Repository<Product>>(getRepositoryToken(Product));
+    productRepository = module.get<Repository<Product>>(
+      getRepositoryToken(Product),
+    );
     jest.clearAllMocks();
     mockProductRepository.createQueryBuilder.mockReturnValue(mockQueryBuilder);
   });
 
   it('debe rechazar cantidad menor a 1 con UnprocessableEntityException (422)', async () => {
-    const lines: PosCartLineInput[] = [{ productId: 'prod-uuid-1', quantity: 0 }];
-    await expect(validator.validateLines(lines)).rejects.toThrow(UnprocessableEntityException);
+    const lines: PosCartLineInput[] = [
+      { productId: 'prod-uuid-1', quantity: 0 },
+    ];
+    await expect(validator.validateLines(lines)).rejects.toThrow(
+      UnprocessableEntityException,
+    );
   });
 
   it('debe rechazar cantidades fraccionarias en unidades discretas con UnprocessableEntityException (422)', async () => {
-    const lines: PosCartLineInput[] = [{ productId: 'prod-uuid-1', quantity: 2.5 }];
-    await expect(validator.validateLines(lines)).rejects.toThrow(UnprocessableEntityException);
+    const lines: PosCartLineInput[] = [
+      { productId: 'prod-uuid-1', quantity: 2.5 },
+    ];
+    await expect(validator.validateLines(lines)).rejects.toThrow(
+      UnprocessableEntityException,
+    );
   });
 
   it('debe lanzar NotFoundException (404) cuando el producto no existe o está soft-deleted', async () => {
     mockQueryBuilder.getMany.mockResolvedValue([]);
-    const lines: PosCartLineInput[] = [{ productId: 'non-existent-uuid', quantity: 1 }];
-    await expect(validator.validateLines(lines)).rejects.toThrow(NotFoundException);
+    const lines: PosCartLineInput[] = [
+      { productId: 'non-existent-uuid', quantity: 1 },
+    ];
+    await expect(validator.validateLines(lines)).rejects.toThrow(
+      NotFoundException,
+    );
   });
 
   it('debe rechazar productos en estado DISCONTINUED con UnprocessableEntityException (422)', async () => {
@@ -64,8 +85,12 @@ describe('PosCartLineValidator', () => {
     };
     mockQueryBuilder.getMany.mockResolvedValue([mockDiscontinuedProduct]);
 
-    const lines: PosCartLineInput[] = [{ productId: 'prod-discontinued', quantity: 1 }];
-    await expect(validator.validateLines(lines)).rejects.toThrow(UnprocessableEntityException);
+    const lines: PosCartLineInput[] = [
+      { productId: 'prod-discontinued', quantity: 1 },
+    ];
+    await expect(validator.validateLines(lines)).rejects.toThrow(
+      UnprocessableEntityException,
+    );
   });
 
   it('debe rechazar variantes que no pertenecen al producto con UnprocessableEntityException (422)', async () => {
@@ -83,7 +108,9 @@ describe('PosCartLineValidator', () => {
     const lines: PosCartLineInput[] = [
       { productId: 'prod-1', variantId: 'vc-invalid', quantity: 1 },
     ];
-    await expect(validator.validateLines(lines)).rejects.toThrow(UnprocessableEntityException);
+    await expect(validator.validateLines(lines)).rejects.toThrow(
+      UnprocessableEntityException,
+    );
   });
 
   it('debe rechazar líneas con stock 0 con ConflictException (409)', async () => {
@@ -105,7 +132,9 @@ describe('PosCartLineValidator', () => {
     const lines: PosCartLineInput[] = [
       { productId: 'prod-out', variantId: 'vc-out', quantity: 1 },
     ];
-    await expect(validator.validateLines(lines)).rejects.toThrow(ConflictException);
+    await expect(validator.validateLines(lines)).rejects.toThrow(
+      ConflictException,
+    );
   });
 
   it('debe consolidar cantidades de variantes duplicadas en el payload antes de validar stock (409 si supera disponible)', async () => {
@@ -118,7 +147,11 @@ describe('PosCartLineValidator', () => {
         {
           id: 'vc-jean-m',
           inventoryDetailId: 'det-jean-m',
-          inventoryDetail: { id: 'det-jean-m', sku: 'SKU-JEAN-M', stock: 5 } as any,
+          inventoryDetail: {
+            id: 'det-jean-m',
+            sku: 'SKU-JEAN-M',
+            stock: 5,
+          } as any,
         } as any,
       ],
     };
@@ -130,7 +163,9 @@ describe('PosCartLineValidator', () => {
       { productId: 'prod-dup', variantId: 'vc-jean-m', quantity: 3 },
     ];
 
-    await expect(validator.validateLines(lines)).rejects.toThrow(ConflictException);
+    await expect(validator.validateLines(lines)).rejects.toThrow(
+      ConflictException,
+    );
   });
 
   it('debe validar con éxito casos de frontera donde quantity === stock', async () => {
@@ -143,7 +178,11 @@ describe('PosCartLineValidator', () => {
         {
           id: 'vc-exact',
           inventoryDetailId: 'det-exact',
-          inventoryDetail: { id: 'det-exact', sku: 'SKU-CHAQ-L', stock: 10 } as any,
+          inventoryDetail: {
+            id: 'det-exact',
+            sku: 'SKU-CHAQ-L',
+            stock: 10,
+          } as any,
         } as any,
       ],
     };

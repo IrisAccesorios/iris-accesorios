@@ -20,7 +20,10 @@ export class CreateRestockPurchaseDto {
   supplierId!: string;
 
   /** RN-025 */
-  @ApiProperty({ format: 'uuid', description: 'ID del inventario a reabastecer' })
+  @ApiProperty({
+    format: 'uuid',
+    description: 'ID del inventario a reabastecer',
+  })
   @IsUUID('4')
   inventoryId!: string;
 
@@ -46,7 +49,8 @@ export class CreateRestockPurchaseDto {
   catalogContext?: string;
 
   @ApiPropertyOptional({
-    description: 'Indica si se autoriza la creación de nuevas variantes durante este reabastecimiento',
+    description:
+      'Indica si se autoriza la creación de nuevas variantes durante este reabastecimiento',
     example: true,
     default: true,
   })

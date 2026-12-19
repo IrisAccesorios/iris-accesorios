@@ -5,6 +5,7 @@ import {
   CreateDateColumn,
   UpdateDateColumn,
   OneToOne,
+  OneToMany,
   JoinColumn,
   Check,
   Index,
@@ -13,6 +14,7 @@ import {
 import { Order } from '../../orders/entities/order.entity';
 import { PaymentMethod } from '../enums/payment-method.enum';
 import { PaymentStatus } from '../enums/payment-status.enum';
+import type { PaymentAttempt } from './payment-attempt.entity';
 
 @Entity({ name: 'payments' })
 @Unique(['orderId'])
@@ -166,4 +168,7 @@ export class Payment {
 
   @UpdateDateColumn({ name: 'updated_at' })
   updatedAt!: Date;
+
+  @OneToMany('PaymentAttempt', (attempt: PaymentAttempt) => attempt.payment)
+  attempts?: PaymentAttempt[];
 }

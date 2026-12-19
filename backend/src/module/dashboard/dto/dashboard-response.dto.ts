@@ -201,10 +201,16 @@ export class FinancialBreakdownDto {
   @ApiProperty({ example: 10000.0, description: 'Cobros brutos recaudados' })
   collectedGross!: number;
 
-  @ApiProperty({ example: 500.0, description: 'Devoluciones y reembolsos del período' })
+  @ApiProperty({
+    example: 500.0,
+    description: 'Devoluciones y reembolsos del período',
+  })
   refunds!: number;
 
-  @ApiProperty({ example: 250.0, description: 'Descuentos comerciales aplicados' })
+  @ApiProperty({
+    example: 250.0,
+    description: 'Descuentos comerciales aplicados',
+  })
   discounts!: number;
 
   @ApiProperty({
@@ -384,10 +390,16 @@ export class ChannelDetailDto {
   @ApiProperty({ example: 312 })
   salesCount!: number;
 
-  @ApiProperty({ example: 100.0, description: 'Porcentaje de participación monetaria sobre ingresos netos' })
+  @ApiProperty({
+    example: 100.0,
+    description: 'Porcentaje de participación monetaria sobre ingresos netos',
+  })
   percentageOfTotal!: number;
 
-  @ApiPropertyOptional({ example: 100.0, description: 'Porcentaje de participación sobre el total de operaciones' })
+  @ApiPropertyOptional({
+    example: 100.0,
+    description: 'Porcentaje de participación sobre el total de operaciones',
+  })
   salesCountPercentage?: number;
 }
 

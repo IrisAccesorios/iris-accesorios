@@ -35,7 +35,10 @@ export class CreateOrderItemDto {
 }
 
 export class CreateGuestCustomerDto {
-  @IsEmail({}, { message: 'El correo electrónico del cliente invitado debe ser válido' })
+  @IsEmail(
+    {},
+    { message: 'El correo electrónico del cliente invitado debe ser válido' },
+  )
   email: string;
 
   @IsOptional()
@@ -100,7 +103,9 @@ export class CreateOrderDto {
   customerPhone?: string;
 
   @IsOptional()
-  @IsEnum(DeliveryMethod, { message: 'El método de entrega debe ser HOME_DELIVERY o PICKUP' })
+  @IsEnum(DeliveryMethod, {
+    message: 'El método de entrega debe ser HOME_DELIVERY o PICKUP',
+  })
   deliveryMethod?: DeliveryMethod;
 
   @IsOptional()
@@ -118,4 +123,3 @@ export class CreateOrderDto {
   @Type(() => CreateOrderItemDto)
   items: CreateOrderItemDto[];
 }
-

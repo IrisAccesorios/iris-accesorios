@@ -26,9 +26,17 @@ export class IdempotentOrderNotifications1795200000000 implements MigrationInter
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
-    await queryRunner.query('DROP INDEX IF EXISTS "UQ_customer_notifications_recipient_event"');
-    await queryRunner.query('ALTER TABLE "customer_notifications" DROP COLUMN IF EXISTS "idempotency_key"');
-    await queryRunner.query('DROP INDEX IF EXISTS "UQ_notifications_recipient_event"');
-    await queryRunner.query('ALTER TABLE "notifications" DROP COLUMN IF EXISTS "idempotency_key"');
+    await queryRunner.query(
+      'DROP INDEX IF EXISTS "UQ_customer_notifications_recipient_event"',
+    );
+    await queryRunner.query(
+      'ALTER TABLE "customer_notifications" DROP COLUMN IF EXISTS "idempotency_key"',
+    );
+    await queryRunner.query(
+      'DROP INDEX IF EXISTS "UQ_notifications_recipient_event"',
+    );
+    await queryRunner.query(
+      'ALTER TABLE "notifications" DROP COLUMN IF EXISTS "idempotency_key"',
+    );
   }
 }

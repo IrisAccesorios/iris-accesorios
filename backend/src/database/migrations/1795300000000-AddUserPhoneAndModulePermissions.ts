@@ -1,8 +1,6 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class AddUserPhoneAndModulePermissions1795300000000
-  implements MigrationInterface
-{
+export class AddUserPhoneAndModulePermissions1795300000000 implements MigrationInterface {
   name = 'AddUserPhoneAndModulePermissions1795300000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {

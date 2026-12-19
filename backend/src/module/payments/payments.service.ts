@@ -3,6 +3,7 @@ import {
   NotFoundException,
   BadRequestException,
   ConflictException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, EntityManager } from 'typeorm';
@@ -11,8 +12,16 @@ import { Order } from '../orders/entities/order.entity';
 import { CreatePaymentDto } from './dto/create-payment.dto';
 import { ProcessCardPaymentDto } from './dto/process-card-payment.dto';
 import { RequestRefundDto } from './dto/request-refund.dto';
-import { ReconcilePaymentDto, ReconciliationAction } from './dto/reconcile-payment.dto';
+import {
+  ReconcilePaymentDto,
+  ReconciliationAction,
+} from './dto/reconcile-payment.dto';
 import { PaymentStatus } from './enums/payment-status.enum';
+import { PaymentMethod } from './enums/payment-method.enum';
+import {
+  PaymentTransitionOrigin,
+  VerifiedWompiPaymentEvidence,
+} from './wompi/domain/wompi-domain.contracts';
 
 @Injectable()
 export class PaymentsService {
@@ -89,6 +98,12 @@ export class PaymentsService {
         throw new NotFoundException(`Pago con ID ${paymentId} no encontrado`);
       }
 
+      if (payment.paymentMethod === PaymentMethod.WOMPI) {
+        throw new BadRequestException(
+          'Los pagos con método WOMPI no pueden procesarse ni aprobarse mediante el endpoint legado process-card.',
+        );
+      }
+
       if (payment.status !== PaymentStatus.PENDING) {
         throw new BadRequestException(
           `No se puede procesar el pago con estado ${payment.status}. Solo se pueden procesar pagos PENDIENTES.`,
@@ -135,12 +150,29 @@ export class PaymentsService {
         throw new NotFoundException(`Pago con ID ${paymentId} no encontrado`);
       }
 
-      // Idempotencia: si ya está REFUNDED, no reintentar cobros
+      if (payment.paymentMethod === PaymentMethod.WOMPI) {
+        throw new BadRequestException({
+          code: 'WOMPI_SIMULATED_REFUND_NOT_SUPPORTED',
+          message:
+            'El reembolso simulado o automático no está soportado para pagos WOMPI.',
+        });
+      }
+
       if (payment.status === PaymentStatus.REFUNDED) {
         return {
           payment,
           gatewayStatus: 'APPROVED',
-          message: 'El pago ya se encuentra completamente reembolsado (operación idempotente)',
+          message:
+            'El pago ya se encuentra completamente reembolsado (operación idempotente)',
+        };
+      }
+
+      if (payment.status === PaymentStatus.REFUND_PENDING) {
+        return {
+          payment,
+          gatewayStatus: 'PENDING',
+          message:
+            'La solicitud de reembolso ya se encuentra registrada en estado REFUND_PENDING',
         };
       }
 
@@ -153,15 +185,14 @@ export class PaymentsService {
 
       payment.status = PaymentStatus.REFUND_PENDING;
       payment.refundPendingAt = new Date();
+      payment.refundReference = null;
+      payment.refundedAt = null;
       payment.refundIdempotencyKey = idempotencyKey;
       if (dto.reason) {
         payment.refundReason = dto.reason;
       }
-      await tx.save(Payment, payment);
 
-      // Simulación determinista / invocación de la pasarela financiera
-      const simulation = dto.simulateGateway;
-      if (simulation === 'FAIL') {
+      if (dto.simulateGateway === 'FAIL') {
         payment.status = PaymentStatus.REFUND_FAILED;
         payment.refundFailedReason =
           'Pasarela bancaria rechazó la devolución: Error 502 / Fondos en balance de liquidación insuficientes';
@@ -169,26 +200,19 @@ export class PaymentsService {
         return {
           payment,
           gatewayStatus: 'FAILED',
-          message: 'La solicitud de reembolso fue rechazada por la pasarela externa',
-        };
-      } else if (simulation === 'PENDING') {
-        return {
-          payment,
-          gatewayStatus: 'PENDING',
-          message: 'Solicitud de reembolso registrada; pendiente de liquidación asíncrona',
-        };
-      } else {
-        payment.status = PaymentStatus.REFUNDED;
-        payment.refundReference = `gw_rf_${Math.random().toString(36).substring(2, 12).toUpperCase()}`;
-        payment.refundedAt = new Date();
-        payment.refundFailedReason = null;
-        await tx.save(Payment, payment);
-        return {
-          payment,
-          gatewayStatus: 'APPROVED',
-          message: 'Reembolso ejecutado y acreditado exitosamente por la pasarela',
+          message:
+            'La solicitud de reembolso fue rechazada por la pasarela externa',
         };
       }
+
+      payment.refundFailedReason = null;
+      await tx.save(Payment, payment);
+      return {
+        payment,
+        gatewayStatus: 'PENDING',
+        message:
+          'Solicitud de reembolso registrada en estado REFUND_PENDING; pendiente de liquidación verificada',
+      };
     });
   }
 
@@ -208,6 +232,14 @@ export class PaymentsService {
       });
       if (!payment) {
         throw new NotFoundException(`Pago con ID ${paymentId} no encontrado`);
+      }
+
+      if (payment.paymentMethod === PaymentMethod.WOMPI) {
+        throw new BadRequestException({
+          code: 'WOMPI_LEGACY_RECONCILE_NOT_SUPPORTED',
+          message:
+            'La conciliación manual legada no está soportada para pagos WOMPI; requiere verificación bancaria oficial.',
+        });
       }
 
       if (
@@ -235,14 +267,15 @@ export class PaymentsService {
             : `Conciliación manual: ${dto.notes}`;
         }
       } else if (dto.action === ReconciliationAction.RETRY_GATEWAY) {
-        payment.status = PaymentStatus.REFUNDED;
-        payment.refundReference = `gw_retry_${Math.random().toString(36).substring(2, 12).toUpperCase()}`;
-        payment.refundedAt = new Date();
+        payment.status = PaymentStatus.REFUND_PENDING;
+        payment.refundPendingAt = new Date();
+        payment.refundReference = null;
+        payment.refundedAt = null;
         payment.refundFailedReason = null;
         if (dto.notes) {
           payment.refundReason = payment.refundReason
-            ? `${payment.refundReason} | Reintento exitoso: ${dto.notes}`
-            : `Reintento pasarela exitoso: ${dto.notes}`;
+            ? `${payment.refundReason} | Reintento solicitado: ${dto.notes}`
+            : `Reintento de reembolso solicitado: ${dto.notes}`;
         }
       } else if (dto.action === ReconciliationAction.MARK_FAILED) {
         payment.status = PaymentStatus.REFUND_FAILED;
@@ -269,12 +302,13 @@ export class PaymentsService {
   }
 
   /**
-   * Transiciona un pago a APPROVED
+   * Transiciona un pago a APPROVED (bloquea WOMPI sin evidencia bancaria verificada).
    */
   async markAsApproved(
     paymentId: string,
     details: Partial<Payment>,
     externalManager?: EntityManager,
+    verifiedEvidence?: VerifiedWompiPaymentEvidence,
   ): Promise<Payment> {
     const manager = externalManager || this.paymentRepository.manager;
     return await manager.transaction(async (transactionalEntityManager) => {
@@ -288,6 +322,7 @@ export class PaymentsService {
         payment,
         details,
         transactionalEntityManager,
+        verifiedEvidence,
       );
     });
   }
@@ -356,6 +391,14 @@ export class PaymentsService {
         throw new NotFoundException(`Pago con ID ${paymentId} no encontrado`);
       }
 
+      if (payment.paymentMethod === PaymentMethod.WOMPI) {
+        throw new BadRequestException({
+          code: 'WOMPI_SIMULATED_REFUND_NOT_SUPPORTED',
+          message:
+            'El reembolso simulado o manual no está soportado para pagos WOMPI.',
+        });
+      }
+
       this.validateTransition(payment.status, PaymentStatus.REFUNDED);
 
       payment.status = PaymentStatus.REFUNDED;
@@ -381,11 +424,43 @@ export class PaymentsService {
 
   // --- MÉTODOS INTERNOS Y MÁQUINA DE ESTADOS FINANCIERA ---
 
+  private assertAllowedApprovalOrigin(
+    payment: Payment,
+    verifiedEvidence?: VerifiedWompiPaymentEvidence,
+  ): void {
+    if (payment.paymentMethod !== PaymentMethod.WOMPI) {
+      return;
+    }
+
+    const isAllowedOrigin =
+      verifiedEvidence &&
+      (verifiedEvidence.source ===
+        PaymentTransitionOrigin.WEBHOOK_VERIFIED_VIA_API ||
+        verifiedEvidence.source ===
+          PaymentTransitionOrigin.RECONCILIATION_VERIFIED_VIA_API) &&
+      typeof verifiedEvidence.transactionId === 'string' &&
+      verifiedEvidence.transactionId.trim().length > 0 &&
+      typeof verifiedEvidence.authorizationCode === 'string' &&
+      verifiedEvidence.authorizationCode.trim().length > 0 &&
+      Number.isInteger(verifiedEvidence.verifiedAmountCents) &&
+      verifiedEvidence.verifiedAmountCents > 0;
+
+    if (!isAllowedOrigin) {
+      throw new ForbiddenException({
+        code: 'PAYMENT_APPROVAL_EVIDENCE_REQUIRED',
+        message:
+          'Los pagos WOMPI no pueden aprobarse manualmente sin evidencia bancaria externa verificada.',
+      });
+    }
+  }
+
   private async markAsApprovedInternal(
     payment: Payment,
     details: Partial<Payment>,
     manager: EntityManager,
+    verifiedEvidence?: VerifiedWompiPaymentEvidence,
   ): Promise<Payment> {
+    this.assertAllowedApprovalOrigin(payment, verifiedEvidence);
     this.validateTransition(payment.status, PaymentStatus.APPROVED);
 
     payment.status = PaymentStatus.APPROVED;

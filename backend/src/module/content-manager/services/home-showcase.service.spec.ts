@@ -83,7 +83,9 @@ describe('HomeShowcaseService (*.spec.ts)', () => {
         { cancelledStatus: OrderStatus.CANCELLED },
       );
 
-      expect(mockQueryBuilder.where).toHaveBeenCalledWith('p.deleted_at IS NULL');
+      expect(mockQueryBuilder.where).toHaveBeenCalledWith(
+        'p.deleted_at IS NULL',
+      );
       expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith(
         'p.status = :activeStatus',
         { activeStatus: ProductStatus.ACTIVE },
@@ -112,7 +114,9 @@ describe('HomeShowcaseService (*.spec.ts)', () => {
         price: 120,
         originalPrice: null,
         discountPercentage: null,
-        mainImageUrl: expect.stringContaining('/uploads/products/zapatillas-pro.webp'),
+        mainImageUrl: expect.stringContaining(
+          '/uploads/products/zapatillas-pro.webp',
+        ),
         badge: 'MÁS VENDIDO',
       });
     });
@@ -146,7 +150,9 @@ describe('HomeShowcaseService (*.spec.ts)', () => {
         'inv.id = p.inventory_id',
       );
 
-      expect(mockQueryBuilder.where).toHaveBeenCalledWith('p.deleted_at IS NULL');
+      expect(mockQueryBuilder.where).toHaveBeenCalledWith(
+        'p.deleted_at IS NULL',
+      );
       expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith(
         'p.status = :activeStatus',
         { activeStatus: ProductStatus.ACTIVE },
@@ -411,16 +417,19 @@ describe('HomeShowcaseService (*.spec.ts)', () => {
         inventoryImageUrl: null,
       };
 
-      mockQueryBuilder.getRawMany.mockResolvedValue([futureProduct, expiredProduct]);
+      mockQueryBuilder.getRawMany.mockResolvedValue([
+        futureProduct,
+        expiredProduct,
+      ]);
 
       const [cardFuture, cardExpired] = await service.getOffers(10);
 
-      expect(cardFuture.price).toBe(30.00);
+      expect(cardFuture.price).toBe(30.0);
       expect(cardFuture.originalPrice).toBeNull();
       expect(cardFuture.discountPercentage).toBeNull();
       expect(cardFuture.badge).toBeNull();
 
-      expect(cardExpired.price).toBe(50.00);
+      expect(cardExpired.price).toBe(50.0);
       expect(cardExpired.originalPrice).toBeNull();
       expect(cardExpired.discountPercentage).toBeNull();
       expect(cardExpired.badge).toBeNull();
@@ -446,25 +455,25 @@ describe('HomeShowcaseService (*.spec.ts)', () => {
       // 1 ms antes del inicio: inactiva
       jest.setSystemTime(new Date('2026-11-21T14:59:59.999Z'));
       const [cardBefore] = await service.getOffers(1);
-      expect(cardBefore.price).toBe(100.00);
+      expect(cardBefore.price).toBe(100.0);
       expect(cardBefore.discountPercentage).toBeNull();
 
       // Exactamente en el inicio: activa
       jest.setSystemTime(new Date('2026-11-21T15:00:00.000Z'));
       const [cardStart] = await service.getOffers(1);
-      expect(cardStart.price).toBe(75.00);
+      expect(cardStart.price).toBe(75.0);
       expect(cardStart.discountPercentage).toBe(25);
 
       // Exactamente en el fin: activa
       jest.setSystemTime(new Date('2026-11-21T20:00:00.000Z'));
       const [cardEnd] = await service.getOffers(1);
-      expect(cardEnd.price).toBe(75.00);
+      expect(cardEnd.price).toBe(75.0);
       expect(cardEnd.discountPercentage).toBe(25);
 
       // 1 ms después del fin: inactiva
       jest.setSystemTime(new Date('2026-11-21T20:00:00.001Z'));
       const [cardAfter] = await service.getOffers(1);
-      expect(cardAfter.price).toBe(100.00);
+      expect(cardAfter.price).toBe(100.0);
       expect(cardAfter.discountPercentage).toBeNull();
     });
   });

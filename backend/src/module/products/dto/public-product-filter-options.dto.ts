@@ -101,7 +101,8 @@ export class PublicProductFilterOptionsResponseDto {
   groups!: FilterGroupDto[];
 
   @ApiPropertyOptional({
-    description: 'Alias de compatibilidad para clientes que consumen data directamente',
+    description:
+      'Alias de compatibilidad para clientes que consumen data directamente',
     type: [FilterGroupDto],
   })
   data?: FilterGroupDto[];

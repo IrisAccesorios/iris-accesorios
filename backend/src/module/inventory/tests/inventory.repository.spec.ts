@@ -84,6 +84,39 @@ describe('Inventory Repository Specs', () => {
         expect(entities[0].totalStock).toBe(20);
         expect(entities[0].totalVariants).toBe(2);
         expect(entities[0].totalInventoryCost).toBe(475.5);
+        expect(entities[0].catalogProductId).toBeNull();
+      });
+
+      it('FE-04: mapea catalogProductId en la misma consulta sin N+1 cuando existe producto activo', async () => {
+        mockQueryBuilder.getRawAndEntities.mockResolvedValueOnce({
+          entities: [
+            { id: 'inv-pub', productName: 'Publicado' },
+            { id: 'inv-free', productName: 'Libre' },
+          ],
+          raw: [
+            {
+              totalStock: '15',
+              totalVariants: '1',
+              totalInventoryCost: '150',
+              catalogProductId: 'prod-cat-1',
+            },
+            {
+              totalStock: '8',
+              totalVariants: '1',
+              totalInventoryCost: '80',
+              catalogProductId: null,
+            },
+          ],
+        });
+
+        const [entities] = await repository.findAllPaginated({
+          page: 1,
+          limit: 10,
+        });
+
+        expect(entities[0].catalogProductId).toBe('prod-cat-1');
+        expect(entities[1].catalogProductId).toBeNull();
+        expect(mockQueryBuilder.getRawAndEntities).toHaveBeenCalledTimes(1);
       });
 
       it('debe aplicar ILIKE sobre productName cuando search esté definido', async () => {

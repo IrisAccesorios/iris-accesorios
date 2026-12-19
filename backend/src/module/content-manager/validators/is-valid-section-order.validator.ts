@@ -7,9 +7,7 @@ import {
 } from 'class-validator';
 
 @ValidatorConstraint({ name: 'isValidSectionOrder', async: false })
-export class IsValidSectionOrderConstraint
-  implements ValidatorConstraintInterface
-{
+export class IsValidSectionOrderConstraint implements ValidatorConstraintInterface {
   validate(sections: any, _args: ValidationArguments): boolean {
     if (!Array.isArray(sections) || sections.length === 0) {
       return false;

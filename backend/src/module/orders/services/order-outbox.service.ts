@@ -79,7 +79,10 @@ export class OrderOutboxService implements OnModuleInit, OnModuleDestroy {
   /**
    * Registra un manejador externo personalizado por tipo de evento.
    */
-  public registerHandler(eventType: string, handler: OutboxDispatchHandler): void {
+  public registerHandler(
+    eventType: string,
+    handler: OutboxDispatchHandler,
+  ): void {
     this.customHandlers.set(eventType, handler);
   }
 
@@ -115,7 +118,10 @@ export class OrderOutboxService implements OnModuleInit, OnModuleDestroy {
   /**
    * Procesa y publica un evento individual con manejo de reintentos y backoff exponencial.
    */
-  async publishEvent(outboxEvent: OrderOutbox, tx?: EntityManager): Promise<boolean> {
+  async publishEvent(
+    outboxEvent: OrderOutbox,
+    tx?: EntityManager,
+  ): Promise<boolean> {
     if (!outboxEvent) return false;
 
     // Idempotencia: si ya fue publicado, retornar éxito sin duplicar envíos
@@ -148,7 +154,9 @@ export class OrderOutboxService implements OnModuleInit, OnModuleDestroy {
           previousStatus: payload.previousStatus,
           newStatus: payload.newStatus,
           changedById: payload.changedById ?? null,
-          changedAt: payload.changedAt ? new Date(payload.changedAt) : new Date(),
+          changedAt: payload.changedAt
+            ? new Date(payload.changedAt)
+            : new Date(),
         });
 
         this.eventsPublisher.publishOrderStatusChanged(domainEvent);
@@ -215,17 +223,25 @@ export class OrderOutboxService implements OnModuleInit, OnModuleDestroy {
         let succeeded = 0;
         let failed = 0;
         for (let i = 0; i < Math.min(100, Math.max(0, limit)); i++) {
-          const outcome = await this.outboxRepository.manager.transaction(async (tx) => {
-            const record = await tx.createQueryBuilder(OrderOutbox, 'outbox')
-              .where('outbox.status = :status', { status: OrderOutboxStatus.PENDING })
-              .andWhere('(outbox.nextRetryAt IS NULL OR outbox.nextRetryAt <= :now)', { now: new Date() })
-              .orderBy('outbox.createdAt', 'ASC')
-              .setLock('pessimistic_write')
-              .setOnLocked('skip_locked')
-              .getOne();
-            if (!record) return null;
-            return this.publishEvent(record, tx);
-          });
+          const outcome = await this.outboxRepository.manager.transaction(
+            async (tx) => {
+              const record = await tx
+                .createQueryBuilder(OrderOutbox, 'outbox')
+                .where('outbox.status = :status', {
+                  status: OrderOutboxStatus.PENDING,
+                })
+                .andWhere(
+                  '(outbox.nextRetryAt IS NULL OR outbox.nextRetryAt <= :now)',
+                  { now: new Date() },
+                )
+                .orderBy('outbox.createdAt', 'ASC')
+                .setLock('pessimistic_write')
+                .setOnLocked('skip_locked')
+                .getOne();
+              if (!record) return null;
+              return this.publishEvent(record, tx);
+            },
+          );
           if (outcome === null) break;
           processed++;
           if (outcome) succeeded++;
@@ -234,51 +250,53 @@ export class OrderOutboxService implements OnModuleInit, OnModuleDestroy {
         return { processed, succeeded, failed };
       }
 
-    const now = new Date();
+      const now = new Date();
 
-    let pendingRecords: OrderOutbox[] = [];
-    if (typeof this.outboxRepository.createQueryBuilder === 'function') {
-      pendingRecords = await this.outboxRepository
-        .createQueryBuilder('outbox')
-        .where('outbox.status = :status', { status: OrderOutboxStatus.PENDING })
-        .andWhere(
-          '(outbox.nextRetryAt IS NULL OR outbox.nextRetryAt <= :now)',
-          { now },
-        )
-        .orderBy('outbox.createdAt', 'ASC')
-        .take(limit)
-        .getMany();
-    } else if (typeof this.outboxRepository.find === 'function') {
-      pendingRecords = await this.outboxRepository.find({
-        where: [
-          { status: OrderOutboxStatus.PENDING, nextRetryAt: IsNull() },
-          {
+      let pendingRecords: OrderOutbox[] = [];
+      if (typeof this.outboxRepository.createQueryBuilder === 'function') {
+        pendingRecords = await this.outboxRepository
+          .createQueryBuilder('outbox')
+          .where('outbox.status = :status', {
             status: OrderOutboxStatus.PENDING,
-            nextRetryAt: LessThanOrEqual(now),
-          },
-        ],
-        order: { createdAt: 'ASC' },
-        take: limit,
-      });
-    }
-
-    let succeeded = 0;
-    let failed = 0;
-
-    for (const record of pendingRecords) {
-      const ok = await this.publishEvent(record);
-      if (ok) {
-        succeeded++;
-      } else {
-        failed++;
+          })
+          .andWhere(
+            '(outbox.nextRetryAt IS NULL OR outbox.nextRetryAt <= :now)',
+            { now },
+          )
+          .orderBy('outbox.createdAt', 'ASC')
+          .take(limit)
+          .getMany();
+      } else if (typeof this.outboxRepository.find === 'function') {
+        pendingRecords = await this.outboxRepository.find({
+          where: [
+            { status: OrderOutboxStatus.PENDING, nextRetryAt: IsNull() },
+            {
+              status: OrderOutboxStatus.PENDING,
+              nextRetryAt: LessThanOrEqual(now),
+            },
+          ],
+          order: { createdAt: 'ASC' },
+          take: limit,
+        });
       }
-    }
 
-    return {
-      processed: pendingRecords.length,
-      succeeded,
-      failed,
-    };
+      let succeeded = 0;
+      let failed = 0;
+
+      for (const record of pendingRecords) {
+        const ok = await this.publishEvent(record);
+        if (ok) {
+          succeeded++;
+        } else {
+          failed++;
+        }
+      }
+
+      return {
+        processed: pendingRecords.length,
+        succeeded,
+        failed,
+      };
     } finally {
       this.isProcessingBatch = false;
     }
@@ -349,7 +367,12 @@ export class OrderOutboxService implements OnModuleInit, OnModuleDestroy {
   async getFailedEvents(
     page = 1,
     limit = 20,
-  ): Promise<{ items: OrderOutbox[]; total: number; page: number; limit: number }> {
+  ): Promise<{
+    items: OrderOutbox[];
+    total: number;
+    page: number;
+    limit: number;
+  }> {
     const [items, total] = await this.outboxRepository.findAndCount({
       where: { status: OrderOutboxStatus.FAILED },
       order: { updatedAt: 'DESC' },
@@ -365,4 +388,3 @@ export class OrderOutboxService implements OnModuleInit, OnModuleDestroy {
     };
   }
 }
-

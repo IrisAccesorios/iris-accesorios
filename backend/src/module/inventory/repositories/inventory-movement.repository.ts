@@ -1,4 +1,8 @@
-import { Injectable, BadRequestException, ConflictException } from '@nestjs/common';
+import {
+  Injectable,
+  BadRequestException,
+  ConflictException,
+} from '@nestjs/common';
 import { Repository, DataSource, EntityManager } from 'typeorm';
 import { InventoryMovement } from '../entities/inventory-movement.entity';
 import { InventoryDetail } from '../entities/inventory-detail.entity';
@@ -43,14 +47,20 @@ export class InventoryMovementRepository extends Repository<InventoryMovement> {
     externalManager?: EntityManager,
   ): Promise<InventoryMovement> {
     if (!dto.quantity || Number(dto.quantity) <= 0) {
-      throw new BadRequestException('La cantidad del movimiento debe ser estrictamente positiva');
+      throw new BadRequestException(
+        'La cantidad del movimiento debe ser estrictamente positiva',
+      );
     }
 
     if (!Object.values(MovementType).includes(dto.type)) {
-      throw new BadRequestException(`Tipo de movimiento no válido: ${dto.type}`);
+      throw new BadRequestException(
+        `Tipo de movimiento no válido: ${dto.type}`,
+      );
     }
 
-    const executeInTx = async (tx: EntityManager): Promise<InventoryMovement> => {
+    const executeInTx = async (
+      tx: EntityManager,
+    ): Promise<InventoryMovement> => {
       // 1. Verificación estricta de idempotencia por clave
       if (dto.idempotencyKey) {
         const existingByIdemp = await tx.findOne(InventoryMovement, {

@@ -34,7 +34,9 @@ describe('OrdersService - BE-FIX-INV-04: Consumo Atómico e Idempotente de Reser
       manager: {
         transaction: jest.fn(),
         findOne: jest.fn(),
-        save: jest.fn().mockImplementation((cls, e) => Promise.resolve(e || cls)),
+        save: jest
+          .fn()
+          .mockImplementation((cls, e) => Promise.resolve(e || cls)),
         create: jest.fn().mockImplementation((cls, dto) => ({ ...dto })),
       },
     };
@@ -340,8 +342,10 @@ describe('OrdersService - BE-FIX-INV-04: Consumo Atómico e Idempotente de Reser
         return cb(fakeTx);
       });
 
-      const response1 = await service.completeStorePickupOrder('ord-delivered-1');
-      const response2 = await service.completeStorePickupOrder('ord-delivered-1');
+      const response1 =
+        await service.completeStorePickupOrder('ord-delivered-1');
+      const response2 =
+        await service.completeStorePickupOrder('ord-delivered-1');
 
       expect(response1.status).toBe(OrderStatus.DELIVERED);
       expect(response2.status).toBe(OrderStatus.DELIVERED);

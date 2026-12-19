@@ -180,10 +180,7 @@ export class CustomerFavoritesController {
           dto.productId,
           branchId,
         )
-      : await this.customerFavoritesService.add(
-          customerId,
-          dto.productId,
-        );
+      : await this.customerFavoritesService.add(customerId, dto.productId);
 
     return {
       success: true,
@@ -261,7 +258,8 @@ export class CustomerFavoritesController {
     )
     productId: string,
   ) {
-    const count = await this.customerFavoritesService.getProductFavoritesCount(productId);
+    const count =
+      await this.customerFavoritesService.getProductFavoritesCount(productId);
     return {
       success: true,
       data: {

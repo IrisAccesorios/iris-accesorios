@@ -7,9 +7,7 @@ import {
 } from 'class-validator';
 
 @ValidatorConstraint({ name: 'isValidBannerLink', async: false })
-export class IsValidBannerLinkConstraint
-  implements ValidatorConstraintInterface
-{
+export class IsValidBannerLinkConstraint implements ValidatorConstraintInterface {
   validate(value: any, _args: ValidationArguments): boolean {
     if (value === null || value === undefined) {
       return true;
@@ -27,11 +25,11 @@ export class IsValidBannerLinkConstraint
       return false;
     }
 
-    if (
-      trimmed.includes('..') ||
-      trimmed.includes('\\') ||
-      /[\x00-\x1F\x7F]/.test(trimmed)
-    ) {
+    const hasControlChars = [...trimmed].some((ch) => {
+      const code = ch.charCodeAt(0);
+      return code <= 0x1f || code === 0x7f;
+    });
+    if (trimmed.includes('..') || trimmed.includes('\\') || hasControlChars) {
       return false;
     }
 

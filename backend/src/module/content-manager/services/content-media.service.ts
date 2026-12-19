@@ -1,9 +1,4 @@
-import {
-  Injectable,
-  Inject,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable, Inject, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { ContentMediaAsset } from '../entities/content-media-asset.entity';
@@ -26,7 +21,7 @@ export class ContentMediaService {
 
     private readonly mediaProcessingService: MediaProcessingService,
     private readonly referenceCheckerService: AssetReferenceCheckerService,
-  ) { }
+  ) {}
 
   /**
    * Sube un asset procesando metadatos y aplicando compensación si la persistencia en base de datos falla.
@@ -107,7 +102,8 @@ export class ContentMediaService {
     };
   }> {
     const page = query.page && query.page > 0 ? query.page : 1;
-    const limit = query.limit && query.limit > 0 ? Math.min(query.limit, 100) : 20;
+    const limit =
+      query.limit && query.limit > 0 ? Math.min(query.limit, 100) : 20;
     const skip = (page - 1) * limit;
 
     const qb = this.mediaAssetRepository.createQueryBuilder('asset');

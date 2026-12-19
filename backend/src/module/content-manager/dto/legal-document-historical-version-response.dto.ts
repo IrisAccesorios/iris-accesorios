@@ -16,19 +16,22 @@ export class LegalDocumentHistoricalVersionDto {
   versionId!: string;
 
   @ApiProperty({
-    description: 'Título descriptivo del documento legal en esta versión histórica',
+    description:
+      'Título descriptivo del documento legal en esta versión histórica',
     example: 'Términos y condiciones',
   })
   title!: string;
 
   @ApiProperty({
-    description: 'Fecha y hora UTC en la que fue publicada originalmente esta versión',
+    description:
+      'Fecha y hora UTC en la que fue publicada originalmente esta versión',
     example: '2026-11-18T18:00:00.000Z',
   })
   publishedAt!: string;
 
   @ApiProperty({
-    description: 'Secciones estructuradas completas que componen la versión histórica aceptada',
+    description:
+      'Secciones estructuradas completas que componen la versión histórica aceptada',
     type: () => [LegalSectionDto],
   })
   sections!: LegalSectionDto[];

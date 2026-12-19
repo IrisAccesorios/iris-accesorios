@@ -4,7 +4,9 @@ export class HeroBannerMobileImages1795200000002 implements MigrationInterface {
   name = 'HeroBannerMobileImages1795200000002';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
-    await queryRunner.query(`ALTER TABLE "content_hero_banner" ADD COLUMN IF NOT EXISTS "mobile_image_asset_id" uuid`);
+    await queryRunner.query(
+      `ALTER TABLE "content_hero_banner" ADD COLUMN IF NOT EXISTS "mobile_image_asset_id" uuid`,
+    );
     await queryRunner.query(`
       DO $$ BEGIN
         IF NOT EXISTS (
@@ -26,8 +28,14 @@ export class HeroBannerMobileImages1795200000002 implements MigrationInterface {
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
-    await queryRunner.query('DROP INDEX IF EXISTS "idx_hero_banner_mobile_image_asset_id"');
-    await queryRunner.query('ALTER TABLE "content_hero_banner" DROP CONSTRAINT IF EXISTS "FK_hero_banner_mobile_image"');
-    await queryRunner.query('ALTER TABLE "content_hero_banner" DROP COLUMN IF EXISTS "mobile_image_asset_id"');
+    await queryRunner.query(
+      'DROP INDEX IF EXISTS "idx_hero_banner_mobile_image_asset_id"',
+    );
+    await queryRunner.query(
+      'ALTER TABLE "content_hero_banner" DROP CONSTRAINT IF EXISTS "FK_hero_banner_mobile_image"',
+    );
+    await queryRunner.query(
+      'ALTER TABLE "content_hero_banner" DROP COLUMN IF EXISTS "mobile_image_asset_id"',
+    );
   }
 }

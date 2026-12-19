@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { NotificationEntity } from './entities/notification.entity';
 import { CustomerNotification } from './entities/customer-notification.entity';
 import { CustomerFavorite } from '../customers/entities/customer-favorite.entity';
+import { Customer } from '../customers/entities/customer.entity';
 import { User } from '../users/entities/user.entity';
 import { UsersModule } from '../users/users.module';
 import { NotificationsRepository } from './repositories/notifications.repository';
@@ -23,6 +24,7 @@ import { INVENTORY_QUERY_PORT } from './interfaces/inventory-query.port';
       NotificationEntity,
       CustomerNotification,
       CustomerFavorite,
+      Customer,
       User,
     ]),
     UsersModule,

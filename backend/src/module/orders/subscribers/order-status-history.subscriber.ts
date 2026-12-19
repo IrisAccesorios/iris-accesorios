@@ -8,9 +8,7 @@ import { MethodNotAllowedException } from '@nestjs/common';
 import { OrderStatusHistory } from '../entities/order-status-history.entity';
 
 @EventSubscriber()
-export class OrderStatusHistorySubscriber
-  implements EntitySubscriberInterface<OrderStatusHistory>
-{
+export class OrderStatusHistorySubscriber implements EntitySubscriberInterface<OrderStatusHistory> {
   listenTo() {
     return OrderStatusHistory;
   }
@@ -27,4 +25,3 @@ export class OrderStatusHistorySubscriber
     );
   }
 }
-

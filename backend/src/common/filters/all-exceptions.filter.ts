@@ -8,10 +8,7 @@ import {
 } from '@nestjs/common';
 import { Request, Response } from 'express';
 
-export function formatValidationErrors(
-  errors: any[],
-  parentPath = '',
-): any[] {
+export function formatValidationErrors(errors: any[], parentPath = ''): any[] {
   const result: any[] = [];
 
   for (const err of errors) {
@@ -49,7 +46,7 @@ export function formatValidationErrors(
       }
 
       if (err.constraints && Object.keys(err.constraints).length > 0) {
-        const messages = Object.values(err.constraints) as string[];
+        const messages = Object.values(err.constraints);
         result.push({
           field: currentPath,
           message: messages.join(', '),
@@ -57,7 +54,11 @@ export function formatValidationErrors(
         });
       }
 
-      if (err.children && Array.isArray(err.children) && err.children.length > 0) {
+      if (
+        err.children &&
+        Array.isArray(err.children) &&
+        err.children.length > 0
+      ) {
         result.push(...formatValidationErrors(err.children, currentPath));
       }
     }
@@ -164,14 +165,15 @@ export class AllExceptionsFilter implements ExceptionFilter {
       } else if (Array.isArray(details)) {
         details = details.filter((d) => {
           if (typeof d === 'string') return !sqlRegex.test(d);
-          if (typeof d?.message === 'string' && sqlRegex.test(d.message)) return false;
+          if (typeof d?.message === 'string' && sqlRegex.test(d.message))
+            return false;
           return true;
         });
       } else if (typeof details === 'object') {
-        delete (details as any).stack;
-        delete (details as any).sql;
-        delete (details as any).query;
-        delete (details as any).parameters;
+        delete details.stack;
+        delete details.sql;
+        delete details.query;
+        delete details.parameters;
       }
     }
 

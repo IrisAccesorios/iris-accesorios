@@ -31,7 +31,7 @@ function ServicesStateShell({
   return (
     <section
       aria-labelledby="home-services-title"
-      className="relative mx-auto flex min-h-[420px] w-full max-w-[1120px] flex-col justify-center overflow-hidden px-4 py-12 sm:px-6 lg:min-h-[calc(100svh-10rem)] lg:px-8 lg:py-7"
+      className="relative mx-auto flex min-h-[320px] w-full max-w-[1120px] flex-col justify-center overflow-hidden px-4 py-8 sm:px-6 lg:min-h-[560px] lg:px-8 lg:py-7"
     >
       <h2
         id="home-services-title"

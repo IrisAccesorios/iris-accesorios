@@ -6,23 +6,29 @@ import {
 import { PosItemType } from '../enums/pos-item-type.enum';
 
 @ValidatorConstraint({ name: 'isPolymorphicPosLineItem', async: false })
-export class IsPolymorphicPosLineItemConstraint
-  implements ValidatorConstraintInterface
-{
+export class IsPolymorphicPosLineItemConstraint implements ValidatorConstraintInterface {
   validate(value: any, args: ValidationArguments): boolean {
     const object = args.object as any;
     if (!object || !object.itemType) return false;
 
     if (object.itemType === PosItemType.PRODUCT) {
       if (!object.productId) return false;
-      if (object.serviceId !== undefined && object.serviceId !== null) return false;
-      if (object.notes !== undefined && object.notes !== null && object.notes !== '')
+      if (object.serviceId !== undefined && object.serviceId !== null)
         return false;
-      if (object.unitPrice !== undefined && object.unitPrice !== null) return false;
+      if (
+        object.notes !== undefined &&
+        object.notes !== null &&
+        object.notes !== ''
+      )
+        return false;
+      if (object.unitPrice !== undefined && object.unitPrice !== null)
+        return false;
     } else if (object.itemType === PosItemType.SERVICE) {
       if (!object.serviceId) return false;
-      if (object.productId !== undefined && object.productId !== null) return false;
-      if (object.variantId !== undefined && object.variantId !== null) return false;
+      if (object.productId !== undefined && object.productId !== null)
+        return false;
+      if (object.variantId !== undefined && object.variantId !== null)
+        return false;
       if (
         object.unitPrice === undefined ||
         object.unitPrice === null ||

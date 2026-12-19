@@ -10,7 +10,9 @@ import { NotificationEntity } from '../entities/notification.entity';
 
 describe('PATCH /:id/read Endpoint & Idempotent Mark As Read Unit Tests', () => {
   let service: NotificationsService;
-  let mockNotificationsRepository: jest.Mocked<Partial<NotificationsRepository>>;
+  let mockNotificationsRepository: jest.Mocked<
+    Partial<NotificationsRepository>
+  >;
 
   const userAId = '550e8400-e29b-41d4-a716-446655440001';
   const userBId = '550e8400-e29b-41d4-a716-446655440002';
@@ -90,23 +92,27 @@ describe('PATCH /:id/read Endpoint & Idempotent Mark As Read Unit Tests', () => 
     ]);
 
     mockNotificationsRepository = {
-      findById: jest.fn(async (id: string, userId?: string, isAdmin?: boolean) => {
-        const item = db.get(id);
-        if (!item || item.deletedAt) return null;
-        if (!isAdmin && userId && item.userId !== userId) return null;
-        return item;
-      }),
-      markAsRead: jest.fn(async (id: string, userId?: string, isAdmin?: boolean) => {
-        const item = db.get(id);
-        if (!item || item.deletedAt) return null;
-        if (!isAdmin && userId && item.userId !== userId) return null;
+      findById: jest.fn(
+        async (id: string, userId?: string, isAdmin?: boolean) => {
+          const item = db.get(id);
+          if (!item || item.deletedAt) return null;
+          if (!isAdmin && userId && item.userId !== userId) return null;
+          return item;
+        },
+      ),
+      markAsRead: jest.fn(
+        async (id: string, userId?: string, isAdmin?: boolean) => {
+          const item = db.get(id);
+          if (!item || item.deletedAt) return null;
+          if (!isAdmin && userId && item.userId !== userId) return null;
 
-        if (!item.isRead) {
-          item.isRead = true;
-          item.readAt = originalReadAt; // Timestamp de primera lectura
-        }
-        return item;
-      }),
+          if (!item.isRead) {
+            item.isRead = true;
+            item.readAt = originalReadAt; // Timestamp de primera lectura
+          }
+          return item;
+        },
+      ),
       countUnread: jest.fn(async (userId: string) => {
         let count = 0;
         db.forEach((n) => {
@@ -181,17 +187,20 @@ describe('PATCH /:id/read Endpoint & Idempotent Mark As Read Unit Tests', () => 
   });
 
   it('6. Impacto en Unread Count: count decreases by 1 on first mark, remains unchanged on repeated mark', async () => {
-    const initialCount = (await service.getUnreadCount(userAId)).data.unreadCount;
+    const initialCount = (await service.getUnreadCount(userAId)).data
+      .unreadCount;
     expect(initialCount).toBe(1);
 
     // First mark as read -> unread count becomes 0
     await service.markAsRead(notifAId, userAId);
-    const countAfterFirst = (await service.getUnreadCount(userAId)).data.unreadCount;
+    const countAfterFirst = (await service.getUnreadCount(userAId)).data
+      .unreadCount;
     expect(countAfterFirst).toBe(0);
 
     // Second mark as read -> unread count stays 0 (idempotent)
     await service.markAsRead(notifAId, userAId);
-    const countAfterSecond = (await service.getUnreadCount(userAId)).data.unreadCount;
+    const countAfterSecond = (await service.getUnreadCount(userAId)).data
+      .unreadCount;
     expect(countAfterSecond).toBe(0);
   });
 });

@@ -115,7 +115,8 @@ describe('AllExceptionsFilter', () => {
     const exception = new HttpException(
       {
         code: 'DB_ERROR',
-        message: 'QueryFailedError: syntax error at or near "SELECT" in table orders',
+        message:
+          'QueryFailedError: syntax error at or near "SELECT" in table orders',
         details: {
           sql: 'SELECT * FROM orders WHERE id = 1',
           stack: 'Error: QueryFailedError at /app/query.js',
@@ -176,11 +177,17 @@ describe('AllExceptionsFilter', () => {
 
   it('debe asignar códigos HTTP consistentes 400, 404, 409 y 422', () => {
     // 400 Bad Request
-    filter.catch(new HttpException('Formato inválido', HttpStatus.BAD_REQUEST), mockHost);
+    filter.catch(
+      new HttpException('Formato inválido', HttpStatus.BAD_REQUEST),
+      mockHost,
+    );
     expect(mockResponse.status).toHaveBeenCalledWith(400);
 
     // 404 Not Found
-    filter.catch(new HttpException('Inventario no encontrado', HttpStatus.NOT_FOUND), mockHost);
+    filter.catch(
+      new HttpException('Inventario no encontrado', HttpStatus.NOT_FOUND),
+      mockHost,
+    );
     expect(mockResponse.status).toHaveBeenCalledWith(404);
 
     // 409 Conflict
@@ -195,7 +202,10 @@ describe('AllExceptionsFilter', () => {
 
     // 422 Unprocessable Entity
     filter.catch(
-      new HttpException('Regla de negocio violada', HttpStatus.UNPROCESSABLE_ENTITY),
+      new HttpException(
+        'Regla de negocio violada',
+        HttpStatus.UNPROCESSABLE_ENTITY,
+      ),
       mockHost,
     );
     expect(mockResponse.status).toHaveBeenCalledWith(422);
@@ -205,7 +215,8 @@ describe('AllExceptionsFilter', () => {
     const rawSqlError = new Error(
       'syntax error at or near "SELECT * FROM inventories WHERE id = 123"',
     );
-    (rawSqlError as any).stack = 'Error at pg.query (/app/node_modules/pg/client.js:12:34)';
+    (rawSqlError as any).stack =
+      'Error at pg.query (/app/node_modules/pg/client.js:12:34)';
 
     filter.catch(rawSqlError, mockHost);
 

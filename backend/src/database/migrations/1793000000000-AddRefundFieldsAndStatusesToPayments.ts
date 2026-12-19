@@ -1,8 +1,6 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class AddRefundFieldsAndStatusesToPayments1793000000000
-  implements MigrationInterface
-{
+export class AddRefundFieldsAndStatusesToPayments1793000000000 implements MigrationInterface {
   name = 'AddRefundFieldsAndStatusesToPayments1793000000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
@@ -47,4 +45,3 @@ export class AddRefundFieldsAndStatusesToPayments1793000000000
     `);
   }
 }
-

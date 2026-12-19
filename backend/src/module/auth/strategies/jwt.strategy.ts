@@ -45,7 +45,10 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       );
     }
 
-    if (user.isBlocked || (user.lockedUntil && new Date() < new Date(user.lockedUntil))) {
+    if (
+      user.isBlocked ||
+      (user.lockedUntil && new Date() < new Date(user.lockedUntil))
+    ) {
       throw new UnauthorizedException(
         'Acceso no autorizado. La cuenta se encuentra bloqueada.',
       );
@@ -62,7 +65,9 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     const roles = (user.roles || [])
       .map((r) => (typeof r === 'string' ? r : r.name || ''))
       .filter(Boolean);
-    const moduleCodes = (user.modulePermissions || []).map((mp) => mp.moduleCode);
+    const moduleCodes = (user.modulePermissions || []).map(
+      (mp) => mp.moduleCode,
+    );
 
     const authService = this.authorizationService || this.fallbackAuthService;
     const permissions = Array.from(

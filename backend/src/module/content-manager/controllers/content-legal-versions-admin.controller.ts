@@ -38,7 +38,8 @@ export class ContentLegalVersionsAdminController {
   @Get('versions/:versionId')
   @RequireAnyPermission('customers:read', 'orders:read', 'content:read')
   @ApiOperation({
-    summary: 'Consultar documento legal histórico aceptado por versionId (BE-03)',
+    summary:
+      'Consultar documento legal histórico aceptado por versionId (BE-03)',
     description:
       'Permite a usuarios autorizados para consultar evidencia en Clientes ("customers:read"), Ventas ("orders:read") o CMS ("content:read") abrir y visualizar el contenido estructurado exacto de la versión aceptada. Retorna el texto íntegro preservado.',
   })

@@ -48,7 +48,10 @@ export class InventoryReservation {
   productVariantId!: string | null;
 
   @ApiPropertyOptional({ type: () => ProductVariantConfig })
-  @ManyToOne(() => ProductVariantConfig, { onDelete: 'RESTRICT', nullable: true })
+  @ManyToOne(() => ProductVariantConfig, {
+    onDelete: 'RESTRICT',
+    nullable: true,
+  })
   @JoinColumn({ name: 'product_variant_id' })
   productVariant!: ProductVariantConfig | null;
 

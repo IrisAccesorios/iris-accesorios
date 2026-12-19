@@ -51,7 +51,10 @@ describe('ContentServicesPublicController (*.spec.ts)', () => {
 
   describe('Seguridad Pública', () => {
     it('no debe requerir guardias de autenticación a nivel de controlador', () => {
-      const guards = Reflect.getMetadata('__guards__', ContentServicesPublicController);
+      const guards = Reflect.getMetadata(
+        '__guards__',
+        ContentServicesPublicController,
+      );
       expect(guards).toBeUndefined();
     });
   });

@@ -68,7 +68,8 @@ export class PublicAboutUsBlockResponseDto {
 
   @ApiProperty({
     type: () => PublicAboutUsMediaDto,
-    description: 'Imagen publicada asociada (sanitizada sin rutas internas ni metadatos de almacenamiento)',
+    description:
+      'Imagen publicada asociada (sanitizada sin rutas internas ni metadatos de almacenamiento)',
     nullable: true,
   })
   image!: PublicAboutUsMediaDto | null;

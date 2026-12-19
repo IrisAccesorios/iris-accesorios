@@ -143,6 +143,7 @@ describe('BE-ADM-NOT-10: E2E Integration Admin Orders -> Customer Notifications'
         email: `admin-e2e-${timestamp}@test.com`,
         passwordHash: 'hash_test_123',
         isActive: true,
+        mustChangePassword: false,
         tokenVersion: 0,
         roles: [adminRole],
       }),
@@ -186,10 +187,9 @@ describe('BE-ADM-NOT-10: E2E Integration Admin Orders -> Customer Notifications'
       await customerRepo.delete({ id: testCustomer.id });
     }
     if (testAdminUser) {
-      await dataSource.query(
-        'DELETE FROM notifications WHERE user_id = $1',
-        [testAdminUser.id],
-      );
+      await dataSource.query('DELETE FROM notifications WHERE user_id = $1', [
+        testAdminUser.id,
+      ]);
       await userRepo.delete({ id: testAdminUser.id });
     }
     await app.close();

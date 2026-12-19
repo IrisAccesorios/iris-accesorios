@@ -141,7 +141,7 @@ export class SalesOverTimeRepository {
 
     qb.groupBy(
       `date_trunc('${truncField}', p.approved_at AT TIME ZONE '${timezone}')`,
-    // PostgreSQL diferencia el alias mixto "timeBucket" de timebucket.
+      // PostgreSQL diferencia el alias mixto "timeBucket" de timebucket.
     ).orderBy('"timeBucket"', 'ASC');
 
     const rawList = await qb.getRawMany<{
@@ -327,9 +327,7 @@ export class SalesOverTimeRepository {
         )
         .join(', ');
 
-      const rawPos = await this.dataSource.query<
-        Array<Record<string, string>>
-      >(
+      const rawPos = await this.dataSource.query<Array<Record<string, string>>>(
         `
         SELECT ${posParts}
         FROM sales s

@@ -1,9 +1,6 @@
 import { validate, IsString } from 'class-validator';
 import { plainToInstance } from 'class-transformer';
-import {
-  IsNotHtml,
-  IsNotHtmlConstraint,
-} from './is-not-html.validator';
+import { IsNotHtml, IsNotHtmlConstraint } from './is-not-html.validator';
 
 class TestHtmlDto {
   @IsString()
@@ -25,11 +22,18 @@ describe('IsNotHtml Validator (*.spec.ts)', () => {
 
   describe('IsNotHtmlConstraint unit tests', () => {
     it('debe aceptar cadenas de texto sin etiquetas HTML', () => {
-      expect(constraint.validate('Texto plano sin formato', {} as any)).toBe(true);
+      expect(constraint.validate('Texto plano sin formato', {} as any)).toBe(
+        true,
+      );
       expect(
-        constraint.validate('Texto con signos de puntuación: ¡Hola! ¿Cómo estás? 100 > 50 & 2 < 3.', {} as any),
+        constraint.validate(
+          'Texto con signos de puntuación: ¡Hola! ¿Cómo estás? 100 > 50 & 2 < 3.',
+          {} as any,
+        ),
       ).toBe(true);
-      expect(constraint.validate('Texto con saltos de línea\ny tabs\t.', {} as any)).toBe(true);
+      expect(
+        constraint.validate('Texto con saltos de línea\ny tabs\t.', {} as any),
+      ).toBe(true);
     });
 
     it('debe aceptar valores null o undefined (delegado a @IsOptional/@IsNotEmpty)', () => {
@@ -38,11 +42,27 @@ describe('IsNotHtml Validator (*.spec.ts)', () => {
     });
 
     it('debe rechazar etiquetas HTML estándar y provenientes de editores WYSIWYG', () => {
-      expect(constraint.validate('<p>Texto en párrafo</p>', {} as any)).toBe(false);
-      expect(constraint.validate('Texto con <script>alert("xss")</script>', {} as any)).toBe(false);
-      expect(constraint.validate('<span style="color:red">Alerta</span>', {} as any)).toBe(false);
-      expect(constraint.validate('Texto con salto <br/> en medio', {} as any)).toBe(false);
-      expect(constraint.validate('Texto con <a href="https://example.com">enlace</a>', {} as any)).toBe(false);
+      expect(constraint.validate('<p>Texto en párrafo</p>', {} as any)).toBe(
+        false,
+      );
+      expect(
+        constraint.validate(
+          'Texto con <script>alert("xss")</script>',
+          {} as any,
+        ),
+      ).toBe(false);
+      expect(
+        constraint.validate('<span style="color:red">Alerta</span>', {} as any),
+      ).toBe(false);
+      expect(
+        constraint.validate('Texto con salto <br/> en medio', {} as any),
+      ).toBe(false);
+      expect(
+        constraint.validate(
+          'Texto con <a href="https://example.com">enlace</a>',
+          {} as any,
+        ),
+      ).toBe(false);
       expect(constraint.validate('</div>', {} as any)).toBe(false);
       expect(constraint.validate('<b>negrita</b>', {} as any)).toBe(false);
     });

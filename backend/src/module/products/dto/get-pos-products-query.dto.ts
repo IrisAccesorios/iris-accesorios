@@ -29,7 +29,8 @@ const ALLOWED_POS_SORT_FIELDS = [
 
 export class GetPosProductsQueryDto extends PaginationDto {
   @ApiPropertyOptional({
-    description: 'Búsqueda parcial insensible a mayúsculas por nombre comercial, descripción o SKU',
+    description:
+      'Búsqueda parcial insensible a mayúsculas por nombre comercial, descripción o SKU',
   })
   @IsOptional()
   @IsString()
@@ -37,13 +38,16 @@ export class GetPosProductsQueryDto extends PaginationDto {
 
   @ApiPropertyOptional({
     enum: ProductStatus,
-    description: 'Filtrar por estado del producto (ACTIVE, DRAFT, PAUSED, DISCONTINUED)',
+    description:
+      'Filtrar por estado del producto (ACTIVE, DRAFT, PAUSED, DISCONTINUED)',
   })
   @IsOptional()
   @IsEnum(ProductStatus)
   status?: ProductStatus;
 
-  @ApiPropertyOptional({ description: 'Filtrar por ID de la categoría (numérico)' })
+  @ApiPropertyOptional({
+    description: 'Filtrar por ID de la categoría (numérico)',
+  })
   @IsOptional()
   @Type(() => Number)
   @IsNumber()
@@ -54,19 +58,25 @@ export class GetPosProductsQueryDto extends PaginationDto {
   @IsUUID()
   supplierId?: string;
 
-  @ApiPropertyOptional({ description: 'Filtrar por coincidencia exacta de etiqueta' })
+  @ApiPropertyOptional({
+    description: 'Filtrar por coincidencia exacta de etiqueta',
+  })
   @IsOptional()
   @IsString()
   tag?: string;
 
-  @ApiPropertyOptional({ description: 'Precio mínimo de venta con IVA incluido' })
+  @ApiPropertyOptional({
+    description: 'Precio mínimo de venta con IVA incluido',
+  })
   @IsOptional()
   @Type(() => Number)
   @IsNumber()
   @Min(0)
   minPrice?: number;
 
-  @ApiPropertyOptional({ description: 'Precio máximo de venta con IVA incluido' })
+  @ApiPropertyOptional({
+    description: 'Precio máximo de venta con IVA incluido',
+  })
   @IsOptional()
   @Type(() => Number)
   @IsNumber()

@@ -31,6 +31,18 @@ export const agregarPersonaSchema = z.object({
       "El apellido solo puede contener letras y espacios internos.",
     ),
 
+  username: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .min(1, "El nombre de usuario es obligatorio.")
+    .min(3, "El nombre de usuario debe tener al menos 3 caracteres.")
+    .max(50, "El nombre de usuario no puede superar los 50 caracteres.")
+    .regex(
+      /^[a-z0-9._-]+$/,
+      "Usa solo letras, números, puntos, guiones y guiones bajos.",
+    ),
+
   correo: z
     .string()
     .trim()

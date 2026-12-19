@@ -50,4 +50,3 @@ export class CreateOrderOutboxTable1795000000000 implements MigrationInterface {
     `);
   }
 }
-

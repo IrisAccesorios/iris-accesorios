@@ -1,5 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { NotFoundException, ConflictException, BadRequestException } from '@nestjs/common';
+import {
+  NotFoundException,
+  ConflictException,
+  BadRequestException,
+} from '@nestjs/common';
 import { HeroBannerService } from './hero-banner.service';
 import { ContentHeroBannerRepository } from '../repositories/content-hero-banner.repository';
 import { AuditService } from './audit.service';
@@ -339,7 +343,9 @@ describe('HeroBannerService (*.spec.ts)', () => {
         1,
         true,
       );
-      repository.findActivePublic!.mockResolvedValue([bannerWithSensitiveAsset]);
+      repository.findActivePublic!.mockResolvedValue([
+        bannerWithSensitiveAsset,
+      ]);
 
       const result = await service.findPublicHeroBanners();
 
@@ -366,8 +372,8 @@ describe('HeroBannerService (*.spec.ts)', () => {
       const banner1 = createMockBanner('banner-1', 1, true);
       const banner2 = createMockBanner('banner-2', 2, true);
 
-      repository.findActivePublic!
-        .mockResolvedValueOnce([banner1, banner2])
+      repository
+        .findActivePublic!.mockResolvedValueOnce([banner1, banner2])
         .mockResolvedValueOnce([banner1]);
 
       const firstCall = await service.findPublicHeroBanners();

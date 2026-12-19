@@ -15,7 +15,10 @@ describe('PermissionsResolverService y Catálogo Canónico (BE-EQP02-03)', () =>
 
   describe('1. Herencia Deshabilitada en Roles Ordinarios', () => {
     it('otorga 0 permisos atómicos y marca isPrivileged=false para rol EMPLEADO con assignedModules=[]', () => {
-      const result = service.resolveModulePermissions([{ name: 'EMPLEADO' }], []);
+      const result = service.resolveModulePermissions(
+        [{ name: 'EMPLEADO' }],
+        [],
+      );
 
       expect(result.isPrivileged).toBe(false);
       expect(result.assignedModules).toEqual([]);
@@ -36,12 +39,20 @@ describe('PermissionsResolverService y Catálogo Canónico (BE-EQP02-03)', () =>
 
   describe('2. Aislamiento Estricto por Checkbox', () => {
     it('aislamiento Proveedores: resuelve únicamente permisos de proveedores sin acceso lateral', () => {
-      const result = service.resolveModulePermissions(['EMPLEADO'], ['suppliers']);
+      const result = service.resolveModulePermissions(
+        ['EMPLEADO'],
+        ['suppliers'],
+      );
 
       expect(result.isPrivileged).toBe(false);
       expect(result.assignedModules).toEqual([ModuleCode.SUPPLIERS]);
       expect(result.resolvedPermissions).toEqual(
-        expect.arrayContaining(['suppliers:read', 'suppliers:create', 'suppliers:update', 'suppliers:delete']),
+        expect.arrayContaining([
+          'suppliers:read',
+          'suppliers:create',
+          'suppliers:update',
+          'suppliers:delete',
+        ]),
       );
       expect(result.resolvedPermissions).not.toContain('pos:checkout');
       expect(result.resolvedPermissions).not.toContain('inventory:adjust');
@@ -49,7 +60,10 @@ describe('PermissionsResolverService y Catálogo Canónico (BE-EQP02-03)', () =>
     });
 
     it('aislamiento Dashboard: resuelve exclusivamente dashboard:read con cero acceso a otros módulos', () => {
-      const result = service.resolveModulePermissions(['EMPLEADO'], ['dashboard']);
+      const result = service.resolveModulePermissions(
+        ['EMPLEADO'],
+        ['dashboard'],
+      );
 
       expect(result.assignedModules).toEqual([ModuleCode.DASHBOARD]);
       expect(result.resolvedPermissions).toEqual(['dashboard:read']);
@@ -113,8 +127,12 @@ describe('PermissionsResolverService y Catálogo Canónico (BE-EQP02-03)', () =>
       const result = service.resolveModulePermissions([{ name: 'admin' }], []);
 
       expect(result.isPrivileged).toBe(true);
-      expect(result.resolvedPermissions).toEqual(expect.arrayContaining([...ALL_CANONICAL_PERMISSIONS]));
-      expect(result.resolvedPermissions.length).toBe(ALL_CANONICAL_PERMISSIONS.length);
+      expect(result.resolvedPermissions).toEqual(
+        expect.arrayContaining([...ALL_CANONICAL_PERMISSIONS]),
+      );
+      expect(result.resolvedPermissions.length).toBe(
+        ALL_CANONICAL_PERMISSIONS.length,
+      );
       expect(result.visualRoles).toEqual(['admin']);
     });
 

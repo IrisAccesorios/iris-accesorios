@@ -147,11 +147,13 @@ describe('PurchasesService', () => {
 
     it('QA-06: calcula exactamente totalQuantity y totalAmount con distintas filas y costos', async () => {
       mockQR.query.mockImplementation(async (query: string) => {
-        if (query.includes('FROM suppliers')) return [{ id: 'supplier-1', deleted_at: null }];
+        if (query.includes('FROM suppliers'))
+          return [{ id: 'supplier-1', deleted_at: null }];
         if (query.includes('FROM categories')) return [{ id: 1 }];
         if (query.includes('FROM supplier_purchases')) return [];
         if (query.includes('INSERT INTO inventories')) return [{ id: 'inv-1' }];
-        if (query.includes('INSERT INTO inventory_details')) return [{ id: 'detail-1' }];
+        if (query.includes('INSERT INTO inventory_details'))
+          return [{ id: 'detail-1' }];
         return [];
       });
 
@@ -170,7 +172,7 @@ describe('PurchasesService', () => {
         ],
       };
 
-      await service.createNuevoProducto(dto as any, 'user-1');
+      await service.createNuevoProducto(dto, 'user-1');
 
       expect(mockQR.manager.create).toHaveBeenCalledWith(
         SupplierPurchase,
@@ -185,7 +187,8 @@ describe('PurchasesService', () => {
 
     it('debe rechazar variantes duplicadas en el mismo payload', async () => {
       mockQR.query.mockImplementation(async (query: string) => {
-        if (query.includes('FROM suppliers')) return [{ id: 'supplier-1', deleted_at: null }];
+        if (query.includes('FROM suppliers'))
+          return [{ id: 'supplier-1', deleted_at: null }];
         if (query.includes('FROM categories')) return [{ id: 1 }];
         return [];
       });
@@ -210,7 +213,8 @@ describe('PurchasesService', () => {
 
     it('debe validar atributos por catálogo y rechazar atributos no aprobados', async () => {
       mockQR.query.mockImplementation(async (query: string) => {
-        if (query.includes('FROM suppliers')) return [{ id: 'supplier-1', deleted_at: null }];
+        if (query.includes('FROM suppliers'))
+          return [{ id: 'supplier-1', deleted_at: null }];
         if (query.includes('FROM categories')) return [{ id: 1 }];
         return [];
       });
@@ -223,7 +227,13 @@ describe('PurchasesService', () => {
         brand: 'Zara',
         categoryId: 1,
         variants: [
-          { size: 'M', color: '#000000', quantity: 2, unitCost: 10, destination: 'Bodega Norte' },
+          {
+            size: 'M',
+            color: '#000000',
+            quantity: 2,
+            unitCost: 10,
+            destination: 'Bodega Norte',
+          },
         ],
       };
       await expect(
@@ -239,7 +249,13 @@ describe('PurchasesService', () => {
         categoryId: 1,
         catalogContext: 'a',
         variants: [
-          { size: 'M', color: '#000000', quantity: 2, unitCost: 10, material: 'Gold' },
+          {
+            size: 'M',
+            color: '#000000',
+            quantity: 2,
+            unitCost: 10,
+            material: 'Gold',
+          },
         ],
       };
       await expect(
@@ -266,11 +282,13 @@ describe('PurchasesService', () => {
 
     it('permite factura opcional omitida (null) en la compra', async () => {
       mockQR.query.mockImplementation(async (query: string) => {
-        if (query.includes('FROM suppliers')) return [{ id: 'supplier-1', deleted_at: null }];
+        if (query.includes('FROM suppliers'))
+          return [{ id: 'supplier-1', deleted_at: null }];
         if (query.includes('FROM categories')) return [{ id: 1 }];
         if (query.includes('FROM supplier_purchases')) return [];
         if (query.includes('INSERT INTO inventories')) return [{ id: 'inv-1' }];
-        if (query.includes('INSERT INTO inventory_details')) return [{ id: 'detail-1' }];
+        if (query.includes('INSERT INTO inventory_details'))
+          return [{ id: 'detail-1' }];
         return [];
       });
 
@@ -282,12 +300,10 @@ describe('PurchasesService', () => {
         categoryId: 1,
         catalogContext: 'a',
         invoiceUrl: null,
-        variants: [
-          { size: 'M', color: '#000000', quantity: 5, unitCost: 10 },
-        ],
+        variants: [{ size: 'M', color: '#000000', quantity: 5, unitCost: 10 }],
       };
 
-      await service.createNuevoProducto(dtoWithoutInvoice as any, 'user-1');
+      await service.createNuevoProducto(dtoWithoutInvoice, 'user-1');
 
       expect(mockQR.manager.create).toHaveBeenCalledWith(
         SupplierPurchase,
@@ -300,7 +316,8 @@ describe('PurchasesService', () => {
 
     it('realiza rollback completo ante falla intermedia en inserción de inventario', async () => {
       mockQR.query.mockImplementation(async (query: string) => {
-        if (query.includes('FROM suppliers')) return [{ id: 'supplier-1', deleted_at: null }];
+        if (query.includes('FROM suppliers'))
+          return [{ id: 'supplier-1', deleted_at: null }];
         if (query.includes('FROM categories')) return [{ id: 1 }];
         if (query.includes('FROM supplier_purchases')) return [];
         if (query.includes('INSERT INTO inventories')) {
@@ -315,9 +332,7 @@ describe('PurchasesService', () => {
         productName: 'Camisa Error',
         brand: 'Zara',
         categoryId: 1,
-        variants: [
-          { size: 'M', color: '#000000', quantity: 5, unitCost: 10 },
-        ],
+        variants: [{ size: 'M', color: '#000000', quantity: 5, unitCost: 10 }],
       };
 
       await expect(
@@ -384,9 +399,9 @@ describe('PurchasesService', () => {
 
     it('lanza NotFoundException si el inventario no existe', async () => {
       mockDataSource.query.mockResolvedValue([]);
-      await expect(service.getRestockPreview('inv-nonexistent')).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(
+        service.getRestockPreview('inv-nonexistent'),
+      ).rejects.toThrow(NotFoundException);
     });
   });
 
@@ -416,11 +431,27 @@ describe('PurchasesService', () => {
 
     it('QA-08: rechaza si inventoryDetailId pertenece a otro inventario con ConflictException', async () => {
       mockQR.query.mockImplementation(async (query: string, params: any[]) => {
-        if (query.includes('FROM suppliers')) return [{ id: 'supplier-1', deleted_at: null }];
-        if (query.includes('FROM inventories')) return [{ id: 'inv-1', product_name: 'Camisa', brand: 'Zara', category_id: 1 }];
+        if (query.includes('FROM suppliers'))
+          return [{ id: 'supplier-1', deleted_at: null }];
+        if (query.includes('FROM inventories'))
+          return [
+            {
+              id: 'inv-1',
+              product_name: 'Camisa',
+              brand: 'Zara',
+              category_id: 1,
+            },
+          ];
         if (query.includes('FROM supplier_purchases')) return [];
         if (query.includes('FROM inventory_details WHERE id = $1 FOR UPDATE')) {
-          return [{ id: 'detail-foreign', inventory_id: 'inv-OTHER', stock: 10, sku: 'CAM-001' }];
+          return [
+            {
+              id: 'detail-foreign',
+              inventory_id: 'inv-OTHER',
+              stock: 10,
+              sku: 'CAM-001',
+            },
+          ];
         }
         return [];
       });
@@ -438,7 +469,9 @@ describe('PurchasesService', () => {
       await expect(
         service.createReabastecimiento(dto as any, 'user-1'),
       ).rejects.toThrow(
-        new ConflictException('El detalle detail-foreign no pertenece al inventario inv-1'),
+        new ConflictException(
+          'El detalle detail-foreign no pertenece al inventario inv-1',
+        ),
       );
       expect(mockQR.rollbackTransaction).toHaveBeenCalled();
     });
@@ -480,13 +513,30 @@ describe('PurchasesService', () => {
 
     it('QA-07: ejecuta reabastecimiento mixto (existente + nueva) incrementando stock una sola vez y calculando totales exactos', async () => {
       mockQR.query.mockImplementation(async (query: string, params: any[]) => {
-        if (query.includes('FROM suppliers')) return [{ id: 'supplier-1', deleted_at: null }];
+        if (query.includes('FROM suppliers'))
+          return [{ id: 'supplier-1', deleted_at: null }];
         if (query.includes('FROM inventories')) {
-          return [{ id: 'inv-1', product_name: 'Camisa', brand: 'Zara', category_id: 1 }];
+          return [
+            {
+              id: 'inv-1',
+              product_name: 'Camisa',
+              brand: 'Zara',
+              category_id: 1,
+            },
+          ];
         }
         if (query.includes('FROM supplier_purchases')) return [];
         if (query.includes('FROM inventory_details WHERE id = $1 FOR UPDATE')) {
-          return [{ id: 'detail-1', inventory_id: 'inv-1', stock: 10, sku: 'CAM-001', size: 'M', color: '#FFFFFF' }];
+          return [
+            {
+              id: 'detail-1',
+              inventory_id: 'inv-1',
+              stock: 10,
+              sku: 'CAM-001',
+              size: 'M',
+              color: '#FFFFFF',
+            },
+          ];
         }
         if (query.includes('FROM inventory_details WHERE inventory_id = $1')) {
           return []; // no collision for new variants
@@ -509,7 +559,7 @@ describe('PurchasesService', () => {
         ],
       };
 
-      await service.createReabastecimiento(dto as any, 'user-1');
+      await service.createReabastecimiento(dto, 'user-1');
 
       // Total cantidad = 5 + 3 = 8; Total monto = 5 * 10.5 + 3 * 12.0 = 52.5 + 36.0 = 88.5
       expect(mockQR.manager.create).toHaveBeenCalledWith(
@@ -523,7 +573,9 @@ describe('PurchasesService', () => {
 
       // Verifica incremento stock de variante existente (10 + 5 = 15)
       expect(mockQR.query).toHaveBeenCalledWith(
-        expect.stringContaining('UPDATE inventory_details\n           SET stock = $1, unit_cost = $2'),
+        expect.stringContaining(
+          'UPDATE inventory_details\n           SET stock = $1, unit_cost = $2',
+        ),
         [15, 10.5, 'detail-1'],
       );
 
@@ -538,13 +590,30 @@ describe('PurchasesService', () => {
 
     it('realiza rollback transaccional si falla la creación de nueva variante', async () => {
       mockQR.query.mockImplementation(async (query: string) => {
-        if (query.includes('FROM suppliers')) return [{ id: 'supplier-1', deleted_at: null }];
+        if (query.includes('FROM suppliers'))
+          return [{ id: 'supplier-1', deleted_at: null }];
         if (query.includes('FROM inventories')) {
-          return [{ id: 'inv-1', product_name: 'Camisa', brand: 'Zara', category_id: 1 }];
+          return [
+            {
+              id: 'inv-1',
+              product_name: 'Camisa',
+              brand: 'Zara',
+              category_id: 1,
+            },
+          ];
         }
         if (query.includes('FROM supplier_purchases')) return [];
         if (query.includes('FROM inventory_details WHERE id = $1 FOR UPDATE')) {
-          return [{ id: 'detail-1', inventory_id: 'inv-1', stock: 10, sku: 'CAM-001', size: 'M', color: '#FFFFFF' }];
+          return [
+            {
+              id: 'detail-1',
+              inventory_id: 'inv-1',
+              stock: 10,
+              sku: 'CAM-001',
+              size: 'M',
+              color: '#FFFFFF',
+            },
+          ];
         }
         if (query.includes('INSERT INTO inventory_details')) {
           throw new Error('Falla en BD al insertar nueva variante');
@@ -619,7 +688,11 @@ describe('PurchasesService', () => {
       ).rejects.toThrow(BadRequestException);
 
       await expect(
-        service.updatePurchase('p-1', { reference: 'CP-9999' } as any, 'user-1'),
+        service.updatePurchase(
+          'p-1',
+          { reference: 'CP-9999' } as any,
+          'user-1',
+        ),
       ).rejects.toThrow(BadRequestException);
 
       await expect(
@@ -668,19 +741,19 @@ describe('PurchasesService', () => {
         if (query.includes('FROM inventory_reservations')) {
           return [{ total_reserved: 0 }];
         }
-        if (query.includes('FROM supplier_purchase_items WHERE purchase_id = $1')) {
+        if (
+          query.includes('FROM supplier_purchase_items WHERE purchase_id = $1')
+        ) {
           return [{ total_quantity: 18, total_amount: 360 }];
         }
         return [];
       });
 
       const dto = {
-        variants: [
-          { id: 'item-1', quantity: 13 },
-        ],
+        variants: [{ id: 'item-1', quantity: 13 }],
       };
 
-      await service.updatePurchase('p-1', dto as any, 'user-1');
+      await service.updatePurchase('p-1', dto, 'user-1');
 
       // Verifica que el UPDATE a inventory_details sumó el delta (+3 -> 13)
       expect(mockQR.query).toHaveBeenCalledWith(
@@ -691,7 +764,15 @@ describe('PurchasesService', () => {
       // Verifica que inventory_movements registró solo la diferencia (+3), no +13
       expect(mockQR.query).toHaveBeenCalledWith(
         expect.stringContaining('INSERT INTO inventory_movements'),
-        expect.arrayContaining(['det-1', 'Entrada', 3, 10, 13, 'p-1', 'user-1']),
+        expect.arrayContaining([
+          'det-1',
+          'Entrada',
+          3,
+          10,
+          13,
+          'p-1',
+          'user-1',
+        ]),
       );
 
       expect(mockQR.commitTransaction).toHaveBeenCalled();
@@ -726,7 +807,11 @@ describe('PurchasesService', () => {
       });
 
       await expect(
-        service.updatePurchase('p-1', { variants: [{ id: 'item-1', quantity: 8 }] } as any, 'user-1'),
+        service.updatePurchase(
+          'p-1',
+          { variants: [{ id: 'item-1', quantity: 8 }] } as any,
+          'user-1',
+        ),
       ).rejects.toThrow(ConflictException);
       expect(mockQR.rollbackTransaction).toHaveBeenCalled();
 
@@ -738,13 +823,19 @@ describe('PurchasesService', () => {
         if (query.includes('FROM inventory_reservations')) {
           return [{ total_reserved: 5 }];
         }
-        if (query.includes('FROM supplier_purchase_items WHERE purchase_id = $1')) {
+        if (
+          query.includes('FROM supplier_purchase_items WHERE purchase_id = $1')
+        ) {
           return [{ total_quantity: 8, total_amount: 160 }];
         }
         return [];
       });
 
-      await service.updatePurchase('p-1', { variants: [{ id: 'item-1', quantity: 8 }] } as any, 'user-1');
+      await service.updatePurchase(
+        'p-1',
+        { variants: [{ id: 'item-1', quantity: 8 }] },
+        'user-1',
+      );
 
       // Verifica movimiento Ajuste de 5 (delta 13 - 8)
       expect(mockQR.query).toHaveBeenCalledWith(
@@ -760,7 +851,9 @@ describe('PurchasesService', () => {
         if (query.includes('FROM inventory_details WHERE id = $1 FOR UPDATE')) {
           return [{ id: 'det-1', stock: 10 }];
         }
-        if (query.includes('FROM supplier_purchase_items WHERE purchase_id = $1')) {
+        if (
+          query.includes('FROM supplier_purchase_items WHERE purchase_id = $1')
+        ) {
           return [{ total_quantity: 15, total_amount: 350 }];
         }
         return [];
@@ -772,7 +865,7 @@ describe('PurchasesService', () => {
         ],
       };
 
-      await service.updatePurchase('p-1', dto as any, 'user-1');
+      await service.updatePurchase('p-1', dto, 'user-1');
 
       // Verifica que NUNCA se llamó a INSERT INTO inventory_movements
       expect(mockQR.query).not.toHaveBeenCalledWith(
@@ -785,23 +878,27 @@ describe('PurchasesService', () => {
     it('QA-12: invoiceUrl omitido conserva, nueva URL reemplaza y null retira', async () => {
       mockPurchaseRepo.findOne.mockResolvedValue(existingPurchase);
       mockQR.query.mockImplementation(async (query: string) => {
-        if (query.includes('FROM supplier_purchase_items WHERE purchase_id = $1')) {
+        if (
+          query.includes('FROM supplier_purchase_items WHERE purchase_id = $1')
+        ) {
           return [{ total_quantity: 15, total_amount: 300 }];
         }
         return [];
       });
 
       // 1. invoiceUrl omitido -> UPDATE supplier_purchases no debe incluir invoice_url
-      await service.updatePurchase('p-1', { brand: 'Puma' } as any, 'user-1');
+      await service.updatePurchase('p-1', { brand: 'Puma' }, 'user-1');
       expect(mockQR.query).toHaveBeenCalledWith(
-        expect.stringMatching(/UPDATE supplier_purchases SET brand = \$2 WHERE id = \$1/),
+        expect.stringMatching(
+          /UPDATE supplier_purchases SET brand = \$2 WHERE id = \$1/,
+        ),
         ['p-1', 'Puma'],
       );
 
       // 2. nueva URL -> reemplaza
       await service.updatePurchase(
         'p-1',
-        { invoiceUrl: 'https://cdn.erp.com/new-invoice.pdf' } as any,
+        { invoiceUrl: 'https://cdn.erp.com/new-invoice.pdf' },
         'user-1',
       );
       expect(mockQR.query).toHaveBeenCalledWith(
@@ -810,7 +907,7 @@ describe('PurchasesService', () => {
       );
 
       // 3. null -> retira
-      await service.updatePurchase('p-1', { invoiceUrl: null } as any, 'user-1');
+      await service.updatePurchase('p-1', { invoiceUrl: null }, 'user-1');
       expect(mockQR.query).toHaveBeenCalledWith(
         expect.stringMatching(/invoice_url = \$2/),
         ['p-1', null],
@@ -826,7 +923,9 @@ describe('PurchasesService', () => {
         if (query.includes('FROM inventory_reservations')) {
           return [{ total_reserved: 0 }];
         }
-        if (query.includes('FROM supplier_purchase_items WHERE purchase_id = $1')) {
+        if (
+          query.includes('FROM supplier_purchase_items WHERE purchase_id = $1')
+        ) {
           return [{ total_quantity: 10, total_amount: 200 }];
         }
         return [];
@@ -837,7 +936,7 @@ describe('PurchasesService', () => {
         removedItemIds: ['item-2'],
       };
 
-      await service.updatePurchase('p-1', dto as any, 'user-1');
+      await service.updatePurchase('p-1', dto, 'user-1');
 
       // item-2 debe ser eliminado explícitamente de supplier_purchase_items
       expect(mockQR.query).toHaveBeenCalledWith(
@@ -861,7 +960,14 @@ describe('PurchasesService', () => {
         id: 'p-1',
         supplierId: 'supplier-1',
         inventoryId: 'inv-1',
-        items: [{ id: 'item-1', quantity: 10, unitCost: 15, inventoryDetailId: 'det-1' }],
+        items: [
+          {
+            id: 'item-1',
+            quantity: 10,
+            unitCost: 15,
+            inventoryDetailId: 'det-1',
+          },
+        ],
       });
 
       mockQR.query.mockImplementation(async (query: string) => {
@@ -872,7 +978,9 @@ describe('PurchasesService', () => {
           return [{ total_reserved: 0 }];
         }
         if (query.includes('INSERT INTO inventory_movements')) {
-          throw new Error('Fallo simulado a mitad de transacción en inventory_movements');
+          throw new Error(
+            'Fallo simulado a mitad de transacción en inventory_movements',
+          );
         }
         return [];
       });
@@ -881,7 +989,9 @@ describe('PurchasesService', () => {
         variants: [{ id: 'item-1', quantity: 15 }],
       };
 
-      await expect(service.updatePurchase('p-1', dto as any, 'user-1')).rejects.toThrow(
+      await expect(
+        service.updatePurchase('p-1', dto as any, 'user-1'),
+      ).rejects.toThrow(
         'Fallo simulado a mitad de transacción en inventory_movements',
       );
 
@@ -892,7 +1002,8 @@ describe('PurchasesService', () => {
 
     it('QA-14: Dos intentos simultáneos con mismos datos detectan doble envío y bloquean reintento', async () => {
       mockQR.query.mockImplementation(async (query: string) => {
-        if (query.includes('FROM suppliers')) return [{ id: 'supplier-1', deleted_at: null }];
+        if (query.includes('FROM suppliers'))
+          return [{ id: 'supplier-1', deleted_at: null }];
         if (query.includes('FROM categories')) return [{ id: 1 }];
         return [];
       });
@@ -913,23 +1024,44 @@ describe('PurchasesService', () => {
         variants: [{ size: 'M', color: '#000000', quantity: 5, unitCost: 10 }],
       };
 
-      await expect(service.createNuevoProducto(dto as any, 'user-1')).rejects.toThrow(
-        ConflictException,
-      );
+      await expect(
+        service.createNuevoProducto(dto as any, 'user-1'),
+      ).rejects.toThrow(ConflictException);
       expect(mockQR.rollbackTransaction).toHaveBeenCalled();
     });
 
     it('QA-14: validateAndLockInventoryDetails adquiere bloqueos en orden canónico determinista ASC para prevenir deadlocks', async () => {
       mockQR.query.mockImplementation(async (query: string, params: any[]) => {
-        if (query.includes('FROM suppliers')) return [{ id: 'supplier-1', deleted_at: null }];
-        if (query.includes('FROM inventories WHERE id = $1 AND deleted_at IS NULL')) {
-          return [{ id: 'inv-1', product_name: 'Camisa', brand: 'Zara', category_id: 1 }];
+        if (query.includes('FROM suppliers'))
+          return [{ id: 'supplier-1', deleted_at: null }];
+        if (
+          query.includes(
+            'FROM inventories WHERE id = $1 AND deleted_at IS NULL',
+          )
+        ) {
+          return [
+            {
+              id: 'inv-1',
+              product_name: 'Camisa',
+              brand: 'Zara',
+              category_id: 1,
+            },
+          ];
         }
         if (query.includes('FROM supplier_purchases')) return [];
         if (query.includes('FROM inventory_details WHERE id = $1 FOR UPDATE')) {
-          return [{ id: params[0], inventory_id: 'inv-1', stock: 10, sku: `SKU-${params[0]}` }];
+          return [
+            {
+              id: params[0],
+              inventory_id: 'inv-1',
+              stock: 10,
+              sku: `SKU-${params[0]}`,
+            },
+          ];
         }
-        if (query.includes('FROM supplier_purchase_items WHERE purchase_id = $1')) {
+        if (
+          query.includes('FROM supplier_purchase_items WHERE purchase_id = $1')
+        ) {
           return [{ total_quantity: 4, total_amount: 40 }];
         }
         return [];
@@ -947,7 +1079,7 @@ describe('PurchasesService', () => {
         ],
       };
 
-      await service.createReabastecimiento(dto as any, 'user-1');
+      await service.createReabastecimiento(dto, 'user-1');
 
       // Verifica que primero bloqueó el inventario padre
       expect(mockQR.query).toHaveBeenCalledWith(
@@ -959,17 +1091,25 @@ describe('PurchasesService', () => {
       const detailLockCalls = mockQR.query.mock.calls.filter((c: any[]) =>
         c[0].includes('FROM inventory_details WHERE id = $1 FOR UPDATE'),
       );
-      expect(detailLockCalls.map((c: any[]) => c[1][0])).toEqual(['det-A', 'det-M', 'det-Z']);
+      expect(detailLockCalls.map((c: any[]) => c[1][0])).toEqual([
+        'det-A',
+        'det-M',
+        'det-Z',
+      ]);
     });
 
     it('Conciliación exacta: recalcula totalQuantity y totalAmount desde las filas persistidas en BD', async () => {
       mockQR.query.mockImplementation(async (query: string) => {
-        if (query.includes('FROM suppliers')) return [{ id: 'supplier-1', deleted_at: null }];
+        if (query.includes('FROM suppliers'))
+          return [{ id: 'supplier-1', deleted_at: null }];
         if (query.includes('FROM categories')) return [{ id: 1 }];
         if (query.includes('FROM supplier_purchases')) return [];
         if (query.includes('INSERT INTO inventories')) return [{ id: 'inv-1' }];
-        if (query.includes('INSERT INTO inventory_details')) return [{ id: 'detail-1' }];
-        if (query.includes('FROM supplier_purchase_items WHERE purchase_id = $1')) {
+        if (query.includes('INSERT INTO inventory_details'))
+          return [{ id: 'detail-1' }];
+        if (
+          query.includes('FROM supplier_purchase_items WHERE purchase_id = $1')
+        ) {
           // Totales calculados en BD
           return [{ total_quantity: 10, total_amount: 155.5 }];
         }
@@ -987,11 +1127,13 @@ describe('PurchasesService', () => {
         ],
       };
 
-      await service.createNuevoProducto(dto as any, 'user-1');
+      await service.createNuevoProducto(dto, 'user-1');
 
       // Verifica que se ejecutó UPDATE supplier_purchases con los totales de la consulta SQL persistida
       expect(mockQR.query).toHaveBeenCalledWith(
-        expect.stringContaining('UPDATE supplier_purchases\n         SET total_quantity = $1, total_amount = $2'),
+        expect.stringContaining(
+          'UPDATE supplier_purchases\n         SET total_quantity = $1, total_amount = $2',
+        ),
         [10, 155.5, 'purchase-1'],
       );
     });
@@ -1001,7 +1143,14 @@ describe('PurchasesService', () => {
         id: 'p-1',
         supplierId: 'supplier-1',
         inventoryId: 'inv-1',
-        items: [{ id: 'item-1', quantity: 10, unitCost: 20, inventoryDetailId: 'det-1' }],
+        items: [
+          {
+            id: 'item-1',
+            quantity: 10,
+            unitCost: 20,
+            inventoryDetailId: 'det-1',
+          },
+        ],
       });
 
       mockQR.query.mockImplementation(async (query: string) => {
@@ -1011,7 +1160,9 @@ describe('PurchasesService', () => {
         if (query.includes('FROM inventory_reservations')) {
           return [{ total_reserved: 0 }];
         }
-        if (query.includes('FROM supplier_purchase_items WHERE purchase_id = $1')) {
+        if (
+          query.includes('FROM supplier_purchase_items WHERE purchase_id = $1')
+        ) {
           return [{ total_quantity: 12, total_amount: 240 }];
         }
         return [];
@@ -1021,7 +1172,7 @@ describe('PurchasesService', () => {
         variants: [{ id: 'item-1', quantity: 12 }],
       };
 
-      await service.updatePurchase('p-1', dto as any, 'user-1');
+      await service.updatePurchase('p-1', dto, 'user-1');
 
       // Jamás se debe emitir UPDATE o DELETE sobre inventory_movements
       expect(mockQR.query).not.toHaveBeenCalledWith(
@@ -1053,7 +1204,9 @@ describe('PurchasesService', () => {
         if (query.includes('INSERT INTO inventory_details')) {
           return [{ id: `det-${Math.random()}` }];
         }
-        if (query.includes('FROM supplier_purchase_items WHERE purchase_id = $1')) {
+        if (
+          query.includes('FROM supplier_purchase_items WHERE purchase_id = $1')
+        ) {
           return [{ total_quantity: 13, total_amount: 406 }];
         }
         return [];
@@ -1063,7 +1216,10 @@ describe('PurchasesService', () => {
       mockQR.manager.create.mockImplementation((_cls: any, obj: any) => obj);
       mockQR.manager.save.mockImplementation(async (_cls: any, entity: any) => {
         if (Array.isArray(entity)) {
-          const saved = entity.map((e, idx) => ({ ...e, id: `item-${idx + 1}` }));
+          const saved = entity.map((e, idx) => ({
+            ...e,
+            id: `item-${idx + 1}`,
+          }));
           createdItems.push(...saved);
           return saved;
         }
@@ -1172,7 +1328,9 @@ describe('PurchasesService', () => {
         if (query.includes('FROM inventory_details WHERE id = $1 FOR UPDATE')) {
           return [{ id: 'det-1', stock: 5 }];
         }
-        if (query.includes('FROM supplier_purchase_items WHERE purchase_id = $1')) {
+        if (
+          query.includes('FROM supplier_purchase_items WHERE purchase_id = $1')
+        ) {
           return [{ total_quantity: 5, total_amount: 175 }];
         }
         return [];
@@ -1180,20 +1338,26 @@ describe('PurchasesService', () => {
 
       await service.updatePurchase(
         'p-iris-1',
-        { variants: [{ id: 'item-1', unitCost: 35 }] } as any,
+        { variants: [{ id: 'item-1', unitCost: 35 }] },
         'user-1',
       );
 
       expect(mockQR.query).toHaveBeenCalledWith(
-        expect.stringMatching(/UPDATE supplier_purchase_items\s+SET quantity = \$1, unit_cost = \$2, subtotal = \$3/i),
+        expect.stringMatching(
+          /UPDATE supplier_purchase_items\s+SET quantity = \$1, unit_cost = \$2, subtotal = \$3/i,
+        ),
         [5, 35, 175, 'item-1'],
       );
       expect(mockQR.query).toHaveBeenCalledWith(
-        expect.stringMatching(/UPDATE inventory_details\s+SET unit_cost = \$1, stock = \$2/i),
+        expect.stringMatching(
+          /UPDATE inventory_details\s+SET unit_cost = \$1, stock = \$2/i,
+        ),
         [35, 5, 'det-1'],
       );
       expect(mockQR.query).not.toHaveBeenCalledWith(
-        expect.stringMatching(/UPDATE inventory_details[\s\S]*SET[\s\S]*(size|color|material|color_base|color_detail)/i),
+        expect.stringMatching(
+          /UPDATE inventory_details[\s\S]*SET[\s\S]*(size|color|material|color_base|color_detail)/i,
+        ),
         expect.anything(),
       );
     });
@@ -1229,7 +1393,10 @@ describe('PurchasesService', () => {
       } as any);
 
       mockQR.query.mockImplementation(async (query: string) => {
-        if (query.includes('FROM inventory_details') && query.includes('LOWER(TRIM(COALESCE(material')) {
+        if (
+          query.includes('FROM inventory_details') &&
+          query.includes('LOWER(TRIM(COALESCE(material')
+        ) {
           return [{ id: 'det-existing' }];
         }
         return [];

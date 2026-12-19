@@ -12,11 +12,7 @@
  * (p. ej. bloquear InventoryDetail antes que Inventory).
  */
 
-import {
-  BadRequestException,
-  NotFoundException,
-  Logger,
-} from '@nestjs/common';
+import { BadRequestException, NotFoundException, Logger } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { Inventory } from '../entities/inventory.entity';
 import { InventoryDetail } from '../entities/inventory-detail.entity';
@@ -147,7 +143,9 @@ export async function acquireCanonicalInventoryLocks(
   targets: InventoryLockTarget[],
 ): Promise<CanonicalLockResult> {
   if (!targets || targets.length === 0) {
-    throw new BadRequestException('La lista de recursos a bloquear no puede estar vacía');
+    throw new BadRequestException(
+      'La lista de recursos a bloquear no puede estar vacía',
+    );
   }
 
   // 1. Configuración de timeouts de PostgreSQL a nivel de transacción
@@ -165,7 +163,10 @@ export async function acquireCanonicalInventoryLocks(
   const sortedTargets = sortCanonicalLockTargets(targets);
 
   // 3. Extraer IDs únicos ordenados canónicamente
-  const distinctInventoryEntries = new Map<string, { branchId?: string | null; inventoryId: string }>();
+  const distinctInventoryEntries = new Map<
+    string,
+    { branchId?: string | null; inventoryId: string }
+  >();
   const distinctDetailEntries = new Map<string, InventoryLockTarget>();
 
   for (const t of sortedTargets) {
@@ -175,20 +176,27 @@ export async function acquireCanonicalInventoryLocks(
         inventoryId: t.inventoryId,
       });
     }
-    if (t.inventoryDetailId && !distinctDetailEntries.has(t.inventoryDetailId)) {
+    if (
+      t.inventoryDetailId &&
+      !distinctDetailEntries.has(t.inventoryDetailId)
+    ) {
       distinctDetailEntries.set(t.inventoryDetailId, t);
     }
   }
 
   // Ordenar los inventarios padre por branchId ASC -> inventoryId ASC
-  const sortedInventories = [...distinctInventoryEntries.values()].sort((a, b) => {
-    const bCmp = (a.branchId ?? '').localeCompare(b.branchId ?? '');
-    if (bCmp !== 0) return bCmp;
-    return a.inventoryId.localeCompare(b.inventoryId);
-  });
+  const sortedInventories = [...distinctInventoryEntries.values()].sort(
+    (a, b) => {
+      const bCmp = (a.branchId ?? '').localeCompare(b.branchId ?? '');
+      if (bCmp !== 0) return bCmp;
+      return a.inventoryId.localeCompare(b.inventoryId);
+    },
+  );
 
   // Ordenar los detalles por branchId ASC -> inventoryId ASC -> detailId ASC
-  const sortedDetails = [...distinctDetailEntries.values()].sort(compareCanonicalLockTargets);
+  const sortedDetails = [...distinctDetailEntries.values()].sort(
+    compareCanonicalLockTargets,
+  );
 
   const lockedInventories = new Map<string, Inventory>();
   const lockedDetails = new Map<string, InventoryDetail>();
@@ -214,7 +222,10 @@ export async function acquireCanonicalInventoryLocks(
         `Inventario con ID ${invEntry.inventoryId} no encontrado para bloqueo pesimista`,
       );
     }
-    lockedInventories.set(inventory.id, inventory);
+    lockedInventories.set(invEntry.inventoryId, inventory);
+    if (inventory.id) {
+      lockedInventories.set(inventory.id, inventory);
+    }
   }
 
   // 5. Bloquear Detalles de Inventario después (ASC)
@@ -238,7 +249,12 @@ export async function acquireCanonicalInventoryLocks(
         `Detalle de inventario con ID ${detEntry.inventoryDetailId} no encontrado para bloqueo pesimista`,
       );
     }
-    lockedDetails.set(detail.id, detail);
+    if (detEntry.inventoryDetailId) {
+      lockedDetails.set(detEntry.inventoryDetailId, detail);
+    }
+    if (detail.id) {
+      lockedDetails.set(detail.id, detail);
+    }
   }
 
   return {

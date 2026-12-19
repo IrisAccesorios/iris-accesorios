@@ -123,13 +123,20 @@ export class ContentLogoPublicResponseDto {
   @ApiProperty({ enum: ['erp', 'store_header', 'store_footer'] })
   placement!: string;
 
-  @ApiProperty({ description: 'Si hay un logo explícito para la ubicación solicitada' })
+  @ApiProperty({
+    description: 'Si hay un logo explícito para la ubicación solicitada',
+  })
   configured!: boolean;
 
-  @ApiProperty({ nullable: true, description: 'Ubicación usada como respaldo; local para el logo ERP predeterminado' })
+  @ApiProperty({
+    nullable: true,
+    description:
+      'Ubicación usada como respaldo; local para el logo ERP predeterminado',
+  })
   fallbackFrom!: string | null;
   @ApiProperty({
-    description: 'URL pública de CDN o almacenamiento para renderizar el logo en el storefront',
+    description:
+      'URL pública de CDN o almacenamiento para renderizar el logo en el storefront',
     example: 'https://cdn.example.com/content/logo/logo-brand.png',
   })
   publicUrl!: string | null;

@@ -21,11 +21,11 @@ export class RequestRefundDto {
   idempotencyKey?: string;
 
   @ApiPropertyOptional({
-    description: 'Bandera para forzar simulación de respuesta de pasarela en pruebas/sandbox',
+    description:
+      'Bandera para forzar simulación de respuesta de pasarela en pruebas/sandbox',
     enum: ['SUCCESS', 'FAIL', 'PENDING'],
   })
   @IsOptional()
   @IsString()
   simulateGateway?: 'SUCCESS' | 'FAIL' | 'PENDING';
 }
-
